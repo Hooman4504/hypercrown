@@ -17,6 +17,8 @@ public class CrownWorldData extends SavedData {
     private final List<UUID> forgers = new ArrayList<>();
     private UUID currentOwner;
     private UUID crownId;
+    /** Deepslate gem drops per gem id, for the deepslateWorldCapPerGem limit (structure loot is not counted). */
+    private final java.util.Map<String, Integer> deepslateGemDrops = new java.util.HashMap<>();
 
     public static CrownWorldData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -31,6 +33,8 @@ public class CrownWorldData extends SavedData {
         if (tag.hasUUID("currentOwner")) d.currentOwner = tag.getUUID("currentOwner");
         else if (!d.forgers.isEmpty()) d.currentOwner = d.forgers.get(d.forgers.size() - 1);
         if (tag.hasUUID("crownId")) d.crownId = tag.getUUID("crownId");
+        CompoundTag drops = tag.getCompound("deepslateGemDrops");
+        for (String key : drops.getAllKeys()) d.deepslateGemDrops.put(key, drops.getInt(key));
         return d;
     }
 
@@ -42,6 +46,9 @@ public class CrownWorldData extends SavedData {
         tag.put("forgers", list);
         if (currentOwner != null) tag.putUUID("currentOwner", currentOwner);
         if (crownId != null) tag.putUUID("crownId", crownId);
+        CompoundTag drops = new CompoundTag();
+        deepslateGemDrops.forEach(drops::putInt);
+        tag.put("deepslateGemDrops", drops);
         return tag;
     }
 
@@ -53,5 +60,7 @@ public class CrownWorldData extends SavedData {
     public void recordUncountedForge(UUID player, UUID id) { currentOwner = player; crownId = id; setDirty(); }
     public void claimLegacyCrownId(UUID id) { if (crownId == null) { crownId = id; setDirty(); } }
     public void transferOwnership(UUID player) { currentOwner = player; setDirty(); }
+    public int deepslateGemDrops(String gemId) { return deepslateGemDrops.getOrDefault(gemId, 0); }
+    public void recordDeepslateGemDrop(String gemId) { deepslateGemDrops.merge(gemId, 1, Integer::sum); setDirty(); }
     public void reset() { crownsForged = 0; forgers.clear(); currentOwner = null; crownId = null; setDirty(); }
 }

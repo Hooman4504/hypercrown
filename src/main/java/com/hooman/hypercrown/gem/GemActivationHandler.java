@@ -83,7 +83,7 @@ public final class GemActivationHandler {
             BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
             target = Vec3.atCenterOf(pos);
         }
-        int protectionRadius = effectRadius(gem);
+        int protectionRadius = (int) Math.ceil(GemEffects.effectRadius(gem, payload.enhanced()));
         if (!HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get() && GemProtection.inSpawnProtection(level, target, protectionRadius)) {
             message(player, "message.hypercrown.gem.spawn_protected");
             return;
@@ -102,14 +102,15 @@ public final class GemActivationHandler {
             return;
         }
 
-        int cooldownTicks = gem.cooldownSeconds() * 20;
-        if (payload.enhanced() && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get()) cooldownTicks = Math.round(cooldownTicks * 0.8f);
+        int cooldownTicks = gem.cooldownTicks(payload.enhanced());
         data.startGemCooldown(gem.id(), now, cooldownTicks);
         Vec3 direction = player.getLookAngle().normalize();
         if (gem.channelTicks() > 0) {
-            int duration = gem.channelTicks() + (gem == CatastropheGem.APOCALYPTIC_RUBY ? 40 : 0);
-            CHARGING.put(player.getUUID(), new Charge(gem, payload.enhanced(), payload.offhand(), level.dimension(),
-                    target, direction, duration));
+            int duration = gem.channelTicks();
+            Charge charge = new Charge(gem, payload.enhanced(), payload.offhand(), level.dimension(),
+                    target, direction, duration);
+            CHARGING.put(player.getUUID(), charge);
+            charge.visual = GemEffects.beginChannel(level, player, gem, target, direction, payload.enhanced(), duration);
             level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2f, 0.55f);
             if (gem == CatastropheGem.APOCALYPTIC_RUBY)
                 level.playSound(null, BlockPos.containing(target), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 2.4f, 0.85f);
@@ -127,40 +128,10 @@ public final class GemActivationHandler {
         if (player.isRemoved() || !player.serverLevel().dimension().equals(charge.dimension)
                 || !(held.getItem() instanceof CatastropheGemItem item) || item.gem() != charge.gem
                 || item.isEnhanced() != charge.enhanced) {
-            CHARGING.remove(player.getUUID());
-            message(player, "message.hypercrown.gem.charge_cancelled");
+            cancelWithRefund(player, charge, "message.hypercrown.gem.charge_cancelled");
             return;
         }
         charge.ticksLeft--;
-        if (charge.ticksLeft % 5 == 0) {
-            ServerLevel level = player.serverLevel();
-            int elapsed = charge.duration - charge.ticksLeft;
-            if (charge.gem == CatastropheGem.CELESTIAL_SAPPHIRE) {
-                double chargeSpread = 0.45 + Math.min(1.8, elapsed * 0.025);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                        charge.target.x, charge.target.y + 0.5, charge.target.z, 18, chargeSpread, 0.35, chargeSpread, 0.04);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                        charge.target.x, charge.target.y + 0.5, charge.target.z, 30, chargeSpread, 0.7, chargeSpread, 0.15);
-                if (charge.ticksLeft % 20 == 0)
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH,
-                            charge.target.x, charge.target.y + 0.5, charge.target.z, 1, 0, 0, 0, 0);
-            } else if (charge.gem == CatastropheGem.APOCALYPTIC_RUBY) {
-                double blastSpread = 0.8 + Math.min(5.0, elapsed * 0.045);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                        charge.target.x, charge.target.y + 0.5, charge.target.z, 24, blastSpread, 0.5, blastSpread, 0.025);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                        charge.target.x, charge.target.y + 0.5, charge.target.z, 22, blastSpread * 0.55, 0.45, blastSpread * 0.55, 0.06);
-                if (charge.ticksLeft <= 40) {
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
-                            charge.target.x, charge.target.y + 0.5, charge.target.z, 18, blastSpread * 0.7, 0.55, blastSpread * 0.7, 0.08);
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA,
-                            charge.target.x, charge.target.y + 0.5, charge.target.z, 5, blastSpread * 0.45, 0.35, blastSpread * 0.45, 0.02);
-                    if (charge.ticksLeft % 20 == 0)
-                        level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH,
-                                charge.target.x, charge.target.y + 0.5, charge.target.z, 1, 0, 0, 0, 0);
-                }
-            }
-        }
         if (charge.ticksLeft > 0) return;
 
         CHARGING.remove(player.getUUID());
@@ -171,6 +142,32 @@ public final class GemActivationHandler {
 
     public static void cancel(ServerPlayer player) {
         CHARGING.remove(player.getUUID());
+    }
+
+    /**
+     * A single hit of at least {@code channelInterruptDamage} (+2 for the Apocalyptic Ruby) breaks the channel.
+     * Called from the damage event for every player that takes damage.
+     */
+    public static void onDamaged(ServerPlayer player, float amount) {
+        Charge charge = CHARGING.get(player.getUUID());
+        if (charge == null) return;
+        double threshold = HypercrownConfig.CHANNEL_INTERRUPT_DAMAGE.get();
+        if (threshold <= 0) return;
+        if (charge.gem == CatastropheGem.APOCALYPTIC_RUBY) threshold += 2;
+        if (amount >= threshold) cancelWithRefund(player, charge, "message.hypercrown.gem.charge_interrupted");
+    }
+
+    /** Ends a channel without firing; half of the remaining cooldown is refunded and the refund is shown. */
+    private static void cancelWithRefund(ServerPlayer player, Charge charge, String messageKey) {
+        CHARGING.remove(player.getUUID());
+        GemVisuals.end(player.serverLevel(), charge.visual);
+        long now = player.getServer().overworld().getGameTime();
+        CrownPlayerData data = player.getData(ModRegistries.PLAYER_DATA.get());
+        long remaining = data.gemRemaining(charge.gem.id(), now);
+        long refunded = remaining / 2;
+        if (refunded > 0) data.startGemCooldown(charge.gem.id(), now, (int) (remaining - refunded));
+        player.displayClientMessage(Component.translatable(messageKey, (refunded + 19) / 20), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0f, 0.8f);
     }
 
     private static void finishStack(ServerPlayer player, ItemStack stack, CatastropheGem gem) {
@@ -201,12 +198,19 @@ public final class GemActivationHandler {
         }
         InteractionHand toolHand = gemHand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         ItemStack tool = player.getItemInHand(toolHand);
+        boolean enhanced = gemStack.getItem() instanceof CatastropheGemItem gemItem && gemItem.isEnhanced()
+                && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
+        if (tool.getItem() instanceof com.hooman.hypercrown.item.CrownForgedWeaponItem) {
+            message(player, "message.hypercrown.gem.socket_forged_weapon"); // forged weapons already carry their gem
+            return;
+        }
         if (tool.is(ModRegistries.HYPERCROWN.get())) {
             if (tool.has(ModRegistries.SOCKETED_CATASTROPHE_GEM.get())) {
                 message(player, "message.hypercrown.gem.socket_occupied");
                 return;
             }
             tool.set(ModRegistries.SOCKETED_CATASTROPHE_GEM.get(), gem.id());
+            if (enhanced) tool.set(ModRegistries.SOCKETED_GEM_ENHANCED.get(), true);
             if (!player.getAbilities().instabuild) gemStack.shrink(1);
             if (gem == CatastropheGem.THUNDER_DIAMOND)
                 message(player, "message.hypercrown.gem.thunder_mounted_crown");
@@ -226,6 +230,7 @@ public final class GemActivationHandler {
             return;
         }
         tool.set(ModRegistries.SOCKETED_CATASTROPHE_GEM.get(), gem.id());
+        if (enhanced) tool.set(ModRegistries.SOCKETED_GEM_ENHANCED.get(), true);
         if (!player.getAbilities().instabuild) gemStack.shrink(1);
         player.displayClientMessage(Component.translatable("message.hypercrown.catastrophe_gem.socketed", gemName(gem)), true);
     }
@@ -233,21 +238,6 @@ public final class GemActivationHandler {
     public static void award(ServerPlayer player, String advancementId, String criterion) {
         var advancement = player.getServer().getAdvancements().get(HypercrownMod.id(advancementId));
         if (advancement != null) player.getAdvancements().award(advancement, criterion);
-    }
-
-    private static int effectRadius(CatastropheGem gem) {
-        return switch (gem) {
-            case CELESTIAL_SAPPHIRE -> 30;
-            case APOCALYPTIC_RUBY -> 50;
-            case VOID_EMERALD -> 55;
-            case THUNDER_DIAMOND -> 100;
-            case FROST_TOPAZ -> 30;
-            case SOLAR_OPAL -> 40;
-            case SHADOW_AMETHYST -> 20;
-            case TECTONIC_JADE -> 60;
-            case WIND_SAPPHIRE -> 40;
-            case TIME_QUARTZ -> 50;
-        };
     }
 
     private static void message(ServerPlayer player, String key) {
@@ -271,6 +261,7 @@ public final class GemActivationHandler {
         private final Vec3 direction;
         private final int duration;
         private int ticksLeft;
+        private int visual;
 
         private Charge(CatastropheGem gem, boolean enhanced, boolean offhand,
                        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,

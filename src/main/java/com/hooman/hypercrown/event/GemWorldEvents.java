@@ -9,14 +9,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -33,24 +33,54 @@ public final class GemWorldEvents {
 
     @SubscribeEvent
     public static void onBlockDrops(BlockDropsEvent event) {
-        if (!com.hooman.hypercrown.config.HypercrownConfig.GEMS_ENABLED.get()) return;
         BlockPos pos = event.getPos();
-        if (pos.getY() < -60 || pos.getY() > -40) return;
-        String path = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock()).getPath();
-        if (!path.equals("deepslate") && !path.contains("deepslate")) return;
-        var random = event.getLevel().getRandom();
+        if (!isGemLayerDeepslate(pos, event.getState())) return;
+        ServerLevel level = event.getLevel();
+        // Player-placed deepslate never rolls (closes the place-and-break farm); forget the mark either way.
+        LevelChunk chunk = level.getChunkAt(pos);
+        boolean placed = false;
+        if (chunk.hasData(ModRegistries.PLACED_BLOCKS)) {
+            placed = chunk.getData(ModRegistries.PLACED_BLOCKS).remove(pos);
+            if (placed) chunk.setUnsaved(true);
+        }
+        if (!com.hooman.hypercrown.config.HypercrownConfig.GEMS_ENABLED.get()) return;
+        if (placed && com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_NATURAL_ONLY.get()) return;
+        var random = level.getRandom();
         double rate = 0.0001 * com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_GEM_CHANCE.get();
         if (rate <= 0) return;
         if (random.nextDouble() < rate) {
             int ordinaryCount = com.hooman.hypercrown.gem.CatastropheGem.values().length - 1;
-            int selected = random.nextInt(ordinaryCount);
-            var gem = com.hooman.hypercrown.gem.CatastropheGem.values()[selected];
-            addDrop(event, pos, gem.stack());
+            var gem = com.hooman.hypercrown.gem.CatastropheGem.values()[random.nextInt(ordinaryCount)];
+            if (claimWorldDrop(level, gem)) addDrop(event, pos, gem.stack());
         }
-        // Time Quartz has its own independent 1-in-20,000 roll.
-        if (random.nextDouble() < rate * 0.5) {
+        // Time Quartz has its own independent 1-in-200,000 roll, so it is rarer than any single ordinary gem.
+        if (random.nextDouble() < rate * 0.05 && claimWorldDrop(level, com.hooman.hypercrown.gem.CatastropheGem.TIME_QUARTZ))
             addDrop(event, pos, com.hooman.hypercrown.gem.CatastropheGem.TIME_QUARTZ.stack());
-        }
+    }
+
+    /** Remembers deepslate placed by players in the gem layer, so breaking it again cannot drop gems. */
+    @SubscribeEvent
+    public static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof net.minecraft.world.entity.player.Player)) return;
+        BlockPos pos = event.getPos();
+        if (!isGemLayerDeepslate(pos, event.getPlacedBlock())) return;
+        LevelChunk chunk = level.getChunkAt(pos);
+        chunk.getData(ModRegistries.PLACED_BLOCKS).add(pos);
+        chunk.setUnsaved(true);
+    }
+
+    private static boolean isGemLayerDeepslate(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (pos.getY() < -60 || pos.getY() > -40) return false;
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().contains("deepslate");
+    }
+
+    /** Applies deepslateWorldCapPerGem; returns false (no drop) once a gem type has reached the cap. */
+    private static boolean claimWorldDrop(ServerLevel level, com.hooman.hypercrown.gem.CatastropheGem gem) {
+        int cap = com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_WORLD_CAP_PER_GEM.get();
+        com.hooman.hypercrown.data.CrownWorldData world = com.hooman.hypercrown.data.CrownWorldData.get(level.getServer());
+        if (cap > 0 && world.deepslateGemDrops(gem.id()) >= cap) return false;
+        world.recordDeepslateGemDrop(gem.id());
+        return true;
     }
 
     private static void addDrop(BlockDropsEvent event, BlockPos pos, ItemStack stack) {
@@ -63,43 +93,15 @@ public final class GemWorldEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             GemActivationHandler.tick(player);
             if (player.tickCount % 20 == 0) updateGemAdvancements(player);
-            if (player.tickCount % 8 == 0) heldGemAura(player);
         }
-    }
-
-    private static void heldGemAura(ServerPlayer player) {
-        ItemStack held = player.getMainHandItem();
-        com.hooman.hypercrown.item.CatastropheGemItem gem;
-        if (held.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem mainHandGem) {
-            gem = mainHandGem;
-        } else {
-            held = player.getOffhandItem();
-            if (!(held.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem offHandGem)) return;
-            gem = offHandGem;
-        }
-        SimpleParticleType particle = switch (gem.gem()) {
-            case CELESTIAL_SAPPHIRE -> ParticleTypes.END_ROD;
-            case APOCALYPTIC_RUBY -> ParticleTypes.FLAME;
-            case VOID_EMERALD -> ParticleTypes.REVERSE_PORTAL;
-            case THUNDER_DIAMOND -> ParticleTypes.ELECTRIC_SPARK;
-            case FROST_TOPAZ -> ParticleTypes.SNOWFLAKE;
-            case SOLAR_OPAL -> ParticleTypes.FLAME;
-            case SHADOW_AMETHYST -> ParticleTypes.PORTAL;
-            case TECTONIC_JADE -> ParticleTypes.HAPPY_VILLAGER;
-            case WIND_SAPPHIRE -> ParticleTypes.CLOUD;
-            case TIME_QUARTZ -> ParticleTypes.END_ROD;
-        };
-        if (gem.isEnhanced()) particle = ParticleTypes.ENCHANT;
-        Vec3 look = player.getLookAngle();
-        double x = player.getX() - look.z * 0.35;
-        double y = player.getY() + player.getBbHeight() * 0.65;
-        double z = player.getZ() + look.x * 0.35;
-        player.serverLevel().sendParticles(particle, x, y, z, 2, 0.08, 0.1, 0.08, 0.01);
     }
 
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) GemActivationHandler.cancel(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            GemActivationHandler.cancel(player);
+            WeaponProcRules.forget(player.getUUID());
+        }
     }
 
     @SubscribeEvent

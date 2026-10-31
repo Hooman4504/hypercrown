@@ -23,7 +23,7 @@ public final class CrownForgedWeaponItem extends SwordItem {
     private final double temporalStability;
 
     public CrownForgedWeaponItem(CrownWeaponKind kind, Properties properties) {
-        super(Tiers.NETHERITE, properties.attributes(SwordItem.createAttributes(
+        super(com.hooman.hypercrown.registry.ModRegistries.CROWN_FORGED_TIER, properties.attributes(SwordItem.createAttributes(
                 Tiers.NETHERITE, kind.bonusAttackDamage(), kind.attackSpeed())));
         this.kind = kind;
         this.itemName = kind.kindName();
@@ -46,6 +46,14 @@ public final class CrownForgedWeaponItem extends SwordItem {
     public double aethericCharge() { return aethericCharge; }
     public double resonanceLevel() { return resonanceLevel; }
     public double temporalStability() { return temporalStability; }
+
+    /** Heavy forged weapons break shields on a full-charge hit (the attack-strength reset happens after damage). */
+    @Override
+    public boolean canDisableShield(ItemStack stack, ItemStack shield, net.minecraft.world.entity.LivingEntity entity,
+                                    net.minecraft.world.entity.LivingEntity attacker) {
+        return kind.heavy() && attacker instanceof net.minecraft.world.entity.player.Player player
+                && player.getAttackStrengthScale(0.5f) >= com.hooman.hypercrown.event.WeaponProcRules.FULL_CHARGE;
+    }
 
     @Override
     public boolean isFoil(ItemStack stack) {

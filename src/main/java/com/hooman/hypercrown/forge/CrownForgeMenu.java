@@ -28,9 +28,9 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
         super(ModRegistries.CROWN_FORGE_MENU.get(), containerId);
 
         for (int i = 0; i < INPUT_SLOTS; i++) {
-            addSlot(new Slot(inputs, i, 28 + i * 36, 57));
+            addSlot(new Slot(inputs, i, 26 + i * 22, 44));
         }
-        addSlot(new Slot(result, 0, 173, 57) {
+        addSlot(new Slot(result, 0, 129, 44) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -46,11 +46,11 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, column + row * 9 + 9,
-                        29 + column * 18, 126 + row * 18));
+                        8 + column * 18, 98 + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(inventory, column, 29 + column * 18, 184));
+            addSlot(new Slot(inventory, column, 8 + column * 18, 156));
         }
 
         inputs.addListener(container -> updateResult());

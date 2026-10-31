@@ -8,26 +8,27 @@ import net.minecraft.world.item.Items;
 
 /** One weapon blueprint for each catastrophe gem. */
 public enum CrownWeaponKind {
+    // Damage is 1 (base) + 4 (netherite) + bonus; attack speed is 4 + the value shown. Catalysts scale with weapon tier.
     CELESTIAL_EDGE("celestial_edge", "Celestial Edge", WeaponType.BLADE, "netherite", 3,
-            CatastropheGem.CELESTIAL_SAPPHIRE, Items.NETHERITE_SWORD, Items.NETHER_STAR, 19.0f, -2.1f, 30),
+            CatastropheGem.CELESTIAL_SAPPHIRE, Items.NETHERITE_SWORD, Items.NETHER_STAR, 18.0f, -2.1f, 50),
     APOCALYPSE_BLADE("apocalypse_blade", "Apocalypse Blade", WeaponType.BLADE, "netherite", 5,
-            CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_AXE, Items.TNT, 25.0f, -2.8f, 50),
+            CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_AXE, Items.WITHER_SKELETON_SKULL, 25.0f, -2.8f, 70),
     VOID_REAPER("void_reaper", "Void Reaper", WeaponType.VOID_EDGE, "netherite", 4,
-            CatastropheGem.VOID_EMERALD, Items.NETHERITE_SWORD, Items.ENDER_EYE, 21.0f, -2.0f, 30),
+            CatastropheGem.VOID_EMERALD, Items.NETHERITE_SWORD, Items.ENDER_EYE, 19.0f, -2.2f, 40),
     THUNDER_FANG("thunder_fang", "Thunder Fang", WeaponType.ARCANE, "netherite", 3,
-            CatastropheGem.THUNDER_DIAMOND, Items.NETHERITE_SWORD, Items.LIGHTNING_ROD, 20.0f, -2.1f, 30),
+            CatastropheGem.THUNDER_DIAMOND, Items.NETHERITE_SWORD, Items.LIGHTNING_ROD, 19.0f, -2.1f, 60),
     FROSTMAW("frostmaw", "Frostmaw", WeaponType.BLADE, "netherite", 3,
-            CatastropheGem.FROST_TOPAZ, Items.NETHERITE_SWORD, Items.BLUE_ICE, 19.0f, -2.0f, 24),
+            CatastropheGem.FROST_TOPAZ, Items.NETHERITE_SWORD, Items.BLUE_ICE, 19.0f, -2.2f, 30),
     SOLAR_BRAND("solar_brand", "Solar Brand", WeaponType.ARCANE, "netherite", 4,
-            CatastropheGem.SOLAR_OPAL, Items.NETHERITE_SWORD, Items.BLAZE_ROD, 20.0f, -2.1f, 30),
+            CatastropheGem.SOLAR_OPAL, Items.NETHERITE_SWORD, Items.BLAZE_ROD, 20.0f, -2.1f, 40),
     SHADOW_SCYTHE("shadow_scythe", "Shadow Scythe", WeaponType.VOID_EDGE, "netherite", 4,
-            CatastropheGem.SHADOW_AMETHYST, Items.NETHERITE_AXE, Items.ECHO_SHARD, 23.0f, -2.7f, 40),
+            CatastropheGem.SHADOW_AMETHYST, Items.NETHERITE_AXE, Items.ECHO_SHARD, 23.0f, -2.7f, 60),
     TECTONIC_BREAKER("tectonic_breaker", "Tectonic Breaker", WeaponType.BLADE, "netherite", 4,
-            CatastropheGem.TECTONIC_JADE, Items.NETHERITE_PICKAXE, Items.OBSIDIAN, 24.0f, -2.7f, 40),
+            CatastropheGem.TECTONIC_JADE, Items.NETHERITE_PICKAXE, Items.HEAVY_CORE, 24.0f, -2.7f, 50),
     GALE_DANCER("gale_dancer", "Gale Dancer", WeaponType.BLADE, "netherite", 2,
-            CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.PHANTOM_MEMBRANE, 18.0f, -1.6f, 24),
+            CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.BREEZE_ROD, 16.0f, -1.8f, 40),
     CHRONO_BLADE("chrono_blade", "Chrono Blade", WeaponType.CHRONIC, "netherite", 5,
-            CatastropheGem.TIME_QUARTZ, Items.NETHERITE_SWORD, Items.CLOCK, 23.0f, -2.0f, 40);
+            CatastropheGem.TIME_QUARTZ, Items.NETHERITE_SWORD, Items.TOTEM_OF_UNDYING, 20.0f, -2.2f, 60);
 
     public enum WeaponType {
         BLADE,
@@ -76,6 +77,8 @@ public enum CrownWeaponKind {
     public float bonusAttackDamage() { return bonusAttackDamage; }
     public float attackSpeed() { return attackSpeed; }
     public int procCooldownTicks() { return procCooldownTicks; }
+    /** Heavy weapons (Apocalypse Blade, Tectonic Breaker) disable shields on a full-charge hit, like an axe. */
+    public boolean heavy() { return this == APOCALYPSE_BLADE || this == TECTONIC_BREAKER; }
 
     public ItemStack gemStack() {
         return new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(gem).get());

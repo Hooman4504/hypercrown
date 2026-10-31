@@ -1,261 +1,425 @@
 package com.hooman.hypercrown.gem;
 
+import com.hooman.hypercrown.HypercrownMod;
 import com.hooman.hypercrown.config.HypercrownConfig;
-import com.hooman.hypercrown.dev.DeveloperToolService;
-import com.hooman.hypercrown.dev.DeveloperWorkspace;
+import com.hooman.hypercrown.config.HypercrownConfig.TerrainDamageMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** Catastrophic gem combat, terrain edits, and short-lived area effects. */
+/**
+ * Catastrophic gem combat, terrain edits, and short-lived area effects. Targeting goes through {@link GemTargeting},
+ * control through {@link ControlRules}, and every block change through {@link GemTerrain}. Nothing here draws:
+ * visuals are described to nearby clients through {@link GemVisuals} and rendered there with shaders.
+ */
 public final class GemEffects {
     private static final List<Zone> ZONES = new ArrayList<>();
-    private static final List<Trail> TRAILS = new ArrayList<>();
-    private static final int BLOCK_CHANGE_BUDGET = 24_000;
     private static final String FROZEN_TAG = "hypercrown_time_frozen";
-    private static final ThreadLocal<String> ACTIVE_VISUAL = new ThreadLocal<>();
+    /** Entities that Time Stop slows instead of freezing (in addition to c:bosses). */
+    public static final TagKey<EntityType<?>> TIME_STOP_IMMUNE =
+            TagKey.create(Registries.ENTITY_TYPE, HypercrownMod.id("time_stop_immune"));
+    /** How long the Void Emerald's tear lingers visually after the cut. */
+    private static final int VOID_TRAIL_TICKS = 200;
+    /** How long Tectonic fissures glow (the waves themselves last 41 ticks). */
+    private static final int QUAKE_VISUAL_TICKS = 100;
 
     private GemEffects() {}
 
+    // ------------------------------------------------------------------ channel start
+
+    /**
+     * Called when a channel begins: warnings (which include the ground ring) and gem-specific tells.
+     * Returns the id of the channel visual so a cancelled channel can end it.
+     */
+    public static int beginChannel(ServerLevel level, ServerPlayer user, CatastropheGem gem, Vec3 target,
+                                   Vec3 direction, boolean enhanced, int ticks) {
+        int visual;
+        switch (gem) {
+            case VOID_EMERALD, THUNDER_DIAMOND -> {
+                double length = gem == CatastropheGem.VOID_EMERALD ? GemTuning.VOID_LENGTH : GemTuning.THUNDER_RANGE;
+                Vec3 eye = user.getEyePosition();
+                Vec3 mid = eye.add(direction.normalize().scale(length / 2));
+                GemWarnings.channelStarted(level, user, gem, mid, length / 2, ticks);
+                visual = GemVisuals.channel(level, gem, eye, direction.normalize().scale(length), (float) length, ticks, enhanced);
+            }
+            default -> {
+                GemWarnings.channelStarted(level, user, gem, target, effectRadius(gem, enhanced), ticks);
+                visual = GemVisuals.channel(level, gem, target, Vec3.ZERO, (float) effectRadius(gem, enhanced), ticks, enhanced);
+            }
+        }
+        if (gem == CatastropheGem.TIME_QUARTZ) {
+            double radius = effectRadius(gem, enhanced);
+            for (LivingEntity entity : living(level, target, radius, 128))
+                if (GemTargeting.canAffect(user, entity, false))
+                    ControlRules.slow(entity, 1, ticks + 5);
+        }
+        if (gem == CatastropheGem.TECTONIC_JADE) {
+            double reach = GemTuning.QUAKE_RADIUS + HypercrownConfig.WARNING_RANGE_BONUS.get();
+            for (ServerPlayer player : level.players())
+                if (player.position().distanceToSqr(target) <= reach * reach) GemActivationHandler.requestShake(player, ticks, 0.35f);
+            level.playSound(null, BlockPos.containing(target), SoundEvents.WARDEN_EMERGE, SoundSource.PLAYERS, 3.0f, 0.5f);
+        }
+        return visual;
+    }
+
+    /** Radius used for warnings and protection checks, including the enhanced zone bonus. */
+    public static double effectRadius(CatastropheGem gem, boolean enhanced) {
+        double radius = gem.radius();
+        if (enhanced && gem == CatastropheGem.SHADOW_AMETHYST && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get())
+            radius *= GemTuning.ENHANCED_ZONE_SCALE;
+        return radius;
+    }
+
+    // ------------------------------------------------------------------ activation
+
     public static void execute(ServerLevel level, ServerPlayer user, CatastropheGem gem, Vec3 target,
                                Vec3 direction, boolean enhanced) {
-        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * (enhanced && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get() ? 1.5 : 1.0);
-        ACTIVE_VISUAL.set("gem_" + gem.id());
-        try {
-        if (enhanced && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get()) {
-            burst(level, target, 0.12, ParticleTypes.ENCHANT, 100);
-            emitParticles(level, ParticleTypes.FLASH, target.x, target.y, target.z, 1, 0, 0, 0, 0);
-        }
+        boolean boosted = enhanced && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
+        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * (boosted && !gem.zoneGem() ? GemTuning.ENHANCED_DAMAGE_SCALE : 1.0);
+        double zoneScale = boosted && gem.zoneGem() ? GemTuning.ENHANCED_ZONE_SCALE : 1.0;
+        int flags = boosted ? GemVisuals.FLAG_ENHANCED : 0;
         switch (gem) {
-            case CELESTIAL_SAPPHIRE -> orbitalStrike(level, user, target, strength);
-            case APOCALYPTIC_RUBY -> nuclearBlast(level, user, target, strength);
-            case VOID_EMERALD -> giantSlash(level, user, direction, strength);
-            case THUNDER_DIAMOND -> railgun(level, user, direction, strength);
+            case CELESTIAL_SAPPHIRE -> orbitalStrike(level, user, target, strength, flags);
+            case APOCALYPTIC_RUBY -> nuclearBlast(level, user, target, strength, flags);
+            case VOID_EMERALD -> riftCut(level, user, direction, strength, flags);
+            case THUNDER_DIAMOND -> railgun(level, user, direction, strength, flags);
             case FROST_TOPAZ -> {
-                freezeTerrain(level, target);
-                ZONES.add(new Zone(level, ZoneKind.FROST, user.getUUID(), target, 600));
+                freezeTerrain(level, user, target);
+                int ticks = (int) Math.round(GemTuning.FROST_DURATION * zoneScale);
+                Zone zone = new Zone(level, ZoneKind.FROST, user.getUUID(), target, GemTuning.FROST_RADIUS, ticks, strength);
+                zone.visual = GemVisuals.zone(level, gem, target, (float) zone.radius, ticks, boosted, null);
+                ZONES.add(zone);
                 level.playSound(null, BlockPos.containing(target), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.0f, 0.55f);
-                burst(level, target, 0.35, ParticleTypes.SNOWFLAKE, 90);
             }
-            case SOLAR_OPAL -> solarFlare(level, target, strength);
+            case SOLAR_OPAL -> solarFlare(level, user, target, strength, flags);
             case SHADOW_AMETHYST -> {
-                ZONES.add(new Zone(level, ZoneKind.VOID_RIFT, user.getUUID(), target, 300));
+                Zone zone = new Zone(level, ZoneKind.VOID_RIFT, user.getUUID(), target,
+                        GemTuning.RIFT_RADIUS * zoneScale, GemTuning.RIFT_DURATION, strength);
+                zone.visual = GemVisuals.zone(level, gem, target, (float) zone.radius, GemTuning.RIFT_DURATION, boosted, null);
+                ZONES.add(zone);
                 level.playSound(null, BlockPos.containing(target), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 2.0f, 0.65f);
-                burst(level, target, 0.2, ParticleTypes.PORTAL, 160);
             }
-            case TECTONIC_JADE -> earthquake(level, user, target, strength);
+            case TECTONIC_JADE -> {
+                float[] cracks = fissures(level, user, target);
+                Zone zone = new Zone(level, ZoneKind.QUAKE, user.getUUID(), target, GemTuning.QUAKE_RADIUS,
+                        GemTuning.QUAKE_WAVE_INTERVAL * (GemTuning.QUAKE_WAVES - 1) + 1, strength);
+                zone.visual = GemVisuals.zone(level, gem, target, (float) zone.radius, QUAKE_VISUAL_TICKS, boosted, cracks);
+                ZONES.add(zone);
+                level.playSound(null, BlockPos.containing(target), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 6, 0.5f);
+            }
             case WIND_SAPPHIRE -> {
-                ZONES.add(new Zone(level, ZoneKind.TORNADO, user.getUUID(), target, 400));
+                int ticks = (int) Math.round(GemTuning.TORNADO_DURATION * zoneScale);
+                Zone zone = new Zone(level, ZoneKind.TORNADO, user.getUUID(), target, GemTuning.TORNADO_RADIUS, ticks, strength);
+                zone.visual = GemVisuals.zone(level, gem, target, (float) zone.radius, ticks, boosted,
+                        new float[]{GemTuning.TORNADO_HEIGHT, (float) GemTuning.TORNADO_EYE_RADIUS});
+                ZONES.add(zone);
                 level.playSound(null, BlockPos.containing(target), SoundEvents.ELYTRA_FLYING, SoundSource.PLAYERS, 2.0f, 0.55f);
-                burst(level, target, 0.15, ParticleTypes.CLOUD, 120);
             }
             case TIME_QUARTZ -> {
-                ZONES.add(new Zone(level, ZoneKind.TIME_STOP, user.getUUID(), target, 200));
+                int ticks = (int) Math.round(GemTuning.TIME_DURATION * zoneScale);
+                Zone zone = new Zone(level, ZoneKind.TIME_STOP, user.getUUID(), target, GemTuning.TIME_RADIUS, ticks, strength);
+                zone.visual = GemVisuals.zone(level, gem, target, (float) zone.radius, ticks, boosted, null);
+                ZONES.add(zone);
                 level.playSound(null, BlockPos.containing(target), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 2.0f, 0.5f);
-                burst(level, target, 0.04, ParticleTypes.END_ROD, 180);
             }
         }
-        } finally {
-            ACTIVE_VISUAL.remove();
-        }
     }
 
-    private static void orbitalStrike(ServerLevel level, ServerPlayer user, Vec3 center, double strength) {
+    // ------------------------------------------------------------------ Celestial Sapphire
+
+    private static void orbitalStrike(ServerLevel level, ServerPlayer user, Vec3 center, double strength, int flags) {
         level.playSound(null, BlockPos.containing(center), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0f, 0.65f);
-        emitParticles(level, ParticleTypes.FLASH, center.x, center.y, center.z, 1, 0, 0, 0, 0);
-        emitParticles(level, ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
-        burst(level, center, 0.55, ParticleTypes.ELECTRIC_SPARK, 260);
-        burst(level, center, 0.35, ParticleTypes.END_ROD, 160);
-        for (double y = center.y + 4; y <= center.y + 40; y += 4) {
-            emitParticles(level, ParticleTypes.END_ROD, center.x, y, center.z, 5, 0.3, 0.25, 0.3, 0.02);
-            emitParticles(level, ParticleTypes.ELECTRIC_SPARK, center.x, y, center.z, 9, 0.55, 0.35, 0.55, 0.18);
+        DamageSource source = GemTargeting.source(level, user);
+        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        for (LivingEntity entity : living(level, center, GemTuning.ORBITAL_EDGE_RADIUS, 256)) {
+            if (!GemTargeting.canAffect(user, entity, true)) continue;
+            double distance = entity.position().distanceTo(center);
+            double raw = distance <= GemTuning.ORBITAL_CORE_RADIUS ? GemTuning.ORBITAL_CORE_DAMAGE
+                    : distance <= GemTuning.ORBITAL_MID_RADIUS ? GemTuning.ORBITAL_MID_DAMAGE : GemTuning.ORBITAL_EDGE_DAMAGE;
+            GemTargeting.hurt(entity, source, raw * strength, user, budget);
+            if (distance > GemTuning.ORBITAL_MID_RADIUS)
+                entity.knockback(1.0, center.x - entity.getX(), center.z - entity.getZ());
+            if (entity instanceof ServerPlayer player) GemActivationHandler.requestShake(player, 20, 0.65f);
         }
-        ring(level, center, 5, 0.2, ParticleTypes.END_ROD, 28);
-        ring(level, center, 10, 0.3, ParticleTypes.ELECTRIC_SPARK, 36);
-        ring(level, center, 15, 0.4, ParticleTypes.END_ROD, 44);
-        radialDamage(level, user, center, 30, 100 * strength);
-        crater(level, BlockPos.containing(center), Math.min(15, HypercrownConfig.MAX_CRATER_SIZE.get()), false, 3);
-        igniteArea(level, center, 20);
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        long seed = level.getRandom().nextLong();
+        int craterRadius = Math.min(GemTuning.ORBITAL_CRATER, HypercrownConfig.MAX_CRATER_SIZE.get());
+        int reached = crater(level, terrain, BlockPos.containing(center), craterRadius, false, GemTuning.ORBITAL_CRATER_DEPTH, seed);
+        igniteArea(level, terrain, center, GemTuning.ORBITAL_FIRE_RADIUS);
+        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.CELESTIAL_SAPPHIRE, center, null,
+                (float) GemTuning.ORBITAL_EDGE_RADIUS, reached, 100, seed, flags,
+                new float[]{craterRadius, GemTuning.ORBITAL_CRATER_DEPTH});
     }
 
-    private static void nuclearBlast(ServerLevel level, ServerPlayer user, Vec3 center, double strength) {
+    // ------------------------------------------------------------------ Apocalyptic Ruby
+
+    private static void nuclearBlast(ServerLevel level, ServerPlayer user, Vec3 center, double strength, int flags) {
         level.playSound(null, BlockPos.containing(center), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 8.0f, 0.45f);
         level.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 8.0f, 0.55f);
-        emitParticles(level, ParticleTypes.FLASH, center.x, center.y, center.z, 1, 0, 0, 0, 0);
-        emitParticles(level, ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 6, 2, 2, 2, 0.1);
-        burst(level, center, 0.7, ParticleTypes.CAMPFIRE_COSY_SMOKE, 220);
-        burst(level, center, 0.5, ParticleTypes.FLAME, 220);
-        burst(level, center, 0.45, ParticleTypes.SOUL_FIRE_FLAME, 140);
-        burst(level, center, 0.8, ParticleTypes.LAVA, 40);
-        for (int y = 2; y <= 26; y += 2) {
-            double spread = 0.7 + y * 0.045;
-            emitParticles(level, ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                    center.x, center.y + y, center.z, 14, spread, 0.45, spread, 0.025);
-            if (y <= 12) emitParticles(level, ParticleTypes.SOUL_FIRE_FLAME,
-                    center.x, center.y + y, center.z, 8, spread * 0.45, 0.35, spread * 0.45, 0.04);
+        DamageSource source = GemTargeting.source(level, user);
+        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        for (LivingEntity entity : living(level, center, GemTuning.NUKE_EDGE_RADIUS, 512)) {
+            if (!GemTargeting.canAffect(user, entity, true)) continue;
+            double distance = entity.position().distanceTo(center);
+            double raw = distance <= GemTuning.NUKE_CORE_RADIUS ? GemTuning.NUKE_CORE_DAMAGE
+                    : distance <= GemTuning.NUKE_MID_RADIUS ? GemTuning.NUKE_MID_DAMAGE : GemTuning.NUKE_EDGE_DAMAGE;
+            GemTargeting.hurt(entity, source, raw * strength, user, budget);
+            entity.addEffect(new MobEffectInstance(MobEffects.WITHER, GemTuning.NUKE_WITHER_TICKS, 0, false, true));
+            ControlRules.slow(entity, 1, GemTuning.NUKE_SLOW_TICKS);
+            if (entity instanceof ServerPlayer player) GemActivationHandler.requestShake(player, 30, 0.9f);
         }
-        ring(level, center, 8, 0.2, ParticleTypes.FLAME, 28);
-        ring(level, center, 16, 0.3, ParticleTypes.SOUL_FIRE_FLAME, 36);
-        ring(level, center, 24, 0.4, ParticleTypes.CAMPFIRE_COSY_SMOKE, 44);
-        int radius = Math.min(25, HypercrownConfig.MAX_CRATER_SIZE.get());
-        radialDamage(level, user, center, 50, 180 * strength);
-        applyWither(level, center, 50, 600);
-        crater(level, BlockPos.containing(center), radius, true, 8);
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        long seed = level.getRandom().nextLong();
+        int craterRadius = Math.min(GemTuning.NUKE_CRATER, HypercrownConfig.MAX_CRATER_SIZE.get());
+        int reached = crater(level, terrain, BlockPos.containing(center), craterRadius, true, GemTuning.NUKE_CRATER_DEPTH, seed);
+        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.APOCALYPTIC_RUBY, center, null,
+                (float) GemTuning.NUKE_EDGE_RADIUS, reached, 1200, seed, flags | GemVisuals.FLAG_GLASS,
+                new float[]{craterRadius, GemTuning.NUKE_CRATER_DEPTH});
     }
 
-    private static void giantSlash(ServerLevel level, ServerPlayer user, Vec3 direction, double strength) {
+    // ------------------------------------------------------------------ Void Emerald
+
+    private static void riftCut(ServerLevel level, ServerPlayer user, Vec3 direction, double strength, int flags) {
         Vec3 start = user.getEyePosition();
         Vec3 axis = direction.normalize();
-        double length = new GemProtection(level, user).allowedLength(start, axis, 50, 3);
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        double length = terrain.protection().allowedLength(start, axis, GemTuning.VOID_LENGTH, 3);
+        // The cut stops at the first solid block it cannot cut (bedrock, obsidian, a protected block...), so thick
+        // cover is real counterplay.
+        for (double t = 0; t <= length; t += 0.5) {
+            BlockPos pos = BlockPos.containing(start.add(axis.scale(t)));
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && state.blocksMotion()
+                    && !(terrain.enabled() && terrain.breakable(pos, GemTuning.VOID_MAX_HARDNESS))) {
+                length = t;
+                break;
+            }
+        }
         Vec3 end = start.add(axis.scale(length));
         Vec3 reference = Math.abs(axis.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
         Vec3 right = axis.cross(reference).normalize();
         Vec3 up = right.cross(axis).normalize();
-        for (double t = 0; t <= length; t += 0.8) {
+        int carved = 0;
+        for (double t = 0; t <= length && carved < GemTuning.VOID_MAX_BLOCKS; t += 0.8) {
             Vec3 point = start.add(axis.scale(t));
             for (int w = -2; w <= 2; w++) for (int h = -2; h <= 2; h++) {
-                BlockPos pos = BlockPos.containing(point.add(right.scale(w)).add(up.scale(h)));
-                eraseBlock(level, pos, false);
+                if (terrain.remove(BlockPos.containing(point.add(right.scale(w)).add(up.scale(h))), GemTuning.VOID_MAX_HARDNESS, false))
+                    carved++;
             }
         }
-        for (LivingEntity entity : livingAlong(level, start, end, 3.0)) {
-            if (entity != user) entity.hurt(damageSource(level, user), damageFor(entity, 10_000 * strength));
+        DamageSource source = GemTargeting.source(level, user);
+        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        for (LivingEntity entity : livingAlong(level, start, end, GemTuning.VOID_HIT_RADIUS)) {
+            if (GemTargeting.canAffect(user, entity, false))
+                GemTargeting.hurt(entity, source, GemTuning.VOID_DAMAGE * strength, user, budget);
         }
-        TRAILS.add(new Trail(level, start, end, right, up, 200));
         level.playSound(null, BlockPos.containing(start), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 3, 0.7f);
-        for (int i = 0; i < 64 && i * 0.78 <= length; i++) {
-            double t = i * 0.78;
-            Vec3 point = start.add(axis.scale(t));
-            emitParticles(level, ParticleTypes.SWEEP_ATTACK, point.x, point.y, point.z, 2, 0.2, 1.1, 1.8, 0);
-            emitParticles(level, ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 3, 0.5, 0.5, 0.5, 0.04);
-        }
+        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.VOID_EMERALD, start, end.subtract(start),
+                (float) GemTuning.VOID_HIT_RADIUS, (float) length, VOID_TRAIL_TICKS, level.getRandom().nextLong(), flags, null);
     }
 
-    private static void railgun(ServerLevel level, ServerPlayer user, Vec3 direction, double strength) {
+    // ------------------------------------------------------------------ Thunder Diamond
+
+    private static void railgun(ServerLevel level, ServerPlayer user, Vec3 direction, double strength, int flags) {
         Vec3 start = user.getEyePosition();
-        double length = new GemProtection(level, user).allowedLength(start, direction, 100, 2);
-        Vec3 end = start.add(direction.normalize().scale(length));
-        for (double t = 0; t < length; t += 0.65) {
-            Vec3 point = start.add(direction.normalize().scale(t));
-            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-                Vec3 offset = Math.abs(direction.y) > 0.85 ? new Vec3(a, 0, b) : new Vec3(a, b, 0);
-                eraseBlock(level, BlockPos.containing(point.add(offset)), false);
+        Vec3 axis = direction.normalize();
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        double length = terrain.protection().allowedLength(start, axis, GemTuning.THUNDER_RANGE, 2);
+        // A 1x1 bore through at most THUNDER_BORE_BLOCKS solid blocks; anything it cannot bore stops the shot.
+        int bored = 0;
+        BlockPos last = null;
+        for (double t = 0; t < length; t += 0.25) {
+            BlockPos pos = BlockPos.containing(start.add(axis.scale(t)));
+            if (pos.equals(last)) continue;
+            last = pos;
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir() || !state.blocksMotion()) continue;
+            if (bored >= GemTuning.THUNDER_BORE_BLOCKS || !terrain.remove(pos, 50f, false)) {
+                length = t;
+                break;
             }
+            bored++;
         }
-        List<LivingEntity> victims = livingAlong(level, start, end, 1.5).stream().filter(entity -> entity != user).toList();
-        DamageSource source = damageSource(level, user);
-        List<LivingEntity> hit = new ArrayList<>();
+        Vec3 end = start.add(axis.scale(length));
+        DamageSource source = GemTargeting.source(level, user);
+        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        List<LivingEntity> victims = new ArrayList<>(livingAlong(level, start, end, GemTuning.THUNDER_LINE_RADIUS));
+        victims.removeIf(entity -> !GemTargeting.canAffect(user, entity, false));
+        victims.sort(java.util.Comparator.comparingDouble(entity -> entity.distanceToSqr(start)));
+        Set<UUID> hit = new HashSet<>();
         for (LivingEntity victim : victims) {
-            victim.hurt(source, damageFor(victim, 90 * strength));
-            hit.add(victim);
+            GemTargeting.hurt(victim, source, GemTuning.THUNDER_PRIMARY * strength, user, budget);
+            hit.add(victim.getUUID());
         }
-        LivingEntity previous = victims.isEmpty() ? null : victims.get(0);
-        while (hit.size() < 6 && previous != null) {
-            LivingEntity from = previous;
-            LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, from.getBoundingBox().inflate(10), e -> e.isAlive()
-                    && e != user && !hit.contains(e)).stream().min(java.util.Comparator.comparingDouble(from::distanceToSqr)).orElse(null);
-            if (next == null) break;
-            next.hurt(source, damageFor(next, 65 * strength));
-            emitParticles(level, ParticleTypes.ELECTRIC_SPARK, next.getX(), next.getY() + 1, next.getZ(), 30, 0.5, 0.7, 0.5, 0.2);
-            hit.add(next);
-            previous = next;
-        }
-        for (double t = 0; t < length; t += 2.2) {
-            Vec3 p = start.add(direction.normalize().scale(t));
-            emitParticles(level, ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 12, 0.25, 0.25, 0.25, 0.25);
-            if (t % 6 < 2.2) emitParticles(level, ParticleTypes.END_ROD, p.x, p.y, p.z, 2, 0.05, 0.05, 0.05, 0.03);
-        }
-        emitParticles(level, ParticleTypes.FLASH, end.x, end.y, end.z, 1, 0, 0, 0, 0);
+        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.THUNDER_DIAMOND, start, end.subtract(start),
+                (float) GemTuning.THUNDER_LINE_RADIUS, (float) length, 16, level.getRandom().nextLong(), flags, null);
+        if (!victims.isEmpty()) chainLightning(level, user, victims.get(0), hit, source, budget,
+                GemTuning.THUNDER_CHAIN * strength, GemTuning.THUNDER_CHAIN_JUMPS, GemTuning.THUNDER_CHAIN_RANGE, GemTuning.THUNDER_CHAIN_FALLOFF);
         level.playSound(null, user.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3, 1.2f);
     }
 
-    private static void freezeTerrain(ServerLevel level, Vec3 center) {
-        int radius = 30;
-        int vertical = 16;
-        BlockPos origin = BlockPos.containing(center);
-        int changed = 0;
-        for (int x = -radius; x <= radius && changed < BLOCK_CHANGE_BUDGET; x++)
-            for (int z = -radius; z <= radius && changed < BLOCK_CHANGE_BUDGET; z++) {
-                if (x * x + z * z > radius * radius) continue;
-                for (int y = -vertical; y <= vertical && changed < BLOCK_CHANGE_BUDGET; y++) {
-                    BlockPos pos = origin.offset(x, y, z);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.getFluidState().is(FluidTags.WATER) && !state.hasBlockEntity()) {
-                        level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState()); changed++;
-                    } else if (state.getFluidState().is(FluidTags.LAVA) && !state.hasBlockEntity()) {
-                        level.setBlockAndUpdate(pos, Blocks.OBSIDIAN.defaultBlockState()); changed++;
-                    } else if (state.is(BlockTags.FLOWERS) || state.is(BlockTags.CROPS) || state.is(BlockTags.SAPLINGS)) {
-                        level.destroyBlock(pos, false); changed++;
-                    }
-                }
+    /**
+     * Chain lightning shared by the railgun, Thunder Fang and the Thunder Diamond socket: each jump needs line of sight,
+     * loses damage, skips spared targets, and is absorbed by a lightning rod within 2 blocks of the next target.
+     * The arc path (including an absorbing rod) is sent to clients as one lightning visual.
+     */
+    public static void chainLightning(ServerLevel level, Entity user, LivingEntity first, Set<UUID> struck, DamageSource source,
+                                      GemTargeting.BossBudget budget, double damage, int jumps, double range, double falloff) {
+        LivingEntity from = first;
+        struck.add(first.getUUID());
+        double current = damage;
+        List<Vec3> path = new ArrayList<>();
+        path.add(first.position().add(0, first.getBbHeight() * 0.6, 0));
+        boolean absorbed = false;
+        for (int jump = 0; jump < jumps; jump++) {
+            final LivingEntity origin = from;
+            LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, origin.getBoundingBox().inflate(range), entity ->
+                            !struck.contains(entity.getUUID()) && entity.distanceToSqr(origin) <= range * range
+                                    && GemTargeting.canAffect(user, entity, false) && lineOfSight(level, origin, entity))
+                    .stream().min(java.util.Comparator.comparingDouble(origin::distanceToSqr)).orElse(null);
+            if (next == null) break;
+            BlockPos rod = lightningRodNear(level, next.blockPosition());
+            if (rod != null) {
+                path.add(Vec3.atCenterOf(rod).add(0, 0.5, 0));
+                absorbed = true;
+                level.playSound(null, rod, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.BLOCKS, 1.0f, 1.4f);
+                break;
             }
-    }
-
-    private static void solarFlare(ServerLevel level, Vec3 center, double strength) {
-        level.playSound(null, BlockPos.containing(center), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 4, 1.6f);
-        emitParticles(level, ParticleTypes.FLASH, center.x, center.y + 12, center.z, 1, 0, 0, 0, 0);
-        burst(level, center, 0.75, ParticleTypes.FLAME, 240);
-        AABB range = new AABB(center, center).inflate(40, 20, 40);
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, range,
-                e -> e.position().distanceToSqr(center) <= 1600)) {
-            entity.hurt(level.damageSources().inFire(), damageFor(entity, 80 * strength));
-            entity.igniteForSeconds(10);
-            if (entity instanceof ServerPlayer player)
-                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 300, 0, false, true));
+            GemTargeting.hurt(next, source, current, user, budget);
+            path.add(next.position().add(0, next.getBbHeight() * 0.6, 0));
+            struck.add(next.getUUID());
+            from = next;
+            current *= falloff;
         }
-        meltGlassAndIce(level, center, 40);
+        GemVisuals.arc(level, CatastropheGem.THUNDER_DIAMOND, path, absorbed);
     }
 
-    private static void meltGlassAndIce(ServerLevel level, Vec3 center, int radius) {
-        if (!mayAlterTerrain(level)) return;
+    private static boolean lineOfSight(ServerLevel level, Entity from, Entity to) {
+        return level.clip(new ClipContext(from.getEyePosition(), to.getEyePosition(), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, from)).getType() == HitResult.Type.MISS;
+    }
+
+    private static @Nullable BlockPos lightningRodNear(ServerLevel level, BlockPos center) {
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-2, -1, -2), center.offset(2, 3, 2)))
+            if (level.getBlockState(pos).is(Blocks.LIGHTNING_ROD)) return pos.immutable();
+        return null;
+    }
+
+    // ------------------------------------------------------------------ Frost Topaz
+
+    /** Surface water within the zone becomes Frosted Ice (it melts back); lava becomes obsidian only in FULL mode. */
+    private static void freezeTerrain(ServerLevel level, ServerPlayer user, Vec3 center) {
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        if (!terrain.enabled()) return;
+        int radius = (int) GemTuning.FROST_RADIUS;
         BlockPos origin = BlockPos.containing(center);
-        int changed = 0;
+        boolean full = HypercrownConfig.TERRAIN_DAMAGE_MODE.get() == TerrainDamageMode.FULL;
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+            if (x * x + z * z > radius * radius) continue;
+            if (!level.hasChunkAt(origin.offset(x, 0, z))) continue;
+            int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, origin.getX() + x, origin.getZ() + z) - 1;
+            if (Math.abs(top - origin.getY()) > 16) continue;
+            BlockPos pos = new BlockPos(origin.getX() + x, top, origin.getZ() + z);
+            BlockState state = level.getBlockState(pos);
+            if (!level.getBlockState(pos.above()).isAir()) continue;
+            if (state.is(Blocks.WATER) && state.getFluidState().isSource())
+                terrain.replaceSoft(pos, Blocks.FROSTED_ICE.defaultBlockState());
+            else if (full && state.is(Blocks.LAVA) && state.getFluidState().isSource())
+                terrain.replaceSoft(pos, Blocks.OBSIDIAN.defaultBlockState());
+        }
+    }
+
+    private static void tickFrost(ServerLevel level, Zone zone) {
+        if (zone.age % 5 != 0) return;
+        Set<UUID> seen = new HashSet<>();
+        for (LivingEntity entity : living(level, zone.center, zone.radius, 128)) {
+            if (!GemTargeting.canAffect(level, zone.owner, entity, false)) continue;
+            seen.add(entity.getUUID());
+            int exposure = zone.exposure.merge(entity.getUUID(), 5, Integer::sum);
+            ControlRules.slow(entity, Math.min(ControlRules.MAX_SLOW_AMPLIFIER, exposure / GemTuning.FROST_TICKS_PER_LEVEL), 30);
+            // Vanilla freezing: +15 per 5 ticks against vanilla's -2 per tick thaw, so fully frozen after about 7 s.
+            // Leather armor (freeze_immune_wearables) and freeze-immune mobs are immune, exactly as with powder snow.
+            if (entity.canFreeze())
+                entity.setTicksFrozen(Math.min(entity.getTicksRequiredToFreeze() + 20, entity.getTicksFrozen() + 15));
+        }
+        zone.exposure.keySet().retainAll(seen); // leaving the zone resets exposure
+    }
+
+    // ------------------------------------------------------------------ Solar Opal
+
+    private static void solarFlare(ServerLevel level, ServerPlayer user, Vec3 center, double strength, int flags) {
+        level.playSound(null, BlockPos.containing(center), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 4, 1.6f);
+        DamageSource source = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(DamageTypes.IN_FIRE), user);
+        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        for (LivingEntity entity : living(level, center, GemTuning.SOLAR_RADIUS, 256)) {
+            if (!GemTargeting.canAffect(user, entity, false)) continue;
+            // Only targets under open sky are struck: roofs, caves and tree cover block the flare.
+            if (!level.canSeeSky(BlockPos.containing(entity.getEyePosition()))) continue;
+            double raw = GemTuning.SOLAR_DAMAGE * strength * (entity.getType().is(EntityTypeTags.UNDEAD) ? GemTuning.SOLAR_UNDEAD_MULTIPLIER : 1.0);
+            GemTargeting.hurt(entity, source, raw, user, budget);
+            entity.igniteForSeconds(GemTuning.SOLAR_IGNITE_SECONDS);
+            if (entity instanceof ServerPlayer player)
+                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, GemTuning.SOLAR_BLIND_TICKS, 0, false, true));
+        }
+        meltIceAndSnow(level, user, center, (int) GemTuning.SOLAR_RADIUS);
+        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.SOLAR_OPAL, center, null,
+                (float) GemTuning.SOLAR_RADIUS, 0, 50, level.getRandom().nextLong(), flags, null);
+    }
+
+    private static void meltIceAndSnow(ServerLevel level, ServerPlayer user, Vec3 center, int radius) {
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        if (!terrain.enabled()) return;
+        boolean glass = HypercrownConfig.SOLAR_MELTS_GLASS.get();
+        BlockPos origin = BlockPos.containing(center);
         int yRadius = Math.min(radius, 20);
-        for (int x = -radius; x <= radius && changed < BLOCK_CHANGE_BUDGET; x++)
-            for (int z = -radius; z <= radius && changed < BLOCK_CHANGE_BUDGET; z++) {
+        for (int x = -radius; x <= radius && terrain.enabled(); x++)
+            for (int z = -radius; z <= radius && terrain.enabled(); z++) {
                 if (x * x + z * z > radius * radius) continue;
-                for (int y = -yRadius; y <= yRadius && changed < BLOCK_CHANGE_BUDGET; y++) {
+                if (!level.hasChunkAt(origin.offset(x, 0, z))) continue;
+                for (int y = -yRadius; y <= yRadius; y++) {
                     BlockPos pos = origin.offset(x, y, z);
                     BlockState state = level.getBlockState(pos);
-                    if (state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE) || state.is(Blocks.BLUE_ICE)
-                            || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.GLASS)
-                            || state.is(Blocks.GLASS_PANE) || isColoredGlass(state)) {
-                        eraseBlock(level, pos, false); changed++;
-                    }
+                    boolean melts = state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE) || state.is(Blocks.BLUE_ICE)
+                            || state.is(Blocks.FROSTED_ICE) || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK)
+                            || glass && (state.is(Blocks.GLASS) || state.is(Blocks.GLASS_PANE) || isColoredGlass(state));
+                    if (melts) terrain.replaceSoft(pos, Blocks.AIR.defaultBlockState());
                 }
             }
     }
@@ -265,311 +429,199 @@ public final class GemEffects {
         return path.endsWith("_stained_glass") || path.endsWith("_stained_glass_pane") || path.equals("tinted_glass");
     }
 
-    private static void earthquake(ServerLevel level, ServerPlayer user, Vec3 center, double strength) {
-        level.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 8, 0.5f);
-        level.playSound(null, BlockPos.containing(center), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 8, 0.65f);
-        burst(level, center, 0.5, ParticleTypes.CLOUD, 240);
-        radialDamage(level, user, center, 60, 30 * strength);
-        AABB range = new AABB(center, center).inflate(60, 20, 60);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, range, e -> e != user && e.isAlive()
-                && e.position().distanceToSqr(center) <= 3600)) {
-            Vec3 away = entity.position().subtract(center).normalize();
-            entity.push(away.x * 2.3, 0.85 + entity.getRandom().nextDouble() * 0.8, away.z * 2.3);
-            entity.hurtMarked = true;
-            if (entity instanceof ServerPlayer player) GemActivationHandler.requestShake(player, 36, 1.0f);
-        }
-        if (!mayAlterTerrain(level)) return;
-        BlockPos base = BlockPos.containing(center);
-        for (int fissure = 0; fissure < 55; fissure++) {
-            double angle = level.getRandom().nextDouble() * Math.PI * 2;
-            double distance = Math.sqrt(level.getRandom().nextDouble()) * 60;
-            int x = base.getX() + (int) Math.round(Math.cos(angle) * distance);
-            int z = base.getZ() + (int) Math.round(Math.sin(angle) * distance);
-            BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, base.getY(), z));
-            int length = 5 + level.getRandom().nextInt(9);
-            for (int i = 0; i < length; i++) {
-                int sx = surface.getX() + (int) Math.round(Math.cos(angle) * i);
-                int sz = surface.getZ() + (int) Math.round(Math.sin(angle) * i);
-                for (int depth = 0; depth < 3 + level.getRandom().nextInt(3); depth++) {
-                    BlockPos pos = new BlockPos(sx, surface.getY() - depth, sz);
-                    BlockState state = level.getBlockState(pos);
-                    if (!state.isAir()) {
-                        emitParticles(level, new BlockParticleOption(ParticleTypes.BLOCK, state), sx + 0.5, pos.getY() + 0.5, sz + 0.5,
-                                3, 0.3, 0.3, 0.3, 0.08);
-                        eraseBlock(level, pos, false);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void crater(ServerLevel level, BlockPos center, int radius, boolean glassFloor, int depth) {
-        if (!mayAlterTerrain(level)) return;
-        int changed = 0;
-        for (int x = -radius; x <= radius && changed < BLOCK_CHANGE_BUDGET; x++)
-            for (int z = -radius; z <= radius && changed < BLOCK_CHANGE_BUDGET; z++) {
-                double distance = Math.sqrt(x * x + z * z);
-                if (distance > radius) continue;
-                int surfaceY = center.getY();
-                while (surfaceY > level.getMinBuildHeight() + 2 && level.getBlockState(new BlockPos(center.getX() + x, surfaceY, center.getZ() + z)).isAir()) surfaceY--;
-                int columnDepth = Math.max(1, (int) Math.ceil(depth * (1 - distance / (radius + 1.0))));
-                for (int y = 0; y < columnDepth + 3 && changed < BLOCK_CHANGE_BUDGET; y++) {
-                    if (eraseBlock(level, center.offset(x, y, z), false)) changed++;
-                }
-                for (int y = 0; y < columnDepth + 3 && changed < BLOCK_CHANGE_BUDGET; y++) {
-                    BlockPos pos = new BlockPos(center.getX() + x, surfaceY - y, center.getZ() + z);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()) continue;
-                    if (glassFloor && y == columnDepth - 1 && !state.hasBlockEntity()) {
-                        level.setBlockAndUpdate(pos, Blocks.BLACK_STAINED_GLASS.defaultBlockState()); changed++;
-                    } else if (y < columnDepth) {
-                        if (eraseBlock(level, pos, false)) changed++;
-                    }
-                }
-            }
-    }
-
-    private static void igniteArea(ServerLevel level, Vec3 center, int radius) {
-        if (!mayAlterTerrain(level)) return;
-        BlockPos origin = BlockPos.containing(center);
-        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
-            if (x * x + z * z > radius * radius) continue;
-            int y = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, origin.offset(x, 0, z)).getY();
-            BlockPos fire = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
-            if (level.getBlockState(fire).isAir() && level.getBlockState(fire.below()).isSolidRender(level, fire.below()))
-                level.setBlockAndUpdate(fire, Blocks.FIRE.defaultBlockState());
-        }
-    }
-
-    private static void applyWither(ServerLevel level, Vec3 center, int radius, int ticks) {
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
-                e -> e.position().distanceToSqr(center) <= radius * radius)) {
-            entity.addEffect(new MobEffectInstance(MobEffects.WITHER, ticks, 1, false, true));
-            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 1, false, true));
-            entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, 1, false, true));
-        }
-    }
-
-    private static void radialDamage(ServerLevel level, ServerPlayer owner, Vec3 center, int radius, double damage) {
-        AABB box = new AABB(center, center).inflate(radius);
-        DamageSource source = damageSource(level, owner);
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box,
-            e -> e.isAlive() && e.position().distanceToSqr(center) <= (double) radius * radius)) {
-            double distance = entity.position().distanceTo(center);
-            float amount = damageFor(entity, damage * (0.6 + 0.4 * (1.0 - distance / radius)));
-            entity.hurt(source, amount);
-            if (entity instanceof ServerPlayer player) GemActivationHandler.requestShake(player, 20, 0.65f);
-        }
-    }
-
-    private static float damageFor(LivingEntity entity, double damage) {
-        double amount = damage;
-        if (entity instanceof ServerPlayer) amount *= HypercrownConfig.PLAYER_DAMAGE_FROM_GEMS.get();
-        return (float) Math.min(100_000, Math.max(0, amount));
-    }
-
-    private static DamageSource damageSource(ServerLevel level, Entity owner) {
-        return level.damageSources().indirectMagic(owner, owner);
-    }
-
-    private static List<LivingEntity> livingAlong(ServerLevel level, Vec3 start, Vec3 end, double radius) {
-        AABB box = new AABB(start, end).inflate(radius + 1);
-        Vec3 axis = end.subtract(start);
-        double lengthSq = axis.lengthSqr();
-        return level.getEntitiesOfClass(LivingEntity.class, box, e -> {
-            if (!e.isAlive()) return false;
-            Vec3 delta = e.position().subtract(start);
-            double projection = Mth.clamp(delta.dot(axis) / lengthSq, 0, 1);
-            return e.position().distanceToSqr(start.add(axis.scale(projection))) <= radius * radius;
-        });
-    }
-
-    private static boolean mayAlterTerrain(ServerLevel level) {
-        return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
-    }
-
-    private static boolean eraseBlock(ServerLevel level, BlockPos pos, boolean drop) {
-        if (!mayAlterTerrain(level) || !level.isInWorldBounds(pos)) return false;
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.hasBlockEntity() || state.getDestroySpeed(level, pos) < 0
-                || state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER) || state.is(Blocks.COMMAND_BLOCK)
-                || state.is(Blocks.STRUCTURE_BLOCK) || state.is(Blocks.END_PORTAL_FRAME)) return false;
-        if (drop) Block.dropResources(state, level, pos);
-        return level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-    }
-
-    private static void burst(ServerLevel level, Vec3 center, double speed, net.minecraft.core.particles.SimpleParticleType type, int count) {
-        emitParticles(level, type, center.x, center.y, center.z, count, 2.5, 2.0, 2.5, speed);
-    }
-
-    private static void ring(ServerLevel level, Vec3 center, double radius, double height,
-                             net.minecraft.core.particles.SimpleParticleType particle, int points) {
-        String effectId = ACTIVE_VISUAL.get();
-        DeveloperWorkspace.VisualLayer profile = effectId == null ? null
-                : DeveloperToolService.visualLayer(level.getServer(), effectId, particle);
-        if (profile != null) radius *= profile.spread;
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2 * i) / points;
-            emitParticles(level, particle, center.x + Math.cos(angle) * radius, center.y + height,
-                    center.z + Math.sin(angle) * radius, 1, 0.025, 0.025, 0.025, 0.015);
-        }
-    }
-
-    private static void emitParticles(ServerLevel level, ParticleOptions particle, double x, double y, double z,
-                                      int count, double dx, double dy, double dz, double speed) {
-        String visualId = ACTIVE_VISUAL.get();
-        DeveloperToolService.sendVisualParticles(level, visualId == null ? "" : visualId,
-                particle, x, y, z, count, dx, dy, dz, speed);
-    }
-
-    public static void tick(ServerLevel level) {
-        Iterator<Zone> zones = ZONES.iterator();
-        while (zones.hasNext()) {
-            Zone zone = zones.next();
-            if (zone.level != level) continue;
-            ACTIVE_VISUAL.set(switch (zone.kind) {
-                case FROST -> "gem_frost_topaz";
-                case VOID_RIFT -> "gem_shadow_amethyst";
-                case TORNADO -> "gem_wind_sapphire";
-                case TIME_STOP -> "gem_time_quartz";
-            });
-            try {
-            zone.ticksLeft--;
-            switch (zone.kind) {
-                case FROST -> tickFrost(level, zone);
-                case VOID_RIFT -> tickVoid(level, zone);
-                case TORNADO -> tickTornado(level, zone);
-                case TIME_STOP -> tickTimeStop(level, zone);
-            }
-            if (zone.ticksLeft <= 0) {
-                if (zone.kind == ZoneKind.TIME_STOP) releaseFrozen(level, zone);
-                if (zone.kind == ZoneKind.TORNADO) throwCaptured(level, zone);
-                zones.remove();
-            }
-            } finally {
-                ACTIVE_VISUAL.remove();
-            }
-        }
-        Iterator<Trail> trails = TRAILS.iterator();
-        while (trails.hasNext()) {
-            Trail trail = trails.next();
-            if (trail.level != level) continue;
-            ACTIVE_VISUAL.set("gem_void_emerald");
-            try {
-            trail.ticksLeft--;
-            if (trail.ticksLeft % 3 == 0) {
-                for (int i = 0; i <= 50; i += 2) {
-                    Vec3 point = trail.start.add(trail.end.subtract(trail.start).normalize().scale(i));
-                    emitParticles(level, ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 2, 1.2, 1.2, 1.2, 0.03);
-                    if ((i / 2) % 2 == 0) emitParticles(level, ParticleTypes.SOUL_FIRE_FLAME, point.x, point.y, point.z, 1, 0.2, 0.2, 0.2, 0.01);
-                }
-            }
-            if (trail.ticksLeft <= 0) trails.remove();
-            } finally {
-                ACTIVE_VISUAL.remove();
-            }
-        }
-    }
-
-    private static void tickFrost(ServerLevel level, Zone zone) {
-        if (level.getGameTime() % 20 != 0) return;
-        double radius = 30;
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(zone.center, zone.center).inflate(radius),
-                e -> e.position().distanceToSqr(zone.center) <= radius * radius)) {
-            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 5, true, true));
-            entity.hurt(level.damageSources().freeze(), 2.0f);
-            entity.setTicksFrozen(Math.min(entity.getTicksRequiredToFreeze(), entity.getTicksFrozen() + 20));
-        }
-        if (level.getGameTime() % 10 == 0) burst(level, zone.center, 0.01, ParticleTypes.SNOWFLAKE, 25);
-    }
+    // ------------------------------------------------------------------ Shadow Amethyst
 
     private static void tickVoid(ServerLevel level, Zone zone) {
-        if (level.getGameTime() % 10 == 0 && mayAlterTerrain(level)) {
-            for (int i = 0; i < 10; i++) {
+        if (zone.age % 10 == 0) {
+            if (zone.terrain == null) zone.terrain = GemTerrain.begin(level, ownerPlayer(level, zone));
+            for (int i = 0; i < GemTuning.RIFT_ERODE_PER_PULSE && zone.terrain.enabled(); i++) {
                 double angle = level.getRandom().nextDouble() * Math.PI * 2;
-                double distance = Math.sqrt(level.getRandom().nextDouble()) * 20;
-                int x = (int) Math.floor(zone.center.x + Math.cos(angle) * distance);
-                int z = (int) Math.floor(zone.center.z + Math.sin(angle) * distance);
+                double distance = Math.sqrt(level.getRandom().nextDouble()) * GemTuning.RIFT_ERODE_RADIUS;
+                int x = Mth.floor(zone.center.x + Math.cos(angle) * distance);
+                int z = Mth.floor(zone.center.z + Math.sin(angle) * distance);
                 BlockPos pos = new BlockPos(x, (int) zone.center.y + level.getRandom().nextInt(-2, 8), z);
-                if (eraseBlock(level, pos, true)) emitParticles(level, ParticleTypes.PORTAL, x + 0.5, pos.getY() + 0.5, z + 0.5, 8, 0.3, 0.3, 0.3, 0.08);
+                zone.terrain.remove(pos, GemTuning.RIFT_ERODE_HARDNESS, true);
             }
         }
-        AABB box = new AABB(zone.center, zone.center).inflate(20);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e.isAlive() && e.position().distanceToSqr(zone.center) < 400)) {
-            Vec3 pull = zone.center.subtract(entity.position()).normalize();
-            entity.push(pull.x * 0.12, pull.y * 0.12 - 0.04, pull.z * 0.12);
+        if (zone.age % 5 == 0 || zone.cached == null) zone.cached = livingTargets(level, zone, 64);
+        Entity owner = ownerPlayer(level, zone);
+        DamageSource source = GemTargeting.source(level, owner);
+        for (LivingEntity entity : zone.cached) {
+            if (!entity.isAlive()) continue;
+            double distance = entity.position().distanceTo(zone.center);
+            if (distance > zone.radius) continue;
+            double pull = GemTuning.RIFT_PULL_EDGE + (GemTuning.RIFT_PULL_CENTER - GemTuning.RIFT_PULL_EDGE) * (1 - distance / zone.radius);
+            Vec3 direction = zone.center.subtract(entity.position()).normalize();
+            entity.push(direction.x * pull, direction.y * pull * 0.5, direction.z * pull);
             entity.hurtMarked = true;
-            if (entity instanceof LivingEntity living && level.getGameTime() % 20 == 0) living.hurt(level.damageSources().fellOutOfWorld(), 4.0f);
+            if (zone.age % 20 == 0) GemTargeting.hurt(entity, source, GemTuning.RIFT_DAMAGE_PER_SECOND * zone.strength, owner, zone.budget);
         }
-        if (level.getGameTime() % 6 == 0) burst(level, zone.center, 0.02, ParticleTypes.REVERSE_PORTAL, 30);
     }
 
+    // ------------------------------------------------------------------ Tectonic Jade
+
+    /** Cuts fissures in natural terrain and returns their segments (x1, z1, x2, z2 relative to center) for the visual. */
+    private static float[] fissures(ServerLevel level, ServerPlayer user, Vec3 center) {
+        GemTerrain.Session terrain = GemTerrain.begin(level, user);
+        List<Float> segments = new ArrayList<>();
+        if (!terrain.enabled()) return new float[0];
+        BlockPos base = BlockPos.containing(center);
+        int changed = 0;
+        for (int fissure = 0; fissure < GemTuning.QUAKE_FISSURES && changed < GemTuning.QUAKE_MAX_BLOCKS; fissure++) {
+            double angle = level.getRandom().nextDouble() * Math.PI * 2;
+            double distance = Math.sqrt(level.getRandom().nextDouble()) * GemTuning.QUAKE_RADIUS;
+            int x = base.getX() + (int) Math.round(Math.cos(angle) * distance);
+            int z = base.getZ() + (int) Math.round(Math.sin(angle) * distance);
+            if (!level.hasChunkAt(new BlockPos(x, base.getY(), z))) continue;
+            BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, base.getY(), z)).below();
+            int length = 4 + level.getRandom().nextInt(6);
+            int cut = 0;
+            for (int i = 0; i < length && changed < GemTuning.QUAKE_MAX_BLOCKS; i++) {
+                int sx = surface.getX() + (int) Math.round(Math.cos(angle) * i);
+                int sz = surface.getZ() + (int) Math.round(Math.sin(angle) * i);
+                int depth = 2 + level.getRandom().nextInt(2);
+                for (int d = 0; d < depth; d++) {
+                    if (terrain.remove(new BlockPos(sx, surface.getY() - d, sz), 50f, false)) {
+                        changed++;
+                        cut = i + 1;
+                    }
+                }
+            }
+            if (cut > 0 && segments.size() + 4 <= 80) {
+                segments.add((float) (x - center.x)); segments.add((float) (z - center.z));
+                segments.add((float) (x - center.x + Math.cos(angle) * cut)); segments.add((float) (z - center.z + Math.sin(angle) * cut));
+            }
+        }
+        float[] out = new float[segments.size()];
+        for (int i = 0; i < out.length; i++) out[i] = segments.get(i);
+        return out;
+    }
+
+    private static void tickQuake(ServerLevel level, Zone zone) {
+        if (zone.age % GemTuning.QUAKE_WAVE_INTERVAL != 0) return;
+        Entity owner = ownerPlayer(level, zone);
+        DamageSource source = GemTargeting.source(level, owner);
+        for (LivingEntity entity : living(level, zone.center, zone.radius, 64)) {
+            if (!GemTargeting.canAffect(level, zone.owner, entity, false)) continue;
+            // Only grounded targets: jumping, flying, riding or swimming through a wave avoids it.
+            if (!entity.onGround() || entity.isInWater() || entity.isPassenger() || entity.isFallFlying()) continue;
+            GemTargeting.hurt(entity, source, GemTuning.QUAKE_WAVE_DAMAGE * zone.strength, owner, zone.budget);
+            entity.knockback(GemTuning.QUAKE_KNOCKBACK, zone.center.x - entity.getX(), zone.center.z - entity.getZ());
+            entity.hurtMarked = true;
+        }
+        double reach = zone.radius + HypercrownConfig.WARNING_RANGE_BONUS.get();
+        for (ServerPlayer player : level.players())
+            if (player.position().distanceToSqr(zone.center) <= reach * reach) GemActivationHandler.requestShake(player, 14, 0.8f);
+        level.playSound(null, BlockPos.containing(zone.center), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 6, 0.6f);
+    }
+
+    // ------------------------------------------------------------------ Wind Sapphire
+
     private static void tickTornado(ServerLevel level, Zone zone) {
-        if (level.getGameTime() % 5 == 0) {
-            zone.direction = zone.direction.add((level.getRandom().nextDouble() - 0.5) * 0.08, 0, (level.getRandom().nextDouble() - 0.5) * 0.08).normalize();
+        if (zone.owner != null && level.getServer().getPlayerList().getPlayer(zone.owner) == null) {
+            zone.ticksLeft = Math.min(zone.ticksLeft, 1); // the owner left: the storm ends
+            return;
+        }
+        if (zone.age % 5 == 0) {
+            zone.direction = zone.direction.add((level.getRandom().nextDouble() - 0.5) * 0.08, 0,
+                    (level.getRandom().nextDouble() - 0.5) * 0.08).normalize();
             zone.center = zone.center.add(zone.direction.scale(0.12));
-            if (zone.protection == null)
-                zone.protection = new GemProtection(level, level.getServer().getPlayerList().getPlayer(zone.owner));
+            if (zone.terrain == null) zone.terrain = GemTerrain.begin(level, ownerPlayer(level, zone));
             // The tornado wanders, so re-check where it is; it dissipates at protected or unloaded land.
-            if (!zone.protection.allows(BlockPos.containing(zone.center), 10)) {
+            if (!zone.terrain.protection().allows(BlockPos.containing(zone.center), 10)) {
                 zone.ticksLeft = Math.min(zone.ticksLeft, 1);
                 return;
             }
-            int x = Mth.floor(zone.center.x + level.getRandom().nextInt(-6, 7));
-            int z = Mth.floor(zone.center.z + level.getRandom().nextInt(-6, 7));
-            int y = Mth.floor(zone.center.y + level.getRandom().nextInt(0, 25));
-            BlockPos pos = new BlockPos(x, y, z);
-            BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0
-                    && !state.is(Blocks.BEDROCK) && !state.is(Blocks.BARRIER) && mayAlterTerrain(level)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-                FallingBlockEntity block = FallingBlockEntity.fall(level, pos, state);
-                if (block != null) {
-                    block.setDeltaMovement((level.getRandom().nextDouble() - 0.5) * 1.3, 0.35, (level.getRandom().nextDouble() - 0.5) * 1.3);
-                    zone.captured.add(block.getUUID());
-                }
-            }
+            zone.cached = null;
+            GemVisuals.move(zone.visual, zone.center);
         }
-        AABB box = new AABB(zone.center.x - 10, zone.center.y, zone.center.z - 10,
-                zone.center.x + 10, zone.center.y + 40, zone.center.z + 10);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e.isAlive())) {
+        if (zone.age % GemTuning.TORNADO_BLOCK_INTERVAL == 0 && zone.pickedUp < GemTuning.TORNADO_MAX_BLOCKS && zone.terrain != null) {
+            BlockPos pos = BlockPos.containing(zone.center.x + level.getRandom().nextInt(-6, 7),
+                    zone.center.y + level.getRandom().nextInt(0, GemTuning.TORNADO_HEIGHT), zone.center.z + level.getRandom().nextInt(-6, 7));
+            if (zone.terrain.remove(pos, GemTuning.TORNADO_MAX_HARDNESS, true)) zone.pickedUp++;
+        }
+        double ceiling = zone.groundY + GemTuning.TORNADO_HEIGHT;
+        AABB box = new AABB(zone.center.x - zone.radius, zone.groundY - 1, zone.center.z - zone.radius,
+                zone.center.x + zone.radius, ceiling + 2, zone.center.z + zone.radius);
+        if (zone.cached == null) zone.cached = level.getEntitiesOfClass(LivingEntity.class, box, Entity::isAlive)
+                .stream().limit(48).toList();
+        for (LivingEntity entity : zone.cached) {
+            if (!entity.isAlive()) continue;
+            if (!GemTargeting.canAffect(level, zone.owner, entity, false)) continue;
             double dx = zone.center.x - entity.getX();
             double dz = zone.center.z - entity.getZ();
-            double distance = Math.max(1, Math.sqrt(dx * dx + dz * dz));
-            entity.push(dx / distance * 0.08 - dz / distance * 0.12, 0.18, dz / distance * 0.08 + dx / distance * 0.12);
+            double distance = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
+            if (distance > zone.radius || distance < GemTuning.TORNADO_EYE_RADIUS) continue; // calm eye
+            double lift = entity.getY() < ceiling ? GemTuning.TORNADO_LIFT : 0;
+            entity.push(dx / distance * 0.08 - dz / distance * 0.12, lift, dz / distance * 0.08 + dx / distance * 0.12);
+            Vec3 motion = entity.getDeltaMovement();
+            if (entity.getY() >= ceiling && motion.y > 0) entity.setDeltaMovement(motion.x, 0, motion.z);
             entity.hurtMarked = true;
-            if (level.getGameTime() % 10 == 0) emitParticles(level, ParticleTypes.CLOUD, entity.getX(), entity.getY(), entity.getZ(), 2, 0.2, 0.2, 0.2, 0.03);
+            zone.lifted.add(entity.getUUID());
         }
-        if (level.getGameTime() % 4 == 0) {
-            for (int y = 0; y < 40; y += 4) burst(level, zone.center.add(0, y, 0), 0.01, ParticleTypes.CLOUD, 12);
+        ServerPlayer owner = ownerPlayer(level, zone);
+        if (zone.age % 20 == 0 && owner != null) {
+            // The caster and their teammates ride the storm's tailwind.
+            for (LivingEntity ally : living(level, zone.center, GemTuning.TORNADO_ALLY_RADIUS, 32))
+                if (ally == owner || ally.isAlliedTo(owner))
+                    ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 0, false, true));
         }
     }
 
-    private static void throwCaptured(ServerLevel level, Zone zone) {
-        for (UUID id : zone.captured) {
+    private static void endTornado(ServerLevel level, Zone zone) {
+        for (UUID id : zone.lifted) {
             Entity entity = level.getEntity(id);
-            if (entity != null) {
-                double angle = level.getRandom().nextDouble() * Math.PI * 2;
-                entity.setDeltaMovement(Math.cos(angle) * 1.8, 1.2 + level.getRandom().nextDouble(), Math.sin(angle) * 1.8);
-                entity.hurtMarked = true;
-            }
+            if (entity instanceof LivingEntity living && living.isAlive())
+                living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, GemTuning.TORNADO_SLOW_FALL_TICKS, 0, false, true));
         }
         level.playSound(null, BlockPos.containing(zone.center), SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 2.5f, 0.7f);
     }
 
+    // ------------------------------------------------------------------ Time Quartz
+
     private static void tickTimeStop(ServerLevel level, Zone zone) {
-        AABB box = new AABB(zone.center, zone.center).inflate(50);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box,
-                e -> e.isAlive() && !e.getUUID().equals(zone.owner) && !e.getType().is(Tags.EntityTypes.BOSSES)
-                        && e.position().distanceToSqr(zone.center) <= 2500)) {
-            Frozen frozen = zone.frozen.computeIfAbsent(entity.getUUID(), id -> markFrozen(entity));
+        if (zone.age % 5 == 1 || zone.age == 0) {
+            AABB box = new AABB(zone.center, zone.center).inflate(zone.radius);
+            int added = 0;
+            for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e.isAlive()
+                    && e.position().distanceToSqr(zone.center) <= zone.radius * zone.radius)) {
+                if (added >= 128) break;
+                UUID id = entity.getUUID();
+                if (zone.frozen.containsKey(id) || zone.touched.contains(id)) continue;
+                if (entity instanceof ItemEntity || entity instanceof ExperienceOrb) continue;
+                if (entity instanceof LivingEntity living) {
+                    if (!GemTargeting.canAffect(level, zone.owner, living, false)) { zone.touched.add(id); continue; }
+                    if (GemTargeting.isBoss(living) || living.getType().is(TIME_STOP_IMMUNE)) {
+                        ControlRules.slow(living, 1, GemTuning.TIME_BOSS_SLOW_TICKS);
+                        zone.touched.add(id);
+                        continue;
+                    }
+                    if (ControlRules.tempered(living)) {
+                        ControlRules.slow(living, 1, 40);
+                        zone.touched.add(id);
+                        continue;
+                    }
+                } else if (zone.owner != null && entity instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                        && projectile.getOwner() != null && projectile.getOwner().getUUID().equals(zone.owner)) {
+                    zone.touched.add(id); // the caster's own projectiles keep flying
+                    continue;
+                }
+                zone.frozen.put(id, markFrozen(entity));
+                added++;
+            }
+        }
+        for (Map.Entry<UUID, Frozen> entry : zone.frozen.entrySet()) {
+            Entity entity = level.getEntity(entry.getKey());
+            if (entity == null) continue;
             entity.setDeltaMovement(Vec3.ZERO);
             entity.setNoGravity(true);
             if (entity instanceof Mob mob) mob.setNoAi(true);
-            if (entity instanceof ServerPlayer) entity.setPos(frozen.position.x, frozen.position.y, frozen.position.z);
+            if (entity instanceof ServerPlayer) {
+                Vec3 p = entry.getValue().position;
+                entity.setPos(p.x, p.y, p.z);
+            }
             entity.hurtMarked = true;
         }
-        if (level.getGameTime() % 8 == 0) burst(level, zone.center, 0, ParticleTypes.END_ROD, 24);
     }
 
     private static void releaseFrozen(ServerLevel level, Zone zone) {
@@ -578,7 +630,16 @@ public final class GemEffects {
             if (entity == null) continue;
             entity.setDeltaMovement(entry.getValue().velocity);
             restoreFrozen(entity);
+            if (entity instanceof LivingEntity living) {
+                ControlRules.slow(living, 1, GemTuning.TIME_AFTER_SLOW_TICKS);
+                ControlRules.temper(living, 0);
+            }
         }
+    }
+
+    /** True while an entity is held by Time Stop: it is invulnerable and cannot act (see GemRuleEvents). */
+    public static boolean isFrozen(Entity entity) {
+        return entity.getPersistentData().contains(FROZEN_TAG);
     }
 
     /**
@@ -595,8 +656,8 @@ public final class GemEffects {
     }
 
     private static void restoreFrozen(Entity entity) {
-        CompoundTag tag = entity.getPersistentData().getCompound(FROZEN_TAG);
         if (!entity.getPersistentData().contains(FROZEN_TAG)) return;
+        CompoundTag tag = entity.getPersistentData().getCompound(FROZEN_TAG);
         entity.setNoGravity(tag.getBoolean("noGravity"));
         if (entity instanceof Mob mob) mob.setNoAi(tag.getBoolean("noAi"));
         entity.getPersistentData().remove(FROZEN_TAG);
@@ -611,43 +672,168 @@ public final class GemEffects {
         restoreFrozen(entity);
     }
 
+    // ------------------------------------------------------------------ craters
+
+    /**
+     * Carves a crater following {@link CraterProfile}: a sharp central basin, an uneven bowl, a jagged rim and radial
+     * fractures, all within {@code radius}. Columns are processed from the center outward so the per-activation
+     * block budget trims the edge first, and every change goes through {@code terrain} (mobGriefing, terrain mode,
+     * hardness, block entities, per-chunk protection, budgets). The surface search never scans more than
+     * {@link CraterProfile#SURFACE_SCAN} blocks down and never touches unloaded chunks.
+     *
+     * @return the radius actually carved (0 if terrain changes were not allowed), so the visual rim matches the terrain
+     */
+    static int crater(ServerLevel level, GemTerrain.Session terrain, BlockPos center, int radius, boolean glassFloor,
+                      int depth, long seed) {
+        if (!terrain.enabled() || radius <= 0) return 0;
+        CraterProfile profile = new CraterProfile(radius, depth, seed);
+        int reached = 0;
+        int minY = Math.max(level.getMinBuildHeight() + 1, center.getY() - CraterProfile.SURFACE_SCAN);
+        for (int[] column : profile.columnsCenterOut()) {
+            if (!terrain.enabled()) break; // budget spent: the crater stops growing outward here
+            int x = column[0], z = column[1];
+            BlockPos top = center.offset(x, 0, z);
+            if (!level.hasChunkAt(top)) continue;
+            int columnDepth = profile.depthAt(x, z);
+            int surfaceY = center.getY();
+            while (surfaceY > minY && level.getBlockState(new BlockPos(top.getX(), surfaceY, top.getZ())).isAir()) surfaceY--;
+            if (surfaceY <= minY) continue; // nothing solid close below the impact
+            boolean changed = false;
+            int above = profile.clearAbove(x, z);
+            for (int y = 0; y < above; y++) changed |= terrain.remove(center.offset(x, y, z), 50f, false);
+            boolean bowl = profile.inBowl(x, z) && !profile.onSpoke(x, z);
+            for (int y = 0; y < columnDepth; y++) {
+                BlockPos pos = new BlockPos(top.getX(), surfaceY - y, top.getZ());
+                if (glassFloor && bowl && y == columnDepth - 1) {
+                    if (terrain.breakable(pos, 50f)) changed |= terrain.replaceSoft(pos, Blocks.BLACK_STAINED_GLASS.defaultBlockState());
+                } else {
+                    changed |= terrain.remove(pos, 50f, false);
+                }
+            }
+            if (changed) reached = Math.max(reached, (int) Math.ceil(Math.sqrt(x * x + z * z)));
+        }
+        return Math.min(radius, reached);
+    }
+
+    private static void igniteArea(ServerLevel level, GemTerrain.Session terrain, Vec3 center, int radius) {
+        if (!terrain.enabled()) return;
+        if (HypercrownConfig.RESPECT_FIRE_TICK.get() && !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        BlockPos origin = BlockPos.containing(center);
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+            if (x * x + z * z > radius * radius || level.getRandom().nextInt(3) != 0) continue;
+            if (!level.hasChunkAt(origin.offset(x, 0, z))) continue;
+            int y = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, origin.offset(x, 0, z)).getY();
+            BlockPos fire = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
+            if (level.getBlockState(fire).isAir() && level.getBlockState(fire.below()).isSolidRender(level, fire.below()))
+                terrain.replaceSoft(fire, Blocks.FIRE.defaultBlockState());
+        }
+    }
+
+    // ------------------------------------------------------------------ entity queries
+
+    /** Living entities within a sphere, nearest first, at most {@code limit}. */
+    private static List<LivingEntity> living(ServerLevel level, Vec3 center, double radius, int limit) {
+        AABB box = new AABB(center, center).inflate(radius);
+        List<LivingEntity> list = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && e.position().distanceToSqr(center) <= radius * radius));
+        if (list.size() > limit) {
+            list.sort(java.util.Comparator.comparingDouble(e -> e.position().distanceToSqr(center)));
+            return list.subList(0, limit);
+        }
+        return list;
+    }
+
+    private static List<LivingEntity> livingTargets(ServerLevel level, Zone zone, int limit) {
+        List<LivingEntity> list = new ArrayList<>();
+        for (LivingEntity entity : living(level, zone.center, zone.radius, limit))
+            if (GemTargeting.canAffect(level, zone.owner, entity, false)) list.add(entity);
+        return list;
+    }
+
+    /** Entities whose bounding box comes within {@code radius} of the segment. */
+    private static List<LivingEntity> livingAlong(ServerLevel level, Vec3 start, Vec3 end, double radius) {
+        AABB box = new AABB(start, end).inflate(radius + 1);
+        return level.getEntitiesOfClass(LivingEntity.class, box, e -> {
+            if (!e.isAlive()) return false;
+            AABB hitbox = e.getBoundingBox().inflate(radius);
+            return hitbox.contains(start) || hitbox.clip(start, end).isPresent();
+        });
+    }
+
+    private static @Nullable ServerPlayer ownerPlayer(ServerLevel level, Zone zone) {
+        return zone.owner == null ? null : level.getServer().getPlayerList().getPlayer(zone.owner);
+    }
+
+    // ------------------------------------------------------------------ ticking
+
+    public static void tick(ServerLevel level) {
+        GemTerrain.tick(level);
+        GemVisuals.tick(level);
+        Iterator<Zone> zones = ZONES.iterator();
+        while (zones.hasNext()) {
+            Zone zone = zones.next();
+            if (zone.level != level) continue;
+            switch (zone.kind) {
+                case FROST -> tickFrost(level, zone);
+                case VOID_RIFT -> tickVoid(level, zone);
+                case TORNADO -> tickTornado(level, zone);
+                case TIME_STOP -> tickTimeStop(level, zone);
+                case QUAKE -> tickQuake(level, zone);
+            }
+            zone.age++;
+            zone.ticksLeft--;
+            if (zone.ticksLeft <= 0) {
+                if (zone.kind == ZoneKind.TIME_STOP) releaseFrozen(level, zone);
+                if (zone.kind == ZoneKind.TORNADO) endTornado(level, zone);
+                // The Tectonic fissure glow outlives the waves; every other zone's visual ends with the zone.
+                if (zone.kind != ZoneKind.QUAKE) GemVisuals.end(level, zone.visual);
+                zones.remove();
+            }
+        }
+    }
+
     /** Ends every zone cleanly; called when the server stops so no frozen state is saved. */
     public static void releaseAll() {
         for (Zone zone : ZONES) if (zone.kind == ZoneKind.TIME_STOP) releaseFrozen(zone.level, zone);
         ZONES.clear();
-        TRAILS.clear();
+        GemTerrain.clear();
+        GemVisuals.clear();
     }
 
-    private enum ZoneKind { FROST, VOID_RIFT, TORNADO, TIME_STOP }
+    private enum ZoneKind { FROST, VOID_RIFT, TORNADO, TIME_STOP, QUAKE }
 
     private static final class Zone {
         private final ZoneKind kind;
         private final UUID owner;
         private Vec3 center;
+        private final double groundY;
+        private final double radius;
+        private final double strength;
         private int ticksLeft;
+        private int age;
+        private int visual;
         private Vec3 direction = new Vec3(1, 0, 0);
         private final Map<UUID, Frozen> frozen = new HashMap<>();
-        private final List<UUID> captured = new ArrayList<>();
-        private GemProtection protection;
+        private final Set<UUID> touched = new HashSet<>();
+        private final Set<UUID> lifted = new HashSet<>();
+        private final Map<UUID, Integer> exposure = new HashMap<>();
+        private final GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        private List<LivingEntity> cached;
+        private GemTerrain.Session terrain;
+        private int pickedUp;
         private final ServerLevel level;
 
-        private Zone(ServerLevel level, ZoneKind kind, UUID owner, Vec3 center, int ticksLeft) {
+        private Zone(ServerLevel level, ZoneKind kind, UUID owner, Vec3 center, double radius, int ticksLeft, double strength) {
             this.kind = kind;
             this.owner = owner;
             this.center = center;
+            this.groundY = center.y;
+            this.radius = radius;
             this.ticksLeft = ticksLeft;
+            this.strength = strength;
             this.level = level;
         }
     }
 
     private record Frozen(Vec3 velocity, boolean noGravity, boolean noAi, Vec3 position) {}
-
-    private static final class Trail {
-        private final ServerLevel level;
-        private final Vec3 start, end, right, up;
-        private int ticksLeft;
-        private Trail(ServerLevel level, Vec3 start, Vec3 end, Vec3 right, Vec3 up, int ticksLeft) {
-            this.level = level; this.start = start; this.end = end; this.right = right; this.up = up; this.ticksLeft = ticksLeft;
-        }
-    }
 }

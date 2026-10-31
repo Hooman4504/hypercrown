@@ -48,6 +48,30 @@ public final class ModRegistries {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
     public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
+            DeferredRegister.create(Registries.MOB_EFFECT, MODID);
+    /** Immunity to further roots and freezes after a gem or forged weapon controlled this entity. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> TEMPERED =
+            MOB_EFFECTS.register("tempered", () -> new SimpleEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xB8C9D9));
+    /** Halves healing received (Solar Brand). */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> BRANDED =
+            MOB_EFFECTS.register("branded", () -> new SimpleEffect(net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0xF2A33A));
+
+    /** MobEffect's constructor is protected; this exposes it for effects that only act through events. */
+    private static final class SimpleEffect extends net.minecraft.world.effect.MobEffect {
+        private SimpleEffect(net.minecraft.world.effect.MobEffectCategory category, int color) { super(category, color); }
+    }
+
+    /** Netherite stats with the forged weapons' 4,096 uses (TieredItem would otherwise overwrite durability with 2,031). */
+    public static final Tier CROWN_FORGED_TIER = new Tier() {
+        @Override public int getUses() { return 4096; }
+        @Override public float getSpeed() { return Tiers.NETHERITE.getSpeed(); }
+        @Override public float getAttackDamageBonus() { return Tiers.NETHERITE.getAttackDamageBonus(); }
+        @Override public net.minecraft.tags.TagKey<Block> getIncorrectBlocksForDrops() { return Tiers.NETHERITE.getIncorrectBlocksForDrops(); }
+        @Override public int getEnchantmentValue() { return Tiers.NETHERITE.getEnchantmentValue(); }
+        @Override public Ingredient getRepairIngredient() { return Tiers.NETHERITE.getRepairIngredient(); }
+    };
+
     public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<StructureGemLootModifier>> STRUCTURE_GEM_LOOT_MODIFIER =
             LOOT_MODIFIERS.register("structure_gem", () -> StructureGemLootModifier.CODEC);
     public static final DeferredHolder<MenuType<?>, MenuType<CrownForgeMenu>> CROWN_FORGE_MENU = MENUS.register(
@@ -60,6 +84,10 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> SOCKETED_CATASTROPHE_GEM = COMPONENTS.register("socketed_catastrophe_gem",
             () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8).build());
+    /** Present (true) when the socketed gem was an enhanced gem: 1.25x proc strength, 0.8x proc cooldown. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> SOCKETED_GEM_ENHANCED = COMPONENTS.register("socketed_gem_enhanced",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
 
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> ENHANCED_CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
@@ -167,5 +195,10 @@ public final class ModRegistries {
         COMPONENTS.register(bus);
         TABS.register(bus);
         ATTACHMENTS.register(bus);
+        MOB_EFFECTS.register(bus);
     }
+
+    /** Positions of deepslate-family blocks placed by players in this chunk (they cannot drop gems). */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<com.hooman.hypercrown.data.PlacedBlocks>> PLACED_BLOCKS =
+            ATTACHMENTS.register("placed_deepslate", () -> AttachmentType.serializable(() -> new com.hooman.hypercrown.data.PlacedBlocks()).build());
 }

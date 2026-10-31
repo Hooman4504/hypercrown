@@ -70,22 +70,17 @@ public final class DeveloperWorkspace {
                 "minecraft:dust", "minecraft:end_rod", "minecraft:electric_spark", "minecraft:enchant", "minecraft:flash", "minecraft:explosion"));
         workspace.visualEffects.add(visual("crown_abilities", "Crown Ability Bursts", 0.8, 0.72, 0.18,
                 "minecraft:flash", "minecraft:reverse_portal", "minecraft:totem_of_undying", "minecraft:end_rod", "minecraft:dust"));
-        workspace.visualEffects.add(visual("gem_celestial_sapphire", "Celestial Sapphire", 0.2, 0.55, 1,
-                "minecraft:flash", "minecraft:explosion_emitter", "minecraft:electric_spark", "minecraft:end_rod"));
-        workspace.visualEffects.add(visual("gem_apocalyptic_ruby", "Apocalyptic Ruby", 1, 0.12, 0.08,
-                "minecraft:flash", "minecraft:explosion_emitter", "minecraft:campfire_cosy_smoke", "minecraft:flame", "minecraft:soul_fire_flame", "minecraft:lava"));
-        workspace.visualEffects.add(visual("gem_void_emerald", "Void Emerald", 0.55, 0.12, 1,
-                "minecraft:sweep_attack", "minecraft:reverse_portal", "minecraft:soul_fire_flame"));
-        workspace.visualEffects.add(visual("gem_thunder_diamond", "Thunder Diamond", 0.35, 0.8, 1,
-                "minecraft:electric_spark", "minecraft:end_rod", "minecraft:flash", "minecraft:enchant"));
-        workspace.visualEffects.add(visual("gem_frost_topaz", "Frost Topaz", 0.35, 0.85, 1, "minecraft:snowflake"));
-        workspace.visualEffects.add(visual("gem_solar_opal", "Solar Opal", 1, 0.55, 0.12, "minecraft:flash", "minecraft:flame"));
-        workspace.visualEffects.add(visual("gem_shadow_amethyst", "Shadow Amethyst", 0.55, 0.12, 1,
-                "minecraft:portal", "minecraft:reverse_portal"));
-        workspace.visualEffects.add(visual("gem_tectonic_jade", "Tectonic Jade", 0.25, 0.85, 0.35,
-                "minecraft:cloud", "minecraft:block"));
-        workspace.visualEffects.add(visual("gem_wind_sapphire", "Wind Sapphire", 0.55, 0.85, 1, "minecraft:cloud"));
-        workspace.visualEffects.add(visual("gem_time_quartz", "Time Quartz", 0.85, 0.75, 1, "minecraft:end_rod"));
+        // Gem effects are drawn by client shaders: their profiles carry tint, intensity and an enabled switch only.
+        workspace.visualEffects.add(gemVisual("gem_celestial_sapphire", "Celestial Sapphire", 0.35, 0.62, 1.0));
+        workspace.visualEffects.add(gemVisual("gem_apocalyptic_ruby", "Apocalyptic Ruby", 1.0, 0.32, 0.08));
+        workspace.visualEffects.add(gemVisual("gem_void_emerald", "Void Emerald", 0.55, 0.18, 1.0));
+        workspace.visualEffects.add(gemVisual("gem_thunder_diamond", "Thunder Diamond", 0.45, 0.85, 1.0));
+        workspace.visualEffects.add(gemVisual("gem_frost_topaz", "Frost Topaz", 0.55, 0.88, 1.0));
+        workspace.visualEffects.add(gemVisual("gem_solar_opal", "Solar Opal", 1.0, 0.72, 0.22));
+        workspace.visualEffects.add(gemVisual("gem_shadow_amethyst", "Shadow Amethyst", 0.5, 0.15, 0.85));
+        workspace.visualEffects.add(gemVisual("gem_tectonic_jade", "Tectonic Jade", 0.3, 0.9, 0.45));
+        workspace.visualEffects.add(gemVisual("gem_wind_sapphire", "Wind Sapphire", 0.75, 0.92, 1.0));
+        workspace.visualEffects.add(gemVisual("gem_time_quartz", "Time Quartz", 0.85, 0.78, 1.0));
 
         SoundPreset chime = new SoundPreset();
         chime.id = "crown_chime";
@@ -97,6 +92,14 @@ public final class DeveloperWorkspace {
         chime.pitch = 1.2;
         workspace.sounds.add(chime);
         return workspace;
+    }
+
+    /** A shader-rendered gem effect profile: tint (red/green/blue), intensity (density) and enabled; no particle layers. */
+    private static VisualEffect gemVisual(String id, String name, double red, double green, double blue) {
+        VisualEffect effect = new VisualEffect();
+        effect.id = id; effect.name = name;
+        effect.red = red; effect.green = green; effect.blue = blue;
+        return effect;
     }
 
     private static VisualEffect visual(String id, String name, double red, double green, double blue, String... sourceParticles) {
@@ -321,7 +324,11 @@ public final class DeveloperWorkspace {
         }
     }
 
-    /** Tuning applied to a built-in crown or gem particle effect, not just a preview preset. */
+    /**
+     * Tuning applied to a built-in effect, not just a preview preset. Crown effects ({@code crown_*}) are particle
+     * graphs tuned by their layers. Gem effects ({@code gem_*}) are drawn by client shaders: only {@code enabled},
+     * {@code density} (intensity, 0 to 2) and {@code red/green/blue} (tint) apply, and any saved layers are ignored.
+     */
     public static final class VisualEffect {
         public String id = "crown_aura";
         public String name = "Crown Aura";

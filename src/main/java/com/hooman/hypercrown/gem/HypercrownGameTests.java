@@ -103,6 +103,104 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
+    /** The shared target rule skips the caster (unless allowed), tamed pets and villagers, and accepts hostile mobs. */
+    @GameTest(template = "test_floor")
+    public static void gemTargetingSparesCasterPetsAndVillagers(GameTestHelper helper) {
+        ServerPlayer caster = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "gem_caster"));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, 1, 1, 1);
+        net.minecraft.world.entity.animal.Wolf wolf = helper.spawn(EntityType.WOLF, 2, 1, 1);
+        wolf.tame(caster);
+        net.minecraft.world.entity.npc.Villager villager = helper.spawn(EntityType.VILLAGER, 3, 1, 1);
+        helper.assertTrue(GemTargeting.canAffect(caster, zombie, false), "hostile mob was spared");
+        helper.assertFalse(GemTargeting.canAffect(caster, caster, false), "caster was hit by a gem that spares them");
+        helper.assertTrue(GemTargeting.canAffect(caster, caster, true), "nuke gem could not hurt its caster");
+        helper.assertFalse(GemTargeting.canAffect(caster, wolf, false), "tamed pet was not spared");
+        helper.assertFalse(GemTargeting.canAffect(caster, villager, false), "villager was not spared");
+        helper.succeed();
+    }
+
+    /** A root grants Tempered, and a second root inside the immunity window is downgraded. */
+    @GameTest(template = "test_floor")
+    public static void temperedBlocksRepeatedRoots(GameTestHelper helper) {
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, 1, 1, 1);
+        helper.assertTrue(ControlRules.root(zombie, 20), "first root did not land");
+        helper.assertTrue(ControlRules.tempered(zombie), "root did not grant Tempered");
+        helper.assertFalse(ControlRules.root(zombie, 20), "second root ignored Tempered");
+        ControlRules.slow(zombie, 8, 100);
+        var slow = zombie.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+        helper.assertTrue(slow != null, "slow was not applied");
+        helper.succeed();
+    }
+
+    /** Effective gem cooldowns never drop below half the base cooldown, whatever the modifiers. */
+    @GameTest(template = "test_floor")
+    public static void gemCooldownHasFloor(GameTestHelper helper) {
+        double previous = HypercrownConfig.GEM_COOLDOWN_MULTIPLIER.get();
+        HypercrownConfig.GEM_COOLDOWN_MULTIPLIER.set(0.5);
+        try {
+            CatastropheGem gem = CatastropheGem.CELESTIAL_SAPPHIRE;
+            int floor = gem.cooldownSeconds() * 10;
+            helper.assertTrue(gem.cooldownTicks(true) >= floor, "enhanced cooldown went below the floor");
+            helper.assertTrue(gem.cooldownTicks(false) >= floor, "cooldown went below the floor");
+        } finally {
+            HypercrownConfig.GEM_COOLDOWN_MULTIPLIER.set(previous);
+        }
+        helper.succeed();
+    }
+
+    /** The crater profile is deterministic, stays inside its radius, and never removes more than the old profile. */
+    @GameTest(template = "test_floor")
+    public static void craterProfileIsBoundedAndDeterministic(GameTestHelper helper) {
+        int[][] sizes = {{GemTuning.ORBITAL_CRATER, GemTuning.ORBITAL_CRATER_DEPTH}, {GemTuning.NUKE_CRATER, GemTuning.NUKE_CRATER_DEPTH}, {25, 6}, {3, 3}};
+        for (int[] size : sizes) for (long seed : new long[]{1L, 42L, -7L, 123_456_789L}) {
+            int radius = size[0], depth = size[1];
+            CraterProfile a = new CraterProfile(radius, depth, seed), b = new CraterProfile(radius, depth, seed);
+            for (int x = -radius - 3; x <= radius + 3; x++) for (int z = -radius - 3; z <= radius + 3; z++) {
+                int d = a.depthAt(x, z);
+                helper.assertTrue(d == b.depthAt(x, z), "crater profile is not deterministic");
+                helper.assertTrue(d <= a.maxDepth(), "column deeper than the profile's maximum");
+                if (x * x + z * z > radius * radius) helper.assertTrue(d == 0, "crater column outside its radius");
+            }
+            helper.assertTrue(a.volume() <= CraterProfile.legacyVolume(radius, depth), "crater removes more blocks than the old profile");
+            helper.assertTrue(a.depthAt(0, 0) >= CraterProfile.legacyDepth(radius, depth, 0, 0), "central basin is not deeper");
+            for (int deg = 0; deg < 360; deg += 5) {
+                double rim = a.rimRadius(Math.toRadians(deg));
+                helper.assertTrue(rim <= radius && rim > radius * 0.75, "rim radius out of bounds: " + rim);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Craters go through GemTerrain: terrain mode OFF carves nothing, and the per-activation budget is respected. */
+    @GameTest(template = "test_floor")
+    public static void craterRespectsTerrainModeAndBudget(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 3, 2));
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -6; y <= -1; y++)
+            level.setBlock(center.offset(x, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        int previousBudget = HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.OFF);
+            GemTerrain.Session off = GemTerrain.begin(level, null);
+            helper.assertTrue(GemEffects.crater(level, off, center, 4, false, 3, 7L) == 0, "crater carved with terrain damage OFF");
+            helper.assertTrue(off.used() == 0, "terrain edits queued with terrain damage OFF");
+
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.set(25);
+            GemTerrain.Session limited = GemTerrain.begin(level, null);
+            int reached = GemEffects.crater(level, limited, center, 4, false, 3, 7L);
+            helper.assertTrue(limited.used() <= 25, "crater exceeded the per-activation block budget: " + limited.used());
+            helper.assertTrue(limited.used() > 0, "crater carved nothing in natural stone");
+            helper.assertTrue(reached > 0 && reached <= 4, "reported crater radius out of range: " + reached);
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.set(previousBudget);
+            GemTerrain.clear();
+        }
+        helper.succeed();
+    }
+
     /** The forge-level check rejects crowns that don't match the world record and accepts the one that does. */
     @GameTest(template = "test_floor")
     public static void canonicalCrownCheck(GameTestHelper helper) {

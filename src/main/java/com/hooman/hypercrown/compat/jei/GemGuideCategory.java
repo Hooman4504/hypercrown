@@ -31,7 +31,7 @@ public final class GemGuideCategory extends AbstractRecipeCategory<GemGuideCateg
         String location = locationKey(recipe.gem());
         graphics.drawString(font, Component.translatable("jei.hypercrown.gem_guide.discovery"), 30, 10, 0xFFF4D58A, false);
         graphics.drawString(font, Component.translatable(location), 30, 24, 0xFFE7E2F2, false);
-        graphics.drawWordWrap(font, Component.translatable("tooltip.hypercrown.catastrophe_gem." + recipe.gem().id()),
+        graphics.drawWordWrap(font, com.hooman.hypercrown.item.CatastropheGemItem.description(recipe.gem()),
                 5, 49, 186, 0xFFBFC8DF);
     }
 

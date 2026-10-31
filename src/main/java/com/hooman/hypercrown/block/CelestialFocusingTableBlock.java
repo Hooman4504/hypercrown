@@ -39,8 +39,8 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
     }
 
     public static final class FocusingCraftingMenu extends AbstractContainerMenu {
-        private static final int GRID_SIZE = 9;
-        private static final int RESULT_SLOT = 9;
+        public static final int GRID_SIZE = 9;
+        public static final int RESULT_SLOT = 9;
         private static final int PLAYER_START = 10;
         private final SimpleContainer grid = new SimpleContainer(GRID_SIZE);
         private final SimpleContainer result = new SimpleContainer(1);
@@ -56,10 +56,10 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
 
             for (int row = 0; row < 3; row++) {
                 for (int column = 0; column < 3; column++) {
-                    addSlot(new Slot(grid, column + row * 3, 30 + column * 18, 50 + row * 18));
+                    addSlot(new Slot(grid, column + row * 3, 30 + column * 18, 24 + row * 18));
                 }
             }
-            addSlot(new Slot(result, 0, 177, 68) {
+            addSlot(new Slot(result, 0, 124, 42) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return false;
@@ -75,11 +75,11 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
             for (int row = 0; row < 3; row++) {
                 for (int column = 0; column < 9; column++) {
                     addSlot(new Slot(inventory, column + row * 9 + 9,
-                            37 + column * 18, 140 + row * 18));
+                            8 + column * 18, 98 + row * 18));
                 }
             }
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, column, 37 + column * 18, 198));
+                addSlot(new Slot(inventory, column, 8 + column * 18, 156));
             }
 
             grid.addListener(container -> updateResult());

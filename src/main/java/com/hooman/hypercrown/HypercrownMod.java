@@ -22,6 +22,8 @@ public final class HypercrownMod {
         modBus.addListener(ModNetwork::register);
         // SERVER config: stored per world, synced to clients, editable by server owners.
         container.registerConfig(ModConfig.Type.SERVER, HypercrownConfig.SPEC);
+        // CLIENT config: per-player visual settings (flashes, camera shake, effect quality). Not loaded on servers.
+        container.registerConfig(ModConfig.Type.CLIENT, com.hooman.hypercrown.config.HypercrownClientConfig.SPEC);
     }
 
     public static ResourceLocation id(String path) {

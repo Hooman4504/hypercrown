@@ -22,6 +22,24 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.DoubleValue DEEPSLATE_GEM_CHANCE, STRUCTURE_GEM_CHANCE,
             GEM_DAMAGE_MULTIPLIER, PLAYER_DAMAGE_FROM_GEMS;
     public static final ModConfigSpec.IntValue MAX_CRATER_SIZE;
+    // Balance pass: targeting, telegraphs, control limits, terrain and acquisition safeguards.
+    public static final ModConfigSpec.BooleanValue SPARE_TEAM_AND_PETS, SPARE_VILLAGERS_AND_GOLEMS, RESPECT_FIRE_TICK,
+            GEM_WARNINGS, SOLAR_MELTS_GLASS, DEEPSLATE_NATURAL_ONLY;
+    public static final ModConfigSpec.DoubleValue BOSS_DAMAGE_CAP_PERCENT, CASTER_DAMAGE_MULTIPLIER, GEM_COOLDOWN_MULTIPLIER,
+            CHANNEL_INTERRUPT_DAMAGE;
+    public static final ModConfigSpec.IntValue MAX_BLOCKS_PER_TICK, MAX_BLOCKS_PER_ACTIVATION, WARNING_RANGE_BONUS,
+            MAX_PROCS_PER_SWING, CONTROL_IMMUNITY_SECONDS, DEEPSLATE_WORLD_CAP_PER_GEM;
+    public static final ModConfigSpec.EnumValue<TerrainDamageMode> TERRAIN_DAMAGE_MODE;
+
+    /** How much terrain catastrophe gems may change. */
+    public enum TerrainDamageMode {
+        /** Gems never change blocks. */
+        OFF,
+        /** Only blocks in the hypercrown:gem_natural_terrain tag (stone, dirt, sand...) plus water/ice/snow effects. */
+        NATURAL_ONLY,
+        /** Any block that is not unbreakable or a block entity (the original behavior). */
+        FULL
+    }
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -75,14 +93,41 @@ public final class HypercrownConfig {
         b.comment("Ultra-rare catastrophe gems").push("gems");
         GEMS_ENABLED = b.comment("Enable gem activation, effects, and deepslate discovery.").define("enableGems", true);
         STRUCTURE_GEMS_ENABLED = b.comment("Enable gem additions to supported structure chest loot tables.").define("enableStructures", true);
-        DEEPSLATE_GEM_CHANCE = b.comment("Spawn-rate multiplier (1.0 = 1 in 10,000 per eligible deepslate block; Fortune has no effect).")
+        DEEPSLATE_GEM_CHANCE = b.comment("Spawn-rate multiplier (1.0 = 1 in 10,000 per eligible deepslate block for the nine ordinary",
+                "gems combined, and 1 in 200,000 for Time Quartz; Fortune has no effect).")
                 .defineInRange("deepslateGemChance", 1.0, 0.0, 10000.0);
+        DEEPSLATE_NATURAL_ONLY = b.comment("Only naturally generated deepslate can drop gems (blocks placed by players are tracked per chunk).")
+                .define("deepslateNaturalOnly", true);
+        DEEPSLATE_WORLD_CAP_PER_GEM = b.comment("Maximum deepslate drops of each gem type per world (0 = unlimited). Structure loot is not capped.")
+                .defineInRange("deepslateWorldCapPerGem", 3, 0, 10000);
         STRUCTURE_GEM_CHANCE = b.comment("Multiplier applied to each configured structure loot chance.")
                 .defineInRange("structureGemChance", 1.0, 0.0, 100.0);
         GEM_DAMAGE_MULTIPLIER = b.comment("Multiplier applied to damage from catastrophe gems.")
                 .defineInRange("gemDamageMultiplier", 1.0, 0.0, 100.0);
-        PLAYER_DAMAGE_FROM_GEMS = b.comment("Damage multiplier for players struck by a catastrophe gem (self-use is not exempt).")
+        PLAYER_DAMAGE_FROM_GEMS = b.comment("Damage multiplier for players struck by a catastrophe gem.")
                 .defineInRange("playerDamageFromGems", 0.5, 0.0, 10.0);
+        CASTER_DAMAGE_MULTIPLIER = b.comment("Extra multiplier on damage the caster takes from their own Celestial Sapphire or",
+                "Apocalyptic Ruby (on top of playerDamageFromGems). Other gems never damage their caster.")
+                .defineInRange("casterDamageMultiplier", 0.25, 0.0, 1.0);
+        GEM_COOLDOWN_MULTIPLIER = b.comment("Server-wide multiplier on gem activation cooldowns. Effective cooldowns never drop",
+                "below half of a gem's base cooldown.").defineInRange("cooldownMultiplier", 1.0, 0.5, 10.0);
+        CHANNEL_INTERRUPT_DAMAGE = b.comment("Damage from a single hit that interrupts a channel (Apocalyptic Ruby uses this + 2).",
+                "An interrupted channel refunds half of the remaining cooldown. 0 disables interruption.")
+                .defineInRange("channelInterruptDamage", 8.0, 0.0, 1000.0);
+        BOSS_DAMAGE_CAP_PERCENT = b.comment("Maximum percentage of a boss's max health one gem activation can remove (0 = no cap).",
+                "Bosses are entities in the c:bosses tag.").defineInRange("bossDamageCapPercent", 15.0, 0.0, 100.0);
+        SPARE_TEAM_AND_PETS = b.comment("Gem effects skip the caster's scoreboard teammates and tamed animals.")
+                .define("spareTeamAndPets", true);
+        SPARE_VILLAGERS_AND_GOLEMS = b.comment("Gem effects skip villagers, wandering traders, iron and snow golems, and armor stands.")
+                .define("spareVillagersAndGolems", true);
+        GEM_WARNINGS = b.comment("Warn players inside a gem's area (action bar, sound and ground ring) when it starts channeling.")
+                .define("warnings", true);
+        WARNING_RANGE_BONUS = b.comment("Players this many blocks beyond a gem's radius are also warned.")
+                .defineInRange("warningRangeBonus", 16, 0, 128);
+        MAX_PROCS_PER_SWING = b.comment("Maximum gem-sourced on-hit effects (forged weapon and sockets) from one hit.")
+                .defineInRange("maxProcsPerSwing", 2, 1, 4);
+        CONTROL_IMMUNITY_SECONDS = b.comment("After a gem or forged weapon roots or freezes a target, it is Tempered (immune to further",
+                "roots and freezes) for this many seconds.").defineInRange("controlImmunitySeconds", 6, 0, 60);
         GEM_OWNER_BINDING = b.comment("Bind each catastrophe gem to its first activating player.").define("ownerBinding", true);
         GEM_ENHANCEMENTS_ENABLED = b.comment("Allow the Celestial Focusing Table to make enhanced gems.").define("enhancementsEnabled", true);
         b.pop();
@@ -93,6 +138,17 @@ public final class HypercrownConfig {
                 "Hypercrown ships no claim-mod integrations; without one, this setting has no effect.").define("allowGemsInClaimedLand", true);
         MAX_CRATER_SIZE = b.comment("Maximum radius of gem-created craters and block clearing (blocks).")
                 .defineInRange("maxCraterSize", 25, 1, 25);
+        TERRAIN_DAMAGE_MODE = b.comment("OFF: gems never change blocks. NATURAL_ONLY: only blocks in the hypercrown:gem_natural_terrain",
+                "tag (plus freezing/melting water, ice and snow). FULL: any breakable non-block-entity block (old behavior).",
+                "All modes also require the mobGriefing game rule and pass every chunk through GemProtectionCheckEvent.")
+                .defineEnum("terrainDamageMode", TerrainDamageMode.NATURAL_ONLY);
+        MAX_BLOCKS_PER_TICK = b.comment("Block changes applied per server tick; larger effects are spread over several ticks.")
+                .defineInRange("maxBlocksPerTick", 1500, 50, 50000);
+        MAX_BLOCKS_PER_ACTIVATION = b.comment("Maximum block changes one gem activation may make.")
+                .defineInRange("maxBlocksPerActivation", 6000, 0, 100000);
+        RESPECT_FIRE_TICK = b.comment("Gem fire placement honors the doFireTick game rule.").define("respectFireTick", true);
+        SOLAR_MELTS_GLASS = b.comment("Solar Opal also melts glass and glass panes (it always melts ice and snow).")
+                .define("solarMeltsGlass", false);
         b.pop();
 
         SPEC = b.build();

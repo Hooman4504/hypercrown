@@ -35,6 +35,8 @@ public final class ModNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> ClientCrownState.update(p.remaining(), p.canonicalHypercrown(), ctx.player().getUUID())));
         r.playToClient(GemScreenShakePayload.TYPE, GemScreenShakePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.GemVisualEvents.shake(p.ticks(), p.strength())));
+        r.playToClient(GemVisualPayload.TYPE, GemVisualPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.fx.GemFxClient.receive(p)));
         r.playToClient(DeveloperToolSnapshotPayload.TYPE, DeveloperToolSnapshotPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.DeveloperToolClient.receive(p.json())));
         r.playToClient(VisualEffectsSyncPayload.TYPE, VisualEffectsSyncPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
