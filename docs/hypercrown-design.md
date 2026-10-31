@@ -53,6 +53,88 @@ This repository has no region-protection API dependency. Awareness is limited to
 
 The ritual is a final contest at the Dragon Egg and requires each credited boss kill, but this code does not enforce team-neutral scheduling, claim windows, offline-owner rules, or a server-wide challenge announcement before the ritual. Those are server policy decisions and need a server-specific event/claim module.
 
+## Catastrophe gems and forged weapons
+
+Gems are events: area or line effects with a channel or wind-up, a warning, a long cooldown and a finite number of charges. Forged weapons are skill riders: they trigger only on full-charge melee hits and build marks or stacks instead of adding flat burst. All checks and effects run on the logical server; cooldowns use the overworld clock and player attachment data, exactly like the crown's abilities.
+
+### Shared rules
+
+- **Targeting.** One rule (`GemTargeting`) for every gem, socket and forged weapon. Gems skip the caster, scoreboard teammates, tamed animals, villagers, golems and armor stands (`spareTeamAndPets`, `spareVillagersAndGolems`). Creative and spectator players are never affected. Only the Celestial Sapphire and Apocalyptic Ruby can hurt their own caster, at `casterDamageMultiplier` (default 0.25) on top of `playerDamageFromGems` (0.5).
+- **Bosses.** One activation removes at most `bossDamageCapPercent` (15%) of a `c:bosses` entity's max health, so gems help in boss fights without deleting them.
+- **Telegraphs.** Every channeling gem warns players within its radius + `warningRangeBonus` (16) with an action-bar message, a sound and a ground ring. The Apocalyptic Ruby also tells the rest of the dimension a coarse eight-way direction, never coordinates.
+- **Interrupts.** A single hit of `channelInterruptDamage` (8; Ruby 10) or more cancels a channel. Cancelling or interrupting refunds half the remaining cooldown, shown in the action bar.
+- **Control limits.** Sustained Slowness from gems and weapons is capped at III and Weakness at I. Roots last at most 1 s and grant **Tempered** for the root plus `controlImmunitySeconds` (6): a visible status that blocks further roots and freezes.
+- **Cooldowns.** Effective cooldown = base x 0.8 if enhanced x `cooldownMultiplier`, never below half the base.
+- **Terrain.** Every block change goes through `GemTerrain`: it needs `mobGriefing`, obeys `terrainDamageMode` (OFF, NATURAL_ONLY by default, or FULL), skips block entities and unbreakable blocks, posts `GemProtectionCheckEvent` per chunk, counts against `maxBlocksPerActivation` (6,000), and applies at most `maxBlocksPerTick` (1,500) per tick. Fire respects `doFireTick`. NATURAL_ONLY limits breaking to the `hypercrown:gem_natural_terrain` block tag.
+- **Procs.** A proc needs a direct, damaging, full-charge (attack strength 0.9 or more) melee hit. One swing triggers at most `maxProcsPerSwing` (2) gem-sourced procs; a proc's own damage never procs again. Sockets fire from the main-hand weapon and the worn Hypercrown only. Forged weapons cannot be socketed.
+
+### Gems
+
+| Gem | Activation | Effect | Cooldown / charges | Counterplay |
+| --- | --- | --- | --- | --- |
+| Celestial Sapphire | Target block within 100; confirm; 3 s channel | 100 damage within 6 blocks, 55 within 15, 20 plus knockback out to 30; 10-block crater; fire within 12 | 360 s / 10 | Ring and warning; leave the core; interrupt the caster |
+| Apocalyptic Ruby | Target block within 100; confirm; 7 s channel | 180 within 12, 90 within 30, 30 out to 50; Wither I 15 s, Slowness II 10 s; 18-block glass crater | 900 s / 5 | Dimension-wide warning; outer rings survivable; milk clears Wither |
+| Void Emerald | 1 s wind-up (aim locks) | 50-block rift cut: 120 damage within 2.5 blocks of the line; carves a 5x5 tunnel; stops at blocks harder than 30 (obsidian) | 240 s / 12 | Visible line; sidestep; hard cover |
+| Thunder Diamond | 0.5 s charge | 100-block railgun: 70 on the line, then chain lightning (40, -25% per jump, 4 jumps, 8 blocks, line of sight); bores through up to 8 blocks | 90 s / 3 | Aim line; thick cover; a lightning rod within 2 blocks absorbs the chain |
+| Frost Topaz | 2 s channel, centered on the caster | 18-block, 20 s zone: Slowness I to III with exposure; vanilla freezing; surface water to Frosted Ice (melts); lava to obsidian only in FULL mode | 600 s / 20 | Leave within 6 s; any leather armor piece prevents freezing; fire thaws |
+| Solar Opal | Daytime and open sky; 2 s channel | 28-block flare: 28 fire damage (double to undead), 4 s burning, 4 s blindness on players; only targets under open sky; melts ice and snow (glass only with `solarMeltsGlass`) | 600 s / 15 | Roofs, caves and trees; Fire Resistance |
+| Shadow Amethyst | 3 s channel, centered on the caster | 16-block, 15 s gravity well: pull 0.10 at the edge to 0.18 at the center; 2 magic damage per second; erodes up to 4 soft blocks per pulse | 720 s / 20 | Sprint out; Resistance applies |
+| Tectonic Jade | 1 s rumble, centered on the caster | 3 waves 1 s apart out to 32 blocks: 8 damage and knockback to grounded targets; 20 fissures in natural terrain (at most 400 blocks) | 480 s / 15 | Jump, fly, ride or swim through each wave |
+| Wind Sapphire | 2 s channel, centered on the caster | 14 s wandering tornado, 8-block radius: lifts foes up to 14 blocks, calm eye of 2 blocks, Slow Falling 3 s on release; caster and team gain Speed I within 10 blocks; picks up to 24 soft blocks as items | 600 s / 25 | Step into the eye; leave sideways; knockback resistance |
+| Time Quartz | 1 s warning (Slowness II), centered on the caster | 24-block stasis for 6 s: frozen targets cannot act and cannot be harmed; then Slowness II 3 s and Tempered. Bosses, Wardens and Elder Guardians (`hypercrown:time_stop_immune`) are slowed instead | 900 s / single use | Leave the bubble; it buys time, not kills |
+
+Enhanced gems (Celestial Focusing Table) deal 1.5x damage, or for zone gems (Frost, Shadow, Wind, Time) gain +25% duration or radius; all get 0.8x cooldown. A socketed enhanced gem gives 1.25x proc strength and 0.8x proc cooldown. Gem numbers live in `GemTuning` and `CatastropheGem`, and tooltips read the same constants.
+
+### Forged weapons
+
+Damage is 1 + 4 (netherite) + bonus; durability is 4,096. Proc cooldowns are per wielder; stacks and marks are per target and expire.
+
+| Weapon | Damage / speed | Proc (full-charge melee hits) | Proc cooldown | Catalyst |
+| --- | --- | --- | --- | --- |
+| Celestial Edge | 23 / 1.9 | First hit marks (Glowing 6 s); a later hit on the marked target detonates 8 damage in 4 blocks | 2.5 s | Nether Star |
+| Apocalypse Blade | 30 / 1.2 | Ignite 6 s and stack Scorch; at 3 stacks a 10-damage blast in 4 blocks; breaks shields | 3.5 s | Wither Skeleton Skull |
+| Void Reaper | 24 / 1.8 | Heals 12% of damage dealt (max 4); pulls foes within 6 blocks toward the target | 2 s | Eye of Ender |
+| Thunder Fang | 24 / 1.9 | Static stacks; at 3, chain lightning (10 damage, 4 targets, 7 blocks, line of sight) | 3 s | Lightning Rod |
+| Frostmaw | 24 / 1.8 | 3 freeze damage and a growing chill; at 3 Rime stacks a 1 s root (then Tempered) | 1.5 s | Blue Ice |
+| Solar Brand | 25 / 1.9 | Ignite 5 s, 8 damage in 3.5 blocks (10 in daylight under open sky), Branded 5 s (healing halved) | 2 s | Blaze Rod |
+| Shadow Scythe | 28 / 1.3 | Weakness I 6 s and a 2 HP heal from players and hostile mobs; from behind, +6 damage and 3 s blindness | 3 s | Echo Shard |
+| Tectonic Breaker | 29 / 1.3 | A 5-block fault line ahead (8 damage, +30% to blocking targets); breaks shields | 2.5 s | Heavy Core |
+| Gale Dancer | 21 / 2.2 | Sprinting hits launch the target and give Speed I 3 s; +15% damage to airborne targets | 2 s | Breeze Rod |
+| Chrono Blade | 25 / 1.8 | Slowness III 3 s and resets a player target's attack charge; once per target every 6 s | 3 s | Totem of Undying |
+
+Proc damage to players is scaled by 0.75 (chain lightning uses the gem player multiplier instead).
+
+### Acquisition
+
+Natural deepslate from Y -60 to -40 rolls 1 in 10,000 per block for the nine ordinary gems combined, and 1 in 200,000 for Time Quartz. Deepslate-family blocks that players place in that layer are tracked per chunk and never roll (`deepslateNaturalOnly`); blocks moved by pistons lose that mark. Each gem type can drop from deepslate at most `deepslateWorldCapPerGem` (3) times per world; structure loot is not capped. Time Quartz structure chances are half of their old values.
+
+### Crater shape
+
+Celestial Sapphire and Apocalyptic Ruby craters follow `CraterProfile`, a deterministic shape built from the activation's seed: a sharp central basin about twice the old depth, an uneven bowl, a jagged rim whose radius varies with angle between 78% and 100% of the crater radius, and five to eight radial fractures that run from the bowl out to that radius (craters under 6 blocks have none). The bowl is scaled so the crater can never remove more blocks than the previous uniform radial profile of the same radius and depth. The radii are unchanged: Sapphire 10 (depth 3) and Ruby 18 (depth 6), both capped by `maxCraterSize`. The Ruby still lines its bowl with black stained glass (fractures beyond the rim are left as open cuts).
+
+Every crater block goes through `GemTerrain` exactly like other gem edits. Columns are carved from the center outward, so if `maxBlocksPerActivation` runs out the crater stops growing at its edge rather than becoming lopsided. The surface search scans at most 12 blocks below the impact and skips unloaded chunks. The raised rim and ejecta are visual only (shader geometry), so no blocks are ever placed outside the carved area.
+
+### Visual rendering
+
+Gem visuals are drawn on the client with Hypercrown's own shaders; the server sends no particles for gem channels, activations, zones, warning rings, socket or weapon procs, or held gems.
+
+- **Server events.** `GemVisuals` sends a compact `GemVisualPayload` to players in the effect's dimension within its viewing range (effect radius + 128 blocks, 48 to 320): instance id, kind (channel, ring, burst, zone, arc or proc), gem, dimension, anchor point and vector, sizes, duration, start game tick, seed and up to 96 small numbers (chain points, fissure segments, crater depth). Effects longer than 2 seconds are re-announced every second for late viewers; clients ignore repeats. Moving effects (the tornado) send position updates every 5 ticks; cancelled channels and ended zones send an end message. Clients compute each effect's age from the start tick, so every viewer sees the same phase, and nothing a client draws affects gameplay.
+- **Client rendering.** `client/fx` draws world-space geometry (rings, shock fronts, domes, beams, lightning, funnels, crater rims, ember streaks) right after particles, into the particles target, so effects compose with Fabulous graphics and are depth-tested against the world without writing depth. Four core shaders (`shaders/core/gem_band`, `gem_arc`, `gem_disc`, `gem_smoke`, sharing `gem_fx.vsh`) turn effect-local UVs into procedural glow, electricity, radial cores and billowing smoke. A small post chain (`shaders/post/gem_accent.json`) adds only brief screen accents (impact flash, heat shimmer, Time Quartz desaturation for viewers inside the bubble) after the level and before the hand and HUD, so the HUD is never tinted; the flash is capped at 60%.
+- **Distinct treatments.** Sapphire: a descending column during the channel, then a brilliant orbital lance, three sharp expanding rings, a short white flash and an electric afterglow with crackling arcs and a glowing jagged rim. Ruby: a dark swelling core during the fuse, then a shock dome and ground front, a layered hot core, a rising mushroom plume with a glowing underside, ballistic ember streaks, heat shimmer and a scorched glass rim that lingers about a minute. Void: the cut draws itself, then leaves a smoky violet tear. Thunder: a crackling aim line, a railgun core wrapped in a helix, and chain lightning (rods show the absorbed strike). Frost: an engraved frost face, a pale dome and drifting snow ring. Solar: a sun disc that grows overhead, then an expanding flare sphere and light shafts. Shadow: an accretion disc of inward-spinning rings around a black core. Tectonic: three expanding ground fronts with dust and glowing fissure lines from the server's actual cuts. Wind: a layered smoke-and-streak funnel that follows the tornado. Time: a bubble with a clock face and moving hands. Every channel also shows its warning ring at the gameplay radius.
+- **Player settings** (`config/hypercrown-client.toml`, also under Mods → Hypercrown → Config): `shaderEffects` (turn gem visuals off), `screenEffects` (turn screen accents off), `flashIntensity` (0 to 1; scales screen flashes and bright in-world cores), `cameraShake` (0 to 1), `effectBrightness`, and `quality` (LOW, MEDIUM, HIGH geometry detail). Geometry per effect is capped, and effects fade beyond about 180 blocks.
+- **Developer Workshop.** The `gem_*` visual profiles now control the shader effects: `enabled`, intensity (`density`, 0 to 2) and tint (`red/green/blue`). Sizes and timing follow gameplay. Particle layers saved in older workspaces for gem profiles are ignored; crown profiles still tune particles.
+- **Failure handling.** If a gem shader fails to load, that family draws nothing and a warning is logged; if the post chain fails, screen accents turn off; if rendering throws, gem visuals turn off for the session. None of this touches gameplay or terrain, and there is no particle fallback.
+
+### Textures and crafting screens
+
+All item icons are 32x32 and share one palette, a one-pixel hue-tinted outline and upper-left lighting. They are generated by `tools/texgen/generate.py` (Python 3 with Pillow and NumPy); edit the generator rather than the PNGs so the set stays consistent. Gems use one faceting rule with a distinct cut each; enhanced gems sit in the shared gold crown setting; every forged weapon has the same netherite grip and gold crown guard holding its gem, with its own head shape. The Hypercrown keeps its 3D model in hand and on the ground and shows the flat icon in inventories (`neoforge:separate_transforms`). The Celestial Focusing Table block has its own 16x16 faces.
+
+The Crown Forge and Celestial Focusing Table screens are 176x180 textured panels (`textures/gui/`, drawn by the same generator) with vanilla inventory placement. The forge shows ghost icons and tooltips for empty inputs and a status line (hint, ready recipe, invalid combination). Taking a forged weapon plays a 1.3 s client-only animation and sounds (inputs converge, three hammer strikes, the output flares); the focusing table plays a shorter one-strike version. The craft completes instantly on the server either way; the flash follows the client `flashIntensity` setting.
+
+### Not yet verified in play
+
+These need multiplayer and in-game testing: escape distances inside each warning window, the Shadow rift's pull against client movement, tornado lift with client prediction, Mace smashes on Gale Dancer launches, and how Chrono Blade's server-side attack-charge reset looks on the victim's client. The gem shaders have been compiled only by review (no GLSL compiler was available), so the first in-game load must be checked for shader errors in the log, along with the look and readability of all ten effects at common distances, on both Fast and Fabulous graphics, and with shader packs such as Iris installed. Tectonic fissure glows and crater rims are drawn at the impact height, so on steep terrain they can float slightly above or sink below the actual cut. The new item icons, GUI panels and forging animation have been checked as image previews only, not in game.
+
 ## Balance test plan
 
 No automated combat simulation or multiplayer balance run is included. Before production, test the same armor/enchantment tier and record time-to-kill, total damage absorbed, cooldown use, and escape success in repeated fights:

@@ -30,6 +30,12 @@ Preview supports vanilla or mod **simple particle types** and `minecraft:dust` (
 
 Previews execute on the server, with at most eight active preview jobs, 24 particles per server tick per job, and 120 particles total per preview. Duration is capped at 200 ticks. Supported shapes are sphere, cylinder, cone, line, ring, and path. A path is semicolon-separated triples such as `0,0,0;1,1,0;0,2,0`.
 
+### Effects
+
+Visual profiles tune Hypercrown's built-in effects for every player in the world. Crown profiles (`crown_aura`, `crown_beam`, `crown_abilities`) are particle graphs: each layer matches one source particle type and can replace it, change its density and spread, or recolour dust.
+
+Gem profiles (`gem_celestial_sapphire` through `gem_time_quartz`) are different: gem effects are rendered by client shaders, not particles. For these the panel shows only **Enabled**, **Intensity** (stored as `density`, 0 to 2) and the **Tint** red/green/blue values; saving syncs them to connected players immediately. Effect sizes and timing follow gameplay and cannot be changed here. Particle layers saved for gem profiles by older versions are kept in the file but ignored. Players can additionally reduce flashes, camera shake and effect detail for themselves in Hypercrown's client config (Mods → Hypercrown → Config).
+
 ### Sounds
 
 Sound ids resolve through Minecraft's sound event registry, including loaded mod and resource-pack sound events. Fields include volume, pitch, intended distance, trigger label, attachment, world position, volume/pitch variance, a comma-separated sound pool, and an optional sequence.
@@ -73,6 +79,7 @@ Example content: [developer-workspace.json](examples/developer-workspace.json).
 - `abilities[]`: `id`, `name`, `description`, `core`, `active`, `enabled`, `cooldownSeconds`, `manaCost`, `damage`, `range`, `durationTicks`, `trigger`, `condition`, `target`, `action`, `effect`, `particle`, `sound`, and `chain`.
 - `particles[]`: `id`, `name`, `particle`, `position`, `x/y/z`, `delayTicks`, `durationTicks`, `intervalTicks`, `count`, `vx/vy/vz`, `speed`, `accelerationX/Y/Z`, `randomness`, `radius`, `height`, `size`, `red/green/blue/alpha`, `colorAnimation`, `shape`, `condition`, and `path`.
 - `sounds[]`: `id`, `name`, `sound`, `volume`, `pitch`, `distance`, `trigger`, `attachment`, `x/y/z`, `volumeVariance`, `pitchVariance`, `soundPool`, and `sequence`.
+- `visualEffects[]`: `id`, `name`, `particle`, `enabled`, `density`, `spread`, `size`, `red/green/blue`, and `layers[]` (crown effects only; gem effects use `enabled`, `density` and `red/green/blue`).
 - `configBackups[]`: timestamped JSON value maps produced before live config changes.
 
 IDs are unique lowercase strings containing letters, digits, `.`, `_`, or `-`, up to 48 characters. Each list is capped at 64 entries and imported workspaces at 30,000 characters. Numeric values are bounded during normalization and config values are checked against their registered type/range.
