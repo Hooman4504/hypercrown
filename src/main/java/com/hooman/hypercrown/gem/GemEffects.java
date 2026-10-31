@@ -54,8 +54,6 @@ public final class GemEffects {
     /** Entities that Time Stop slows instead of freezing (in addition to c:bosses). */
     public static final TagKey<EntityType<?>> TIME_STOP_IMMUNE =
             TagKey.create(Registries.ENTITY_TYPE, HypercrownMod.id("time_stop_immune"));
-    /** How long the Void Emerald's tear lingers visually after the cut. */
-    private static final int VOID_TRAIL_TICKS = 200;
     /** How long Tectonic fissures glow (the waves themselves last 41 ticks). */
     private static final int QUAKE_VISUAL_TICKS = 100;
 
@@ -89,6 +87,8 @@ public final class GemEffects {
                 if (GemTargeting.canAffect(user, entity, false))
                     ControlRules.slow(entity, 1, ticks + 5);
         }
+        if (gem == CatastropheGem.THUNDER_DIAMOND)
+            level.playSound(null, user.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 2.5f, 1.45f);
         if (gem == CatastropheGem.TECTONIC_JADE) {
             double reach = GemTuning.QUAKE_RADIUS + HypercrownConfig.WARNING_RANGE_BONUS.get();
             for (ServerPlayer player : level.players())
@@ -117,8 +117,10 @@ public final class GemEffects {
         switch (gem) {
             case CELESTIAL_SAPPHIRE -> orbitalStrike(level, user, target, strength, flags);
             case APOCALYPTIC_RUBY -> nuclearBlast(level, user, target, strength, flags);
-            case VOID_EMERALD -> riftCut(level, user, direction, strength, flags);
-            case THUNDER_DIAMOND -> railgun(level, user, direction, strength, flags);
+            // The rift launches from where the wind-up tore it open: the eye position when the channel started.
+            case VOID_EMERALD -> VoidRift.launch(level, user, target.add(0, user.getEyeHeight() - 0.1, 0), direction, strength, flags);
+            // Fires from where the charge built up, like the rift: the eye position when the channel started.
+            case THUNDER_DIAMOND -> Railgun.fire(level, user, target.add(0, user.getEyeHeight() - 0.1, 0), direction, strength, flags);
             case FROST_TOPAZ -> {
                 freezeTerrain(level, user, target);
                 int ticks = (int) Math.round(GemTuning.FROST_DURATION * zoneScale);
@@ -213,89 +215,10 @@ public final class GemEffects {
                 new float[]{craterRadius, GemTuning.NUKE_CRATER_DEPTH});
     }
 
-    // ------------------------------------------------------------------ Void Emerald
-
-    private static void riftCut(ServerLevel level, ServerPlayer user, Vec3 direction, double strength, int flags) {
-        Vec3 start = user.getEyePosition();
-        Vec3 axis = direction.normalize();
-        GemTerrain.Session terrain = GemTerrain.begin(level, user);
-        double length = terrain.protection().allowedLength(start, axis, GemTuning.VOID_LENGTH, 3);
-        // The cut stops at the first solid block it cannot cut (bedrock, obsidian, a protected block...), so thick
-        // cover is real counterplay.
-        for (double t = 0; t <= length; t += 0.5) {
-            BlockPos pos = BlockPos.containing(start.add(axis.scale(t)));
-            BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && state.blocksMotion()
-                    && !(terrain.enabled() && terrain.breakable(pos, GemTuning.VOID_MAX_HARDNESS))) {
-                length = t;
-                break;
-            }
-        }
-        Vec3 end = start.add(axis.scale(length));
-        Vec3 reference = Math.abs(axis.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = axis.cross(reference).normalize();
-        Vec3 up = right.cross(axis).normalize();
-        int carved = 0;
-        for (double t = 0; t <= length && carved < GemTuning.VOID_MAX_BLOCKS; t += 0.8) {
-            Vec3 point = start.add(axis.scale(t));
-            for (int w = -2; w <= 2; w++) for (int h = -2; h <= 2; h++) {
-                if (terrain.remove(BlockPos.containing(point.add(right.scale(w)).add(up.scale(h))), GemTuning.VOID_MAX_HARDNESS, false))
-                    carved++;
-            }
-        }
-        DamageSource source = GemTargeting.source(level, user);
-        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-        for (LivingEntity entity : livingAlong(level, start, end, GemTuning.VOID_HIT_RADIUS)) {
-            if (GemTargeting.canAffect(user, entity, false))
-                GemTargeting.hurt(entity, source, GemTuning.VOID_DAMAGE * strength, user, budget);
-        }
-        level.playSound(null, BlockPos.containing(start), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 3, 0.7f);
-        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.VOID_EMERALD, start, end.subtract(start),
-                (float) GemTuning.VOID_HIT_RADIUS, (float) length, VOID_TRAIL_TICKS, level.getRandom().nextLong(), flags, null);
-    }
-
     // ------------------------------------------------------------------ Thunder Diamond
 
-    private static void railgun(ServerLevel level, ServerPlayer user, Vec3 direction, double strength, int flags) {
-        Vec3 start = user.getEyePosition();
-        Vec3 axis = direction.normalize();
-        GemTerrain.Session terrain = GemTerrain.begin(level, user);
-        double length = terrain.protection().allowedLength(start, axis, GemTuning.THUNDER_RANGE, 2);
-        // A 1x1 bore through at most THUNDER_BORE_BLOCKS solid blocks; anything it cannot bore stops the shot.
-        int bored = 0;
-        BlockPos last = null;
-        for (double t = 0; t < length; t += 0.25) {
-            BlockPos pos = BlockPos.containing(start.add(axis.scale(t)));
-            if (pos.equals(last)) continue;
-            last = pos;
-            BlockState state = level.getBlockState(pos);
-            if (state.isAir() || !state.blocksMotion()) continue;
-            if (bored >= GemTuning.THUNDER_BORE_BLOCKS || !terrain.remove(pos, 50f, false)) {
-                length = t;
-                break;
-            }
-            bored++;
-        }
-        Vec3 end = start.add(axis.scale(length));
-        DamageSource source = GemTargeting.source(level, user);
-        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-        List<LivingEntity> victims = new ArrayList<>(livingAlong(level, start, end, GemTuning.THUNDER_LINE_RADIUS));
-        victims.removeIf(entity -> !GemTargeting.canAffect(user, entity, false));
-        victims.sort(java.util.Comparator.comparingDouble(entity -> entity.distanceToSqr(start)));
-        Set<UUID> hit = new HashSet<>();
-        for (LivingEntity victim : victims) {
-            GemTargeting.hurt(victim, source, GemTuning.THUNDER_PRIMARY * strength, user, budget);
-            hit.add(victim.getUUID());
-        }
-        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.THUNDER_DIAMOND, start, end.subtract(start),
-                (float) GemTuning.THUNDER_LINE_RADIUS, (float) length, 16, level.getRandom().nextLong(), flags, null);
-        if (!victims.isEmpty()) chainLightning(level, user, victims.get(0), hit, source, budget,
-                GemTuning.THUNDER_CHAIN * strength, GemTuning.THUNDER_CHAIN_JUMPS, GemTuning.THUNDER_CHAIN_RANGE, GemTuning.THUNDER_CHAIN_FALLOFF);
-        level.playSound(null, user.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3, 1.2f);
-    }
-
     /**
-     * Chain lightning shared by the railgun, Thunder Fang and the Thunder Diamond socket: each jump needs line of sight,
+     * Chain lightning shared by the railgun, the Diamondback and the Thunder Diamond socket: each jump needs line of sight,
      * loses damage, skips spared targets, and is absorbed by a lightning rod within 2 blocks of the next target.
      * The arc path (including an absorbing rod) is sent to clients as one lightning visual.
      */
@@ -683,7 +606,7 @@ public final class GemEffects {
      *
      * @return the radius actually carved (0 if terrain changes were not allowed), so the visual rim matches the terrain
      */
-    static int crater(ServerLevel level, GemTerrain.Session terrain, BlockPos center, int radius, boolean glassFloor,
+    public static int crater(ServerLevel level, GemTerrain.Session terrain, BlockPos center, int radius, boolean glassFloor,
                       int depth, long seed) {
         if (!terrain.enabled() || radius <= 0) return 0;
         CraterProfile profile = new CraterProfile(radius, depth, seed);
@@ -732,7 +655,7 @@ public final class GemEffects {
     // ------------------------------------------------------------------ entity queries
 
     /** Living entities within a sphere, nearest first, at most {@code limit}. */
-    private static List<LivingEntity> living(ServerLevel level, Vec3 center, double radius, int limit) {
+    public static List<LivingEntity> living(ServerLevel level, Vec3 center, double radius, int limit) {
         AABB box = new AABB(center, center).inflate(radius);
         List<LivingEntity> list = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && e.position().distanceToSqr(center) <= radius * radius));
@@ -751,7 +674,7 @@ public final class GemEffects {
     }
 
     /** Entities whose bounding box comes within {@code radius} of the segment. */
-    private static List<LivingEntity> livingAlong(ServerLevel level, Vec3 start, Vec3 end, double radius) {
+    static List<LivingEntity> livingAlong(ServerLevel level, Vec3 start, Vec3 end, double radius) {
         AABB box = new AABB(start, end).inflate(radius + 1);
         return level.getEntitiesOfClass(LivingEntity.class, box, e -> {
             if (!e.isAlive()) return false;
@@ -769,6 +692,8 @@ public final class GemEffects {
     public static void tick(ServerLevel level) {
         GemTerrain.tick(level);
         GemVisuals.tick(level);
+        VoidRift.tick(level);
+        com.hooman.hypercrown.weapon.WeaponTasks.tick(level);
         Iterator<Zone> zones = ZONES.iterator();
         while (zones.hasNext()) {
             Zone zone = zones.next();
@@ -796,6 +721,8 @@ public final class GemEffects {
     public static void releaseAll() {
         for (Zone zone : ZONES) if (zone.kind == ZoneKind.TIME_STOP) releaseFrozen(zone.level, zone);
         ZONES.clear();
+        VoidRift.releaseAll();
+        com.hooman.hypercrown.weapon.WeaponTasks.releaseAll();
         GemTerrain.clear();
         GemVisuals.clear();
     }

@@ -113,7 +113,7 @@ public final class CatastropheGemItem extends Item {
         int cooldown = enhanced ? Math.round(gem.cooldownSeconds() * 0.8f) : gem.cooldownSeconds();
         tooltip.add(Component.translatable("tooltip.hypercrown.gem.cooldown", cooldown).withStyle(ChatFormatting.DARK_AQUA));
         tooltip.add(Component.translatable("tooltip.hypercrown.gem.socket_hint").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.socket_power." + gem.id()).withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.translatable((enhanced ? "tooltip.hypercrown.gem.enhanced_socket_power." : "tooltip.hypercrown.gem.socket_power.") + gem.id()).withStyle(ChatFormatting.DARK_PURPLE));
         if (gem.requiresConfirmation()) tooltip.add(Component.translatable("tooltip.hypercrown.gem.confirm").withStyle(ChatFormatting.GOLD));
         if (gem.consumed()) tooltip.add(Component.translatable("tooltip.hypercrown.gem.single_use").withStyle(ChatFormatting.RED));
         else tooltip.add(Component.translatable("tooltip.hypercrown.gem.repair", gem.charges()).withStyle(ChatFormatting.GRAY));

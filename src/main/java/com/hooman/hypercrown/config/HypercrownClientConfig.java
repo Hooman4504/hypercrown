@@ -8,7 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class HypercrownClientConfig {
     public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS;
+    public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES;
     public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS;
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
 
@@ -21,6 +21,9 @@ public final class HypercrownClientConfig {
                 "If false, gems show no mod visuals; sounds and warnings still play.").define("shaderEffects", true);
         SCREEN_EFFECTS = b.comment("Allow brief screen-space accents: impact flash, heat shimmer, Time Quartz desaturation.")
                 .define("screenEffects", true);
+        IMPACT_FRAMES = b.comment("Allow impact frames: for an instant after a forged weapon's biggest blows, the screen turns to stark black and white.",
+                "They flash hard, so they are also off whenever screenEffects is off or flashIntensity is below 0.5.")
+                .define("impactFrames", true);
         FLASH_INTENSITY = b.comment("Scales impact flashes, both on screen and the bright cores in the world (0 = no flashes).")
                 .defineInRange("flashIntensity", 1.0, 0.0, 1.0);
         CAMERA_SHAKE = b.comment("Scales camera shake from gems (0 = no shake).").defineInRange("cameraShake", 1.0, 0.0, 1.0);

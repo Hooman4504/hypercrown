@@ -49,6 +49,20 @@ public final class ControlRules {
         return true;
     }
 
+    /**
+     * The one control allowed past the root cap: a full freeze from Frostmaw's ice tomb. A Tempered target or a boss only
+     * gets Slowness II, and the freeze leaves the target Tempered like any root. Returns true if the freeze landed.
+     */
+    public static boolean tomb(LivingEntity entity, int ticks) {
+        if (tempered(entity) || GemTargeting.isBoss(entity)) {
+            slow(entity, 1, 40);
+            return false;
+        }
+        entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, ROOT_AMPLIFIER, false, true));
+        temper(entity, ticks);
+        return true;
+    }
+
     /** Grants Tempered for the control's own length plus the configured immunity window. */
     public static void temper(LivingEntity entity, int controlTicks) {
         int ticks = controlTicks + HypercrownConfig.CONTROL_IMMUNITY_SECONDS.get() * 20;

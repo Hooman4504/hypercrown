@@ -13,7 +13,7 @@ public enum CatastropheGem {
     CELESTIAL_SAPPHIRE("celestial_sapphire",  360,        60,        true,         false,    10,      30),
     APOCALYPTIC_RUBY("apocalyptic_ruby",      900,        140,       true,         false,    5,       50),
     VOID_EMERALD("void_emerald",              240,        20,        false,        false,    12,      50),
-    THUNDER_DIAMOND("thunder_diamond",        90,         10,        false,        false,    3,       100),
+    THUNDER_DIAMOND("thunder_diamond",        90,         20,        false,        false,    3,       100),
     FROST_TOPAZ("frost_topaz",                600,        40,        false,        false,    20,      18),
     SOLAR_OPAL("solar_opal",                  600,        40,        false,        false,    15,      28),
     SHADOW_AMETHYST("shadow_amethyst",        720,        60,        false,        false,    20,      16),

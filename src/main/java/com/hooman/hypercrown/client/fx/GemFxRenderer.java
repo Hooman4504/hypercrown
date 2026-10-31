@@ -3,6 +3,8 @@ package com.hooman.hypercrown.client.fx;
 import com.hooman.hypercrown.HypercrownMod;
 import com.hooman.hypercrown.config.HypercrownClientConfig;
 import com.hooman.hypercrown.item.CatastropheGemItem;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -12,12 +14,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+
+import java.lang.reflect.Method;
 
 /**
  * Draws active gem effects as world-space shader geometry right after particles (so they sit in the particles
- * target and compose with Fabulous graphics), then feeds any screen accents to {@link GemFxPost}. A rendering error
+ * target and compose with Fabulous graphics), or after the level when a shader pack is in use, then feeds any screen
+ * accents to {@link GemFxPost}. A rendering error
  * disables gem visuals for the session with a single log line; it never touches gameplay and never falls back to
  * particles.
  */
@@ -25,16 +33,68 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class GemFxRenderer {
     private static final double AURA_RANGE = 48;
     private static boolean disabledByError;
+    private static boolean irisChecked;
+    private static Object irisApi;
+    private static Method irisPackInUse;
 
     private GemFxRenderer() {}
 
     @SubscribeEvent
     public static void onRenderStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            if (shaderPackInUse()) paintOverFinishedImage(event);
             GemFxPost.render(event.getPartialTick().getGameTimeDeltaTicks());
             return;
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !shaderPackInUse()) paint(event);
+    }
+
+    /**
+     * A shader pack builds its image from its own buffers after the level is drawn, so anything drawn with our shaders
+     * during the level is painted over. Once the pack is done, its image is in the main target (with the world's depth,
+     * which it shares), so the effects go on top of that. The model view has been reset by then and has to be restored.
+     */
+    private static void paintOverFinishedImage(RenderLevelStageEvent event) {
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.mul(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        try {
+            paint(event);
+        } finally {
+            RenderSystem.restoreProjectionMatrix();
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    /** Iris is optional and has no compile dependency here, so its API is looked up once by name. */
+    private static boolean shaderPackInUse() {
+        if (!irisChecked) {
+            irisChecked = true;
+            if (ModList.get().isLoaded("iris")) {
+                try {
+                    Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                    irisApi = api.getMethod("getInstance").invoke(null);
+                    irisPackInUse = api.getMethod("isShaderPackInUse");
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    HypercrownMod.LOGGER.warn("Could not reach the Iris API; gem visuals may be hidden by shader packs. {}", e.toString());
+                }
+            }
+        }
+        if (irisPackInUse == null) return false;
+        try {
+            return (boolean) irisPackInUse.invoke(irisApi);
+        } catch (ReflectiveOperationException e) {
+            irisPackInUse = null;
+            return false;
+        }
+    }
+
+    private static void paint(RenderLevelStageEvent event) {
         GemFxPainters.Accents accents = new GemFxPainters.Accents();
         GemFxPost.accents(accents);
         Minecraft mc = Minecraft.getInstance();
@@ -52,7 +112,8 @@ public final class GemFxRenderer {
         float brightness = (float) HypercrownClientConfig.get(HypercrownClientConfig.EFFECT_BRIGHTNESS, 1.0);
         float flash = (float) HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        FxDraw draw = new FxDraw(buffers, camera, detail, brightness, flash, now + partial);
+        FxDraw draw = new FxDraw(buffers, camera, detail, brightness, flash, now + partial,
+                new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix()));
         Vec3 eye = camera.getPosition();
         try {
             for (FxEffect effect : GemFxClient.effects()) {
@@ -62,11 +123,15 @@ public final class GemFxRenderer {
                 GemFxPainters.paint(draw, effect, now, partial, accents);
             }
             heldGemAuras(draw, level, camera, partial);
+            WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
+            GemFxPost.aimImpact(draw);
             // Smoke first so additive glow reads on top of it.
             buffers.endBatch(GemFxRenderTypes.SMOKE);
+            buffers.endBatch(GemFxRenderTypes.RIFT);
             buffers.endBatch(GemFxRenderTypes.DISC);
             buffers.endBatch(GemFxRenderTypes.BAND);
             buffers.endBatch(GemFxRenderTypes.ARC);
+            buffers.endBatch(); // whatever real block models the effects drew (swallowed debris)
         } catch (RuntimeException e) {
             disabledByError = true;
             HypercrownMod.LOGGER.error("Hypercrown gem visuals failed and are disabled for this session; gameplay is unaffected.", e);

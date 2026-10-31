@@ -32,8 +32,10 @@ public final class GemRuleEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getEntity().level().isClientSide()) return;
-        if (GemEffects.isFrozen(event.getEntity()) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+        if (GemEffects.isFrozen(event.getEntity()) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
+            com.hooman.hypercrown.weapon.DeferredStrikes.onFrozenHit(event); // the Last Hour's blows land when time resumes
+        }
     }
 
     @SubscribeEvent

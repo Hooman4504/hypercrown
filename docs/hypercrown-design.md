@@ -55,7 +55,7 @@ The ritual is a final contest at the Dragon Egg and requires each credited boss 
 
 ## Catastrophe gems and forged weapons
 
-Gems are events: area or line effects with a channel or wind-up, a warning, a long cooldown and a finite number of charges. Forged weapons are skill riders: they trigger only on full-charge melee hits and build marks or stacks instead of adding flat burst. All checks and effects run on the logical server; cooldowns use the overworld clock and player attachment data, exactly like the crown's abilities.
+Gems are events: area or line effects with a channel or wind-up, a warning, a long cooldown and a finite number of charges. Forged weapons are tools for using that power by hand, each its own kind of weapon. All checks and effects run on the logical server; cooldowns use the overworld clock and player attachment data, exactly like the crown's abilities.
 
 ### Shared rules
 
@@ -74,8 +74,8 @@ Gems are events: area or line effects with a channel or wind-up, a warning, a lo
 | --- | --- | --- | --- | --- |
 | Celestial Sapphire | Target block within 100; confirm; 3 s channel | 100 damage within 6 blocks, 55 within 15, 20 plus knockback out to 30; 10-block crater; fire within 12 | 360 s / 10 | Ring and warning; leave the core; interrupt the caster |
 | Apocalyptic Ruby | Target block within 100; confirm; 7 s channel | 180 within 12, 90 within 30, 30 out to 50; Wither I 15 s, Slowness II 10 s; 18-block glass crater | 900 s / 5 | Dimension-wide warning; outer rings survivable; milk clears Wither |
-| Void Emerald | 1 s wind-up (aim locks) | 50-block rift cut: 120 damage within 2.5 blocks of the line; carves a 5x5 tunnel; stops at blocks harder than 30 (obsidian) | 240 s / 12 | Visible line; sidestep; hard cover |
-| Thunder Diamond | 0.5 s charge | 100-block railgun: 70 on the line, then chain lightning (40, -25% per jump, 4 jumps, 8 blocks, line of sight); bores through up to 8 blocks | 90 s / 3 | Aim line; thick cover; a lightning rod within 2 blocks absorbs the chain |
+| Void Emerald | 1 s wind-up (aim locks) | A horizontal crescent rift (up to 12 wide, 3.5 tall, with sharp trailing tips) travels 50 blocks at 20 blocks/s: 120 damage on contact, pulls targets within 9 blocks, carves exactly its own shape (any block type, even in `NATURAL_ONLY` mode; block entities are never cut), and delivers swallowed blocks' drops to the caster when it closes (`voidRiftDelivery` can leave them at its end instead); stops at blocks harder than 30 (obsidian) | 240 s / 12 | Visible line; time to sidestep or duck; hard cover |
+| Thunder Diamond | 1 s charge (aim locks) | Instant 100-block railgun with recoil: 70 on the line, 35 around each impact, a shock wave that shoves targets within 6 blocks, then chain lightning (40, -25% per jump, 4 jumps, 8 blocks, line of sight). Tears a tunnel of radius 3, swelling every 14 blocks, through up to 48 solid blocks, with a 5-block blast where it first hits solid ground and an 8-block blast if it stops inside it. The slug's own path passes through any block up to hardness 50; the wider damage follows `terrainDamageMode` | 90 s / 3 | Stuttering aim line; 1 s to leave the line; very thick or unbreakable cover; a lightning rod within 2 blocks absorbs the chain |
 | Frost Topaz | 2 s channel, centered on the caster | 18-block, 20 s zone: Slowness I to III with exposure; vanilla freezing; surface water to Frosted Ice (melts); lava to obsidian only in FULL mode | 600 s / 20 | Leave within 6 s; any leather armor piece prevents freezing; fire thaws |
 | Solar Opal | Daytime and open sky; 2 s channel | 28-block flare: 28 fire damage (double to undead), 4 s burning, 4 s blindness on players; only targets under open sky; melts ice and snow (glass only with `solarMeltsGlass`) | 600 s / 15 | Roofs, caves and trees; Fire Resistance |
 | Shadow Amethyst | 3 s channel, centered on the caster | 16-block, 15 s gravity well: pull 0.10 at the edge to 0.18 at the center; 2 magic damage per second; erodes up to 4 soft blocks per pulse | 720 s / 20 | Sprint out; Resistance applies |
@@ -83,24 +83,45 @@ Gems are events: area or line effects with a channel or wind-up, a warning, a lo
 | Wind Sapphire | 2 s channel, centered on the caster | 14 s wandering tornado, 8-block radius: lifts foes up to 14 blocks, calm eye of 2 blocks, Slow Falling 3 s on release; caster and team gain Speed I within 10 blocks; picks up to 24 soft blocks as items | 600 s / 25 | Step into the eye; leave sideways; knockback resistance |
 | Time Quartz | 1 s warning (Slowness II), centered on the caster | 24-block stasis for 6 s: frozen targets cannot act and cannot be harmed; then Slowness II 3 s and Tempered. Bosses, Wardens and Elder Guardians (`hypercrown:time_stop_immune`) are slowed instead | 900 s / single use | Leave the bubble; it buys time, not kills |
 
-Enhanced gems (Celestial Focusing Table) deal 1.5x damage, or for zone gems (Frost, Shadow, Wind, Time) gain +25% duration or radius; all get 0.8x cooldown. A socketed enhanced gem gives 1.25x proc strength and 0.8x proc cooldown. Gem numbers live in `GemTuning` and `CatastropheGem`, and tooltips read the same constants.
+Enhanced gems (Celestial Focusing Table) deal 1.5x damage, or for zone gems (Frost, Shadow, Wind, Time) gain +25% duration or radius; all get 0.8x cooldown. A socketed enhanced gem has its own, stronger on-hit power (see below). Gem numbers live in `GemTuning` and `CatastropheGem`, and tooltips read the same constants.
 
 ### Forged weapons
 
-Damage is 1 + 4 (netherite) + bonus; durability is 4,096. Proc cooldowns are per wielder; stacks and marks are per target and expire.
+Each gem forges its own kind of weapon, from the thing it grew out of. All carry 4,096 durability (the Helioscope, which has none, shows stored sunlight on its bar). Numbers live in `WeaponTuning`. Damage from weapon powers follows the same rules as gems: `gemDamageMultiplier`, `playerDamageFromGems`, and at most `bossDamageCapPercent` of a boss per activation. Terrain changes go through `GemTerrain`.
 
-| Weapon | Damage / speed | Proc (full-charge melee hits) | Proc cooldown | Catalyst |
+| Weapon | Type | Forged from | What it does | Controls |
 | --- | --- | --- | --- | --- |
-| Celestial Edge | 23 / 1.9 | First hit marks (Glowing 6 s); a later hit on the marked target detonates 8 damage in 4 blocks | 2.5 s | Nether Star |
-| Apocalypse Blade | 30 / 1.2 | Ignite 6 s and stack Scorch; at 3 stacks a 10-damage blast in 4 blocks; breaks shields | 3.5 s | Wither Skeleton Skull |
-| Void Reaper | 24 / 1.8 | Heals 12% of damage dealt (max 4); pulls foes within 6 blocks toward the target | 2 s | Eye of Ender |
-| Thunder Fang | 24 / 1.9 | Static stacks; at 3, chain lightning (10 damage, 4 targets, 7 blocks, line of sight) | 3 s | Lightning Rod |
-| Frostmaw | 24 / 1.8 | 3 freeze damage and a growing chill; at 3 Rime stacks a 1 s root (then Tempered) | 1.5 s | Blue Ice |
-| Solar Brand | 25 / 1.9 | Ignite 5 s, 8 damage in 3.5 blocks (10 in daylight under open sky), Branded 5 s (healing halved) | 2 s | Blaze Rod |
-| Shadow Scythe | 28 / 1.3 | Weakness I 6 s and a 2 HP heal from players and hostile mobs; from behind, +6 damage and 3 s blindness | 3 s | Echo Shard |
-| Tectonic Breaker | 29 / 1.3 | A 5-block fault line ahead (8 damage, +30% to blocking targets); breaks shields | 2.5 s | Heavy Core |
-| Gale Dancer | 21 / 2.2 | Sprinting hits launch the target and give Speed I 3 s; +15% damage to airborne targets | 2 s | Breeze Rod |
-| Chrono Blade | 25 / 1.8 | Slowness III 3 s and resets a player target's attack charge; once per target every 6 s | 3 s | Totem of Undying |
+| Starcaster | Fishing rod | Fishing Rod + Nether Star | Reeling in calls down six shells (14 damage, small craters) around the bobber, then a lance (55 core, 25 to 9 blocks, crater 6) 2 s later. A hooked target is followed for the first second. 20 s cooldown. | Use: cast. Use: reel in. |
+| Apocalypse Blade | Greatsword, 26 / 0.8, +1.5 reach | Netherite Sword + Wither Skeleton Skull | Full swings throw a 7-block arc of flame (12 damage, ignite). Full-charge hits explode (10 damage in 3.5 blocks) and break shields. Meltdown: a small nuclear blast (60 core, 28 to 14 blocks, crater 7, Wither), 40 s cooldown; hurts the wielder at `casterDamageMultiplier`. | Hold use 1.5 s, release. |
+| Void Reaper | Scythe, 22 / 1.0, +2 reach | Netherite Hoe + Eye of Ender | Sharpened for 15 s (45 s cooldown): each full swing cuts a rift 24 blocks long at 4.5 blocks per tick (16 damage, slight pull), with no terrain damage. | Use: sharpen. Attack: slash. |
+| Diamondback | Railgun | Crossbow + Lightning Rod | Stage I, tap: 1 diamond, 16 damage, no terrain. Stage II, 1.25 s: 4 diamonds, 34, small tunnel. Stage III, 2.75 s: 10 diamonds, 60, wide tunnel with blasts and chain lightning. Stage IV, 4.5 s: 20 diamonds, 110, the Thunder Diamond's full terrain damage. The stage is capped by diamonds carried. Fire-control HUD while in hand. | Hold use: scope. Hold attack: charge. Release: fire. |
+| Frostmaw | Trident, 14 / 1.1 | Trident + Blue Ice | Takes all trident enchantments. A full-charge throw (1.2 s, +6 damage) freezes the target for 2.5 s inside a hollow shell of Flash Ice, then leaves it Tempered; bosses and Tempered targets are only slowed. Riptide needs no water, and rain makes it 1.6x stronger and longer. A downward riptide into the ground in rain or snow raises a 13-block ring of ice shards (16 damage, freeze). | Hold use, release: throw. Sneak on release: riptide. |
+| Helioscope | Spyglass | Spyglass + Blaze Rod | Stores 10 s of sunlight, refilling under open daytime sky. Fires a 96-block ray at what you look at: 3 to 9 damage every 0.2 s as it focuses, x1.5 with the sun on you. Heats blocks away (sand becomes glass) and ignites what burns. | Hold use. |
+| Event Horizon | Missile launcher | Crossbow + Echo Shard | Costs an Ender Pearl. The missile opens a black hole for 7 s: pulls entities, items and projectiles within 16 blocks, tears at what crosses the horizon (7 damage every 0.4 s), swallows up to 400 soft blocks within 9, then collapses in a blast (34 damage in 10 blocks) and spits out what it took. 12 s cooldown. | Use. |
+| Tectonic Breaker | War hammer, 14 / 0.6 | Mace + Lodestone | Takes all mace enchantments. Smash damage is 1.75x a mace's, and quakes around the target, growing with the fall (up to 44 damage in 11 blocks; a fall of 8+ also craters). Slam any surface in reach to launch away from it, with the fall back to the same height forgiven; 1.5 s cooldown. | Use on a surface. |
+| Gale Dancer | War fan, 10 / 2.4 | Netherite Sword + Breeze Rod | Gust: a 12-block cone flings foes (4 damage; 14 more if they hit a wall) and turns projectiles back as yours. Three air steps per landing. Fall damage x0.25 while in hand. | Use: gust. In air or sneaking: air step. |
+| The Last Hour | Halberd, 20 / 1.0, +1.5 reach | Netherite Axe + Totem of Undying | Each full-charge hit lands again 2.5 s later. Blows on a target in Time Stop are banked at double and land when time resumes. Time Collapse: at the aimed point up to 32 blocks away, an 11-block sphere holds for 2 s, then everything in it takes 45 to 90 damage, armor loses 15% durability, blocks vanish, and the shell rots to gravel. 60 s cooldown. | Hold use 2 s, release. |
+
+Impact frames (a flash of stark ink and its negative, about 110 ms) mark the biggest blows: the Starcaster's lance, Meltdown, Stage IV, a black hole's collapse, a smash from 16+ blocks, and Time Collapse. They fire only within 64 blocks and at most once a second, and turn off with `impactFrames`, `screenEffects` or a `flashIntensity` below 0.5.
+
+Models come from `tools/texgen/weapon_models.py`, which writes each weapon's elements, palette texture and display transforms.
+
+### Socketed gem powers
+
+Any weapon with Gem Socket, or the Hypercrown, can hold a gem. Plain gems have the powers in their tooltips. An enhanced gem has a stronger power, built from stacks or marks:
+
+| Enhanced gem | On full-charge hits | Cooldown |
+| --- | --- | --- |
+| Celestial Sapphire | First hit marks (Glowing 6 s); a later hit on the marked target detonates 8 damage in 4 blocks | 2.5 s |
+| Apocalyptic Ruby | Ignite 6 s and stack Scorch; at 3 stacks a 10-damage blast in 4 blocks; breaks shields | 3.5 s |
+| Void Emerald | Heals 12% of damage dealt (max 4); pulls foes within 6 blocks toward the target | 2 s |
+| Thunder Diamond | Static stacks; at 3, chain lightning (10 damage, 4 targets, 7 blocks, line of sight) | 3 s |
+| Frost Topaz | 3 freeze damage and a growing chill; at 3 Rime stacks a 1 s root (then Tempered) | 1.5 s |
+| Solar Opal | Ignite 5 s, 8 damage in 3.5 blocks (10 in daylight under open sky), Branded 5 s (healing halved) | 2 s |
+| Shadow Amethyst | Weakness I 6 s and a 2 HP heal from players and hostile mobs; from behind, +6 damage and 3 s blindness | 3 s |
+| Tectonic Jade | A 5-block fault line ahead (8 damage, +30% to blocking targets); breaks shields | 2.5 s |
+| Wind Sapphire | Sprinting hits launch the target and give Speed I 3 s; +15% damage to airborne targets | 2 s |
+| Time Quartz | Slowness III 3 s and resets a player target's attack charge; once per target every 6 s | 3 s |
 
 Proc damage to players is scaled by 0.75 (chain lightning uses the gem player multiplier instead).
 
@@ -133,7 +154,7 @@ The Crown Forge and Celestial Focusing Table screens are 176x180 textured panels
 
 ### Not yet verified in play
 
-These need multiplayer and in-game testing: escape distances inside each warning window, the Shadow rift's pull against client movement, tornado lift with client prediction, Mace smashes on Gale Dancer launches, and how Chrono Blade's server-side attack-charge reset looks on the victim's client. The gem shaders have been compiled only by review (no GLSL compiler was available), so the first in-game load must be checked for shader errors in the log, along with the look and readability of all ten effects at common distances, on both Fast and Fabulous graphics, and with shader packs such as Iris installed. Tectonic fissure glows and crater rims are drawn at the impact height, so on steep terrain they can float slightly above or sink below the actual cut. The new item icons, GUI panels and forging animation have been checked as image previews only, not in game.
+These need multiplayer and in-game testing: escape distances inside each warning window, the Shadow rift's pull against client movement, tornado lift with client prediction, Mace smashes on Gale Dancer launches, and how the Enhanced Time Quartz socket's server-side attack-charge reset looks on the victim's client. The gem shaders have been compiled only by review (no GLSL compiler was available), so the first in-game load must be checked for shader errors in the log, along with the look and readability of all ten effects at common distances, on both Fast and Fabulous graphics, and with shader packs such as Iris installed. Tectonic fissure glows and crater rims are drawn at the impact height, so on steep terrain they can float slightly above or sink below the actual cut. The new item icons, GUI panels and forging animation have been checked as image previews only, not in game.
 
 ## Balance test plan
 

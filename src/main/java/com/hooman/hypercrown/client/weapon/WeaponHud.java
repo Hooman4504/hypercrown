@@ -1,0 +1,390 @@
+package com.hooman.hypercrown.client.weapon;
+
+import com.hooman.hypercrown.config.HypercrownConfig;
+import com.hooman.hypercrown.item.weapon.DiamondbackItem;
+import com.hooman.hypercrown.item.weapon.HelioscopeItem;
+import com.hooman.hypercrown.weapon.Diamondback;
+import com.hooman.hypercrown.weapon.SolarRay;
+import com.hooman.hypercrown.weapon.WeaponTrace;
+import com.hooman.hypercrown.weapon.WeaponTuning;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+import java.util.Locale;
+
+/**
+ * The Diamondback's fire-control display, up whenever the gun is in hand: a reticle that closes in as it charges,
+ * the four capacitor stages with their diamond cost, ammunition, range and target read-outs, and a full scope when
+ * aiming. The Helioscope gets a simpler sighting ring. Everything is drawn from what this client already knows; the
+ * server decides what a shot actually does.
+ */
+public final class WeaponHud {
+    private static final int CYAN = 0xFF5FE8FF, BRIGHT = 0xFFC8F6FF, DIM = 0x9933B8D8, FAINT = 0x4433B8D8;
+    private static final int AMBER = 0xFFFFB347, RED = 0xFFFF5050, WHITE = 0xFFFFFFFF, PANEL = 0x99061821, EDGE = 0xCC2FA8C8;
+    private static final int GOLD = 0xFFFFC84A, GOLD_DIM = 0x88C8821E;
+    private static final String[] NUMERALS = {"I", "II", "III", "IV"};
+    private static final double RANGE_FINDER = 128;
+    private static final int BOOT_TICKS = 14;
+
+    private static long equippedAt = -1;
+    private static int lastStage = -1;
+    private static float pingAge = 99;
+
+    private WeaponHud() {}
+
+    public static void render(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
+        float partial = delta.getGameTimeDeltaPartialTick(false);
+        if (player.getMainHandItem().getItem() instanceof DiamondbackItem) rail(g, mc, player, partial);
+        else equippedAt = -1;
+        if (WeaponClient.helioScoped(player)) helio(g, mc, player);
+    }
+
+    // ------------------------------------------------------------------ Diamondback
+
+    private static void rail(GuiGraphics g, Minecraft mc, LocalPlayer player, float partial) {
+        long now = mc.level.getGameTime();
+        if (equippedAt < 0) equippedAt = now;
+        float boot = Math.min(1f, (now - equippedAt + partial) / BOOT_TICKS);
+        int w = g.guiWidth(), h = g.guiHeight();
+        float cx = w / 2f, cy = h / 2f;
+        float time = now + partial;
+
+        float ticks = WeaponClient.chargeTicks(player, partial);
+        boolean charging = ticks >= 0;
+        int ammo = Diamondback.ammo(player);
+        int stage = charging ? Diamondback.stage((int) ticks, ammo) : -1;
+        if (stage > lastStage && stage > 0) pingAge = 0;
+        lastStage = stage;
+        pingAge += 0.35f;
+        ItemStack gun = player.getMainHandItem();
+        float cooling = player.getCooldowns().getCooldownPercent(gun.getItem(), partial);
+        boolean scoped = WeaponClient.railScoped(player);
+
+        Vec3 eye = player.getEyePosition(partial);
+        HitResult aim = WeaponTrace.look(player, eye, player.getViewVector(partial), RANGE_FINDER, 0);
+        double range = aim.getType() == HitResult.Type.MISS ? -1 : aim.getLocation().distanceTo(eye);
+        LivingEntity target = aim instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity living ? living : null;
+        int shown = Math.max(0, stage);
+        double damage = WeaponTuning.RAIL_STAGES[shown].shot().primary() * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        boolean lethal = target != null && charging && damage >= target.getHealth();
+
+        begin();
+        Matrix4f m = g.pose().last().pose();
+        if (scoped) scope(m, cx, cy, w, h, time);
+        corners(m, w, h, boot);
+        reticle(m, cx, cy, ticks, stage, cooling, time, lethal, target != null);
+        end();
+
+        Font font = mc.font;
+        capacitor(g, font, w, h, boot, ticks, stage, ammo, time);
+        magazine(g, font, h, boot, ammo, charging, stage, ticks, cooling);
+        telemetry(g, font, boot, time, range, stage, scoped);
+        if (target != null) lock(g, font, w, boot, target, damage, lethal, time);
+        hint(g, font, mc, w, h, scoped);
+    }
+
+    private static void scope(Matrix4f m, float cx, float cy, int w, int h, float time) {
+        float radius = h * 0.46f;
+        float far = Math.max(w, h) * 1.2f;
+        ring(m, cx, cy, radius, far, 0, 360, 0xFF000000, 72);
+        ring(m, cx, cy, radius - 5, radius, 0, 360, 0xCC001018, 72);
+        ring(m, cx, cy, radius - 6, radius - 5, 0, 360, DIM, 72);
+        // Glass tint and scan lines inside the ring.
+        ring(m, cx, cy, 0, radius - 5, 0, 360, 0x14103040, 48);
+        for (float y = cy - radius; y < cy + radius; y += 3) {
+            float half = (float) Math.sqrt(Math.max(0, radius * radius - (y - cy) * (y - cy))) - 6;
+            if (half > 0) rect(m, cx - half, y, cx + half, y + 1, 0x0C5FE8FF);
+        }
+        // The cross hairs stop short of the middle, with graduations down each arm.
+        float gap = 26;
+        rect(m, cx - radius + 8, cy - 0.5f, cx - gap, cy + 0.5f, DIM);
+        rect(m, cx + gap, cy - 0.5f, cx + radius - 8, cy + 0.5f, DIM);
+        rect(m, cx - 0.5f, cy - radius + 8, cx + 0.5f, cy - gap, DIM);
+        rect(m, cx - 0.5f, cy + gap, cx + 0.5f, cy + radius - 8, DIM);
+        for (int i = 1; (gap + i * 12) < radius - 10; i++) {
+            float d = gap + i * 12, size = i % 5 == 0 ? 5 : 2.5f;
+            rect(m, cx - d - 0.5f, cy - size, cx - d + 0.5f, cy + size, DIM);
+            rect(m, cx + d - 0.5f, cy - size, cx + d + 0.5f, cy + size, DIM);
+            rect(m, cx - size, cy + d - 0.5f, cx + size, cy + d + 0.5f, DIM);
+            rect(m, cx - size, cy - d - 0.5f, cx + size, cy - d + 0.5f, DIM);
+        }
+        // Two slow, counter-turning graticules.
+        for (int i = 0; i < 12; i++) {
+            float a = i * 30 + time * 0.6f;
+            ring(m, cx, cy, radius - 18, radius - 15, a, a + 16, FAINT, 4);
+        }
+        for (int i = 0; i < 4; i++) {
+            float a = i * 90 + 20 - time * 1.1f;
+            ring(m, cx, cy, radius * 0.55f, radius * 0.55f + 1.5f, a, a + 50, DIM, 8);
+        }
+    }
+
+    private static void corners(Matrix4f m, int w, int h, float boot) {
+        float size = 22 * boot, inset = 8, t = 1;
+        int c = DIM;
+        rect(m, inset, inset, inset + size, inset + t, c);
+        rect(m, inset, inset, inset + t, inset + size, c);
+        rect(m, w - inset - size, inset, w - inset, inset + t, c);
+        rect(m, w - inset - t, inset, w - inset, inset + size, c);
+    }
+
+    private static void reticle(Matrix4f m, float cx, float cy, float ticks, int stage, float cooling, float time, boolean lethal, boolean onTarget) {
+        float top = WeaponTuning.RAIL_STAGES[WeaponTuning.RAIL_STAGES.length - 1].chargeTicks();
+        float full = ticks < 0 ? 0 : Math.min(1f, ticks / top);
+        int accent = lethal ? RED : stageColor(stage, time);
+        // Four chevrons close in as the capacitors fill.
+        float d = 17 - 10 * full;
+        for (int i = 0; i < 4; i++) {
+            float a = (float) Math.toRadians(i * 90 + 45);
+            chevron(m, cx + (float) Math.cos(a) * d, cy + (float) Math.sin(a) * d, a, 4f, onTarget ? accent : CYAN);
+        }
+        // One arc per stage, each filling on its way to that stage.
+        float r0 = 21, r1 = 23.5f;
+        for (int i = 0; i < 4; i++) {
+            float start = -90 + i * 90 + 4, sweep = 82;
+            ring(m, cx, cy, r0, r1, start, start + sweep, FAINT, 16);
+            float fill = stageFill(i, ticks);
+            if (fill > 0) ring(m, cx, cy, r0, r1, start, start + sweep * fill, i <= stage ? accent : DIM, 16);
+        }
+        if (cooling > 0) ring(m, cx, cy, 26, 27.5f, -90, -90 + 360 * cooling, AMBER, 48);
+        if (pingAge < 6) { // a stage has just come up: a ring pings outward
+            float grow = pingAge / 6, r = 24 + 26 * grow;
+            ring(m, cx, cy, r, r + 1.2f, 0, 360, withAlpha(accent, 1 - grow), 48);
+        }
+        rect(m, cx - 0.5f, cy - 0.5f, cx + 0.5f, cy + 0.5f, stage >= 0 ? WHITE : CYAN);
+    }
+
+    private static float stageFill(int i, float ticks) {
+        if (ticks < 0) return 0;
+        int from = i == 0 ? 0 : WeaponTuning.RAIL_STAGES[i - 1].chargeTicks(), to = WeaponTuning.RAIL_STAGES[i].chargeTicks();
+        if (to <= from) return 1;
+        return Math.max(0, Math.min(1, (ticks - from) / (to - from)));
+    }
+
+    private static int stageColor(int stage, float time) {
+        return switch (stage) {
+            case 2 -> AMBER;
+            case 3 -> (time % 4) < 2 ? WHITE : BRIGHT;
+            default -> CYAN;
+        };
+    }
+
+    private static void capacitor(GuiGraphics g, Font font, int w, int h, float boot, float ticks, int stage, int ammo, float time) {
+        int pw = 112, ph = 66;
+        int x = w - pw - 10 + Math.round((1 - boot) * (pw + 12)), y = h - ph - 10;
+        panel(g, x, y, pw, ph);
+        g.drawString(font, label("CAPACITOR BANK"), x + 5, y + 4, CYAN, false);
+        for (int i = 0; i < WeaponTuning.RAIL_STAGES.length; i++) {
+            int row = y + 15 + i * 12;
+            WeaponTuning.RailStage rail = WeaponTuning.RAIL_STAGES[i];
+            boolean affordable = ammo >= rail.diamonds();
+            boolean reached = i <= stage;
+            int color = !affordable ? RED : reached ? stageColor(i, time) : DIM;
+            g.drawString(font, label(NUMERALS[i]), x + 5, row, color, false);
+            int bx = x + 22, bw = 60;
+            g.fill(bx, row + 1, bx + bw, row + 7, 0x66102A36);
+            if (!affordable) {
+                for (int s = 0; s < bw; s += 4) g.fill(bx + s, row + 1, bx + s + 2, row + 7, 0x66FF5050);
+            } else {
+                int segments = 12;
+                float fill = stageFill(i, ticks);
+                for (int s = 0; s < segments; s++) {
+                    if ((s + 0.5f) / segments > fill) break;
+                    int sx = bx + s * bw / segments;
+                    g.fill(sx, row + 1, sx + bw / segments - 1, row + 7, reached ? color : CYAN);
+                }
+            }
+            g.drawString(font, label(String.format(Locale.ROOT, "x%02d", rail.diamonds())), x + pw - 24, row, affordable ? color : RED, false);
+        }
+    }
+
+    private static void magazine(GuiGraphics g, Font font, int h, float boot, int ammo, boolean charging, int stage, float ticks, float cooling) {
+        int pw = 96, ph = 44;
+        int x = 10 - Math.round((1 - boot) * (pw + 12)), y = h - ph - 10;
+        panel(g, x, y, pw, ph);
+        g.renderItem(new ItemStack(Items.DIAMOND), x + 5, y + 5);
+        String count = ammo == Integer.MAX_VALUE ? "INF" : String.format(Locale.ROOT, "%03d", Math.min(999, ammo));
+        g.pose().pushPose();
+        g.pose().translate(x + 25, y + 5, 0);
+        g.pose().scale(2, 2, 1);
+        g.drawString(font, count, 0, 0, ammo < WeaponTuning.RAIL_STAGES[0].diamonds() ? RED : BRIGHT, false);
+        g.pose().popPose();
+        g.drawString(font, label("DIAMOND ROUNDS"), x + 5, y + 23, DIM, false);
+        String status;
+        int color;
+        if (ammo < WeaponTuning.RAIL_STAGES[0].diamonds()) { status = "NO AMMUNITION"; color = RED; }
+        else if (cooling > 0) { status = String.format(Locale.ROOT, "VENTING %02d%%", Math.round(cooling * 100)); color = AMBER; }
+        else if (charging) {
+            int top = WeaponTuning.RAIL_STAGES[WeaponTuning.RAIL_STAGES.length - 1].chargeTicks();
+            status = String.format(Locale.ROOT, "CHARGING %03d%%", Math.round(Math.min(1, ticks / top) * 100));
+            color = stage >= 2 ? AMBER : CYAN;
+        } else { status = "ARMED"; color = CYAN; }
+        g.drawString(font, label(status), x + 5, y + 33, color, false);
+    }
+
+    private static void telemetry(GuiGraphics g, Font font, float boot, float time, double range, int stage, boolean scoped) {
+        int x = 14, y = 14;
+        int alpha = Math.round(boot * 255);
+        if (alpha < 8) return;
+        g.drawString(font, label("DIAMONDBACK RG-4"), x, y, withAlpha(CYAN, boot), false);
+        String distance = range < 0 ? "RNG  ---.- M" : String.format(Locale.ROOT, "RNG  %05.1f M", range);
+        g.drawString(font, label(distance), x, y + 11, withAlpha(BRIGHT, boot), false);
+        g.drawString(font, label(scoped ? "MAG  x4.0" : "MAG  x1.0"), x, y + 21, withAlpha(DIM, boot), false);
+        int shown = Math.max(0, stage);
+        double damage = WeaponTuning.RAIL_STAGES[shown].shot().primary() * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        g.drawString(font, label(String.format(Locale.ROOT, "YLD  %03.0f", damage)), x, y + 31, withAlpha(stage >= 2 ? AMBER : DIM, boot), false);
+        // A slowly scrolling diagnostics column, for the look of a system that is working.
+        long seed = (long) (time / 6);
+        for (int i = 0; i < 5; i++) {
+            long v = (seed + i) * 0x9E3779B97F4A7C15L;
+            String hex = String.format(Locale.ROOT, "%04X %04X", (v >>> 16) & 0xFFFF, (v >>> 40) & 0xFFFF);
+            g.drawString(font, label(hex), x, y + 46 + i * 9, withAlpha(FAINT, boot), false);
+        }
+    }
+
+    private static void lock(GuiGraphics g, Font font, int w, float boot, LivingEntity target, double damage, boolean lethal, float time) {
+        int pw = 112, ph = 36;
+        int x = w - pw - 10 + Math.round((1 - boot) * (pw + 12)), y = 10;
+        panel(g, x, y, pw, ph);
+        int color = lethal ? ((time % 6) < 3 ? RED : AMBER) : CYAN;
+        g.drawString(font, label(lethal ? "TARGET // LETHAL" : "TARGET LOCK"), x + 5, y + 4, color, false);
+        String name = target.getDisplayName().getString().toUpperCase(Locale.ROOT);
+        g.drawString(font, label(name.length() > 20 ? name.substring(0, 20) : name), x + 5, y + 14, BRIGHT, false);
+        int bx = x + 5, by = y + 26, bw = pw - 10;
+        g.fill(bx, by, bx + bw, by + 4, 0x66102A36);
+        float hp = Math.max(0, target.getHealth() / Math.max(1, target.getMaxHealth()));
+        g.fill(bx, by, bx + Math.round(bw * hp), by + 4, color);
+        float after = (float) Math.max(0, target.getHealth() - damage) / Math.max(1, target.getMaxHealth());
+        if (after < hp) g.fill(bx + Math.round(bw * after), by, bx + Math.round(bw * hp), by + 4, 0xAAFFFFFF);
+    }
+
+    private static void hint(GuiGraphics g, Font font, Minecraft mc, int w, int h, boolean scoped) {
+        String attack = mc.options.keyAttack.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
+        String use = mc.options.keyUse.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
+        Component text = label("HOLD " + attack + " CHARGE / RELEASE FIRE  -  HOLD " + use + (scoped ? " SCOPED" : " SCOPE"));
+        g.drawString(font, text, w / 2 - font.width(text) / 2, h - 58, FAINT, false);
+    }
+
+    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, PANEL);
+        g.fill(x, y, x + w, y + 1, EDGE);
+        g.fill(x, y + h - 1, x + 12, y + h, EDGE);
+        g.fill(x + w - 1, y, x + w, y + 8, EDGE);
+    }
+
+    /** The slim, even font reads as instrument lettering. */
+    private static Component label(String text) {
+        return Component.literal(text).withStyle(Style.EMPTY.withFont(Minecraft.UNIFORM_FONT));
+    }
+
+    // ------------------------------------------------------------------ Helioscope
+
+    private static void helio(GuiGraphics g, Minecraft mc, LocalPlayer player) {
+        ItemStack stack = player.getUseItem();
+        if (!(stack.getItem() instanceof HelioscopeItem)) return;
+        int w = g.guiWidth(), h = g.guiHeight();
+        float cx = w / 2f, cy = h / 2f;
+        float time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+        float radius = h * 0.46f;
+        float sun = (float) HelioscopeItem.sun(stack) / WeaponTuning.SUN_MAX;
+        float focus = SolarRay.focus(player.getTicksUsingItem());
+        boolean sunlit = SolarRay.sunlit(mc.level, player);
+
+        begin();
+        Matrix4f m = g.pose().last().pose();
+        ring(m, cx, cy, radius, Math.max(w, h) * 1.2f, 0, 360, 0xF0100800, 72);
+        ring(m, cx, cy, 0, radius, 0, 360, 0x22FF9A20, 48);
+        ring(m, cx, cy, radius - 3, radius, 0, 360, GOLD_DIM, 72);
+        ring(m, cx, cy, radius - 12, radius - 8, -90, -90 + 360 * sun, GOLD, 72);
+        for (int i = 0; i < 12; i++) { // sun rays around the sighting ring, tightening with focus
+            float a = i * 30 + time * 0.8f, d = 34 - 16 * focus;
+            ring(m, cx, cy, d, d + 7, a - 3, a + 3, withAlpha(GOLD, 0.5f + 0.5f * focus), 2);
+        }
+        ring(m, cx, cy, 9 - 5 * focus, 10 - 5 * focus, 0, 360, GOLD, 32);
+        end();
+
+        Font font = mc.font;
+        Component reserve = label(String.format(Locale.ROOT, "SOLAR RESERVE %03d%%", Math.round(sun * 100)));
+        g.drawString(font, reserve, w / 2 - font.width(reserve) / 2, (int) (cy + radius - 26), GOLD, false);
+        Component state = label(sunlit ? "SUNLIT // FULL FLUX" : "STORED LIGHT ONLY");
+        g.drawString(font, state, w / 2 - font.width(state) / 2, (int) (cy + radius - 36), sunlit ? GOLD : GOLD_DIM, false);
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    private static BufferBuilder buffer;
+
+    private static void begin() {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+    }
+
+    private static void end() {
+        var mesh = buffer.build();
+        if (mesh != null) BufferUploader.drawWithShader(mesh);
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableBlend();
+    }
+
+    private static void rect(Matrix4f m, float x0, float y0, float x1, float y1, int color) {
+        buffer.addVertex(m, x0, y1, 0).setColor(color);
+        buffer.addVertex(m, x1, y1, 0).setColor(color);
+        buffer.addVertex(m, x1, y0, 0).setColor(color);
+        buffer.addVertex(m, x0, y0, 0).setColor(color);
+    }
+
+    /** An annulus sector; angles in degrees, clockwise from the right, in screen coordinates. */
+    private static void ring(Matrix4f m, float cx, float cy, float inner, float outer, float from, float to, int color, int segments) {
+        for (int i = 0; i < segments; i++) {
+            float a0 = (float) Math.toRadians(from + (to - from) * i / segments), a1 = (float) Math.toRadians(from + (to - from) * (i + 1) / segments);
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+            buffer.addVertex(m, cx + c0 * inner, cy + s0 * inner, 0).setColor(color);
+            buffer.addVertex(m, cx + c1 * inner, cy + s1 * inner, 0).setColor(color);
+            buffer.addVertex(m, cx + c1 * outer, cy + s1 * outer, 0).setColor(color);
+            buffer.addVertex(m, cx + c0 * outer, cy + s0 * outer, 0).setColor(color);
+        }
+    }
+
+    /** A small V pointing at the center of the reticle. */
+    private static void chevron(Matrix4f m, float x, float y, float angle, float size, int color) {
+        float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+        float sx = -dy, sy = dx, t = 0.75f;
+        for (int side = -1; side <= 1; side += 2) {
+            float ex = x + (dx + sx * side) * size, ey = y + (dy + sy * side) * size;
+            buffer.addVertex(m, x - sx * t * side, y - sy * t * side, 0).setColor(color);
+            buffer.addVertex(m, ex - sx * t * side, ey - sy * t * side, 0).setColor(color);
+            buffer.addVertex(m, ex + sx * t * side, ey + sy * t * side, 0).setColor(color);
+            buffer.addVertex(m, x + sx * t * side, y + sy * t * side, 0).setColor(color);
+        }
+    }
+
+    private static int withAlpha(int color, float alpha) {
+        int a = Math.round((color >>> 24) * Math.max(0, Math.min(1, alpha)));
+        return a << 24 | color & 0xFFFFFF;
+    }
+}

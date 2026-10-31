@@ -4,7 +4,7 @@ import com.hooman.hypercrown.HypercrownMod;
 import com.hooman.hypercrown.client.fx.GemColors;
 import com.hooman.hypercrown.forge.CrownForgeMenu;
 import com.hooman.hypercrown.forge.CrownWeaponKind;
-import com.hooman.hypercrown.item.CrownForgedWeaponItem;
+import com.hooman.hypercrown.item.ForgedWeapon;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -135,7 +135,7 @@ public final class CrownForgeScreen extends AbstractContainerScreen<CrownForgeMe
     @Override
     protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
         if (slot != null && slotId == CrownForgeMenu.RESULT_SLOT && slot.hasItem() && takes(type)
-                && slot.getItem().getItem() instanceof CrownForgedWeaponItem weapon) {
+                && slot.getItem().getItem() instanceof ForgedWeapon weapon) {
             List<int[]> sources = new ArrayList<>();
             for (int i = 0; i < CrownForgeMenu.INPUT_SLOTS; i++) {
                 Slot input = menu.slots.get(i);
@@ -156,7 +156,7 @@ public final class CrownForgeScreen extends AbstractContainerScreen<CrownForgeMe
 
     private CrownWeaponKind recipe() {
         ItemStack result = menu.slots.get(CrownForgeMenu.RESULT_SLOT).getItem();
-        return result.getItem() instanceof CrownForgedWeaponItem weapon ? weapon.kind() : null;
+        return result.getItem() instanceof ForgedWeapon weapon ? weapon.kind() : null;
     }
 
     private boolean inputsFull() {

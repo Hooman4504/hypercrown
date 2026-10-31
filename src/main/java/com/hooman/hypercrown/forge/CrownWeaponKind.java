@@ -1,84 +1,89 @@
 package com.hooman.hypercrown.forge;
 
 import com.hooman.hypercrown.gem.CatastropheGem;
+import com.hooman.hypercrown.item.CrownForgedWeaponItem;
+import com.hooman.hypercrown.item.weapon.ApocalypseBladeItem;
+import com.hooman.hypercrown.item.weapon.DiamondbackItem;
+import com.hooman.hypercrown.item.weapon.EventHorizonItem;
+import com.hooman.hypercrown.item.weapon.FrostmawItem;
+import com.hooman.hypercrown.item.weapon.GaleDancerItem;
+import com.hooman.hypercrown.item.weapon.HelioscopeItem;
+import com.hooman.hypercrown.item.weapon.LastHourItem;
+import com.hooman.hypercrown.item.weapon.StarcasterItem;
+import com.hooman.hypercrown.item.weapon.TectonicBreakerItem;
+import com.hooman.hypercrown.item.weapon.VoidReaperItem;
 import com.hooman.hypercrown.registry.ModRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 
-/** One weapon blueprint for each catastrophe gem. */
+/** One weapon for each catastrophe gem. Each is its own kind of weapon, forged from the thing it grew out of. */
 public enum CrownWeaponKind {
-    // Damage is 1 (base) + 4 (netherite) + bonus; attack speed is 4 + the value shown. Catalysts scale with weapon tier.
-    CELESTIAL_EDGE("celestial_edge", "Celestial Edge", WeaponType.BLADE, "netherite", 3,
-            CatastropheGem.CELESTIAL_SAPPHIRE, Items.NETHERITE_SWORD, Items.NETHER_STAR, 18.0f, -2.1f, 50),
-    APOCALYPSE_BLADE("apocalypse_blade", "Apocalypse Blade", WeaponType.BLADE, "netherite", 5,
-            CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_AXE, Items.WITHER_SKELETON_SKULL, 25.0f, -2.8f, 70),
-    VOID_REAPER("void_reaper", "Void Reaper", WeaponType.VOID_EDGE, "netherite", 4,
-            CatastropheGem.VOID_EMERALD, Items.NETHERITE_SWORD, Items.ENDER_EYE, 19.0f, -2.2f, 40),
-    THUNDER_FANG("thunder_fang", "Thunder Fang", WeaponType.ARCANE, "netherite", 3,
-            CatastropheGem.THUNDER_DIAMOND, Items.NETHERITE_SWORD, Items.LIGHTNING_ROD, 19.0f, -2.1f, 60),
-    FROSTMAW("frostmaw", "Frostmaw", WeaponType.BLADE, "netherite", 3,
-            CatastropheGem.FROST_TOPAZ, Items.NETHERITE_SWORD, Items.BLUE_ICE, 19.0f, -2.2f, 30),
-    SOLAR_BRAND("solar_brand", "Solar Brand", WeaponType.ARCANE, "netherite", 4,
-            CatastropheGem.SOLAR_OPAL, Items.NETHERITE_SWORD, Items.BLAZE_ROD, 20.0f, -2.1f, 40),
-    SHADOW_SCYTHE("shadow_scythe", "Shadow Scythe", WeaponType.VOID_EDGE, "netherite", 4,
-            CatastropheGem.SHADOW_AMETHYST, Items.NETHERITE_AXE, Items.ECHO_SHARD, 23.0f, -2.7f, 60),
-    TECTONIC_BREAKER("tectonic_breaker", "Tectonic Breaker", WeaponType.BLADE, "netherite", 4,
-            CatastropheGem.TECTONIC_JADE, Items.NETHERITE_PICKAXE, Items.HEAVY_CORE, 24.0f, -2.7f, 50),
-    GALE_DANCER("gale_dancer", "Gale Dancer", WeaponType.BLADE, "netherite", 2,
-            CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.BREEZE_ROD, 16.0f, -1.8f, 40),
-    CHRONO_BLADE("chrono_blade", "Chrono Blade", WeaponType.CHRONIC, "netherite", 5,
-            CatastropheGem.TIME_QUARTZ, Items.NETHERITE_SWORD, Items.TOTEM_OF_UNDYING, 20.0f, -2.2f, 60);
+    // Melee damage is 1 (base) + 4 (netherite) + bonus; attack speed is 4 + the value shown. Ranged weapons have neither.
+    STARCASTER("starcaster", "Starcaster", WeaponType.ROD, CatastropheGem.CELESTIAL_SAPPHIRE, Items.FISHING_ROD, Items.NETHER_STAR, 0, 0),
+    APOCALYPSE_BLADE("apocalypse_blade", "Apocalypse Blade", WeaponType.GREATSWORD, CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_SWORD, Items.WITHER_SKELETON_SKULL, 21.0f, -3.2f),
+    VOID_REAPER("void_reaper", "Void Reaper", WeaponType.SCYTHE, CatastropheGem.VOID_EMERALD, Items.NETHERITE_HOE, Items.ENDER_EYE, 17.0f, -3.0f),
+    DIAMONDBACK("diamondback", "Diamondback", WeaponType.RAILGUN, CatastropheGem.THUNDER_DIAMOND, Items.CROSSBOW, Items.LIGHTNING_ROD, 0, 0),
+    FROSTMAW("frostmaw", "Frostmaw", WeaponType.TRIDENT, CatastropheGem.FROST_TOPAZ, Items.TRIDENT, Items.BLUE_ICE, 9.0f, -2.9f),
+    HELIOSCOPE("helioscope", "Helioscope", WeaponType.LENS, CatastropheGem.SOLAR_OPAL, Items.SPYGLASS, Items.BLAZE_ROD, 0, 0),
+    EVENT_HORIZON("event_horizon", "Event Horizon", WeaponType.LAUNCHER, CatastropheGem.SHADOW_AMETHYST, Items.CROSSBOW, Items.ECHO_SHARD, 0, 0),
+    TECTONIC_BREAKER("tectonic_breaker", "Tectonic Breaker", WeaponType.HAMMER, CatastropheGem.TECTONIC_JADE, Items.MACE, Items.LODESTONE, 9.0f, -3.4f),
+    GALE_DANCER("gale_dancer", "Gale Dancer", WeaponType.WAR_FAN, CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.BREEZE_ROD, 5.0f, -1.6f),
+    LAST_HOUR("last_hour", "The Last Hour", WeaponType.HALBERD, CatastropheGem.TIME_QUARTZ, Items.NETHERITE_AXE, Items.TOTEM_OF_UNDYING, 15.0f, -3.0f);
 
-    public enum WeaponType {
-        BLADE,
-        ARCANE,
-        CHRONIC,
-        VOID_EDGE
+    public enum WeaponType { ROD, GREATSWORD, SCYTHE, RAILGUN, TRIDENT, LENS, LAUNCHER, HAMMER, WAR_FAN, HALBERD }
+
+    /** All forged weapons share these: one to a slot, fireproof, and as hard-wearing as anything in the game. */
+    public static Item.Properties properties() {
+        return new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant();
     }
 
     private final String id;
     private final String kindName;
     private final WeaponType weaponType;
-    private final String baseMaterial;
-    private final int forgingComplexity;
     private final CatastropheGem gem;
     private final Item baseWeapon;
     private final Item catalyst;
     private final float bonusAttackDamage;
     private final float attackSpeed;
-    private final int procCooldownTicks;
 
-    CrownWeaponKind(String id, String kindName, WeaponType weaponType, String baseMaterial, int forgingComplexity,
-                    CatastropheGem gem, Item baseWeapon, Item catalyst, float bonusAttackDamage, float attackSpeed,
-                    int procCooldownTicks) {
+    CrownWeaponKind(String id, String kindName, WeaponType weaponType, CatastropheGem gem, Item baseWeapon, Item catalyst,
+                    float bonusAttackDamage, float attackSpeed) {
         this.id = id;
         this.kindName = kindName;
         this.weaponType = weaponType;
-        this.baseMaterial = baseMaterial;
-        this.forgingComplexity = forgingComplexity;
         this.gem = gem;
         this.baseWeapon = baseWeapon;
         this.catalyst = catalyst;
         this.bonusAttackDamage = bonusAttackDamage;
         this.attackSpeed = attackSpeed;
-        this.procCooldownTicks = procCooldownTicks;
     }
 
     public String id() { return id; }
     public String kindName() { return kindName; }
     public WeaponType weaponType() { return weaponType; }
-    public String baseMaterial() { return baseMaterial; }
-    public int forgingComplexity() { return forgingComplexity; }
     public CatastropheGem gem() { return gem; }
-    public String gemId() { return "hypercrown:" + gem.id(); }
     public Item baseWeapon() { return baseWeapon; }
     public Item catalyst() { return catalyst; }
     public float bonusAttackDamage() { return bonusAttackDamage; }
     public float attackSpeed() { return attackSpeed; }
-    public int procCooldownTicks() { return procCooldownTicks; }
-    /** Heavy weapons (Apocalypse Blade, Tectonic Breaker) disable shields on a full-charge hit, like an axe. */
-    public boolean heavy() { return this == APOCALYPSE_BLADE || this == TECTONIC_BREAKER; }
+
+    /** Builds the weapon's item; called once, when items register. */
+    public Item createItem() {
+        return switch (this) {
+            case STARCASTER -> new StarcasterItem(this);
+            case APOCALYPSE_BLADE -> new ApocalypseBladeItem(this);
+            case VOID_REAPER -> new VoidReaperItem(this);
+            case DIAMONDBACK -> new DiamondbackItem(this);
+            case FROSTMAW -> new FrostmawItem(this);
+            case HELIOSCOPE -> new HelioscopeItem(this);
+            case EVENT_HORIZON -> new EventHorizonItem(this);
+            case TECTONIC_BREAKER -> new TectonicBreakerItem(this);
+            case GALE_DANCER -> new GaleDancerItem(this);
+            case LAST_HOUR -> new LastHourItem(this);
+        };
+    }
 
     public ItemStack gemStack() {
         return new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(gem).get());

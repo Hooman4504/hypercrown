@@ -20,7 +20,7 @@ import java.util.List;
 public final class ModNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("2");
+        PayloadRegistrar r = event.registrar("3");
         r.playToServer(ActivateAbilityPayload.TYPE, ActivateAbilityPayload.STREAM_CODEC, ModNetwork::handleActivate);
         r.playToServer(GemActivationPayload.TYPE, GemActivationPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) GemActivationHandler.activate(player, p);
@@ -31,6 +31,11 @@ public final class ModNetwork {
         r.playToServer(DeveloperToolRequestPayload.TYPE, DeveloperToolRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) DeveloperToolService.handle(player, p.action(), p.data());
         }));
+        r.playToServer(WeaponInputPayload.TYPE, WeaponInputPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.item.ForgedWeapon.handleInput(player, p.action());
+        }));
+        r.playToClient(WeaponStatePayload.TYPE, WeaponStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.weapon.WeaponClient.receive(p)));
         r.playToClient(SyncCooldownsPayload.TYPE, SyncCooldownsPayload.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientCrownState.update(p.remaining(), p.canonicalHypercrown(), ctx.player().getUUID())));
         r.playToClient(GemScreenShakePayload.TYPE, GemScreenShakePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

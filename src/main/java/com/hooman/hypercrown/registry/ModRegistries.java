@@ -11,7 +11,6 @@ import com.hooman.hypercrown.gem.StructureGemLootModifier;
 import com.hooman.hypercrown.block.CelestialFocusingTableBlock;
 import com.hooman.hypercrown.forge.CrownForgeMenu;
 import com.hooman.hypercrown.forge.CrownWeaponKind;
-import com.hooman.hypercrown.item.CrownForgedWeaponItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -48,12 +47,13 @@ public final class ModRegistries {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
     public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
+    public static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
             DeferredRegister.create(Registries.MOB_EFFECT, MODID);
     /** Immunity to further roots and freezes after a gem or forged weapon controlled this entity. */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> TEMPERED =
             MOB_EFFECTS.register("tempered", () -> new SimpleEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xB8C9D9));
-    /** Halves healing received (Solar Brand). */
+    /** Halves healing received (an Enhanced Solar Opal's socket power). */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> BRANDED =
             MOB_EFFECTS.register("branded", () -> new SimpleEffect(net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0xF2A33A));
 
@@ -91,7 +91,28 @@ public final class ModRegistries {
 
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> ENHANCED_CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
-    public static final Map<CrownWeaponKind, DeferredItem<CrownForgedWeaponItem>> CROWN_FORGED_WEAPONS = new EnumMap<>(CrownWeaponKind.class);
+    public static final Map<CrownWeaponKind, DeferredItem<Item>> CROWN_FORGED_WEAPONS = new EnumMap<>(CrownWeaponKind.class);
+    /** The ice of Frostmaw's tombs and shard waves; melts by itself. */
+    public static final DeferredHolder<Block, com.hooman.hypercrown.block.FlashIceBlock> FLASH_ICE = BLOCKS.register("flash_ice",
+            com.hooman.hypercrown.block.FlashIceBlock::new);
+    /** The Helioscope's stored sunlight, in ticks of ray. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SOLAR_CHARGE = COMPONENTS.register("solar_charge",
+            () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.INT)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** The game tick a Void Reaper stays sharpened until. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> SHARPENED_UNTIL = COMPONENTS.register("sharpened_until",
+            () -> DataComponentType.<Long>builder().persistent(com.mojang.serialization.Codec.LONG)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
+    /** Drawn as an Event Horizon missile in flight; not obtainable. */
+    public static final DeferredItem<Item> SINGULARITY_MISSILE = ITEMS.register("singularity_missile", () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.ThrownFrostmaw>> THROWN_FROSTMAW =
+            ENTITY_TYPES.register("thrown_frostmaw", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<com.hooman.hypercrown.entity.ThrownFrostmaw>of(com.hooman.hypercrown.entity.ThrownFrostmaw::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(4).updateInterval(20).build("thrown_frostmaw"));
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.SingularityMissile>> MISSILE =
+            ENTITY_TYPES.register("singularity_missile", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<com.hooman.hypercrown.entity.SingularityMissile>of(com.hooman.hypercrown.entity.SingularityMissile::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(2).build("singularity_missile"));
     public static final DeferredHolder<Block, CelestialFocusingTableBlock> CELESTIAL_FOCUSING_TABLE_BLOCK = BLOCKS.register(
             "celestial_focusing_table", () -> new CelestialFocusingTableBlock(
                     BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops()));
@@ -106,9 +127,14 @@ public final class ModRegistries {
                     new Item.Properties().rarity(Rarity.EPIC), gem, true)));
         }
         for (CrownWeaponKind weapon : CrownWeaponKind.values()) {
-            CROWN_FORGED_WEAPONS.put(weapon, ITEMS.register(weapon.id(), () -> new CrownForgedWeaponItem(weapon,
-                    new Item.Properties().stacksTo(1).durability(4096).rarity(Rarity.EPIC).fireResistant())));
+            CROWN_FORGED_WEAPONS.put(weapon, ITEMS.register(weapon.id(), weapon::createItem));
         }
+        // Weapons renamed when they stopped being swords: copies in existing worlds become the new weapons.
+        ITEMS.addAlias(HypercrownMod.id("celestial_edge"), HypercrownMod.id("starcaster"));
+        ITEMS.addAlias(HypercrownMod.id("thunder_fang"), HypercrownMod.id("diamondback"));
+        ITEMS.addAlias(HypercrownMod.id("solar_brand"), HypercrownMod.id("helioscope"));
+        ITEMS.addAlias(HypercrownMod.id("shadow_scythe"), HypercrownMod.id("event_horizon"));
+        ITEMS.addAlias(HypercrownMod.id("chrono_blade"), HypercrownMod.id("last_hour"));
     }
 
     /**
@@ -196,6 +222,7 @@ public final class ModRegistries {
         TABS.register(bus);
         ATTACHMENTS.register(bus);
         MOB_EFFECTS.register(bus);
+        ENTITY_TYPES.register(bus);
     }
 
     /** Positions of deepslate-family blocks placed by players in this chunk (they cannot drop gems). */

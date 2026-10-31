@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GemFxShaders {
-    static volatile ShaderInstance band, arc, disc, smoke;
+    static volatile ShaderInstance band, arc, disc, smoke, rift;
     private static volatile boolean failed;
 
     private GemFxShaders() {}
@@ -31,6 +31,7 @@ public final class GemFxShaders {
         arc = load(event, "gem_arc", s -> arc = s);
         disc = load(event, "gem_disc", s -> disc = s);
         smoke = load(event, "gem_smoke", s -> smoke = s);
+        rift = load(event, "gem_rift", s -> rift = s);
         GemFxPost.invalidate(); // resources reloaded: rebuild the post chain lazily
     }
 
@@ -51,7 +52,7 @@ public final class GemFxShaders {
 
     /** True when every gem effect shader is loaded. */
     public static boolean ready() {
-        return !failed && band != null && arc != null && disc != null && smoke != null;
+        return !failed && band != null && arc != null && disc != null && smoke != null && rift != null;
     }
 
     /** Settings screen in the Mods list, so players can lower flashes and camera shake. */

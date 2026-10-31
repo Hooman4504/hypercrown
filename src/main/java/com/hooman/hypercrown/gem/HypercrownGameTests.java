@@ -15,7 +15,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import com.hooman.hypercrown.event.GemSocketEvents;
+import com.hooman.hypercrown.forge.CrownForgeRecipes;
+import com.hooman.hypercrown.forge.CrownWeaponKind;
+import com.hooman.hypercrown.item.ForgedWeapon;
+import com.hooman.hypercrown.weapon.DeferredStrikes;
+import com.hooman.hypercrown.weapon.Diamondback;
+import com.hooman.hypercrown.weapon.FrostPowers;
+import com.hooman.hypercrown.weapon.WeaponTuning;
 import com.mojang.authlib.GameProfile;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import com.hooman.hypercrown.config.HypercrownConfig;
@@ -198,6 +208,270 @@ public final class HypercrownGameTests {
             HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.set(previousBudget);
             GemTerrain.clear();
         }
+        helper.succeed();
+    }
+
+    /** At any angle the rift plans every block inside its shape exactly once, and the drops of what it takes are kept. */
+    @GameTest(template = "test_floor")
+    public static void voidRiftLeavesNoGapsAndKeepsDrops(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        // Well above the test floor so the stone never touches a neighbouring test.
+        BlockPos base = helper.absolutePos(new BlockPos(2, 60, 2));
+        Vec3 origin = Vec3.atCenterOf(base);
+        double length = 9;
+        int span = 12;
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-span, -span, -span), base.offset(span, span, span))) level.setBlock(pos, stone, 2);
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            for (Vec3 direction : new Vec3[]{new Vec3(1, 0, 0), new Vec3(1, 0, 1), new Vec3(1, 0.37, 0.61), new Vec3(-0.3, -0.8, 0.5)}) {
+                RiftShape shape = new RiftShape(origin, direction);
+                GemTerrain.Session terrain = GemTerrain.begin(level, null);
+                VoidRift.Plan plan = VoidRift.plan(level, terrain, shape, length);
+                java.util.Set<BlockPos> planned = new java.util.HashSet<>();
+                for (VoidRift.Cell cell : plan.cells())
+                    helper.assertTrue(planned.add(cell.pos()), "rift planned a block twice: " + cell.pos());
+                helper.assertTrue(plan.length() == length, "rift stopped early in stone: " + plan.length());
+                for (BlockPos pos : BlockPos.betweenClosed(base.offset(-span, -span, -span), base.offset(span, span, span))) {
+                    Vec3 center = Vec3.atCenterOf(pos);
+                    double s = shape.along(center);
+                    boolean inside = s >= 1 && s <= length && shape.inLens(center, 0, 0);
+                    helper.assertTrue(inside == planned.contains(pos), "plan does not match the rift's shape at " + pos + " for " + direction);
+                }
+                GemTerrain.Swallowed swallowed = new GemTerrain.Swallowed();
+                for (VoidRift.Cell cell : plan.cells())
+                    helper.assertTrue(terrain.swallow(cell.pos(), GemTuning.VOID_MAX_HARDNESS, swallowed), "planned block was refused");
+                GemTerrain.tick(level);
+                helper.assertTrue(swallowed.settled(), "queued blocks were not applied");
+                for (VoidRift.Cell cell : plan.cells())
+                    helper.assertTrue(level.getBlockState(cell.pos()).isAir(), "a block in the rift's path survived: " + cell.pos());
+                var stacks = swallowed.take();
+                helper.assertTrue(stacks.size() == 1 && stacks.get(0).is(net.minecraft.world.item.Items.COBBLESTONE), "stone did not merge into one cobblestone stack");
+                helper.assertTrue(stacks.get(0).getCount() == plan.cells().size(), "drops were lost: " + stacks.get(0).getCount() + " of " + plan.cells().size());
+                for (VoidRift.Cell cell : plan.cells()) level.setBlock(cell.pos(), stone, 2);
+            }
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-span, -span, -span), base.offset(span, span, span))) level.setBlock(pos, air, 2);
+        }
+        helper.succeed();
+    }
+
+    /** The rift cuts built blocks in NATURAL_ONLY mode (other gems still may not), and terrain mode OFF still stops it. */
+    @GameTest(template = "test_floor")
+    public static void voidRiftCutsAnyBlockUnlessTerrainIsOff(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 90, 2));
+        BlockPos planks = base.east(3);
+        level.setBlock(planks, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        RiftShape shape = new RiftShape(Vec3.atCenterOf(base), new Vec3(1, 0, 0));
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            GemTerrain.Session natural = GemTerrain.begin(level, null);
+            helper.assertFalse(natural.breakable(planks, GemTuning.VOID_MAX_HARDNESS), "other gems could break built blocks");
+            VoidRift.Plan plan = VoidRift.plan(level, natural, shape, 6);
+            helper.assertTrue(plan.length() == 6, "planks stopped the rift");
+            helper.assertTrue(plan.cells().stream().anyMatch(cell -> cell.pos().equals(planks)), "rift did not cut the planks");
+
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.OFF);
+            VoidRift.Plan off = VoidRift.plan(level, GemTerrain.begin(level, null), shape, 6);
+            helper.assertTrue(off.cells().isEmpty(), "rift cut blocks with terrain damage OFF");
+            helper.assertTrue(off.length() < 6, "rift passed through a block with terrain damage OFF");
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            level.setBlock(planks, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        }
+        helper.succeed();
+    }
+
+    /** The shot carves a wide tunnel and a blast where it stops, plans nothing twice, and leaves the caster's footing alone. */
+    @GameTest(template = "test_floor")
+    public static void railgunCarvesWideTunnelAndSparesFooting(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 120, 2));
+        Vec3 origin = Vec3.atCenterOf(base);
+        int span = 16;
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-span, -span, -span), base.offset(span, span, span))) level.setBlock(pos, stone, 2);
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            Railgun.Plan plan = Railgun.plan(level, GemTerrain.begin(level, null), origin, new Vec3(1, 0, 0), 12, 5L);
+            java.util.Set<BlockPos> planned = new java.util.HashSet<>();
+            for (Railgun.Cell cell : plan.cells()) helper.assertTrue(planned.add(cell.pos()), "shot planned a block twice: " + cell.pos());
+            helper.assertTrue(plan.length() == 12, "shot stopped early in stone: " + plan.length());
+            helper.assertTrue(plan.stopRadius() > 0, "no blast where the shot stopped");
+            helper.assertTrue(plan.cells().size() > 200, "tunnel is too small: " + plan.cells().size());
+            helper.assertTrue(planned.contains(base.offset(9, 2, 0)) && planned.contains(base.offset(9, 0, -2)), "tunnel is not wide");
+            // The block under the caster's feet (eye height is about 1.6) and the floor right in front of them survive.
+            for (int x = -1; x <= 2; x++) helper.assertFalse(planned.contains(base.offset(x, -2, 0)), "shot took the caster's footing at " + x);
+            helper.assertTrue(Railgun.boreRadius(GemTuning.THUNDER_NODE_SPACING) > Railgun.boreRadius(GemTuning.THUNDER_NODE_SPACING * 1.5), "no swell at a shock node");
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-span, -span, -span), base.offset(span, span, span))) level.setBlock(pos, air, 2);
+        }
+        helper.succeed();
+    }
+
+    /** The slug goes through built blocks on its own line only, stops at what it cannot cut, and terrain OFF carves nothing. */
+    @GameTest(template = "test_floor")
+    public static void railgunRespectsTerrainRules(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 160, 2));
+        Vec3 origin = Vec3.atCenterOf(base);
+        Vec3 east = new Vec3(1, 0, 0);
+        BlockPos onLine = base.east(5), offLine = base.offset(5, 2, 0), bedrock = base.east(9);
+        level.setBlock(onLine, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        level.setBlock(offLine, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        level.setBlock(bedrock, net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2);
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            GemTerrain.Session natural = GemTerrain.begin(level, null);
+            Railgun.Plan plan = Railgun.plan(level, natural, origin, east, 20, 5L);
+            helper.assertTrue(plan.cells().stream().anyMatch(cell -> cell.pos().equals(onLine) && cell.core()), "slug did not pass through planks on its line");
+            helper.assertFalse(plan.cells().stream().anyMatch(cell -> cell.pos().equals(offLine)), "bore took built blocks in NATURAL_ONLY");
+            helper.assertTrue(plan.length() < 10, "shot passed through bedrock: " + plan.length());
+            helper.assertFalse(plan.cells().stream().anyMatch(cell -> cell.pos().equals(bedrock)), "shot planned to remove bedrock");
+
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.OFF);
+            Railgun.Plan off = Railgun.plan(level, GemTerrain.begin(level, null), origin, east, 20, 5L);
+            helper.assertTrue(off.cells().isEmpty(), "shot carved blocks with terrain damage OFF");
+            helper.assertTrue(off.length() < 6, "shot passed through a block with terrain damage OFF: " + off.length());
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            for (BlockPos pos : new BlockPos[]{onLine, offLine, bedrock}) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        }
+        helper.succeed();
+    }
+
+    /** Every weapon can be forged from its own gem, base item and catalyst, and only those. */
+    @GameTest(template = "test_floor")
+    public static void everyForgedWeaponHasItsOwnRecipe(GameTestHelper helper) {
+        for (CrownWeaponKind kind : CrownWeaponKind.values()) {
+            helper.assertTrue(kind.outputStack().getItem() instanceof ForgedWeapon, kind + " is not a forged weapon");
+            SimpleContainer inputs = new SimpleContainer(kind.gemStack(), new ItemStack(kind.baseWeapon()), new ItemStack(kind.catalyst()));
+            helper.assertTrue(CrownForgeRecipes.find(inputs) == kind, kind + " does not come from its own recipe");
+        }
+        helper.succeed();
+    }
+
+    /** Stages come with charge time, and the diamonds carried cap them. */
+    @GameTest(template = "test_floor")
+    public static void diamondbackStagesScaleWithChargeAndAmmo(GameTestHelper helper) {
+        WeaponTuning.RailStage[] stages = WeaponTuning.RAIL_STAGES;
+        helper.assertTrue(stages.length == 4, "the railgun should have four stages");
+        helper.assertTrue(stages[0].diamonds() == 1 && stages[3].diamonds() == 20, "wrong diamond costs");
+        helper.assertTrue(stages[0].shot().primary() == 16, "a tap should do 80% of a zombie's 20 health");
+        for (int i = 1; i < stages.length; i++)
+            helper.assertTrue(stages[i].shot().primary() > stages[i - 1].shot().primary() && stages[i].chargeTicks() > stages[i - 1].chargeTicks(), "stage " + i + " is not a step up");
+        helper.assertTrue(Diamondback.stage(0, 0) == -1, "fired with no diamonds");
+        helper.assertTrue(Diamondback.stage(0, 64) == 0, "a tap should be stage I");
+        helper.assertTrue(Diamondback.stage(stages[3].chargeTicks(), 64) == 3, "a full charge should be stage IV");
+        helper.assertTrue(Diamondback.stage(stages[3].chargeTicks(), 5) == 1, "stage should be capped by ammo");
+        helper.succeed();
+    }
+
+    /** A tap costs one diamond, hits a zombie for 80% of its health, and leaves the ground alone. */
+    @GameTest(template = "test_floor")
+    public static void diamondbackTapFireHitsWithoutTerrainDamage(GameTestHelper helper) {
+        BlockPos at = helper.absolutePos(new BlockPos(1, 110, 1)); // clear of the test floor's own blocks
+        ServerPlayer shooter = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "rail_test"));
+        shooter.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        shooter.setYRot(-90); // east
+        shooter.setXRot(0);
+        shooter.getInventory().clearContent();
+        shooter.setItemSlot(EquipmentSlot.MAINHAND, CrownWeaponKind.DIAMONDBACK.outputStack());
+        shooter.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, 5, 110, 1);
+        zombie.setNoAi(true);
+        zombie.setPos(at.getX() + 4.5, at.getY(), at.getZ() + 0.5);
+        Diamondback.startCharge(shooter);
+        Diamondback.fire(shooter);
+        helper.assertTrue(Diamondback.ammo(shooter) == 2, "tap fire should cost exactly one diamond, left " + Diamondback.ammo(shooter));
+        double expected = 20 - 16 * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        helper.assertTrue(Math.abs(zombie.getHealth() - expected) < 0.01, "zombie health should be " + expected + ", was " + zombie.getHealth());
+        helper.assertTrue(shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem().getItem()), "no cooldown after firing");
+        helper.succeed();
+    }
+
+    /** A sharpened scythe's rift stops at the first solid block and takes nothing with it. */
+    @GameTest(template = "test_floor")
+    public static void scytheSlashLeavesTerrainAlone(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 140, 2));
+        BlockPos wall = base.east(8);
+        level.setBlock(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        try {
+            RiftShape shape = new RiftShape(Vec3.atCenterOf(base), new Vec3(1, 0, 0), RiftProfile.SLASH, 0.4);
+            VoidRift.Plan plan = VoidRift.plan(level, GemTerrain.begin(level, null), shape, RiftProfile.SLASH.length());
+            helper.assertTrue(plan.cells().isEmpty(), "a slash planned to take blocks");
+            helper.assertTrue(plan.length() <= 8, "a slash passed through stone: " + plan.length());
+            helper.assertTrue(Math.abs(shape.right().y) > 0.1, "a slash should be angled, not level");
+            helper.assertFalse(RiftProfile.SLASH.cutsTerrain(), "slashes must not cut terrain");
+        } finally {
+            level.setBlock(wall, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        }
+        helper.succeed();
+    }
+
+    /** A tomb is a hollow shell, so the target freezes without suffocating. */
+    @GameTest(template = "test_floor")
+    public static void iceTombIsHollow(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, 2, 100, 2);
+        zombie.setNoAi(true);
+        zombie.setNoGravity(true);
+        BlockPos feet = zombie.blockPosition();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.NATURAL_ONLY);
+            FrostPowers.entomb(level, null, zombie);
+            GemTerrain.tick(level);
+            helper.assertTrue(level.getBlockState(feet.below()).is(ModRegistries.FLASH_ICE.get()), "no ice under the target");
+            helper.assertTrue(level.getBlockState(feet.above(2)).is(ModRegistries.FLASH_ICE.get()), "no ice over the target");
+            helper.assertTrue(level.getBlockState(feet.west()).is(ModRegistries.FLASH_ICE.get()), "no ice beside the target");
+            helper.assertTrue(level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir(), "ice inside the tomb would suffocate the target");
+            helper.assertTrue(ControlRules.tempered(zombie), "a tomb should leave the target Tempered");
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-2, -2, -2), feet.offset(2, 3, 2))) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        }
+        helper.succeed();
+    }
+
+    /** The Last Hour's banked damage arrives by itself after the delay. */
+    @GameTest(template = "test_floor")
+    public static void lastHourEchoLandsLater(GameTestHelper helper) {
+        ServerPlayer wielder = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "echo_test"));
+        // A husk, because a zombie would also burn in the test world's daylight.
+        var husk = helper.spawn(EntityType.HUSK, 1, 1, 1);
+        husk.setNoAi(true);
+        DeferredStrikes.bank(helper.getLevel(), wielder, husk, 5);
+        helper.assertTrue(husk.getHealth() == 20, "the echo landed early");
+        helper.runAfterDelay(WeaponTuning.ECHO_DELAY + 3, () -> {
+            double expected = 20 - 5 * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+            helper.assertTrue(Math.abs(husk.getHealth() - expected) < 0.01, "echo should leave " + expected + ", left " + husk.getHealth());
+            helper.succeed();
+        });
+    }
+
+    /** A plain socket keeps its own power; only an enhanced one counts as enhanced. */
+    @GameTest(template = "test_floor")
+    public static void enhancedSocketIsDetected(GameTestHelper helper) {
+        ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "socket_test"));
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        sword.set(ModRegistries.SOCKETED_CATASTROPHE_GEM.get(), CatastropheGem.SHADOW_AMETHYST.id());
+        player.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        helper.assertFalse(GemSocketEvents.hasEnhancedSocket(player, CatastropheGem.SHADOW_AMETHYST), "plain socket counted as enhanced");
+        sword.set(ModRegistries.SOCKETED_GEM_ENHANCED.get(), true);
+        helper.assertTrue(GemSocketEvents.hasEnhancedSocket(player, CatastropheGem.SHADOW_AMETHYST), "enhanced socket not detected");
+        helper.assertFalse(GemSocketEvents.hasEnhancedSocket(player, CatastropheGem.WIND_SAPPHIRE), "wrong gem detected");
+        player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         helper.succeed();
     }
 

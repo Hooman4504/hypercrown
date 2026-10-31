@@ -1,10 +1,19 @@
 package com.hooman.hypercrown.client.fx;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /**
  * Builds camera-relative world-space geometry for gem effects. Every shape writes quads with effect-local UVs that
@@ -15,13 +24,15 @@ final class FxDraw {
     private final MultiBufferSource buffers;
     private final double camX, camY, camZ;
     private final Vector3f left, up;
+    private final Matrix4f viewProjection;
     final float detail;
     final float brightness;
     final float flash;
     final float time; // client game time in ticks, for slow rotation
 
-    FxDraw(MultiBufferSource buffers, Camera camera, float detail, float brightness, float flash, float time) {
+    FxDraw(MultiBufferSource buffers, Camera camera, float detail, float brightness, float flash, float time, Matrix4f viewProjection) {
         this.buffers = buffers;
+        this.viewProjection = viewProjection;
         Vec3 pos = camera.getPosition();
         this.camX = pos.x; this.camY = pos.y; this.camZ = pos.z;
         this.left = new Vector3f(camera.getLeftVector());
@@ -34,6 +45,11 @@ final class FxDraw {
 
     Vec3 camera() { return new Vec3(camX, camY, camZ); }
 
+    float aspect() {
+        var window = Minecraft.getInstance().getWindow();
+        return (float) window.getWidth() / Math.max(1, window.getHeight());
+    }
+
     int segments(int base) { return Math.max(8, Math.min(160, Math.round(base * detail))); }
 
     private VertexConsumer buffer(FxLayer layer) {
@@ -42,6 +58,7 @@ final class FxDraw {
             case ARC -> GemFxRenderTypes.ARC;
             case DISC -> GemFxRenderTypes.DISC;
             case SMOKE -> GemFxRenderTypes.SMOKE;
+            case RIFT -> GemFxRenderTypes.RIFT;
         });
     }
 
@@ -51,7 +68,51 @@ final class FxDraw {
     }
 
     private float glow(FxLayer layer, float alpha) {
-        return layer == FxLayer.SMOKE ? alpha : alpha * brightness;
+        return layer == FxLayer.SMOKE || layer == FxLayer.RIFT ? alpha : alpha * brightness;
+    }
+
+    /** Screen position (0..1, origin bottom left) of a world point, or null if it is behind the camera. */
+    float[] project(Vec3 p) {
+        Vector4f clip = viewProjection.transform(new Vector4f((float) (p.x - camX), (float) (p.y - camY), (float) (p.z - camZ), 1f));
+        if (clip.w < 0.05f) return null;
+        return new float[]{clip.x / clip.w * 0.5f + 0.5f, clip.y / clip.w * 0.5f + 0.5f};
+    }
+
+    /**
+     * A tear in space across {@code center}: {@code halfWidth} runs tip to tip, {@code halfHeight} across the opening,
+     * and the tips are bent by {@code sweep}. The rift shader cuts the lens out of this sheet, whose margin holds the
+     * halo.
+     */
+    void lens(Vec3 center, Vec3 halfWidth, Vec3 halfHeight, Vec3 sweep, float[] color, float alpha, int segs) {
+        if (alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(FxLayer.RIFT);
+        float a = glow(FxLayer.RIFT, alpha);
+        int n = segments(segs);
+        float margin = 2.2f;
+        for (int i = 0; i < n; i++) {
+            float x0 = -1.1f + 2.2f * i / n, x1 = -1.1f + 2.2f * (i + 1) / n;
+            Vec3 c0 = center.add(halfWidth.scale(x0)).add(sweep.scale(x0 * x0));
+            Vec3 c1 = center.add(halfWidth.scale(x1)).add(sweep.scale(x1 * x1));
+            Vec3 h = halfHeight.scale(margin);
+            vertex(vc, c0.x - h.x, c0.y - h.y, c0.z - h.z, x0, -margin, color, a);
+            vertex(vc, c1.x - h.x, c1.y - h.y, c1.z - h.z, x1, -margin, color, a);
+            vertex(vc, c1.x + h.x, c1.y + h.y, c1.z + h.z, x1, margin, color, a);
+            vertex(vc, c0.x + h.x, c0.y + h.y, c0.z + h.z, x0, margin, color, a);
+        }
+    }
+
+    /** A real block model, centered on {@code c}, scaled and tumbled (blocks being pulled into a rift). */
+    void block(BlockState state, Vec3 c, float scale, float spinX, float spinY) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || scale <= 0.01f) return;
+        PoseStack pose = new PoseStack();
+        pose.translate(c.x - camX, c.y - camY, c.z - camZ);
+        pose.mulPose(Axis.YP.rotation(spinY));
+        pose.mulPose(Axis.XP.rotation(spinX));
+        pose.scale(scale, scale, scale);
+        pose.translate(-0.5, -0.5, -0.5);
+        int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(c));
+        mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
     }
 
     /** Horizontal annulus. v runs from the inner (0) to the outer (1) edge; u runs around and scrolls. */
@@ -67,6 +128,23 @@ final class FxDraw {
             vertex(vc, c.x + Math.cos(a1) * inner, c.y + y, c.z + Math.sin(a1) * inner, u1, 0, color, a);
             vertex(vc, c.x + Math.cos(a1) * outer, c.y + y, c.z + Math.sin(a1) * outer, u1, 1, color, a);
             vertex(vc, c.x + Math.cos(a0) * outer, c.y + y, c.z + Math.sin(a0) * outer, u0, 1, color, a);
+        }
+    }
+
+    /** An annulus in the plane of unit vectors {@code a} and {@code b} (coils and shock rings around a line). */
+    void hoop(FxLayer layer, Vec3 c, Vec3 a, Vec3 b, double inner, double outer, float[] color, float alpha, float scroll, int segs) {
+        if (outer <= 0 || alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(layer);
+        float al = glow(layer, alpha);
+        int n = segments(segs);
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+            Vec3 d0 = a.scale(Math.cos(a0)).add(b.scale(Math.sin(a0))), d1 = a.scale(Math.cos(a1)).add(b.scale(Math.sin(a1)));
+            float u0 = (float) i / n * 8 + scroll, u1 = (float) (i + 1) / n * 8 + scroll;
+            vertex(vc, c.x + d0.x * inner, c.y + d0.y * inner, c.z + d0.z * inner, u0, 0, color, al);
+            vertex(vc, c.x + d1.x * inner, c.y + d1.y * inner, c.z + d1.z * inner, u1, 0, color, al);
+            vertex(vc, c.x + d1.x * outer, c.y + d1.y * outer, c.z + d1.z * outer, u1, 1, color, al);
+            vertex(vc, c.x + d0.x * outer, c.y + d0.y * outer, c.z + d0.z * outer, u0, 1, color, al);
         }
     }
 

@@ -33,8 +33,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * On-hit abilities for catastrophe gems socketed in the main-hand weapon or the worn Hypercrown. Procs follow
- * {@link WeaponProcRules}; control effects are capped by {@link ControlRules}.
+ * On-hit abilities for catastrophe gems socketed in the main-hand weapon or the worn Hypercrown. An enhanced gem has its
+ * own, stronger power (see {@link EnhancedGemProcs}). Procs follow {@link WeaponProcRules}; control effects are capped
+ * by {@link ControlRules}.
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID)
 public final class GemSocketEvents {
@@ -49,9 +50,21 @@ public final class GemSocketEvents {
 
         for (ItemStack stack : socketedItems(player)) {
             CatastropheGem gem = CatastropheGem.byId(stack.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()));
-            boolean enhanced = Boolean.TRUE.equals(stack.get(ModRegistries.SOCKETED_GEM_ENHANCED.get()));
-            if (gem != null) WeaponProcRules.run(() -> applyProc(player, level, event.getEntity(), gem, enhanced));
+            if (gem == null) continue;
+            if (isEnhanced(stack)) WeaponProcRules.run(() -> EnhancedGemProcs.apply(player, level, event.getEntity(), gem, event.getNewDamage()));
+            else WeaponProcRules.run(() -> applyProc(player, level, event.getEntity(), gem));
         }
+    }
+
+    private static boolean isEnhanced(ItemStack stack) {
+        return Boolean.TRUE.equals(stack.get(ModRegistries.SOCKETED_GEM_ENHANCED.get())) && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
+    }
+
+    /** True if {@code player}'s main-hand weapon or worn Hypercrown holds this gem in its enhanced form. */
+    public static boolean hasEnhancedSocket(ServerPlayer player, CatastropheGem gem) {
+        for (ItemStack stack : socketedItems(player))
+            if (isEnhanced(stack) && gem.id().equals(stack.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()))) return true;
+        return false;
     }
 
     /** The main-hand weapon and the worn Hypercrown. Off-hand sockets do not fire (one swing, one weapon). */
@@ -67,15 +80,15 @@ public final class GemSocketEvents {
         if (stack.has(ModRegistries.SOCKETED_CATASTROPHE_GEM.get())) items.add(stack);
     }
 
-    private static void applyProc(ServerPlayer player, ServerLevel level, LivingEntity target, CatastropheGem gem, boolean enhanced) {
+    private static void applyProc(ServerPlayer player, ServerLevel level, LivingEntity target, CatastropheGem gem) {
         long now = player.getServer().overworld().getGameTime();
         CrownPlayerData data = player.getData(ModRegistries.PLAYER_DATA.get());
         String cooldownKey = "socketed_gem_" + gem.id();
         if (data.gemRemaining(cooldownKey, now) > 0) return;
         if (!WeaponProcRules.spendProc(player, now)) return;
-        data.startGemCooldown(cooldownKey, now, enhanced ? Math.round(cooldownTicks(gem) * 0.8f) : cooldownTicks(gem));
+        data.startGemCooldown(cooldownKey, now, cooldownTicks(gem));
 
-        float damage = (float) Math.min(18, 4 * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * (enhanced ? 1.25 : 1.0));
+        float damage = (float) Math.min(18, 4 * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get());
         switch (gem) {
             case CELESTIAL_SAPPHIRE -> {
                 target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 120, 0));

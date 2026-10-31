@@ -200,7 +200,7 @@ public final class GemActivationHandler {
         ItemStack tool = player.getItemInHand(toolHand);
         boolean enhanced = gemStack.getItem() instanceof CatastropheGemItem gemItem && gemItem.isEnhanced()
                 && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
-        if (tool.getItem() instanceof com.hooman.hypercrown.item.CrownForgedWeaponItem) {
+        if (tool.getItem() instanceof com.hooman.hypercrown.item.ForgedWeapon) {
             message(player, "message.hypercrown.gem.socket_forged_weapon"); // forged weapons already carry their gem
             return;
         }

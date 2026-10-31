@@ -15,16 +15,21 @@ public final class GemFxRenderTypes extends RenderType {
     public static final RenderType BAND = additive("hypercrown_gem_band", () -> GemFxShaders.band);
     public static final RenderType ARC = additive("hypercrown_gem_arc", () -> GemFxShaders.arc);
     public static final RenderType DISC = additive("hypercrown_gem_disc", () -> GemFxShaders.disc);
-    public static final RenderType SMOKE = create("hypercrown_gem_smoke", DefaultVertexFormat.POSITION_TEX_COLOR,
-            VertexFormat.Mode.QUADS, BUFFER, false, true, CompositeState.builder()
-                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.smoke))
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setCullState(NO_CULL)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setOutputState(PARTICLES_TARGET)
-                    .createCompositeState(false));
+    public static final RenderType SMOKE = translucent("hypercrown_gem_smoke", () -> GemFxShaders.smoke);
+    public static final RenderType RIFT = translucent("hypercrown_gem_rift", () -> GemFxShaders.rift);
+
+    private static RenderType translucent(String name, java.util.function.Supplier<net.minecraft.client.renderer.ShaderInstance> shader) {
+        return create(name, DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, true,
+                CompositeState.builder()
+                        .setShaderState(new ShaderStateShard(shader))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setLightmapState(NO_LIGHTMAP)
+                        .setOutputState(PARTICLES_TARGET)
+                        .createCompositeState(false));
+    }
 
     private static RenderType additive(String name, java.util.function.Supplier<net.minecraft.client.renderer.ShaderInstance> shader) {
         return create(name, DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, false,

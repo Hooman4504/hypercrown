@@ -20,6 +20,19 @@
         { "name": "FlashG",     "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "FlashB",     "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Heat",       "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Desaturate", "type": "float", "count": 1, "values": [ 0.0 ] }
+        { "name": "Desaturate", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Warp",       "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "WarpX",      "type": "float", "count": 1, "values": [ 0.5 ] },
+        { "name": "WarpY",      "type": "float", "count": 1, "values": [ 0.5 ] },
+        { "name": "WarpWidth",  "type": "float", "count": 1, "values": [ 0.1 ] },
+        { "name": "WarpHeight", "type": "float", "count": 1, "values": [ 0.1 ] },
+        { "name": "WarpRoll",   "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Impact",     "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ImpactInvert", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ImpactX",    "type": "float", "count": 1, "values": [ 0.5 ] },
+        { "name": "ImpactY",    "type": "float", "count": 1, "values": [ 0.5 ] },
+        { "name": "ImpactR",    "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "ImpactG",    "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "ImpactB",    "type": "float", "count": 1, "values": [ 1.0 ] }
     ]
 }

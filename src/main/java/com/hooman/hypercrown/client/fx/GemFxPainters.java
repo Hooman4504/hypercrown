@@ -2,7 +2,12 @@ package com.hooman.hypercrown.client.fx;
 
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.CraterProfile;
+import com.hooman.hypercrown.gem.GemTuning;
+import com.hooman.hypercrown.gem.RiftProfile;
 import com.hooman.hypercrown.gem.GemVisuals;
+import com.hooman.hypercrown.gem.RiftShape;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -17,6 +22,8 @@ final class GemFxPainters {
     static final class Accents {
         float flash, heat, desaturate;
         float[] flashColor = Fx.WHITE;
+        /** The strongest rift's lensing: strength, then its screen center, half extents (screen heights) and roll. */
+        float warp, warpX, warpY, warpWidth, warpHeight, warpRoll;
 
         void flash(float amount, float[] color) {
             if (amount > flash) { flash = amount; flashColor = color; }
@@ -39,6 +46,8 @@ final class GemFxPainters {
             case ZONE -> zone(d, e, pos, age, t, color, intensity, view, d.camera(), accents);
             case ARC -> arc(d, e, pos, age, t, color, intensity);
             case PROC -> proc(d, e, pos, t, color, intensity);
+            case SWALLOW -> swallowed(d, e, pos, age, t);
+            case WEAPON -> WeaponFxPainters.paint(d, e, pos, age, t, color, intensity, view, accents);
         }
         if (e.has(GemVisuals.FLAG_ENHANCED) && (e.kind == GemVisuals.Kind.BURST || e.kind == GemVisuals.Kind.ZONE) && age < 30) {
             float a = Fx.fade(age / 30) * 0.7f * intensity;
@@ -81,19 +90,8 @@ final class GemFxPainters {
                 d.ring(FxLayer.BAND, pos, 6 + 4 * swell, 7 + 4 * swell, 0.15, Fx.rgb(1.0, 0.4, 0.1), 0.6f * k, d.time * 0.02f, 64);
                 accents.heat = Math.max(accents.heat, 0.4f * swell * view);
             }
-            case VOID_EMERALD -> {
-                // The cut's path draws itself out and flickers.
-                double reach = Math.sqrt(Math.max(0.05, t));
-                Vec3 end = pos.add(e.aux.scale(reach));
-                float flicker = 0.7f + 0.3f * (float) Math.sin(d.time * 1.7);
-                d.beam(FxLayer.BAND, pos.add(e.aux.normalize().scale(1.2)), end, 0.15 + 0.5 * t, color, 0.8f * flicker * k, d.time * 0.4f, d.time * 0.4f + 10);
-            }
-            case THUNDER_DIAMOND -> {
-                // A crackling aim line along the shot.
-                Vec3 dir = e.aux.normalize();
-                double shown = Math.min(e.aux.length(), 48);
-                d.beam(FxLayer.ARC, pos.add(dir.scale(1.2)), pos.add(dir.scale(shown)), 0.12 + 0.2 * t, Fx.mix(color, Fx.WHITE, 0.4), (0.5f + 0.5f * t) * k, d.time * 0.6f, d.time * 0.6f + 20);
-            }
+            case VOID_EMERALD -> riftOpening(d, e, pos, age, t, color, k, view, accents);
+            case THUNDER_DIAMOND -> railCharge(d, e, pos, age, t, color, k, view, accents);
             case FROST_TOPAZ -> {
                 d.ring(FxLayer.BAND, pos, e.radius * (1 - 0.1 * t) - 0.6, e.radius * (1 - 0.1 * t) + 0.6, 0.15, color, 0.6f * k, d.time * 0.02f, 96);
                 d.ground(FxLayer.DISC, pos, e.radius * rise, 0.06, color, 0.3f * k, d.time * 0.01f, true);
@@ -130,24 +128,8 @@ final class GemFxPainters {
         switch (e.gem) {
             case CELESTIAL_SAPPHIRE -> celestial(d, e, pos, age, color, k, view, accents);
             case APOCALYPTIC_RUBY -> apocalypse(d, e, pos, age, k, view, accents);
-            case VOID_EMERALD -> {
-                Vec3 end = pos.add(e.aux);
-                if (age < 10) d.beam(FxLayer.BAND, pos, end, 5.0 * Fx.fade(age / 10), Fx.mix(color, Fx.WHITE, 0.5), 0.9f * k, 0, 12);
-                float linger = Fx.window(t, 0.02, 0.6) * k;
-                d.beam(FxLayer.SMOKE, pos, end, 1.6, Fx.rgb(0.1, 0.02, 0.18), 0.85f * linger, d.time * 0.05f, d.time * 0.05f + 10);
-                d.beam(FxLayer.BAND, pos, end, 0.35, color, 0.7f * linger, d.time * 0.2f, d.time * 0.2f + 14);
-                if (age < 60) d.lightning(pos, end, e.seed ^ ((long) age / 3), 0.12, color, 0.6f * Fx.fade(age / 60) * k, 14);
-            }
-            case THUNDER_DIAMOND -> {
-                Vec3 end = pos.add(e.aux);
-                float f = Fx.fade(age / e.duration);
-                float[] hot = Fx.mix(color, Fx.WHITE, 0.6);
-                d.beam(FxLayer.ARC, pos, end, 0.15 + 1.2 * f, hot, f * k, d.time * 0.5f, d.time * 0.5f + 30);
-                d.beam(FxLayer.BAND, pos, end, 3.0 * f, color, 0.5f * f * k, 0, 10);
-                helix(d, pos, end, 1.0 + age * 0.08, color, 0.6f * f * k, age * 0.4f);
-                d.billboard(FxLayer.DISC, pos.add(e.aux.normalize().scale(1.5)), 2.5 * f, hot, f * k * d.flash, 0);
-                accents.flash(0.12f * f * view, Fx.rgb(0.7, 0.9, 1.0));
-            }
+            case VOID_EMERALD -> riftCut(d, e, pos, age, color, k, view, accents);
+            case THUNDER_DIAMOND -> railShot(d, e, pos, age, color, k, view, accents);
             case SOLAR_OPAL -> {
                 float grow = Fx.easeOut(age / 20);
                 float f = Fx.fade(t);
@@ -161,6 +143,278 @@ final class GemFxPainters {
                 accents.flash(0.35f * Fx.fade(age / 12) * view, Fx.rgb(1.0, 0.85, 0.5));
             }
             default -> proc(d, e, pos, t, color, k);
+        }
+    }
+
+    /**
+     * Thunder Diamond charge: rails extend either side of the aim line, coils light up one by one toward the muzzle,
+     * arcs jump between the rails, and energy is dragged into a core that squeezes down just before the shot.
+     */
+    private static void railCharge(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k,
+                                   float view, Accents accents) {
+        Vec3 axis = e.aux.normalize(), right = RiftShape.rightOf(axis), normal = right.cross(axis).normalize();
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.65);
+        double reach = 1.0 + 2.8 * Fx.easeOut(t / 0.4);
+        Vec3 muzzle = pos.add(axis.scale(reach));
+        float rise = Fx.easeIn(t);
+        for (int side = -1; side <= 1; side += 2) {
+            Vec3 off = right.scale(0.55 * side);
+            d.beam(FxLayer.ARC, pos.add(axis.scale(0.8)).add(off), muzzle.add(off), 0.05 + 0.08 * t, hot, (0.45f + 0.55f * t) * k, d.time * 0.6f, d.time * 0.6f + 3);
+        }
+        int coils = 5;
+        for (int i = 0; i < coils; i++) {
+            float lit = Fx.clamp01((t - 0.1 - i * 0.14) / 0.14);
+            if (lit <= 0) continue;
+            double r = 0.9 - 0.08 * i + 0.25 * (1 - lit);
+            Vec3 at = pos.add(axis.scale(1.0 + (reach - 1.0) * i / (coils - 1)));
+            d.hoop(FxLayer.ARC, at, right, normal, r - 0.05, r + 0.05, hot, lit * k, d.time * 0.4f, 28);
+            d.hoop(FxLayer.BAND, at, right, normal, r - 0.2, r + 0.2, color, 0.45f * lit * k, 0, 28);
+        }
+        long roll = e.seed ^ ((long) age / 2);
+        int arcs = 1 + Math.round(3 * t * d.detail);
+        for (int i = 0; i < arcs; i++) {
+            Vec3 at = pos.add(axis.scale(1.0 + (reach - 1.0) * Fx.unit(roll, i, 41)));
+            d.lightning(at.add(right.scale(-0.55)), at.add(right.scale(0.55)), roll + i, 0.04, hot, 0.9f * k, 4);
+        }
+        int streaks = Math.round(14 * d.detail);
+        for (int i = 0; i < streaks; i++) {
+            double angle = Fx.unit(e.seed, i, 42) * Math.PI * 2, phase = (age * (0.05 + 0.05 * Fx.unit(e.seed, i, 43)) + Fx.unit(e.seed, i, 44)) % 1.0;
+            Vec3 out = right.scale(Math.cos(angle) * 4).add(normal.scale(Math.sin(angle) * 4)).add(axis.scale(Fx.unit(e.seed, i, 45) * 4 - 2));
+            d.beam(FxLayer.BAND, muzzle.add(out.scale(1 - phase)), muzzle.add(out.scale((1 - phase) * 0.7)), 0.07, hot, Fx.window(phase, 0.2, 0.8) * (0.3f + 0.7f * t) * k, 0, 1);
+        }
+        // The core swells, then in the last moments squeezes to a blinding point.
+        float squeeze = Fx.clamp01((t - 0.85) / 0.15);
+        double core = (0.2 + 1.1 * rise) * (1 - 0.8 * squeeze) * (1 + 0.1 * Math.sin(age * 2.3));
+        d.billboard(FxLayer.DISC, muzzle, core, hot, (0.5f + 0.5f * t) * k * d.flash, d.time * 0.1f);
+        d.billboard(FxLayer.DISC, muzzle, core * 2.2, color, 0.45f * t * k * d.flash, -d.time * 0.05f);
+        // A hairline aim line that stutters more and more, so anyone in its path has warning.
+        float flicker = 0.5f + 0.5f * (float) Math.sin(age * (1.5 + 2 * t));
+        d.beam(FxLayer.ARC, muzzle, pos.add(e.aux), 0.03 + 0.05 * t, hot, (0.2f + 0.5f * t * flicker) * k, d.time * 0.8f, d.time * 0.8f + 30);
+        warp(d, accents, muzzle, right, normal, 1.6, 1.6, 0.4f * rise * view * k);
+        accents.flash(0.06f * squeeze * view, Fx.rgb(0.7, 0.9, 1.0));
+    }
+
+    /**
+     * Thunder Diamond shot: not a beam that stays on but a hairline that exists for an instant. What lingers is what the
+     * slug did to the air: shock rings at the nodes where the tunnel swells, a thinning ionized contrail, the muzzle blast,
+     * detonations at its impact points, and thrown blocks. Extra holds entry distance, entry radius, stop radius, then
+     * debris (offset and state id).
+     */
+    private static void railShot(FxDraw d, FxEffect e, Vec3 pos, float age, float[] color, float k, float view, Accents accents) {
+        Vec3 axis = e.aux.normalize(), right = RiftShape.rightOf(axis), normal = right.cross(axis).normalize();
+        Vec3 end = pos.add(e.aux);
+        double length = e.aux.length();
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.8);
+        // The Thunder Diamond's shot is the full size; the Diamondback's lesser stages draw in proportion.
+        float power = Math.min(1f, e.radius / (float) GemTuning.THUNDER_LINE_RADIUS);
+        if (age < 3) {
+            float f = Fx.fade(age / 3);
+            d.beam(FxLayer.ARC, pos.add(axis.scale(1.5)), end, (0.3 + 0.25 * f) * power, Fx.WHITE, k, d.time * 0.5f, d.time * 0.5f + 30);
+            d.beam(FxLayer.BAND, pos.add(axis.scale(1.5)), end, 1.8 * f * power, hot, 0.8f * f * k, 0, 10);
+        }
+        // Contrail: pale smoke that widens, drifts up and thins out, with a charged thread down its middle.
+        float life = Fx.fade(age / e.duration);
+        int pieces = Math.max(2, Math.min(24, (int) (length / 5)));
+        for (int i = 0; i < pieces; i++) {
+            double s0 = length * i / pieces, s1 = length * (i + 1) / pieces;
+            Vec3 a = pos.add(axis.scale(s0)).add(railDrift(e.seed, i, age)), b = pos.add(axis.scale(s1)).add(railDrift(e.seed, i + 1, age));
+            d.beam(FxLayer.SMOKE, a, b, (0.5 + age * 0.05) * power, Fx.rgb(0.62, 0.72, 0.82), 0.45f * life * life * k, d.time * 0.03f, d.time * 0.03f + 1);
+        }
+        d.beam(FxLayer.BAND, pos, end, 0.18 * power, color, 0.8f * Fx.fade(age / 30) * k, d.time * 0.3f, d.time * 0.3f + 12);
+        if (age < 26 && length > 2 && power > 0.5f) {
+            long roll = e.seed ^ ((long) age / 2);
+            int arcs = Math.round(5 * d.detail);
+            for (int i = 0; i < arcs; i++) {
+                double s = Fx.unit(roll, i, 51) * Math.max(0, length - 6);
+                d.lightning(pos.add(axis.scale(s)), pos.add(axis.scale(s + 3 + Fx.unit(roll, i, 52) * 3)), roll + i, 0.06, hot, 0.8f * Fx.fade(age / 26) * k, 5);
+            }
+        }
+        // Shock rings burst out from every node, rippling away from the muzzle.
+        for (double s = GemTuning.THUNDER_NODE_SPACING; s <= length && power > 0.5f; s += GemTuning.THUNDER_NODE_SPACING) {
+            float a = age - (float) (s / 40);
+            if (a < 0 || a > 14) continue;
+            double r = 0.6 + 6 * power * Fx.easeOut(a / 14);
+            float f = Fx.fade(a / 14);
+            Vec3 at = pos.add(axis.scale(s));
+            d.hoop(FxLayer.ARC, at, right, normal, r - 0.06, r + 0.06, hot, f * k, 0, 40);
+            d.hoop(FxLayer.BAND, at, right, normal, r * 0.7, r + 0.25, color, 0.45f * f * k, d.time * 0.2f, 40);
+        }
+        // Muzzle blast: a cone of rings, a flash, and a smoke collar.
+        if (age < 12) {
+            float f = Fx.fade(age / 12);
+            for (int i = 0; i < 3; i++) {
+                Vec3 at = pos.add(axis.scale(2 + i * 1.6 + age * 0.12));
+                double r = (0.8 + i * 0.7) * power * Fx.easeOut(age / 8 + 0.15);
+                d.hoop(FxLayer.ARC, at, right, normal, r - 0.05, r + 0.05, hot, f * k, 0, 32);
+            }
+            d.billboard(FxLayer.DISC, pos.add(axis.scale(2)), 2.8 * f * power, hot, f * k * d.flash, 0);
+        }
+        if (age < 40) {
+            double r = (0.8 + 3.5 * Fx.easeOut(age / 40)) * power;
+            d.hoop(FxLayer.SMOKE, pos.add(axis.scale(2.5)), right, normal, r * 0.4, r, Fx.rgb(0.6, 0.66, 0.72), 0.4f * Fx.fade(age / 40) * k, 0, 28);
+        }
+        if (e.extra != null && e.extra.length >= 3) {
+            if (e.extra[0] >= 0 && e.extra[1] > 0) railImpact(d, e, pos.add(axis.scale(e.extra[0])), e.extra[1], age, hot, color, k, 1);
+            if (e.extra[2] > 0) railImpact(d, e, end, e.extra[2], age, hot, color, k, 2);
+            for (int i = 3; i + 3 < e.extra.length && age < 44; i += 4) {
+                Vec3 from = pos.add(e.extra[i], e.extra[i + 1], e.extra[i + 2]);
+                Vec3 out = from.subtract(pos.add(axis.scale(from.subtract(pos).dot(axis))));
+                Vec3 v = (out.lengthSqr() < 0.01 ? new Vec3(0, 1, 0) : out.normalize()).scale(0.2 + 0.45 * Fx.unit(e.seed, i, 53))
+                        .add(0, 0.22 + 0.25 * Fx.unit(e.seed, i, 54), 0).add(axis.scale(0.15 * Fx.unit(e.seed, i, 55)));
+                Vec3 at = from.add(v.scale(age)).add(0, -0.02 * age * age, 0);
+                float spin = (float) (Fx.unit(e.seed, i, 56) - 0.5) * 0.7f * age;
+                d.block(Block.stateById((int) e.extra[i + 3]), at, 0.8f * Fx.clamp01((44 - age) / 12f), spin, spin * 0.6f);
+            }
+        }
+        warp(d, accents, pos.add(axis.scale(4)), right, normal, 3, 3, Fx.fade(age / 9) * view * k * power);
+        accents.flash(0.4f * Fx.fade(age / 5) * view * power * power, Fx.rgb(0.75, 0.92, 1.0));
+    }
+
+    private static Vec3 railDrift(long seed, int i, float age) {
+        double a = Fx.unit(seed, i, 57) * Math.PI * 2, spread = age * 0.012;
+        return new Vec3(Math.cos(a) * spread, age * 0.012 + Math.sin(a) * spread, Math.sin(a * 2) * spread);
+    }
+
+    private static void railImpact(FxDraw d, FxEffect e, Vec3 at, double radius, float age, float[] hot, float[] color, float k, int salt) {
+        if (age < 6) d.billboard(FxLayer.DISC, at, radius * 1.8 * Fx.fade(age / 6), Fx.WHITE, Fx.fade(age / 6) * k * d.flash, 0);
+        if (age < 16) d.sphere(FxLayer.BAND, at, radius * (0.6 + 1.2 * Fx.easeOut(age / 16)), false, hot, 0.7f * Fx.fade(age / 16) * k, d.time * 0.1f, 28);
+        if (age < 55) d.sphere(FxLayer.SMOKE, at, radius * (0.5 + 0.9 * Fx.easeOut(age / 55)), false, Fx.rgb(0.42, 0.42, 0.45), 0.55f * Fx.fade(age / 55) * k, d.time * 0.02f, 20);
+        if (age < 22) {
+            long roll = e.seed ^ salt ^ ((long) age / 2);
+            int arcs = Math.round(5 * d.detail);
+            for (int i = 0; i < arcs; i++) {
+                double a = Fx.unit(roll, i, 58) * Math.PI * 2, b = (Fx.unit(roll, i, 59) - 0.5) * Math.PI;
+                Vec3 out = new Vec3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).scale(radius * 1.2);
+                d.lightning(at, at.add(out), roll + i, 0.08, color, 0.9f * Fx.fade(age / 22) * k, 6);
+            }
+        }
+    }
+
+    /** Void Emerald wind-up: a blade of light slashes across the air in front of the caster, and the slash tears open. */
+    private static void riftOpening(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k,
+                                    float view, Accents accents) {
+        Vec3 axis = e.aux.normalize(), right = RiftShape.rightOf(axis), normal = right.cross(axis).normalize();
+        Vec3 c = pos.add(axis.scale(GemTuning.VOID_START));
+        double width = RiftProfile.GEM.halfWidth(GemTuning.VOID_START), height = RiftProfile.GEM.halfHeight(GemTuning.VOID_START);
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.7);
+        // A faint line along the path stays as the telegraph for anyone standing in it.
+        d.beam(FxLayer.BAND, c, pos.add(e.aux), 0.12 + 0.3 * t, color, 0.3f * t * k, d.time * 0.4f, d.time * 0.4f + 10);
+        float slash = Fx.easeOut(t / 0.3);
+        if (t < 0.45) {
+            float bright = Fx.fade((t - 0.3) / 0.15) * k;
+            crescentLine(d, c, axis, right, normal, width, 2 * slash - 1, 0.22, hot, bright);
+            if (t < 0.3) d.billboard(FxLayer.DISC, crescentPoint(c, axis, right, normal, width, 2 * slash - 1), 0.8, hot, k * d.flash, 0);
+        }
+        float open = Fx.easeOut((t - 0.25) / 0.75);
+        if (open > 0) {
+            riftBody(d, e, c, axis, right, normal, width, height * Math.max(0.03, open), color, k, open);
+            warp(d, accents, c, right, normal, width, height, 0.8f * open * view * k);
+        }
+    }
+
+    /** Void Emerald: the opened rift flies down its line, closes where it stops, and leaves a fading scar. */
+    private static void riftCut(FxDraw d, FxEffect e, Vec3 pos, float age, float[] color, float k, float view, Accents accents) {
+        if (e.extra == null || e.extra.length < 6) return;
+        Vec3 axis = new Vec3(e.extra[0], e.extra[1], e.extra[2]), right = new Vec3(e.extra[3], e.extra[4], e.extra[5]);
+        Vec3 normal = right.cross(axis).normalize();
+        RiftProfile profile = e.has(GemVisuals.FLAG_SLASH) ? RiftProfile.SLASH : RiftProfile.GEM;
+        double size = profile.halfWidth() / RiftProfile.GEM.halfWidth();
+        double length = e.radius2, start = Math.min(profile.start(), length);
+        float travel = (float) ((length - start) / profile.speed());
+        double lead = Math.min(length, start + profile.speed() * age);
+        Vec3 c = pos.add(axis.scale(lead)), tail = pos.add(axis.scale(start));
+        double width = profile.halfWidth(lead), height = profile.halfHeight(lead);
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.7);
+        float closing = Fx.clamp01((age - travel) / 12);
+        // The scar: a dark seam with a thin bright core and crackling, fading after the rift has gone.
+        float scar = Fx.fade((age - travel) / profile.scarTicks()) * k;
+        if (lead - start > 0.5) {
+            d.beam(FxLayer.SMOKE, tail, c, height * 1.5, Fx.rgb(0.05, 0.01, 0.1), 0.8f * scar, d.time * 0.05f, d.time * 0.05f + 10);
+            d.beam(FxLayer.BAND, tail, c, 0.35 * size, color, 0.7f * scar, d.time * 0.2f, d.time * 0.2f + 14);
+            if (age < travel + 30)
+                d.lightning(tail, c, e.seed ^ ((long) age / 3), 0.1, color, 0.6f * Fx.fade((age - travel) / 30) * k, 14);
+        }
+        if (closing < 1) {
+            float open = 1 - Fx.easeIn(closing);
+            riftBody(d, e, c, axis, right, normal, width * (1 + 0.2 * closing), height * Math.max(0.03, open), color, k, open);
+            warp(d, accents, c, right, normal, width, height, open * view * k * (float) size);
+        }
+        if (closing > 0 && closing < 1) {
+            // It snaps shut with a flash.
+            float f = 1 - closing;
+            d.billboard(FxLayer.DISC, c, 7 * size * f, hot, f * k * d.flash, 0);
+            crescentLine(d, c, axis, right, normal, width, 1, 0.3, hot, f * k);
+            accents.flash(0.14f * (float) (size * size) * f * view, Fx.rgb(0.75, 0.55, 1.0));
+        }
+    }
+
+    /** The opening itself, its backward wake, and streaks of warped space being dragged into it. */
+    private static void riftBody(FxDraw d, FxEffect e, Vec3 c, Vec3 axis, Vec3 right, Vec3 normal, double width, double height,
+                                 float[] color, float k, float open) {
+        Vec3 bend = crescentBend(axis, normal, width);
+        d.lens(c, right.scale(width), normal.scale(height), bend, color, k, 44);
+        // A flat sheet through the same center line keeps the crescent's outline visible from above.
+        d.lens(c, right.scale(width), axis.scale(height * 0.9), bend, color, 0.8f * open * k, 44);
+        int streaks = Math.round(16 * d.detail);
+        for (int i = 0; i < streaks; i++) {
+            double angle = Fx.unit(e.seed, i, 21) * Math.PI * 2, depth = (Fx.unit(e.seed, i, 22) - 0.5) * 8;
+            double phase = (d.time * (0.05 + 0.05 * Fx.unit(e.seed, i, 23)) + Fx.unit(e.seed, i, 24)) % 1.0;
+            Vec3 out = right.scale(Math.cos(angle) * (width + 5)).add(normal.scale(Math.sin(angle) * (height + 5))).add(axis.scale(depth));
+            float a = Fx.window(phase, 0.25, 0.8) * 0.75f * open * k;
+            d.beam(FxLayer.BAND, c.add(out.scale(1 - phase)), c.add(out.scale((1 - phase) * 0.72)), 0.14, color, a, 0, 1);
+        }
+    }
+
+    private static Vec3 crescentBend(Vec3 axis, Vec3 normal, double width) {
+        return axis.scale(-width * GemTuning.VOID_TIP_SWEEP).add(normal.scale(-width * GemTuning.VOID_TIP_DROOP));
+    }
+
+    /** The point on the crescent's center line at {@code x} (-1 and 1 are its tips). */
+    private static Vec3 crescentPoint(Vec3 c, Vec3 axis, Vec3 right, Vec3 normal, double width, double x) {
+        return c.add(right.scale(width * x)).add(crescentBend(axis, normal, width).scale(x * x));
+    }
+
+    /** A bright line along the crescent's center line, from one tip to {@code end}. */
+    private static void crescentLine(FxDraw d, Vec3 c, Vec3 axis, Vec3 right, Vec3 normal, double width, double end,
+                                     double thickness, float[] hot, float alpha) {
+        int segments = 14;
+        for (int i = 0; i < segments; i++) {
+            double x0 = -1 + (end + 1) * i / segments, x1 = -1 + (end + 1) * (i + 1) / segments;
+            // Thin at the tips, like the opening it becomes.
+            double taper = Math.max(0.15, 1 - x0 * x0);
+            Vec3 a = crescentPoint(c, axis, right, normal, width, x0), b = crescentPoint(c, axis, right, normal, width, x1);
+            d.beam(FxLayer.ARC, a, b, thickness * taper, hot, alpha, d.time * 0.6f, d.time * 0.6f + 1);
+            d.beam(FxLayer.BAND, a, b, thickness * 4 * taper, hot, 0.6f * alpha, 0, 1);
+        }
+    }
+
+    /** Asks for the screen to be lensed around the rift, if it is the strongest one and in front of the camera. */
+    static void warp(FxDraw d, Accents accents, Vec3 c, Vec3 right, Vec3 normal, double width, double height, float strength) {
+        if (strength <= accents.warp) return;
+        float[] center = d.project(c), tip = d.project(c.add(right.scale(width))), top = d.project(c.add(normal.scale(height)));
+        if (center == null || tip == null || top == null) return;
+        float aspect = d.aspect();
+        float tx = (tip[0] - center[0]) * aspect, ty = tip[1] - center[1];
+        float ux = (top[0] - center[0]) * aspect, uy = top[1] - center[1];
+        accents.warp = strength;
+        accents.warpX = center[0];
+        accents.warpY = center[1];
+        accents.warpWidth = Math.max(0.01f, Math.min(2f, (float) Math.hypot(tx, ty)));
+        accents.warpHeight = Math.max(0.01f, Math.min(1f, (float) Math.hypot(ux, uy)));
+        accents.warpRoll = (float) Math.atan2(ty, tx);
+    }
+
+    /** Real models of swallowed blocks (x, y, z, block state id per block) tumbling into the moving rift and shrinking. */
+    private static void swallowed(FxDraw d, FxEffect e, Vec3 pos, float age, float t) {
+        if (e.extra == null || t >= 1) return;
+        int step = d.detail < 0.6f ? 2 : 1;
+        float pull = Fx.easeIn(t);
+        Vec3 target = pos.add(e.aux.scale(age));
+        for (int i = 0; i + 3 < e.extra.length; i += 4 * step) {
+            BlockState state = Block.stateById((int) e.extra[i + 3]);
+            Vec3 from = pos.add(e.extra[i], e.extra[i + 1], e.extra[i + 2]);
+            float spin = (float) (Fx.unit(e.seed, i, 31) - 0.5) * 0.9f * age;
+            d.block(state, from.lerp(target, pull), 1 - 0.85f * pull, spin, spin * 0.7f);
         }
     }
 
@@ -207,35 +461,37 @@ final class GemFxPainters {
     private static void apocalypse(FxDraw d, FxEffect e, Vec3 pos, float age, float k, float view, Accents accents) {
         float[] white = Fx.rgb(1.0, 0.92, 0.75), orange = Fx.rgb(1.0, 0.42, 0.08), ember = Fx.rgb(1.0, 0.55, 0.15);
         float[] smoke = Fx.rgb(0.16, 0.09, 0.07), ash = Fx.rgb(0.32, 0.26, 0.24);
+        // The Apocalypse Blade's slam is the same blast at a smaller size.
+        float s = e.radius / (float) GemTuning.NUKE_EDGE_RADIUS;
         // Shock dome and ground front.
         if (age < 40) {
             double r = e.radius * Fx.easeOut(age / 40);
             float f = Fx.fade(age / 40);
             d.sphere(FxLayer.BAND, pos, r, true, Fx.mix(white, orange, age / 40), 0.8f * f * k, d.time * 0.1f, 48);
-            d.ring(FxLayer.BAND, pos, Math.max(0, r - 2.5), r + 0.8, 0.2, white, 0.9f * f * k, d.time * 0.2f, 128);
-            d.ring(FxLayer.SMOKE, pos, Math.max(0, r - 6), r + 1.5, 0.6, ash, 0.6f * f * k, d.time * 0.05f, 96);
+            d.ring(FxLayer.BAND, pos, Math.max(0, r - 2.5 * s), r + 0.8 * s, 0.2, white, 0.9f * f * k, d.time * 0.2f, 128);
+            d.ring(FxLayer.SMOKE, pos, Math.max(0, r - 6 * s), r + 1.5 * s, 0.6, ash, 0.6f * f * k, d.time * 0.05f, 96);
         }
         // Layered hot core.
         if (age < 70) {
             float f = Fx.fade(age / 70);
             float swell = Fx.easeOut(age / 18);
-            Vec3 core = pos.add(0, 2 + 4 * swell, 0);
-            d.billboard(FxLayer.DISC, core, (10 + 16 * swell) * f, white, f * k * d.flash, 0);
-            d.sphere(FxLayer.BAND, core, 5 + 7 * swell, false, orange, 0.7f * f * k, d.time * 0.05f, 32);
-            d.sphere(FxLayer.SMOKE, core, 7 + 8 * swell, false, Fx.rgb(0.35, 0.08, 0.04), 0.5f * f * k, d.time * 0.03f, 32);
+            Vec3 core = pos.add(0, (2 + 4 * swell) * s, 0);
+            d.billboard(FxLayer.DISC, core, (10 + 16 * swell) * f * s, white, f * k * d.flash, 0);
+            d.sphere(FxLayer.BAND, core, (5 + 7 * swell) * s, false, orange, 0.7f * f * k, d.time * 0.05f, 32);
+            d.sphere(FxLayer.SMOKE, core, (7 + 8 * swell) * s, false, Fx.rgb(0.35, 0.08, 0.04), 0.5f * f * k, d.time * 0.03f, 32);
         }
         // Mushroom plume: stem and cap rise and darken, then drift apart.
         if (age < 480) {
             float rise = Fx.easeOut(age / 120);
-            float life = Fx.fade((age - 300) / 180);
-            double height = 34 * rise;
+            float life = Fx.fade((age - (Math.min(480, e.duration) - 180)) / 180);
+            double height = 34 * rise * s;
             Vec3 cap = pos.add(0, height, 0);
-            double capR = 6 + 10 * Fx.easeOut(age / 140);
-            d.wall(FxLayer.SMOKE, pos, 5.5, 3.2, 0, height, smoke, 0.85f * life * k, d.time * 0.03f, 0.25f, 32);
-            d.beam(FxLayer.BAND, pos, cap, 3.5, orange, 0.5f * Fx.fade(age / 160) * k, d.time * 0.1f, d.time * 0.1f + 6);
+            double capR = (6 + 10 * Fx.easeOut(age / 140)) * s;
+            d.wall(FxLayer.SMOKE, pos, 5.5 * s, 3.2 * s, 0, height, smoke, 0.85f * life * k, d.time * 0.03f, 0.25f, 32);
+            d.beam(FxLayer.BAND, pos, cap, 3.5 * s, orange, 0.5f * Fx.fade(age / 160) * k, d.time * 0.1f, d.time * 0.1f + 6);
             d.sphere(FxLayer.SMOKE, cap, capR, false, Fx.mix(Fx.rgb(0.45, 0.14, 0.08), smoke, age / 200), 0.9f * life * k, d.time * 0.02f, 32);
             d.ring(FxLayer.BAND, cap.add(0, -capR * 0.45, 0), capR * 0.3, capR * 0.95, 0, orange, 0.55f * Fx.fade(age / 220) * k, d.time * 0.04f, 48);
-            d.ring(FxLayer.SMOKE, pos, 4, 14 + 6 * rise, 0.8, ash, 0.6f * life * k, d.time * 0.02f, 64);
+            d.ring(FxLayer.SMOKE, pos, 4 * s, (14 + 6 * rise) * s, 0.8, ash, 0.6f * life * k, d.time * 0.02f, 64);
         }
         // Ember streaks: deterministic ballistic arcs drawn as glowing ribbons.
         int embers = Math.round(56 * d.detail);
@@ -243,10 +499,10 @@ final class GemFxPainters {
             double life = 40 + 50 * Fx.unit(e.seed, i, 11);
             if (age > life) continue;
             double theta = Fx.unit(e.seed, i, 12) * Math.PI * 2, elev = 0.35 + 0.9 * Fx.unit(e.seed, i, 13);
-            double speed = 0.7 + 0.9 * Fx.unit(e.seed, i, 14);
+            double speed = (0.7 + 0.9 * Fx.unit(e.seed, i, 14)) * Math.sqrt(s);
             Vec3 v = new Vec3(Math.cos(theta) * Math.cos(elev), Math.sin(elev), Math.sin(theta) * Math.cos(elev)).scale(speed);
             Vec3 p1 = ballistic(pos, v, age), p0 = ballistic(pos, v, Math.max(0, age - 4));
-            d.beam(FxLayer.BAND, p0, p1, 0.35, ember, Fx.fade(age / life) * k, 0, 1);
+            d.beam(FxLayer.BAND, p0, p1, 0.35 * Math.sqrt(s), ember, Fx.fade(age / life) * k, 0, 1);
         }
         // Scorched ground and black glass rim (lingers, then fades over the last ten seconds).
         float scorch = Fx.window(age / e.duration, 0.01, 0.83) * k;
@@ -257,7 +513,7 @@ final class GemFxPainters {
         if (crater != null) craterRim(d, crater, e.radius2, pos, Fx.rgb(0.55, 0.2, 0.75), orange, 0.6f * scorch, true);
         // Accents: a dimmer, redder flash than the Sapphire and a lasting heat shimmer.
         if (age < 12) accents.flash(0.42f * Fx.fade(age / 12) * view, Fx.rgb(1.0, 0.6, 0.35));
-        if (age < 220) accents.heat = Math.max(accents.heat, 0.8f * Fx.fade(age / 220) * view);
+        if (age < 220) accents.heat = Math.max(accents.heat, 0.8f * Fx.fade(age / 220) * view * Math.min(1f, s * 2));
     }
 
     private static Vec3 ballistic(Vec3 origin, Vec3 v, double t) {
@@ -280,25 +536,6 @@ final class GemFxPainters {
             Vec3 a = surface.add(Math.cos(angle) * from, 0.08, Math.sin(angle) * from);
             Vec3 b = surface.add(Math.cos(angle) * to, 0.08, Math.sin(angle) * to);
             d.beam(FxLayer.BAND, a, b, 0.6, fracture, alpha * 0.8f, 0, 4);
-        }
-    }
-
-    private static void helix(FxDraw d, Vec3 a, Vec3 b, double radius, float[] color, float alpha, float phase) {
-        Vec3 axis = b.subtract(a);
-        double length = axis.length();
-        if (length < 1) return;
-        Vec3 dir = axis.normalize();
-        Vec3 p1 = dir.cross(new Vec3(0, 1, 0));
-        if (p1.lengthSqr() < 1e-6) p1 = new Vec3(1, 0, 0);
-        p1 = p1.normalize();
-        Vec3 p2 = dir.cross(p1);
-        int steps = Math.min(160, (int) (length * 1.5 * d.detail));
-        Vec3 prev = null;
-        for (int i = 0; i <= steps; i++) {
-            double s = (double) i / steps, ang = s * length * 0.7 + phase;
-            Vec3 p = a.add(dir.scale(s * length)).add(p1.scale(Math.cos(ang) * radius)).add(p2.scale(Math.sin(ang) * radius));
-            if (prev != null) d.beam(FxLayer.BAND, prev, p, 0.25, color, alpha, (float) s * 4, (float) s * 4 + 0.2f);
-            prev = p;
         }
     }
 
@@ -366,7 +603,7 @@ final class GemFxPainters {
         }
     }
 
-    private static void clockHands(FxDraw d, Vec3 pos, double length, float[] color, float alpha, float spin) {
+    static void clockHands(FxDraw d, Vec3 pos, double length, float[] color, float alpha, float spin) {
         double minute = Math.toRadians(spin * 6), hour = minute / 12;
         Vec3 c = pos.add(0, 0.15, 0);
         d.beam(FxLayer.BAND, c, c.add(Math.cos(minute) * length, 0, Math.sin(minute) * length), 0.5, color, alpha, 0, 4);
@@ -394,7 +631,7 @@ final class GemFxPainters {
 
     private static void proc(FxDraw d, FxEffect e, Vec3 pos, float t, float[] color, float k) {
         float f = Fx.fade(t) * k;
-        if (e.radius2 > 0 && e.aux.lengthSqr() > 0) { // a line along the ground (Tectonic Breaker fault line)
+        if (e.radius2 > 0 && e.aux.lengthSqr() > 0) { // a line along the ground (Enhanced Tectonic Jade fault line)
             d.beam(FxLayer.BAND, pos.add(0, 0.1, 0), pos.add(e.aux).add(0, 0.1, 0), e.radius, color, 0.8f * f, 0, 4);
             return;
         }

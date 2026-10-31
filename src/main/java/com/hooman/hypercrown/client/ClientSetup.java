@@ -82,6 +82,15 @@ public final class ClientSetup {
                 }
             }
         }, ModRegistries.HYPERCROWN.get(), ModRegistries.TACTICAL_CROWN.get());
+        // Guns and the lens are held out in front with both hands, not hung at the side.
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+                return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+            }
+        }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK).get(),
+                ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get(),
+                ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON).get());
     }
 
     private static void raisePartAlongHead(ModelPart part) {
@@ -106,5 +115,15 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HypercrownMod.id("ability_hud"), CrownHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
+                com.hooman.hypercrown.client.weapon.WeaponHud::render);
+    }
+
+    @SubscribeEvent
+    public static void onEntityRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModRegistries.THROWN_FROSTMAW.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
+                com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
+        event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
+                () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get())));
     }
 }

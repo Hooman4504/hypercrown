@@ -30,6 +30,15 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue MAX_BLOCKS_PER_TICK, MAX_BLOCKS_PER_ACTIVATION, WARNING_RANGE_BONUS,
             MAX_PROCS_PER_SWING, CONTROL_IMMUNITY_SECONDS, DEEPSLATE_WORLD_CAP_PER_GEM;
     public static final ModConfigSpec.EnumValue<TerrainDamageMode> TERRAIN_DAMAGE_MODE;
+    public static final ModConfigSpec.EnumValue<VoidRiftDelivery> VOID_RIFT_DELIVERY;
+
+    /** Where the Void Emerald's rift puts the blocks it swallowed. */
+    public enum VoidRiftDelivery {
+        /** Teleported to the caster when the rift closes (or left at the rift's end if the caster is gone). */
+        TO_CASTER,
+        /** Dropped where the rift stopped. */
+        AT_RIFT_END
+    }
 
     /** How much terrain catastrophe gems may change. */
     public enum TerrainDamageMode {
@@ -140,12 +149,16 @@ public final class HypercrownConfig {
                 .defineInRange("maxCraterSize", 25, 1, 25);
         TERRAIN_DAMAGE_MODE = b.comment("OFF: gems never change blocks. NATURAL_ONLY: only blocks in the hypercrown:gem_natural_terrain",
                 "tag (plus freezing/melting water, ice and snow). FULL: any breakable non-block-entity block (old behavior).",
-                "All modes also require the mobGriefing game rule and pass every chunk through GemProtectionCheckEvent.")
+                "All modes also require the mobGriefing game rule and pass every chunk through GemProtectionCheckEvent.",
+                "The Void Emerald's rift returns what it cuts, so NATURAL_ONLY does not limit it to natural blocks.")
                 .defineEnum("terrainDamageMode", TerrainDamageMode.NATURAL_ONLY);
         MAX_BLOCKS_PER_TICK = b.comment("Block changes applied per server tick; larger effects are spread over several ticks.")
                 .defineInRange("maxBlocksPerTick", 1500, 50, 50000);
         MAX_BLOCKS_PER_ACTIVATION = b.comment("Maximum block changes one gem activation may make.")
                 .defineInRange("maxBlocksPerActivation", 6000, 0, 100000);
+        VOID_RIFT_DELIVERY = b.comment("Where the Void Emerald's rift puts the blocks it swallows. TO_CASTER: teleported to the caster when it closes.",
+                "AT_RIFT_END: dropped where it stopped.")
+                .defineEnum("voidRiftDelivery", VoidRiftDelivery.TO_CASTER);
         RESPECT_FIRE_TICK = b.comment("Gem fire placement honors the doFireTick game rule.").define("respectFireTick", true);
         SOLAR_MELTS_GLASS = b.comment("Solar Opal also melts glass and glass panes (it always melts ice and snow).")
                 .define("solarMeltsGlass", false);

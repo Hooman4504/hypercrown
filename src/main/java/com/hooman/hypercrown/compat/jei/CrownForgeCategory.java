@@ -19,7 +19,7 @@ public final class CrownForgeCategory extends AbstractRecipeCategory<CrownForgeC
         super(HypercrownJeiPlugin.CROWN_FORGE,
                 Component.translatable("jei.hypercrown.crown_forge.title"),
                 guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK,
-                        ModRegistries.CROWN_FORGED_WEAPONS.get(CrownWeaponKind.CELESTIAL_EDGE).get().getDefaultInstance()),
+                        ModRegistries.CROWN_FORGED_WEAPONS.get(CrownWeaponKind.STARCASTER).get().getDefaultInstance()),
                 196, 76);
     }
 

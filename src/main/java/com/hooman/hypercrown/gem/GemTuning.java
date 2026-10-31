@@ -21,15 +21,25 @@ public final class GemTuning {
     public static final double NUKE_CORE_DAMAGE = 180, NUKE_MID_DAMAGE = 90, NUKE_EDGE_DAMAGE = 30;
     public static final int NUKE_WITHER_TICKS = 300, NUKE_SLOW_TICKS = 200, NUKE_CRATER = 18, NUKE_CRATER_DEPTH = 6;
 
-    // Void Emerald: 1 s wind-up rift cut.
-    public static final double VOID_LENGTH = 50, VOID_HIT_RADIUS = 2.5, VOID_DAMAGE = 120;
+    // Void Emerald: 1 s wind-up, then a horizontal rift travels the line (see RiftShape). Speed is blocks per tick.
+    public static final double VOID_LENGTH = 50, VOID_DAMAGE = 120, VOID_SPEED = 1.5, VOID_START = 3;
+    public static final double VOID_HALF_WIDTH = 6, VOID_HALF_HEIGHT = 1.75, VOID_OPEN_DISTANCE = 8;
+    /** How far the crescent's tips trail behind and droop below its center, as fractions of its half width. */
+    public static final double VOID_TIP_SWEEP = 1.45, VOID_TIP_DROOP = 0;
+    public static final double VOID_PULL_RADIUS = 9, VOID_PULL = 0.16;
     public static final float VOID_MAX_HARDNESS = 30f;
-    public static final int VOID_MAX_BLOCKS = 1500;
+    public static final int VOID_MAX_BLOCKS = 1800, VOID_SCAR_TICKS = 100, VOID_DEBRIS_TICKS = 14;
 
     // Thunder Diamond: charged railgun.
     public static final double THUNDER_RANGE = 100, THUNDER_LINE_RADIUS = 1.5, THUNDER_PRIMARY = 70, THUNDER_CHAIN = 40;
     public static final double THUNDER_CHAIN_RANGE = 8, THUNDER_CHAIN_FALLOFF = 0.75;
-    public static final int THUNDER_CHAIN_JUMPS = 4, THUNDER_BORE_BLOCKS = 8;
+    public static final int THUNDER_CHAIN_JUMPS = 4, THUNDER_BORE_BLOCKS = 48;
+    /** The tunnel (see Railgun): radius, blocks it takes to flare to that size, and the swell at each shock node. */
+    public static final double THUNDER_BORE_RADIUS = 3, THUNDER_FLARE = 10, THUNDER_NODE_SPACING = 14, THUNDER_NODE_SWELL = 1.5;
+    public static final double THUNDER_ENTRY_BLAST = 5, THUNDER_STOP_BLAST = 8, THUNDER_BLAST = 35;
+    public static final double THUNDER_SHOCK_RADIUS = 6, THUNDER_SHOCK_PUSH = 1.1, THUNDER_SHAKE_RADIUS = 28, THUNDER_RECOIL = 0.9;
+    public static final float THUNDER_MAX_HARDNESS = 50f;
+    public static final int THUNDER_MAX_BLOCKS = 4500, THUNDER_TRAIL_TICKS = 70;
 
     // Frost Topaz: exposure-based chill zone.
     public static final double FROST_RADIUS = 18;

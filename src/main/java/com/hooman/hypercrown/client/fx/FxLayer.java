@@ -9,5 +9,7 @@ enum FxLayer {
     /** Additive radial disc: flashes, cores, sun discs, engraved faces. */
     DISC,
     /** Alpha-blended billowing volume: plumes, rifts, funnels, scorch. */
-    SMOKE
+    SMOKE,
+    /** Alpha-blended tear in space: the Void Emerald's opening (see {@link FxDraw#lens}). */
+    RIFT
 }

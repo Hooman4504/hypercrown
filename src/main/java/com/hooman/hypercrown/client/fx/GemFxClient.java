@@ -53,6 +53,7 @@ public final class GemFxClient {
             oldest.remove();
         }
         EFFECTS.put(effect.id, effect);
+        if (effect.has(GemVisuals.FLAG_IMPACT)) GemFxPost.impactFrame(new Vec3(payload.x(), payload.y(), payload.z()), Fx.color(effect.gem));
     }
 
     static Collection<FxEffect> effects() { return EFFECTS.values(); }

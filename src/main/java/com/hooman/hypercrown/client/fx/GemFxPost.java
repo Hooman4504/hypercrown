@@ -5,9 +5,10 @@ import com.hooman.hypercrown.config.HypercrownClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Restrained screen-space accents (impact flash, heat shimmer, Time Quartz desaturation) applied once per frame after
+ * Restrained screen-space accents (impact flash, heat shimmer, Time Quartz desaturation, Void Emerald lensing) applied once per frame after
  * the level and before the hand and HUD, so the HUD is never tinted. It runs only while an accent is active, is
  * capped well below full-screen white, and respects the client's flash and screen-effect settings. If the post chain
  * fails to load it is disabled for the session; world-space gem effects keep working.
@@ -19,10 +20,44 @@ final class GemFxPost {
     private static boolean failed;
     private static int width, height;
     private static GemFxPainters.Accents current = new GemFxPainters.Accents();
+    /** An impact frame is two very short beats, measured in real time so it reads the same at any frame rate. */
+    private static final long IMPACT_BEAT_NANOS = 55_000_000L, IMPACT_MIN_GAP_NANOS = 1_000_000_000L;
+    private static final double IMPACT_RANGE = 64;
+    private static long impactStart = Long.MIN_VALUE / 2;
+    private static Vec3 impactAt;
+    private static float[] impactColor = Fx.WHITE;
+    private static float impactX = 0.5f, impactY = 0.5f;
 
     private GemFxPost() {}
 
     static void accents(GemFxPainters.Accents accents) { current = accents; }
+
+    /**
+     * The whole screen becomes a stark ink drawing for an instant, then its negative, with speed lines running out from
+     * the blow. Needs screen effects on and flashes not turned down; never fires more than once a second.
+     */
+    static void impactFrame(Vec3 at, float[] color) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!HypercrownClientConfig.get(HypercrownClientConfig.IMPACT_FRAMES, true)
+                || !HypercrownClientConfig.get(HypercrownClientConfig.SCREEN_EFFECTS, true)
+                || HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0) < 0.5
+                || mc.player == null || mc.player.position().distanceTo(at) > IMPACT_RANGE) return;
+        long now = System.nanoTime();
+        if (now - impactStart < IMPACT_MIN_GAP_NANOS) return;
+        impactStart = now;
+        impactAt = at;
+        impactColor = color;
+        impactX = impactY = 0.5f;
+    }
+
+    /** Puts the speed lines' center on the blow, if it is on screen. */
+    static void aimImpact(FxDraw d) {
+        if (impactAt == null || System.nanoTime() - impactStart > 2 * IMPACT_BEAT_NANOS) return;
+        float[] p = d.project(impactAt);
+        if (p == null) return;
+        impactX = Fx.clamp01(p[0]);
+        impactY = Fx.clamp01(p[1]);
+    }
 
     /** Resources reloaded: drop the chain; it is rebuilt on next use. */
     static void invalidate() {
@@ -40,7 +75,10 @@ final class GemFxPost {
         float flash = Math.min(MAX_FLASH, a.flash) * (float) HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0);
         float heat = Math.min(1f, a.heat);
         float desaturate = Math.min(0.8f, a.desaturate);
-        if (flash < 0.003f && heat < 0.003f && desaturate < 0.003f) return;
+        float warp = Math.min(1f, a.warp);
+        long sinceImpact = System.nanoTime() - impactStart;
+        boolean impact = sinceImpact < 2 * IMPACT_BEAT_NANOS;
+        if (!impact && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f) return;
         Minecraft mc = Minecraft.getInstance();
         try {
             if (chain == null) {
@@ -58,6 +96,19 @@ final class GemFxPost {
             chain.setUniform("FlashB", a.flashColor[2]);
             chain.setUniform("Heat", heat);
             chain.setUniform("Desaturate", desaturate);
+            chain.setUniform("Warp", warp);
+            chain.setUniform("WarpX", a.warpX);
+            chain.setUniform("WarpY", a.warpY);
+            chain.setUniform("WarpWidth", a.warpWidth);
+            chain.setUniform("WarpHeight", a.warpHeight);
+            chain.setUniform("WarpRoll", a.warpRoll);
+            chain.setUniform("Impact", impact ? 1f : 0f);
+            chain.setUniform("ImpactInvert", sinceImpact < IMPACT_BEAT_NANOS ? 0f : 1f);
+            chain.setUniform("ImpactX", impactX);
+            chain.setUniform("ImpactY", impactY);
+            chain.setUniform("ImpactR", impactColor[0]);
+            chain.setUniform("ImpactG", impactColor[1]);
+            chain.setUniform("ImpactB", impactColor[2]);
             chain.process(deltaTicks);
         } catch (Exception e) {
             failed = true;

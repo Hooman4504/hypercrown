@@ -20,10 +20,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class GemVisuals {
     /** Visual families; the client picks a gem-specific shader treatment for each. */
-    public enum Kind { CHANNEL, RING, BURST, ZONE, ARC, PROC }
+    public enum Kind { CHANNEL, RING, BURST, ZONE, ARC, PROC, SWALLOW, WEAPON }
 
     public static final byte START = 0, UPDATE = 1, END = 2;
     public static final int FLAG_ENHANCED = 1, FLAG_GLASS = 2, FLAG_ABSORBED = 4, FLAG_SUNLIT = 8;
+    /** The effect slams the screen with an impact frame for viewers close enough. */
+    public static final int FLAG_IMPACT = 16;
+    /** The rift is a Void Reaper slash ({@link RiftProfile#SLASH}), not the Void Emerald's cut. */
+    public static final int FLAG_SLASH = 32;
     private static final int RESYNC_INTERVAL = 20;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final Map<Integer, Active> ACTIVE = new HashMap<>();

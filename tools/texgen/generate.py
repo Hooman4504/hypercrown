@@ -3,7 +3,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-import gems, weapons, misc  # noqa: E402
+import gems, misc  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "hypercrown", "textures")
 
@@ -17,8 +17,6 @@ def save(img, kind, name):
 for name in gems.GEMS:
     save(gems.plain(name), "item", name)
     save(gems.enhanced(name), "item", "enhanced_" + name)
-for name, fn in weapons.WEAPONS.items():
-    save(fn(), "item", name)
 for name, fn in misc.ITEMS.items():
     save(fn(), "item", name)
 for name, fn in misc.BLOCKS.items():
