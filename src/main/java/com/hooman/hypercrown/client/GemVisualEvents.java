@@ -17,9 +17,13 @@ public final class GemVisualEvents {
     private GemVisualEvents() {
     }
 
+    /** Server-requested shake, scaled by the player's cameraShake setting (0 turns it off). */
     public static void shake(int ticks, float strength) {
+        float scale = (float) com.hooman.hypercrown.config.HypercrownClientConfig.get(
+                com.hooman.hypercrown.config.HypercrownClientConfig.CAMERA_SHAKE, 1.0);
+        if (scale <= 0) return;
         shakeTicks = Math.max(shakeTicks, ticks);
-        shakeStrength = Math.max(shakeStrength, strength);
+        shakeStrength = Math.max(shakeStrength, strength * scale);
     }
 
     @SubscribeEvent

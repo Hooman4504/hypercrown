@@ -270,7 +270,7 @@ public final class DeveloperToolScreen extends Screen {
                 addField("Spread", number(effect.spread), formX + (third + gap) * 2, y, third,
                         value -> effect.spread = decimal(value, effect.spread), "Scales particle spread and effect radius from 0 to 4.");
                 y += 42;
-                addParagraph("These controls edit the existing crown aura, crown ability bursts, beam and all ten gem activations. Saving updates the running world and syncs the crown visuals to connected players.", y, 0xFFB7C2D8);
+                addParagraph("These controls edit the existing crown aura, crown ability bursts and beam (gem effects are shader-rendered). Saving updates the running world and syncs the crown visuals to connected players.", y, 0xFFB7C2D8);
             } else {
                 int third = (formWidth - gap * 2) / 3;
                 addField("Particle size", number(effect.size), formX, y, third,
@@ -299,6 +299,12 @@ public final class DeveloperToolScreen extends Screen {
                     visualLayerOffset = 0; init();
                 });
         DeveloperWorkspace.VisualEffect effect = currentVisualEffect();
+        if (effect != null && effect.id.startsWith("gem_")) {
+            initGemShaderEffect(effect);
+            setEffectFieldVisibility();
+            addEffectButtons();
+            return;
+        }
         if (effect != null) {
             currentVisualLayer();
             int gap = 4;
@@ -361,6 +367,27 @@ public final class DeveloperToolScreen extends Screen {
         }
         setEffectFieldVisibility();
         addEffectButtons();
+    }
+
+    /** Gem effects are shader-rendered on clients: expose only the controls that still apply. */
+    private void initGemShaderEffect(DeveloperWorkspace.VisualEffect effect) {
+        int fieldGap = 8, third = (formWidth - fieldGap * 2) / 3;
+        int y = panelY + 100 - effectScroll;
+        addParagraph("SHADER EFFECT  /  CLIENT-RENDERED", formX, panelY + 80 - effectScroll, 0xFFFFD47B);
+        addField("Enabled", Boolean.toString(effect.enabled), formX, y, third,
+                value -> effect.enabled = Boolean.parseBoolean(value), "false hides this gem's shader visuals for everyone; gameplay is unchanged.");
+        addField("Intensity", number(effect.density), formX + third + fieldGap, y, third,
+                value -> effect.density = decimal(value, effect.density), "Brightness/opacity of the gem's effects, 0 to 2 (values above 2 are treated as 2).");
+        y += 42;
+        addField("Tint red", number(effect.red), formX, y, third,
+                value -> effect.red = decimal(value, effect.red), "Primary colour of the gem's glow, 0 to 1.");
+        addField("Tint green", number(effect.green), formX + third + fieldGap, y, third,
+                value -> effect.green = decimal(value, effect.green), "Primary colour of the gem's glow, 0 to 1.");
+        addField("Tint blue", number(effect.blue), formX + (third + fieldGap) * 2, y, third,
+                value -> effect.blue = decimal(value, effect.blue), "Primary colour of the gem's glow, 0 to 1.");
+        addParagraph("Gem effects are drawn by client shaders, not particles. Sizes and timing follow gameplay and cannot be changed here; "
+                + "players can lower flashes and camera shake in Hypercrown's client settings. Particle layers saved for this effect are ignored.",
+                formX, y + 50, 0xFFB7C2D8);
     }
 
     private int graphColumns() { return formWidth >= 420 ? 2 : 1; }

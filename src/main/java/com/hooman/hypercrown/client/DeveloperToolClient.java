@@ -74,6 +74,14 @@ public final class DeveloperToolClient {
         } catch (RuntimeException ignored) { }
     }
 
+    /**
+     * The Developer Workshop profile for a gem's shader visuals ({@code gem_<id>}), or null. Its tint, intensity
+     * (density) and enabled switch apply to the gem's shader effects; particle layers do not.
+     */
+    public static DeveloperWorkspace.VisualEffect gemVisualProfile(com.hooman.hypercrown.gem.CatastropheGem gem) {
+        return VISUAL_EFFECTS.get("gem_" + gem.id());
+    }
+
     public static DeveloperWorkspace.VisualEffect visualEffect(String id) {
         return VISUAL_EFFECTS.getOrDefault(id, VISUAL_EFFECTS.get("crown_aura"));
     }
