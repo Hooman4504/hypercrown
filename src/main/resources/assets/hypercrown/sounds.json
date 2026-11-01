@@ -1,0 +1,18 @@
+{
+  "missile.flight": {
+    "subtitle": "subtitles.hypercrown.missile_flight",
+    "sounds": [
+      {
+        "name": "hypercrown:missile_flight"
+      }
+    ]
+  },
+  "missile.launch": {
+    "subtitle": "subtitles.hypercrown.missile_launch",
+    "sounds": [
+      {
+        "name": "hypercrown:missile_launch"
+      }
+    ]
+  }
+}
