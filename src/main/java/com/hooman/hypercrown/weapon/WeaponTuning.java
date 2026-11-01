@@ -58,15 +58,20 @@ public final class WeaponTuning {
     public static final int RAY_FOCUS_TICKS = 60, RAY_DAMAGE_INTERVAL = 4;
     public static final float RAY_MAX_HARDNESS = 30f, HELIO_SCOPE_FOV = 0.4f;
 
-    // Event Horizon: an Ender Pearl-fed missile that becomes a black hole.
-    public static final double ROCKET_SPEED = 1.8, HOLE_RADIUS = 16, HOLE_HORIZON = 2.5, HOLE_PULL_EDGE = 0.08, HOLE_PULL_CENTER = 0.34;
-    public static final double HOLE_HORIZON_DAMAGE = 7, HOLE_SWALLOW_RADIUS = 9, HOLE_BLAST_RADIUS = 10, HOLE_BLAST_DAMAGE = 34;
+    // Event Horizon: an Ender Pearl-fed guided missile that becomes a black hole. Turn rates are in degrees a tick.
+    public static final double ROCKET_LAUNCH_SPEED = 2.2, ROCKET_CRUISE_SPEED = 3.4, ROCKET_BOOST = 0.14, ROCKET_RECOIL = 1.1, ROCKET_TAIL = 1.0;
+    public static final double ROCKET_LOOK_TURN = 5, ROCKET_LOCK_TURN = 10, ROCKET_TERMINAL_RANGE = 40, ROCKET_FUSE = 2.5, ROCKET_LOFT_MIN = 24, ROCKET_LOFT = 0.4, ROCKET_LOFT_MAX = 40;
+    public static final double HORIZON_LOCK_RANGE = 200, HORIZON_LOCK_INFLATE = 1, HORIZON_LOCK_SLOP = 3;
+    public static final float HORIZON_SCOPE_FOV = 0.3f;
+    public static final int HORIZON_LOCK_TICKS = 25, HORIZON_LOCK_GRACE = 6, HORIZON_SCOPE_DELAY = 4;
+    public static final double HOLE_RADIUS = 16, HOLE_HORIZON = 2.5, HOLE_PULL_EDGE = 0.08, HOLE_PULL_CENTER = 0.34;
+    public static final double HOLE_HORIZON_DAMAGE = 7, HOLE_SWALLOW_RADIUS = 13, HOLE_BLAST_RADIUS = 10, HOLE_BLAST_DAMAGE = 34;
     public static final float HOLE_MAX_HARDNESS = 5f;
-    public static final int ROCKET_LIFE = 70, HOLE_TICKS = 140, HOLE_MAX_BLOCKS = 400, HORIZON_COOLDOWN = 240;
+    public static final int ROCKET_LIFE = 100, HOLE_TICKS = 140, HOLE_MAX_BLOCKS = 3500, HOLE_BLOCKS_PER_TICK = 60, HORIZON_COOLDOWN = 240;
 
     // Tectonic Breaker: smashes hit far harder than a mace's and shake the ground around them.
     public static final float HAMMER_SMASH_SCALE = 1.75f;
-    public static final double SLAM_REACH = 5, SLAM_LIFT = 1.25, SLAM_PUSH = 0.9, SLAM_RADIUS = 4, SLAM_DAMAGE = 6;
+    public static final double SLAM_REACH = 5, SLAM_DOWN_REACH = 9, SLAM_LIFT = 1.25, SLAM_PUSH = 0.9, SLAM_RADIUS = 4, SLAM_DAMAGE = 6;
     public static final double SMASH_MIN_RADIUS = 3, SMASH_MAX_RADIUS = 11, SMASH_RADIUS_PER_BLOCK = 0.35, SMASH_DAMAGE_PER_BLOCK = 1.1, SMASH_MAX_DAMAGE = 44;
     public static final int SLAM_COOLDOWN = 30, SMASH_CRATER_MIN_FALL = 8, SMASH_MAX_CRATER = 6, SMASH_IMPACT_FALL = 16;
 
@@ -77,14 +82,14 @@ public final class WeaponTuning {
     public static final float FAN_FALL_SCALE = 0.25f;
 
     // Last Hour: melee hits strike twice; a charged cast makes a sphere of time collapse.
-    public static final int ECHO_DELAY = 50, COLLAPSE_CHARGE = 40, COLLAPSE_FUSE = 40, COLLAPSE_COOLDOWN = 1200;
+    public static final int ECHO_DELAY = 20, COLLAPSE_CHARGE = 40, COLLAPSE_FUSE = 40, COLLAPSE_COOLDOWN = 1200;
     public static final double COLLAPSE_RANGE = 32, COLLAPSE_RADIUS = 11, COLLAPSE_CORE_DAMAGE = 90, COLLAPSE_EDGE_DAMAGE = 45, COLLAPSE_ARMOR_WEAR = 0.15;
     public static final double FROZEN_HIT_SCALE = 2, ECHO_MAX_BANK = 300;
     public static final float COLLAPSE_MAX_HARDNESS = 50f;
 
     // Modes of GemVisuals.Kind.WEAPON, sent as radius2 and read per gem.
     public static final int MODE_BLAZE_ARC = 0, MODE_FIREBALL = 1;
-    public static final int MODE_HOLE = 0, MODE_HOLE_BLAST = 1;
+    public static final int MODE_HOLE = 0, MODE_HOLE_BLAST = 1, MODE_LAUNCH = 2;
     public static final int MODE_GUST = 0, MODE_AIR_STEP = 1;
-    public static final int MODE_CLOCK = 0, MODE_COLLAPSE = 1, MODE_ECHO = 2;
+    public static final int MODE_CLOCK = 0, MODE_COLLAPSE = 1, MODE_ECHO = 2, MODE_ECHO_STRIKE = 3;
 }

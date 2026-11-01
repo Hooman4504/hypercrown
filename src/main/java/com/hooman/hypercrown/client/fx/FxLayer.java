@@ -10,6 +10,8 @@ enum FxLayer {
     DISC,
     /** Alpha-blended billowing volume: plumes, rifts, funnels, scorch. */
     SMOKE,
+    /** Over everything already drawn, the held weapon included. Only for {@link GemFxRenderer}'s pass after the hand. */
+    ARC_OVER,
     /** Alpha-blended tear in space: the Void Emerald's opening (see {@link FxDraw#lens}). */
     RIFT
 }

@@ -19,8 +19,9 @@ GLOW = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
 
 
 class Weapon:
-    def __init__(self, name, palette, grip, kind="melee", hand=0.9):
+    def __init__(self, name, palette, grip, kind="melee", hand=0.9, first_hand=None, first_target=(-1, 3.5, 2)):
         self.name, self.palette, self.grip, self.kind, self.hand = name, palette, grip, kind, hand
+        self.first_hand, self.first_target = first_hand or hand, list(first_target)
         self.boxes = []
         self.index = {m: i for i, m in enumerate(palette)}
 
@@ -99,7 +100,7 @@ class Weapon:
         if self.kind == "gun":
             # Identity already points -Z along the arm in third person and into the screen in first person.
             first, third = [0, 3, 0], [0, 0, 0]
-            result["firstperson_righthand"] = {"rotation": first, "translation": self.held(first, self.hand, [-1, 3.5, 2]), "scale": [self.hand] * 3}
+            result["firstperson_righthand"] = {"rotation": first, "translation": self.held(first, self.first_hand, self.first_target), "scale": [self.first_hand] * 3}
             result["thirdperson_righthand"] = {"rotation": third, "translation": self.held(third, self.hand, [0, 0, 0]), "scale": [self.hand] * 3}
         else:
             # A vanilla sword is drawn on the diagonal; these upright models take that 45 degrees in their rotation.
@@ -242,7 +243,7 @@ def diamondback():
     w = Weapon("diamondback", {
         "body": (54, 64, 76), "dark": (28, 32, 40), "steel": (142, 160, 178), "trim": (196, 214, 226), "copper": (196, 118, 64),
         "rubber": (22, 24, 28), "plasma*": (96, 232, 255, 0.04), "white*": (226, 250, 255, 0.02), "gem*": (160, 246, 255, 0.05),
-    }, (8, 3, 18), kind="gun", hand=0.72)
+    }, (8, 3, 18), kind="gun", hand=0.72, first_target=(-1, 2, 2))  # RAIL_BREECH and RAIL_TIP in WeaponFxPainters follow this
     # Twin rails with the slug's channel lit between them.
     w.box(5.4, 9, -16, 7, 11.4, 10, "steel")
     w.box(9, 9, -16, 10.6, 11.4, 10, "steel")
@@ -329,7 +330,7 @@ def helioscope():
     w = Weapon("helioscope", {
         "brass": (196, 140, 66), "brass2": (150, 98, 46), "dark": (58, 38, 24), "gold": (244, 196, 88), "leather": (72, 40, 22),
         "lens*": (255, 226, 130, 0.04), "sun*": (255, 164, 44, 0.05), "white*": (255, 246, 210, 0.02),
-    }, (8, 3.5, 4), kind="gun", hand=0.85)
+    }, (8, 3.5, 4), kind="gun", hand=0.62, first_hand=0.5, first_target=(-1.5, 1.5, -2.5))
     # Telescoping barrel, widest at the objective.
     w.c(8, 8, -9, 7.4, 7.4, 10, "brass")
     w.c(8, 8, -1, 6, 6, 8, "brass2")
@@ -390,16 +391,19 @@ def singularity_missile():
     w = Weapon("singularity_missile", {
         "hull": (58, 46, 82), "trim": (124, 104, 156), "void*": (150, 60, 240, 0.05), "hot*": (226, 180, 255, 0.03), "crystal": (168, 108, 226, 0.05),
     }, (8, 8, 8))
-    w.c(8, 8, 8, 3, 10, 3, "hull")
-    w.c(8, 14, 8, 2, 2.4, 2, "crystal")
-    w.c(8, 15.8, 8, 1, 1.4, 1, "hot*")
-    w.c(8, 10, 8, 3.3, 0.8, 3.3, "trim")
-    w.c(8, 6, 8, 3.3, 0.8, 3.3, "trim")
-    w.c(8, 3.2, 8, 1.8, 0.4, 1.8, "void*")
+    # A proper warhead: over two blocks long, nose along +Y.
+    w.c(8, 6, 8, 7, 24, 7, "hull")
+    w.c(8, 20.5, 8, 5, 5, 5, "crystal")
+    w.c(8, 25, 8, 3, 4, 3, "hot*")
+    w.c(8, 28, 8, 1.4, 2, 1.4, "hot*")
+    for y in (15, 7, -3):
+        w.c(8, y, 8, 7.6, 1.4, 7.6, "trim")
+    w.c(8, -7, 8, 4.6, 2, 4.6, "trim")
+    w.c(8, -8.2, 8, 3.2, 0.4, 3.2, "void*")
     for sx, sz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        w.c(8 + sx * 2.2, 4.5, 8 + sz * 2.2, 1.6 if sx else 0.3, 3, 1.6 if sz else 0.3, "trim")
-    w.c(8, 8, 9.55, 0.8, 5, 0.1, "void*")
-    w.c(8, 8, 6.45, 0.8, 5, 0.1, "void*")
+        w.c(8 + sx * 5, -2, 8 + sz * 5, 4 if sx else 0.7, 8, 4 if sz else 0.7, "trim")
+    for sx, sz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        w.c(8 + sx * 3.55, 6, 8 + sz * 3.55, 0.1 if sx else 1.4, 12, 0.1 if sz else 1.4, "void*")
     return w
 
 

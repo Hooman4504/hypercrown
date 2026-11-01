@@ -36,6 +36,8 @@ public final class ModNetwork {
         }));
         r.playToClient(WeaponStatePayload.TYPE, WeaponStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.weapon.WeaponClient.receive(p)));
+        r.playToClient(HorizonLockPayload.TYPE, HorizonLockPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.weapon.WeaponClient.receive(p)));
         r.playToClient(SyncCooldownsPayload.TYPE, SyncCooldownsPayload.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientCrownState.update(p.remaining(), p.canonicalHypercrown(), ctx.player().getUUID())));
         r.playToClient(GemScreenShakePayload.TYPE, GemScreenShakePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

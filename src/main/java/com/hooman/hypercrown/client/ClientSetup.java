@@ -124,6 +124,6 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModRegistries.THROWN_FROSTMAW.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
                 com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
         event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
-                () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get())));
+                () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get()), 24f));
     }
 }

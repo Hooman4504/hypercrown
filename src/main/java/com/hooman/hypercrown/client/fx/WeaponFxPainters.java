@@ -1,6 +1,7 @@
 package com.hooman.hypercrown.client.fx;
 
 import com.hooman.hypercrown.client.weapon.WeaponClient;
+import com.hooman.hypercrown.entity.SingularityMissile;
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.RiftShape;
 import com.hooman.hypercrown.item.weapon.ApocalypseBladeItem;
@@ -12,7 +13,9 @@ import com.hooman.hypercrown.weapon.WeaponTrace;
 import com.hooman.hypercrown.weapon.WeaponTuning;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.HitResult;
@@ -24,7 +27,9 @@ import net.minecraft.world.phys.Vec3;
  * works them out from what it can already see of the wielder.
  */
 final class WeaponFxPainters {
-    private static final double HELD_RANGE = 96;
+    private static final double HELD_RANGE = 96, COIL_SIZE = 0.2;
+    /** The Diamondback's barrel in first-person hand space, from its model's display transform (see weapon_models.py). */
+    private static final double[] RAIL_BREECH = {0.4704, -0.071, -1.112}, RAIL_TIP = {0.4234, -0.071, -2.0105};
 
     private WeaponFxPainters() {}
 
@@ -38,8 +43,11 @@ final class WeaponFxPainters {
             }
             case FROST_TOPAZ -> shardWave(d, e, pos, age, color, k);
             case SHADOW_AMETHYST -> {
-                if (mode == WeaponTuning.MODE_HOLE) blackHole(d, e, pos, age, t, color, k, view, accents);
-                else holeBlast(d, e, pos, age, t, color, k, view, accents);
+                switch (mode) {
+                    case WeaponTuning.MODE_HOLE -> blackHole(d, e, pos, age, t, color, k, view, accents);
+                    case WeaponTuning.MODE_HOLE_BLAST -> holeBlast(d, e, pos, age, t, color, k, view, accents);
+                    default -> launchBlast(d, e, pos, age, t, color, k, accents);
+                }
             }
             case TECTONIC_JADE -> quake(d, e, pos, age, t, color, k);
             case WIND_SAPPHIRE -> {
@@ -50,7 +58,8 @@ final class WeaponFxPainters {
                 switch (mode) {
                     case WeaponTuning.MODE_CLOCK -> clock(d, e, pos, age, t, color, k, accents);
                     case WeaponTuning.MODE_COLLAPSE -> collapse(d, e, pos, age, t, color, k, view, accents);
-                    default -> echo(d, e, pos, t, color, k);
+                    case WeaponTuning.MODE_ECHO -> echoClock(d, e, pos, t, color, k);
+                    default -> echoStrike(d, e, pos, t, color, k);
                 }
             }
             default -> {}
@@ -140,26 +149,73 @@ final class WeaponFxPainters {
         float[] hot = Fx.mix(color, Fx.WHITE, 0.65);
         Vec3 toCamera = d.camera().subtract(pos).normalize();
         Vec3 right = RiftShape.rightOf(toCamera), up = right.cross(toCamera).normalize();
-        d.sphere(FxLayer.SMOKE, pos, core, false, Fx.rgb(0, 0, 0), k, d.time * 0.1f, 28);
-        d.sphere(FxLayer.SMOKE, pos, core * 0.96, false, Fx.rgb(0, 0, 0), k, -d.time * 0.1f, 28);
-        d.hoop(FxLayer.ARC, pos, right, up, core * 1.02, core * 1.14, hot, k, d.time * 0.4f, 64);
-        d.hoop(FxLayer.BAND, pos, right, up, core * 1.1, core * 1.55, color, 0.7f * k, -d.time * 0.3f, 64);
-        // The disk tilts over time; two faces at slightly different angles give it depth.
-        double tilt = 0.45 + 0.12 * Math.sin(d.time * 0.02);
+        // Nothing comes back from inside: true black, with a thread of light where it bends around the edge.
+        d.solidDisc(pos, core, Fx.rgb(0, 0, 0), Math.min(1f, k * 2));
+        d.hoop(FxLayer.ARC, pos, right, up, core * 0.99, core * 1.05, hot, k, d.time * 0.4f, 72);
+        d.hoop(FxLayer.BAND, pos, right, up, core, core * 1.45, color, 0.4f * k, -d.time * 0.3f, 72);
+        // The disk of infalling matter, white-hot within and duller without, crosses in front of the black and goes behind it.
+        double tilt = 0.32 + 0.1 * Math.sin(d.time * 0.02);
         Vec3 a = new Vec3(Math.cos(d.time * 0.008), 0, Math.sin(d.time * 0.008));
         Vec3 b = a.cross(new Vec3(0, 1, 0)).scale(Math.cos(tilt)).add(0, Math.sin(tilt), 0);
-        d.hoop(FxLayer.BAND, pos, a, b, core * 1.5, core * 3.8, color, 0.8f * k, -d.time * 0.35f, 72);
-        d.hoop(FxLayer.ARC, pos, a, b, core * 1.5, core * 1.75, hot, 0.9f * k, -d.time * 0.6f, 72);
-        d.hoop(FxLayer.SMOKE, pos, a, b, core * 2.8, core * 5, Fx.rgb(0.1, 0.03, 0.16), 0.5f * k, -d.time * 0.15f, 56);
+        d.accretionDisk(FxLayer.SMOKE, pos, a, b, core * 2.6, core * 4.6, core, Fx.rgb(0.1, 0.03, 0.16), 0.45f * k, -d.time * 0.15f, 72);
+        d.accretionDisk(FxLayer.BAND, pos, a, b, core * 1.9, core * 3.6, core, color, 0.75f * k, -d.time * 0.35f, 96);
+        d.accretionDisk(FxLayer.BAND, pos, a, b, core * 1.35, core * 2.1, core, hot, 0.95f * k, -d.time * 0.6f, 96);
+        d.accretionDisk(FxLayer.ARC, pos, a, b, core * 1.3, core * 1.5, core, Fx.WHITE, k, -d.time * 0.8f, 96);
         int streaks = Math.round(36 * d.detail);
         for (int i = 0; i < streaks; i++) {
             double phase = (d.time * (0.018 + 0.02 * Fx.unit(e.seed, i, 71)) + Fx.unit(e.seed, i, 72)) % 1.0;
             double lat = (Fx.unit(e.seed, i, 73) - 0.5) * Math.PI, lon = Fx.unit(e.seed, i, 74) * Math.PI * 2 + phase * 2.4;
             Vec3 dir = new Vec3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-            double r = e.radius * (1 - phase), r2 = e.radius * (1 - phase) * 0.82;
+            double r = core * 1.2 + (e.radius - core * 1.2) * (1 - phase), r2 = core * 1.2 + (r - core * 1.2) * 0.82;
             d.beam(FxLayer.BAND, pos.add(dir.scale(r)), pos.add(dir.scale(r2)), 0.1, color, Fx.window(phase, 0.3, 0.85) * 0.7f * k, 0, 1);
         }
         GemFxPainters.warp(d, accents, pos, right, up, core * 3.4, core * 3.4, 0.95f * view * k * (1 - closing));
+    }
+
+    /** A launcher going off: the flash at the muzzle, shock rings ahead of it, and the backblast out behind the shooter. */
+    private static void launchBlast(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, GemFxPainters.Accents accents) {
+        Vec3 axis = e.aux.normalize(), right = RiftShape.rightOf(axis), normal = right.cross(axis).normalize();
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.7);
+        float f = Fx.fade(t);
+        if (age < 5) d.billboard(FxLayer.DISC, pos, 1.5 * Fx.fade(age / 5), hot, Fx.fade(age / 5) * k * d.flash, 0);
+        for (int i = 0; i < 3; i++) {
+            float a = age - i * 2;
+            if (a < 0 || a > 12) continue;
+            double r = 0.4 + 3 * Fx.easeOut(a / 12);
+            d.hoop(FxLayer.ARC, pos.add(axis.scale(i * 0.7 + a * 0.08)), right, normal, r * 0.9, r, hot, Fx.fade(a / 12) * k, d.time * 0.4f, 32);
+        }
+        Vec3 back = pos.subtract(axis.scale(2)), end = back.subtract(axis.scale(7 * Fx.easeOut(t)));
+        d.beam(FxLayer.SMOKE, back, end, 4 * Fx.easeOut(t), Fx.rgb(0.12, 0.06, 0.18), 0.6f * f * k, d.time * 0.03f, d.time * 0.03f + 1);
+        d.beam(FxLayer.BAND, back, end, 2.2 * f, color, 0.7f * f * k, d.time * 0.4f, d.time * 0.4f + 2);
+        accents.flash(0.14f * Fx.fade(age / 4), Fx.rgb(0.75, 0.5, 1.0));
+    }
+
+    /** The motor of a missile in flight: a tapering plume of violet fire, with bright knots of shock down its length. */
+    static void missileThrust(FxDraw d, Camera camera, float partial) {
+        float k = Fx.intensity(CatastropheGem.SHADOW_AMETHYST);
+        if (k <= 0) return;
+        float[] color = Fx.color(CatastropheGem.SHADOW_AMETHYST), hot = Fx.mix(color, Fx.WHITE, 0.65);
+        for (SingularityMissile missile : WeaponClient.missiles()) {
+            Vec3 pos = missile.getPosition(partial), motion = missile.getDeltaMovement();
+            if (motion.lengthSqr() < 1e-4 || pos.distanceToSqr(camera.getPosition()) > 240 * 240) continue;
+            Vec3 dir = motion.normalize(), nozzle = pos.subtract(dir.scale(WeaponTuning.ROCKET_TAIL));
+            double flame = 3.2 + 0.7 * Math.sin(d.time * 2.3 + missile.getId()) + 0.4 * Math.sin(d.time * 5.1);
+            int pieces = 6;
+            for (int i = 0; i < pieces; i++) {
+                double x0 = (double) i / pieces, x1 = (double) (i + 1) / pieces, width = 1 - x0;
+                Vec3 a = nozzle.subtract(dir.scale(x0 * flame)), b = nozzle.subtract(dir.scale(x1 * flame));
+                float fade = (float) (1 - x0 * x0);
+                d.beam(FxLayer.BAND, a, b, 0.95 * width + 0.1, color, 0.8f * fade * k, -d.time * 0.9f, -d.time * 0.9f + 0.5f);
+                if (x0 < 0.6) d.beam(FxLayer.BAND, a, b, 0.45 * width, hot, fade * k, -d.time * 1.4f, -d.time * 1.4f + 0.5f);
+                if (x0 < 0.35) d.beam(FxLayer.ARC, a, b, 0.14, Fx.WHITE, fade * k, -d.time * 1.8f, -d.time * 1.8f + 0.5f);
+            }
+            for (int i = 1; i <= 3; i++) {
+                Vec3 knot = nozzle.subtract(dir.scale(flame * i * 0.2));
+                d.billboard(FxLayer.DISC, knot, 0.34 - 0.06 * i, hot, (0.75f - 0.15f * i) * k * d.flash, 0);
+            }
+            d.billboard(FxLayer.DISC, nozzle, 0.6, hot, k * d.flash, d.time * 0.3f);
+            d.billboard(FxLayer.DISC, nozzle, 1.8, color, 0.35f * k * d.flash, -d.time * 0.2f);
+        }
     }
 
     private static void holeBlast(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
@@ -245,7 +301,7 @@ final class WeaponFxPainters {
 
     // ------------------------------------------------------------------ The Last Hour
 
-    /** The sphere holds still while a clock face inside it runs out of time, faster and faster. */
+    /** The sphere holds still while a clock face inside it runs out of time, gathering speed but always legible. */
     private static void clock(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, GemFxPainters.Accents accents) {
         float rise = Fx.easeOut(t * 3);
         d.sphere(FxLayer.BAND, pos, e.radius * rise, false, color, (0.25f + 0.4f * t) * k, d.time * 0.02f, 40);
@@ -256,7 +312,7 @@ final class WeaponFxPainters {
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
             d.beam(FxLayer.BAND, pos.add(out.scale(e.radius * 0.8 * rise)), pos.add(out.scale(e.radius * 0.93 * rise)), 0.35, color, 0.9f * k, 0, 1);
         }
-        GemFxPainters.clockHands(d, pos.add(0, -0.15, 0), e.radius * 0.8 * rise, Fx.mix(color, Fx.WHITE, 0.5), k, age * age * 0.9f);
+        GemFxPainters.clockHands(d, pos.add(0, -0.15, 0), e.radius * 0.8 * rise, Fx.mix(color, Fx.WHITE, 0.5), k, age * 1.5f + age * age * 0.09f);
         if (d.camera().distanceTo(pos) < e.radius) accents.desaturate = Math.max(accents.desaturate, 0.7f * rise);
     }
 
@@ -287,8 +343,28 @@ final class WeaponFxPainters {
         if (d.camera().distanceTo(pos) < e.radius * 2.5) accents.desaturate = Math.max(accents.desaturate, 0.7f * Fx.fade(age / 20));
     }
 
-    /** A blow arriving late: a clock's ring closes on the target and strikes. */
-    private static void echo(FxDraw d, FxEffect e, Vec3 pos, float t, float[] color, float k) {
+    /** A blow on its way: from the moment of the hit, a clock over the target sweeps once around, and at twelve it lands. */
+    private static void echoClock(FxDraw d, FxEffect e, Vec3 pos, float t, float[] color, float k) {
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.6);
+        Vec3 look = pos.subtract(d.camera()).normalize();
+        Vec3 right = RiftShape.rightOf(look), up = right.cross(look).normalize();
+        double r = e.radius * Fx.easeOut(Math.min(1f, t * 8));
+        d.hoop(FxLayer.ARC, pos, right, up, r, r + 0.07, hot, k, d.time * 0.3f, 48);
+        d.hoop(FxLayer.BAND, pos, right, up, Math.max(0, r - 0.08), r + 0.2, color, 0.5f * k, 0, 48);
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI * 2 * i / 12;
+            Vec3 out = right.scale(Math.sin(a)).add(up.scale(Math.cos(a)));
+            d.beam(FxLayer.BAND, pos.add(out.scale(r * 0.82)), pos.add(out.scale(r * 0.96)), 0.1, color, k, 0, 1);
+        }
+        double sweep = Math.PI * 2 * t, hour = sweep / 12;
+        Vec3 minuteHand = right.scale(Math.sin(sweep)).add(up.scale(Math.cos(sweep)));
+        Vec3 hourHand = right.scale(Math.sin(hour)).add(up.scale(Math.cos(hour)));
+        d.beam(FxLayer.ARC, pos, pos.add(minuteHand.scale(r * 0.9)), 0.1, hot, k, 0, 1);
+        d.beam(FxLayer.ARC, pos, pos.add(hourHand.scale(r * 0.55)), 0.14, hot, k, 0, 1);
+    }
+
+    /** The blow arriving: the clock's ring closes on the target and strikes. */
+    private static void echoStrike(FxDraw d, FxEffect e, Vec3 pos, float t, float[] color, float k) {
         float f = Fx.fade(t);
         float[] hot = Fx.mix(color, Fx.WHITE, 0.6);
         Vec3 toCamera = d.camera().subtract(pos).normalize();
@@ -327,17 +403,26 @@ final class WeaponFxPainters {
         if (k <= 0) return;
         float[] color = Fx.color(CatastropheGem.THUNDER_DIAMOND), hot = Fx.mix(color, Fx.WHITE, 0.7);
         Vec3 axis = player.getViewVector(partial), right = RiftShape.rightOf(axis), up = right.cross(axis).normalize();
-        Vec3 base = player.getEyePosition(partial).add(right.scale(self ? 0.26 : 0.35)).add(up.scale(self ? -0.22 : -0.4)).add(axis.scale(0.9));
+        Vec3 eye = player.getEyePosition(partial), breech, tip;
+        if (self) {
+            breech = heldPoint(eye, axis, right, up, player, RAIL_BREECH);
+            tip = heldPoint(eye, axis, right, up, player, RAIL_TIP);
+        } else {
+            breech = eye.add(right.scale(0.35)).add(up.scale(-0.4)).add(axis.scale(1.05));
+            tip = breech.add(axis.scale(0.66));
+        }
+        // In your own hands this is the half behind the gun, which it covers; overHand draws the half in front of it.
+        double size = self ? COIL_SIZE * handSpread(player) : 0.15;
         WeaponTuning.RailStage[] stages = WeaponTuning.RAIL_STAGES;
-        int coils = 0;
-        for (WeaponTuning.RailStage stage : stages) if (charge >= stage.chargeTicks()) coils++;
+        int coils = railCoilsLit(charge);
         for (int i = 0; i < coils; i++) {
-            Vec3 at = base.add(axis.scale(0.15 + i * 0.22));
-            d.hoop(FxLayer.ARC, at, right, up, 0.13 - i * 0.012, 0.15 - i * 0.012, hot, 0.9f * k, d.time * 0.5f, 18);
+            Vec3 at = breech.lerp(tip, i / 3.0);
+            double r = size * (1 - i * 0.08);
+            d.hoop(FxLayer.ARC, at, right, up, r * 0.87, r, hot, 0.9f * k, d.time * 0.5f, 24);
         }
         float top = stages[stages.length - 1].chargeTicks();
         float full = Fx.clamp01(charge / top);
-        Vec3 muzzle = base.add(axis.scale(0.15 + coils * 0.22));
+        Vec3 muzzle = breech.lerp(tip, 1.15);
         d.billboard(FxLayer.DISC, muzzle, 0.05 + 0.22 * full, hot, (0.4f + 0.6f * full) * k * d.flash, d.time * 0.2f);
         if (full > 0.2f) {
             long roll = player.getId() * 31L + (long) (d.time / 2);
@@ -345,6 +430,47 @@ final class WeaponFxPainters {
         }
         if (!self) d.beam(FxLayer.ARC, muzzle, muzzle.add(axis.scale(40)), 0.02 + 0.03 * full, hot, 0.3f * full * k, d.time * 0.8f, d.time * 0.8f + 20);
         if (full >= 1) GemFxPainters.warp(d, accents, muzzle, right, up, 0.5, 0.5, 0.25f * k);
+    }
+
+    private static int railCoilsLit(float charge) {
+        int coils = 0;
+        for (WeaponTuning.RailStage stage : WeaponTuning.RAIL_STAGES) if (charge >= stage.chargeTicks()) coils++;
+        return coils;
+    }
+
+    /** Whether the wielder's view has anything for {@link #overHand}: a Diamondback charging, scope down. */
+    static boolean drawsOverHand(Player player, float partial) {
+        return WeaponClient.chargeTicks(player, partial) >= 0 && !WeaponClient.railScoped(player);
+    }
+
+    /** The near half of each coil, crossing in front of the barrel, so the rings wrap around the gun instead of hiding behind it. */
+    static void overHand(FxDraw d, Player player, float partial) {
+        float k = Fx.intensity(CatastropheGem.THUNDER_DIAMOND);
+        if (k <= 0) return;
+        float[] hot = Fx.mix(Fx.color(CatastropheGem.THUNDER_DIAMOND), Fx.WHITE, 0.7);
+        Vec3 axis = player.getViewVector(partial), right = RiftShape.rightOf(axis), up = right.cross(axis).normalize();
+        Vec3 eye = player.getEyePosition(partial);
+        Vec3 breech = heldPoint(eye, axis, right, up, player, RAIL_BREECH), tip = heldPoint(eye, axis, right, up, player, RAIL_TIP);
+        double size = COIL_SIZE * handSpread(player);
+        int coils = railCoilsLit(WeaponClient.chargeTicks(player, partial));
+        for (int i = 0; i < coils; i++) {
+            double r = size * (1 - i * 0.08);
+            d.hoopFront(FxLayer.ARC_OVER, breech.lerp(tip, i / 3.0), right, up, r * 0.87, r, hot, 0.9f * k, d.time * 0.5f, 24);
+        }
+    }
+
+    /** A point of the held model given in first-person hand space, placed in the world so the two line up on screen. */
+    private static Vec3 heldPoint(Vec3 eye, Vec3 axis, Vec3 right, Vec3 up, Player player, double[] hand) {
+        double spread = handSpread(player);
+        double side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        return eye.add(right.scale(hand[0] * side * spread)).add(up.scale(hand[1] * spread)).add(axis.scale(-hand[2]));
+    }
+
+    /** The hand is always drawn at a 70 degree view and the world at the player's own, so sideways offsets are scaled across. */
+    private static double handSpread(Player player) {
+        float modifier = player instanceof AbstractClientPlayer client ? client.getFieldOfViewModifier() : 1f;
+        double fov = Minecraft.getInstance().options.fov().get() * modifier;
+        return Math.tan(Math.toRadians(fov / 2)) / Math.tan(Math.toRadians(35));
     }
 
     private static void solarRay(FxDraw d, Player player, float partial, boolean self, GemFxPainters.Accents accents) {
@@ -356,19 +482,24 @@ final class WeaponFxPainters {
         HitResult hit = WeaponTrace.look(player, eye, look, WeaponTuning.RAY_RANGE, WeaponTuning.RAY_INFLATE);
         Vec3 end = hit.getType() == HitResult.Type.MISS ? eye.add(look.scale(WeaponTuning.RAY_RANGE)) : hit.getLocation();
         Vec3 right = RiftShape.rightOf(look), up = right.cross(look).normalize();
-        Vec3 start = eye.add(look.scale(self ? 0.7 : 0.9)).add(up.scale(-0.1)).add(right.scale(self ? 0 : 0.2));
+        // Looking down the ray from behind would pile all its light on the aim point, so through the scope it comes in
+        // thin from the side, and the glare where it lands stays small enough to see the target.
+        Vec3 start = self ? eye.add(look.scale(1.6)).add(up.scale(-0.3)).add(right.scale(0.28))
+                : eye.add(look.scale(0.9)).add(up.scale(-0.1)).add(right.scale(0.2));
         float focus = SolarRay.focus(player.getTicksUsingItem());
         boolean sunlit = SolarRay.sunlit(player.level(), player);
         float flux = sunlit ? 1f : 0.75f;
         float flicker = 0.92f + 0.08f * (float) Math.sin(d.time * 3.1);
-        d.beam(FxLayer.BAND, start, end, 1.0 - 0.45 * focus, color, 0.55f * flux * flicker * k, d.time * 0.5f, d.time * 0.5f + 16);
-        d.beam(FxLayer.ARC, start, end, 0.14 + 0.2 * focus, hot, flux * k, d.time * 0.9f, d.time * 0.9f + 24);
-        // The sun's light coming down into the lens.
-        if (sunlit) d.beam(FxLayer.BAND, start.add(0, 70, 0), start, 0.8, color, 0.3f * k, d.time * 0.2f, d.time * 0.2f + 8);
-        d.billboard(FxLayer.DISC, start, 0.25 + 0.2 * focus, hot, 0.8f * k * d.flash, d.time * 0.1f);
+        d.beam(FxLayer.BAND, start, end, self ? 0.14 : 1.0 - 0.45 * focus, color, (self ? 0.25f : 0.55f) * flux * flicker * k, d.time * 0.5f, d.time * 0.5f + 16);
+        d.beam(FxLayer.ARC, start, end, self ? 0.03 + 0.02 * focus : 0.14 + 0.2 * focus, hot, flux * k, d.time * 0.9f, d.time * 0.9f + 24);
+        if (!self) {
+            // The sun's light coming down into the lens.
+            if (sunlit) d.beam(FxLayer.BAND, start.add(0, 70, 0), start, 0.8, color, 0.3f * k, d.time * 0.2f, d.time * 0.2f + 8);
+            d.billboard(FxLayer.DISC, start, 0.25 + 0.2 * focus, hot, 0.8f * k * d.flash, d.time * 0.1f);
+        }
         if (hit.getType() != HitResult.Type.MISS) {
-            d.billboard(FxLayer.DISC, end, 1.0 + 1.1 * focus, hot, flicker * k * d.flash, d.time * 0.15f);
-            d.billboard(FxLayer.DISC, end, 2.2 + 1.6 * focus, color, 0.45f * k * d.flash, -d.time * 0.1f);
+            d.billboard(FxLayer.DISC, end, self ? 0.2 + 0.1 * focus : 1.0 + 1.1 * focus, hot, (self ? 0.5f : flicker) * k * d.flash, d.time * 0.15f);
+            d.billboard(FxLayer.DISC, end, self ? 0.5 + 0.2 * focus : 2.2 + 1.6 * focus, color, (self ? 0.12f : 0.45f) * k * d.flash, -d.time * 0.1f);
             long seed = player.getId() * 131L;
             int embers = Math.round(8 * d.detail);
             for (int i = 0; i < embers; i++) {
@@ -379,7 +510,7 @@ final class WeaponFxPainters {
             }
         }
         float view = (float) Math.max(0, 1 - d.camera().distanceTo(end) / 60);
-        accents.heat = Math.max(accents.heat, (self ? 0.45f : 0.25f) * (0.4f + 0.6f * focus) * view);
+        accents.heat = Math.max(accents.heat, (self ? 0.1f : 0.25f) * (0.4f + 0.6f * focus) * view);
     }
 
     /** A heavy weapon being raised: the blade's heat builds around the hand, or a clock winds around the wielder. */
@@ -398,7 +529,9 @@ final class WeaponFxPainters {
             float[] color = Fx.color(CatastropheGem.TIME_QUARTZ);
             double r = 2.6 - 1.2 * full;
             d.ring(FxLayer.BAND, at, r - 0.12, r + 0.12, 0.1, color, 0.8f * full * k, d.time * 0.1f, 48);
-            GemFxPainters.clockHands(d, at, r, color, 0.9f * k, d.time * (4 + 40 * full));
+            // Half a turn a second, rising to one and a half as the charge fills, and holding there.
+            float used = player.getTicksUsingItem() + partial, charge = melee.chargeTicks(), ramped = Math.min(used, charge);
+            GemFxPainters.clockHands(d, at, r, color, 0.9f * k, used * 1.5f + 1.5f * ramped * ramped / charge + 3f * (used - ramped));
             accents.desaturate = Math.max(accents.desaturate, (self ? 0.35f : 0f) * full);
         }
     }

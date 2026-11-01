@@ -18,6 +18,17 @@ public final class GemFxRenderTypes extends RenderType {
     public static final RenderType SMOKE = translucent("hypercrown_gem_smoke", () -> GemFxShaders.smoke);
     public static final RenderType RIFT = translucent("hypercrown_gem_rift", () -> GemFxShaders.rift);
 
+    /** For the pass after the hand: the world's depth is gone by then and the particles target has been composed. */
+    public static final RenderType ARC_OVER = create("hypercrown_gem_arc_over", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.arc))
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .createCompositeState(false));
+
     private static RenderType translucent(String name, java.util.function.Supplier<net.minecraft.client.renderer.ShaderInstance> shader) {
         return create(name, DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, true,
                 CompositeState.builder()

@@ -33,7 +33,7 @@ public final class GaleDancerItem extends CrownForgedWeaponItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isCrouching() || !player.onGround()) {
+        if (player.isShiftKeyDown() || !player.onGround()) {
             if (!airStep(level, player)) return InteractionResultHolder.fail(stack);
         } else if (level instanceof ServerLevel server && player instanceof ServerPlayer user) {
             Gust.sweep(server, user);

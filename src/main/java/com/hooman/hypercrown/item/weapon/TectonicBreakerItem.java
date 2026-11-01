@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * A mace grown into a war hammer. A falling smash hits far harder than a mace's, and quakes the ground around the
- * target. Slam it into any surface in reach to be thrown clear, as a wind charge would throw you.
+ * target. Slam it into any surface in reach to be thrown clear, as a wind charge would throw you; sneak to stay put.
  */
 public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon {
     private final CrownWeaponKind kind;
@@ -58,10 +58,14 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         Vec3 eye = player.getEyePosition();
-        BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(WeaponTuning.SLAM_REACH)),
+        Vec3 look = player.getLookAngle();
+        // Further when aimed down, for a slam on the way to the ground. The server reaches a little past the client, so
+        // a slam the client saw never fails on a tick's difference in where the player is.
+        double reach = (look.y < -0.7 ? WeaponTuning.SLAM_DOWN_REACH : WeaponTuning.SLAM_REACH) + (level.isClientSide ? 0 : 1);
+        BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(reach)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS) return InteractionResultHolder.pass(stack);
-        launch(player, hit.getLocation());
+        if (!player.isShiftKeyDown()) launch(player, look);
         player.getCooldowns().addCooldown(this, WeaponTuning.SLAM_COOLDOWN);
         if (level instanceof ServerLevel server && player instanceof ServerPlayer user) {
             TectonicSlam.groundSlam(server, user, hit.getLocation());
@@ -71,10 +75,9 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
-    /** Thrown up and away from where the hammer struck; runs on both sides so the jump is felt at once. */
-    private static void launch(Player player, Vec3 struck) {
-        Vec3 away = player.position().subtract(struck);
-        away = away.horizontalDistanceSqr() < 0.01 ? Vec3.ZERO : new Vec3(away.x, 0, away.z).normalize().scale(WeaponTuning.SLAM_PUSH);
+    /** Thrown up, and back from the blow as far as it was aimed sideways; runs on both sides so the jump is felt at once. */
+    private static void launch(Player player, Vec3 look) {
+        Vec3 away = new Vec3(-look.x, 0, -look.z).scale(WeaponTuning.SLAM_PUSH);
         Vec3 motion = player.getDeltaMovement();
         player.setDeltaMovement(motion.x + away.x, Math.max(motion.y, 0) + WeaponTuning.SLAM_LIFT, motion.z + away.z);
         player.hurtMarked = true;

@@ -1,16 +1,23 @@
 package com.hooman.hypercrown.client.weapon;
 
 import com.hooman.hypercrown.HypercrownMod;
+import com.hooman.hypercrown.entity.SingularityMissile;
 import com.hooman.hypercrown.event.WeaponProcRules;
 import com.hooman.hypercrown.item.ForgedWeapon;
 import com.hooman.hypercrown.item.weapon.DiamondbackItem;
+import com.hooman.hypercrown.item.weapon.EventHorizonItem;
+import com.hooman.hypercrown.item.weapon.GaleDancerItem;
 import com.hooman.hypercrown.item.weapon.HelioscopeItem;
+import com.hooman.hypercrown.network.HorizonLockPayload;
 import com.hooman.hypercrown.network.WeaponInputPayload;
 import com.hooman.hypercrown.network.WeaponStatePayload;
 import com.hooman.hypercrown.weapon.WeaponTuning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -24,9 +31,12 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Forged-weapon input and view: the Diamondback's trigger, reports of swings at air, scopes, and who is charging. */
@@ -35,7 +45,9 @@ public final class WeaponClient {
     /** Scoping slows the turn along with the zoom, so aiming stays steady. */
     private static final double SCOPE_SENSITIVITY = 0.45;
     private static final Map<Integer, Long> CHARGING = new HashMap<>();
-    private static boolean triggerHeld, attackWasDown, attackPressed;
+    private static final List<SingularityMissile> MISSILES = new ArrayList<>();
+    private static boolean triggerHeld, attackWasDown, attackPressed, galeHintShown;
+    private static HorizonLockPayload horizonLock;
 
     private WeaponClient() {}
 
@@ -44,6 +56,30 @@ public final class WeaponClient {
         if (level == null) return;
         if (payload.charging()) CHARGING.put(payload.entityId(), level.getGameTime());
         else CHARGING.remove(payload.entityId());
+    }
+
+    public static void receive(HorizonLockPayload payload) {
+        horizonLock = payload;
+    }
+
+    /** What the seeker of the Event Horizon in your hands last reported; null when you are not looking through it. */
+    public static HorizonLockPayload horizonLock() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && horizonScoped(player) ? horizonLock : null;
+    }
+
+    /** The missiles in flight that this client knows of. */
+    public static List<SingularityMissile> missiles() {
+        MISSILES.removeIf(SingularityMissile::isRemoved);
+        return MISSILES;
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof SingularityMissile missile) {
+            MISSILES.add(missile);
+            Minecraft.getInstance().getSoundManager().play(new MissileSound(missile));
+        }
     }
 
     /** How long {@code entity} has been charging a Diamondback, or -1 if it is not. */
@@ -58,6 +94,11 @@ public final class WeaponClient {
 
     public static boolean helioScoped(Player player) {
         return player.isUsingItem() && player.getUseItem().getItem() instanceof HelioscopeItem;
+    }
+
+    /** A tap fires at once, so the sight only comes up once the button has been held for a moment. */
+    public static boolean horizonScoped(Player player) {
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof EventHorizonItem && player.getTicksUsingItem() >= WeaponTuning.HORIZON_SCOPE_DELAY;
     }
 
     private static boolean firstPerson() {
@@ -108,6 +149,26 @@ public final class WeaponClient {
         }
         attackPressed = false;
         attackWasDown = down;
+        seekerTone(mc, player);
+        // The fan does two different things off one button, and which depends on your feet: say so, once a session.
+        if (!galeHintShown && stack.getItem() instanceof GaleDancerItem) {
+            galeHintShown = true;
+            player.displayClientMessage(Component.translatable("hud.hypercrown.gale_dancer_hint"), true);
+        }
+    }
+
+    /** A slow, low pip while the seeker works on a target, and a fast, high one with a lock. */
+    private static void seekerTone(Minecraft mc, LocalPlayer player) {
+        HorizonLockPayload lock = horizonLock();
+        if (lock == null) {
+            horizonLock = player.isUsingItem() ? horizonLock : null;
+            return;
+        }
+        long now = mc.level.getGameTime();
+        if (lock.locked() ? now % 3 == 0 : lock.progress() > 0 && now % 6 == 0) {
+            float pitch = lock.locked() ? 1.9f : 0.8f + 0.5f * lock.progress();
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BIT.value(), pitch, 0.35f));
+        }
     }
 
     private static void send(WeaponInputPayload.Action action) {
@@ -119,12 +180,13 @@ public final class WeaponClient {
         if (!firstPerson()) return;
         if (railScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.RAIL_SCOPE_FOV);
         else if (helioScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.HELIO_SCOPE_FOV);
+        else if (horizonScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.HORIZON_SCOPE_FOV);
     }
 
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && firstPerson() && (railScoped(player) || helioScoped(player)))
+        if (player != null && firstPerson() && (railScoped(player) || helioScoped(player) || horizonScoped(player)))
             event.setMouseSensitivity(event.getMouseSensitivity() * SCOPE_SENSITIVITY);
     }
 
@@ -132,7 +194,7 @@ public final class WeaponClient {
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && (railScoped(player) || helioScoped(player))) event.setCanceled(true);
+        if (player != null && (railScoped(player) || helioScoped(player) || horizonScoped(player))) event.setCanceled(true);
     }
 
     /** The Diamondback's HUD brings its own reticle. */
@@ -140,7 +202,7 @@ public final class WeaponClient {
     public static void onGuiLayer(RenderGuiLayerEvent.Pre event) {
         if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR)) return;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && firstPerson() && (player.getMainHandItem().getItem() instanceof DiamondbackItem || helioScoped(player)))
+        if (player != null && firstPerson() && (player.getMainHandItem().getItem() instanceof DiamondbackItem || helioScoped(player) || horizonScoped(player)))
             event.setCanceled(true);
     }
 }

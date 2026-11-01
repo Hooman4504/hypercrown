@@ -48,6 +48,11 @@ public final class ModRegistries {
     public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
     public static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_FLIGHT = SOUND_EVENTS.register("missile.flight",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_LAUNCH = SOUND_EVENTS.register("missile.launch",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
             DeferredRegister.create(Registries.MOB_EFFECT, MODID);
     /** Immunity to further roots and freezes after a gem or forged weapon controlled this entity. */
@@ -112,7 +117,7 @@ public final class ModRegistries {
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.SingularityMissile>> MISSILE =
             ENTITY_TYPES.register("singularity_missile", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.SingularityMissile>of(com.hooman.hypercrown.entity.SingularityMissile::new, net.minecraft.world.entity.MobCategory.MISC)
-                    .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(2).build("singularity_missile"));
+                    .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).build("singularity_missile"));
     public static final DeferredHolder<Block, CelestialFocusingTableBlock> CELESTIAL_FOCUSING_TABLE_BLOCK = BLOCKS.register(
             "celestial_focusing_table", () -> new CelestialFocusingTableBlock(
                     BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops()));
@@ -223,6 +228,7 @@ public final class ModRegistries {
         ATTACHMENTS.register(bus);
         MOB_EFFECTS.register(bus);
         ENTITY_TYPES.register(bus);
+        SOUND_EVENTS.register(bus);
     }
 
     /** Positions of deepslate-family blocks placed by players in this chunk (they cannot drop gems). */

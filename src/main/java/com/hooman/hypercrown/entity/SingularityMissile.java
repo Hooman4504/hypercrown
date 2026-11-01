@@ -1,47 +1,129 @@
 package com.hooman.hypercrown.entity;
 
+import com.hooman.hypercrown.item.weapon.EventHorizonItem;
 import com.hooman.hypercrown.registry.ModRegistries;
 import com.hooman.hypercrown.weapon.BlackHole;
+import com.hooman.hypercrown.weapon.HorizonLock;
+import com.hooman.hypercrown.weapon.WeaponTrace;
 import com.hooman.hypercrown.weapon.WeaponTuning;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-/** The Event Horizon's missile: flies straight, and becomes a black hole at the first thing it meets or when its fuel runs out. */
+/**
+ * The Event Horizon's missile. It leaves the tube and its motor drives it up to speed. With a lock it hunts the target, flying
+ * high over a distant one to come down on it from above. Without one it steers for whatever its shooter is looking at,
+ * for as long as the launcher stays in hand. It becomes a black hole at the first thing it meets, on reaching its target,
+ * or when its fuel runs out. Guidance is the server's alone; clients are told where the missile is.
+ */
 public final class SingularityMissile extends Projectile {
+    @Nullable private Entity lockedEntity;
+    @Nullable private Vec3 lockedPosition;
+
     public SingularityMissile(EntityType<? extends SingularityMissile> type, Level level) {
         super(type, level);
     }
 
-    public SingularityMissile(Level level, net.minecraft.world.entity.LivingEntity owner) {
+    public SingularityMissile(Level level, LivingEntity owner) {
         super(ModRegistries.MISSILE.get(), level);
         setOwner(owner);
-        Vec3 eye = owner.getEyePosition();
-        setPos(eye.x, eye.y - 0.2, eye.z);
+        // It is long: start it ahead of the shooter's face, unless that would put it through a wall.
+        Vec3 eye = owner.getEyePosition().add(0, -0.2, 0), ahead = eye.add(owner.getLookAngle().scale(1.6));
+        boolean clear = level.clip(new ClipContext(eye, ahead, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner)).getType() == HitResult.Type.MISS;
+        Vec3 start = clear ? ahead : eye;
+        setPos(start.x, start.y, start.z);
+    }
+
+    public void lockOn(HorizonLock.Target target) {
+        lockedEntity = target.entity();
+        lockedPosition = target.position();
     }
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
 
+    /** {@code heading} turned toward {@code wanted} by at most {@code maxRadians}; both are unit vectors. */
+    public static Vec3 steer(Vec3 heading, Vec3 wanted, double maxRadians) {
+        double angle = Math.acos(Math.max(-1, Math.min(1, heading.dot(wanted))));
+        if (angle <= maxRadians) return wanted;
+        double sin = Math.sin(angle);
+        if (sin < 1e-4) return heading;
+        return heading.scale(Math.sin(angle - maxRadians) / sin).add(wanted.scale(Math.sin(maxRadians) / sin)).normalize();
+    }
+
     @Override
     public void tick() {
         super.tick();
-        HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
-        if (hit.getType() != HitResult.Type.MISS && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hit)) hitTargetOrDeflectSelf(hit);
+        if (!level().isClientSide) fly();
+        if (isRemoved()) return;
         Vec3 motion = getDeltaMovement();
-        setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
+        if (!level().isClientSide) setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
         updateRotation();
-        if (level().isClientSide) {
-            level().addParticle(ParticleTypes.REVERSE_PORTAL, getX(), getY(), getZ(), -motion.x * 0.1, -motion.y * 0.1, -motion.z * 0.1);
-            level().addParticle(ParticleTypes.SMOKE, getX(), getY(), getZ(), 0, 0, 0);
-        } else if (tickCount >= WeaponTuning.ROCKET_LIFE) {
+        if (level().isClientSide && motion.lengthSqr() > 1e-4) {
+            Vec3 tail = position().subtract(motion.normalize().scale(WeaponTuning.ROCKET_TAIL + 3));
+            level().addParticle(ParticleTypes.LARGE_SMOKE, tail.x, tail.y, tail.z, -motion.x * 0.05, -motion.y * 0.05, -motion.z * 0.05);
+            level().addParticle(ParticleTypes.REVERSE_PORTAL, tail.x, tail.y, tail.z, -motion.x * 0.1, -motion.y * 0.1, -motion.z * 0.1);
+        } else if (!level().isClientSide && tickCount >= WeaponTuning.ROCKET_LIFE) {
             burst(position());
         }
+    }
+
+    private void fly() {
+        Vec3 motion = getDeltaMovement();
+        double speed = Math.min(WeaponTuning.ROCKET_CRUISE_SPEED, Math.max(motion.length(), WeaponTuning.ROCKET_LAUNCH_SPEED) + WeaponTuning.ROCKET_BOOST);
+        Vec3 heading = motion.lengthSqr() < 1e-6 ? getOwnerLookOr(new Vec3(0, 1, 0)) : motion.normalize();
+        boolean locked = lockedEntity != null || lockedPosition != null;
+        Vec3 aim = locked ? lockedAim() : lookedAt();
+        if (locked && position().distanceTo(lockedPosition) <= Math.max(WeaponTuning.ROCKET_FUSE, speed)) {
+            burst(position());
+            return;
+        }
+        if (aim != null && aim.distanceToSqr(position()) > 1e-4) {
+            double turn = Math.toRadians(locked ? WeaponTuning.ROCKET_LOCK_TURN : WeaponTuning.ROCKET_LOOK_TURN);
+            // At a fixed turn rate it could circle a close target for ever, so it turns harder the nearer it gets.
+            if (locked) turn *= 1 + WeaponTuning.ROCKET_TERMINAL_RANGE / Math.max(1, position().distanceTo(lockedPosition));
+            heading = steer(heading, aim.subtract(position()).normalize(), turn);
+        }
+        setDeltaMovement(heading.scale(speed));
+        HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+        if (hit.getType() != HitResult.Type.MISS && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hit)) hitTargetOrDeflectSelf(hit);
+    }
+
+    /** Where a locked missile steers now. A creature that dies or leaves leaves its last position as the target. */
+    private Vec3 lockedAim() {
+        if (lockedEntity != null) {
+            if (lockedEntity.isAlive() && lockedEntity.level() == level()) lockedPosition = lockedEntity.getBoundingBox().getCenter();
+            else lockedEntity = null;
+        }
+        Vec3 to = lockedPosition.subtract(position());
+        double flat = to.horizontalDistance();
+        // The Javelin's top attack: climb over anything between here and a distant target, then dive, if there is sky to do it in.
+        if (flat > WeaponTuning.ROCKET_LOFT_MIN && level().canSeeSky(blockPosition()))
+            return lockedPosition.add(0, Math.min(WeaponTuning.ROCKET_LOFT_MAX, flat * WeaponTuning.ROCKET_LOFT), 0);
+        return lockedPosition;
+    }
+
+    /** What the shooter is looking at, if they are still there with the launcher in hand. */
+    @Nullable
+    private Vec3 lookedAt() {
+        if (!(getOwner() instanceof LivingEntity owner) || !owner.isAlive() || owner.level() != level()) return null;
+        if (!(owner.getMainHandItem().getItem() instanceof EventHorizonItem) && !(owner.getOffhandItem().getItem() instanceof EventHorizonItem)) return null;
+        Vec3 eye = owner.getEyePosition(), look = owner.getLookAngle();
+        HitResult aim = WeaponTrace.look(owner, eye, look, WeaponTuning.HORIZON_LOCK_RANGE, 0);
+        return aim.getType() == HitResult.Type.MISS ? eye.add(look.scale(WeaponTuning.HORIZON_LOCK_RANGE)) : aim.getLocation();
+    }
+
+    private Vec3 getOwnerLookOr(Vec3 fallback) {
+        return getOwner() != null ? getOwner().getLookAngle() : fallback;
     }
 
     @Override
@@ -59,5 +141,6 @@ public final class SingularityMissile extends Projectile {
         discard();
     }
 
+    @Override public boolean shouldRenderAtSqrDistance(double distance) { return distance < 256 * 256; }
     @Override public boolean isOnFire() { return false; }
 }

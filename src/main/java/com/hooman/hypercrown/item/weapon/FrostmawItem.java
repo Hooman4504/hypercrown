@@ -68,7 +68,8 @@ public final class FrostmawItem extends TridentItem implements ForgedWeapon {
         if (charged < 10 || stack.getDamageValue() >= stack.getMaxDamage() - 1) return;
         float enchanted = EnchantmentHelper.getTridentSpinAttackStrength(stack, player);
         player.awardStat(Stats.ITEM_USED.get(this));
-        if (player.isCrouching()) riptide(stack, level, player, enchanted);
+        // The key rather than the crouching pose, which a riptide's spin replaces: riptides chain in the air.
+        if (player.isShiftKeyDown()) riptide(stack, level, player, enchanted);
         else throwIt(stack, level, player, charged >= WeaponTuning.FROST_FULL_CHARGE);
     }
 

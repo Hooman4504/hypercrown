@@ -16,6 +16,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -36,17 +37,76 @@ public final class GemFxRenderer {
     private static boolean irisChecked;
     private static Object irisApi;
     private static Method irisPackInUse;
+    /** The view of the frame's world, kept for the pass after the hand and for HUD marks on things in the world. */
+    private static final Matrix4f FRAME_PROJECTION = new Matrix4f(), FRAME_MODEL_VIEW = new Matrix4f();
+    private static float framePartial;
 
     private GemFxRenderer() {}
 
     @SubscribeEvent
     public static void onRenderStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            FRAME_PROJECTION.set(event.getProjectionMatrix());
+            FRAME_MODEL_VIEW.set(event.getModelViewMatrix());
+            framePartial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             if (shaderPackInUse()) paintOverFinishedImage(event);
             GemFxPost.render(event.getPartialTick().getGameTimeDeltaTicks());
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !shaderPackInUse()) paint(event);
+    }
+
+    /**
+     * The hand is drawn after the level with the depth cleared, so nothing from the level can cross in front of a held
+     * weapon. The GUI's turn comes after the hand, so what has to is drawn there, in the frame's own view.
+     */
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || disabledByError || !GemFxShaders.ready() || !mc.options.getCameraType().isFirstPerson()
+                || !HypercrownClientConfig.get(HypercrownClientConfig.SHADER_EFFECTS, true)) return;
+        if (!WeaponFxPainters.drawsOverHand(mc.player, framePartial)) return;
+        event.getGuiGraphics().flush();
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.identity();
+        modelView.mul(FRAME_MODEL_VIEW);
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(FRAME_PROJECTION, VertexSorting.DISTANCE_TO_ORIGIN);
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        try {
+            WeaponFxPainters.overHand(draw(buffers, mc.gameRenderer.getMainCamera(), mc.level.getGameTime() + framePartial, FRAME_PROJECTION, FRAME_MODEL_VIEW), mc.player, framePartial);
+            buffers.endBatch(GemFxRenderTypes.ARC_OVER);
+        } catch (RuntimeException e) {
+            disabledByError = true;
+            HypercrownMod.LOGGER.error("Hypercrown gem visuals failed and are disabled for this session; gameplay is unaffected.", e);
+            try { buffers.endBatch(); } catch (RuntimeException ignored) { }
+        } finally {
+            RenderSystem.restoreProjectionMatrix();
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    /** Where a world point lands on the screen this frame (0..1, origin top left), or null if it is behind the camera. */
+    public static float[] toScreen(Vec3 point) {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        org.joml.Vector4f clip = new Matrix4f(FRAME_PROJECTION).mul(FRAME_MODEL_VIEW)
+                .transform(new org.joml.Vector4f((float) (point.x - eye.x), (float) (point.y - eye.y), (float) (point.z - eye.z), 1f));
+        if (clip.w < 0.05f) return null;
+        return new float[]{clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
+    }
+
+    private static FxDraw draw(MultiBufferSource buffers, Camera camera, float time, Matrix4f projection, Matrix4f modelView) {
+        float detail = switch (HypercrownClientConfig.quality()) {
+            case LOW -> 0.45f;
+            case MEDIUM -> 0.7f;
+            case HIGH -> 1.0f;
+        };
+        float brightness = (float) HypercrownClientConfig.get(HypercrownClientConfig.EFFECT_BRIGHTNESS, 1.0);
+        float flash = (float) HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0);
+        return new FxDraw(buffers, camera, detail, brightness, flash, time, new Matrix4f(projection).mul(modelView));
     }
 
     /**
@@ -104,16 +164,8 @@ public final class GemFxRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         long now = level.getGameTime();
         Camera camera = event.getCamera();
-        float detail = switch (HypercrownClientConfig.quality()) {
-            case LOW -> 0.45f;
-            case MEDIUM -> 0.7f;
-            case HIGH -> 1.0f;
-        };
-        float brightness = (float) HypercrownClientConfig.get(HypercrownClientConfig.EFFECT_BRIGHTNESS, 1.0);
-        float flash = (float) HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        FxDraw draw = new FxDraw(buffers, camera, detail, brightness, flash, now + partial,
-                new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix()));
+        FxDraw draw = draw(buffers, camera, now + partial, event.getProjectionMatrix(), event.getModelViewMatrix());
         Vec3 eye = camera.getPosition();
         try {
             for (FxEffect effect : GemFxClient.effects()) {
@@ -124,6 +176,7 @@ public final class GemFxRenderer {
             }
             heldGemAuras(draw, level, camera, partial);
             WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
+            WeaponFxPainters.missileThrust(draw, camera, partial);
             GemFxPost.aimImpact(draw);
             // Smoke first so additive glow reads on top of it.
             buffers.endBatch(GemFxRenderTypes.SMOKE);

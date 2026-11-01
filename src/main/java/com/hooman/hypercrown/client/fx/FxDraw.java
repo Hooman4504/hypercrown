@@ -56,6 +56,7 @@ final class FxDraw {
         return buffers.getBuffer(switch (layer) {
             case BAND -> GemFxRenderTypes.BAND;
             case ARC -> GemFxRenderTypes.ARC;
+            case ARC_OVER -> GemFxRenderTypes.ARC_OVER;
             case DISC -> GemFxRenderTypes.DISC;
             case SMOKE -> GemFxRenderTypes.SMOKE;
             case RIFT -> GemFxRenderTypes.RIFT;
@@ -133,13 +134,24 @@ final class FxDraw {
 
     /** An annulus in the plane of unit vectors {@code a} and {@code b} (coils and shock rings around a line). */
     void hoop(FxLayer layer, Vec3 c, Vec3 a, Vec3 b, double inner, double outer, float[] color, float alpha, float scroll, int segs) {
+        hoop(layer, c, a, b, inner, outer, color, alpha, scroll, segs, false);
+    }
+
+    /** Only the half of a hoop on the camera's side of its center: the part that passes in front of what it encircles. */
+    void hoopFront(FxLayer layer, Vec3 c, Vec3 a, Vec3 b, double inner, double outer, float[] color, float alpha, float scroll, int segs) {
+        hoop(layer, c, a, b, inner, outer, color, alpha, scroll, segs, true);
+    }
+
+    private void hoop(FxLayer layer, Vec3 c, Vec3 a, Vec3 b, double inner, double outer, float[] color, float alpha, float scroll, int segs, boolean frontOnly) {
         if (outer <= 0 || alpha <= 0.002f) return;
         VertexConsumer vc = buffer(layer);
         float al = glow(layer, alpha);
         int n = segments(segs);
+        Vec3 toCamera = new Vec3(camX - c.x, camY - c.y, camZ - c.z);
         for (int i = 0; i < n; i++) {
             double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
             Vec3 d0 = a.scale(Math.cos(a0)).add(b.scale(Math.sin(a0))), d1 = a.scale(Math.cos(a1)).add(b.scale(Math.sin(a1)));
+            if (frontOnly && d0.add(d1).dot(toCamera) < 0) continue;
             float u0 = (float) i / n * 8 + scroll, u1 = (float) (i + 1) / n * 8 + scroll;
             vertex(vc, c.x + d0.x * inner, c.y + d0.y * inner, c.z + d0.z * inner, u0, 0, color, al);
             vertex(vc, c.x + d1.x * inner, c.y + d1.y * inner, c.z + d1.z * inner, u1, 0, color, al);
@@ -278,6 +290,45 @@ final class FxDraw {
         vertex(vc, c.x + lx - ux, c.y + ly - uy, c.z + lz - uz, 1, 0, color, a);
         vertex(vc, c.x + lx + ux, c.y + ly + uy, c.z + lz + uz, 1, 1, color, a);
         vertex(vc, c.x - lx + ux, c.y - ly + uy, c.z - lz + uz, 0, 1, color, a);
+    }
+
+    /** A hard-edged camera-facing disc of flat color, with none of the smoke layer's billows; see gem_smoke.fsh. */
+    void solidDisc(Vec3 c, double radius, float[] color, float alpha) {
+        if (radius <= 0 || alpha <= 0.002f) return;
+        double lx = left.x() * radius, ly = left.y() * radius, lz = left.z() * radius;
+        double ux = up.x() * radius, uy = up.y() * radius, uz = up.z() * radius;
+        VertexConsumer vc = buffer(FxLayer.SMOKE);
+        vertex(vc, c.x - lx - ux, c.y - ly - uy, c.z - lz - uz, 0, 2, color, alpha);
+        vertex(vc, c.x + lx - ux, c.y + ly - uy, c.z + lz - uz, 1, 2, color, alpha);
+        vertex(vc, c.x + lx + ux, c.y + ly + uy, c.z + lz + uz, 1, 3, color, alpha);
+        vertex(vc, c.x - lx + ux, c.y - ly + uy, c.z - lz + uz, 0, 3, color, alpha);
+    }
+
+    /**
+     * A flat disk orbiting a body of radius {@code shadow}, in the plane of unit vectors {@code a} and {@code b}. The part
+     * behind the body is left out, and the side rushing toward the camera burns brighter than the side leaving it.
+     */
+    void accretionDisk(FxLayer layer, Vec3 c, Vec3 a, Vec3 b, double inner, double outer, double shadow, float[] color, float alpha, float scroll, int segs) {
+        if (outer <= 0 || alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(layer);
+        float al = glow(layer, alpha);
+        int n = segments(segs);
+        Vec3 toCamera = new Vec3(camX - c.x, camY - c.y, camZ - c.z).normalize();
+        double mid = (inner + outer) / 2;
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n, am = (a0 + a1) / 2;
+            Vec3 d0 = a.scale(Math.cos(a0)).add(b.scale(Math.sin(a0))), d1 = a.scale(Math.cos(a1)).add(b.scale(Math.sin(a1)));
+            Vec3 middle = a.scale(Math.cos(am)).add(b.scale(Math.sin(am)));
+            double depth = middle.dot(toCamera) * mid;
+            if (depth < 0 && middle.scale(mid).subtract(toCamera.scale(depth)).length() < shadow) continue;
+            Vec3 orbit = a.scale(-Math.sin(am)).add(b.scale(Math.cos(am)));
+            float lit = al * (float) (0.6 + 0.5 * orbit.dot(toCamera));
+            float u0 = (float) i / n * 8 + scroll, u1 = (float) (i + 1) / n * 8 + scroll;
+            vertex(vc, c.x + d0.x * inner, c.y + d0.y * inner, c.z + d0.z * inner, u0, 0, color, lit);
+            vertex(vc, c.x + d1.x * inner, c.y + d1.y * inner, c.z + d1.z * inner, u1, 0, color, lit);
+            vertex(vc, c.x + d1.x * outer, c.y + d1.y * outer, c.z + d1.z * outer, u1, 1, color, lit);
+            vertex(vc, c.x + d0.x * outer, c.y + d0.y * outer, c.z + d0.z * outer, u0, 1, color, lit);
+        }
     }
 
     /** Flat horizontal square at height y (ground glows, scorch decals, engraved faces when {@code face}). */

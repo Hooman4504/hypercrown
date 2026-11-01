@@ -29,6 +29,15 @@ float fbm(vec2 p) {
 float distanceFade(float d) { return 1.0 - smoothstep(180.0, 260.0, d); }
 
 void main() {
+    // v from 2 selects a flat, hard-edged disc: the black of a black hole, which billows would let the world through.
+    // It has to be v: u scrolls with the world's age and reaches any value you could pick.
+    if (uv.y >= 2.0) {
+        float r = length(vec2(uv.x, uv.y - 2.0) * 2.0 - 1.0);
+        float disc = (1.0 - smoothstep(0.97, 1.0, r)) * tint.a * distanceFade(viewDistance);
+        if (disc < 0.01) discard;
+        fragColor = vec4(tint.rgb, disc) * ColorModulator;
+        return;
+    }
     float t = GameTime * 1200.0;
     vec2 q = vec2(uv.x * 2.5 - t * 0.08, uv.y * 2.0 + t * 0.05);
     float billow = fbm(q + fbm(q * 1.7 + 3.0));

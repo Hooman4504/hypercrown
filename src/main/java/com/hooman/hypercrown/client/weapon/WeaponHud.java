@@ -1,8 +1,10 @@
 package com.hooman.hypercrown.client.weapon;
 
+import com.hooman.hypercrown.client.fx.GemFxRenderer;
 import com.hooman.hypercrown.config.HypercrownConfig;
 import com.hooman.hypercrown.item.weapon.DiamondbackItem;
 import com.hooman.hypercrown.item.weapon.HelioscopeItem;
+import com.hooman.hypercrown.network.HorizonLockPayload;
 import com.hooman.hypercrown.weapon.Diamondback;
 import com.hooman.hypercrown.weapon.SolarRay;
 import com.hooman.hypercrown.weapon.WeaponTrace;
@@ -21,6 +23,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +31,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.Locale;
 
@@ -41,6 +45,7 @@ public final class WeaponHud {
     private static final int CYAN = 0xFF5FE8FF, BRIGHT = 0xFFC8F6FF, DIM = 0x9933B8D8, FAINT = 0x4433B8D8;
     private static final int AMBER = 0xFFFFB347, RED = 0xFFFF5050, WHITE = 0xFFFFFFFF, PANEL = 0x99061821, EDGE = 0xCC2FA8C8;
     private static final int GOLD = 0xFFFFC84A, GOLD_DIM = 0x88C8821E;
+    private static final int VIOLET = 0xFFC48CFF, VIOLET_DIM = 0x998A5CC8;
     private static final String[] NUMERALS = {"I", "II", "III", "IV"};
     private static final double RANGE_FINDER = 128;
     private static final int BOOT_TICKS = 14;
@@ -59,6 +64,8 @@ public final class WeaponHud {
         if (player.getMainHandItem().getItem() instanceof DiamondbackItem) rail(g, mc, player, partial);
         else equippedAt = -1;
         if (WeaponClient.helioScoped(player)) helio(g, mc, player);
+        HorizonLockPayload seeker = WeaponClient.horizonLock();
+        if (seeker != null) horizon(g, mc, player, seeker, partial);
     }
 
     // ------------------------------------------------------------------ Diamondback
@@ -330,6 +337,61 @@ public final class WeaponHud {
         g.drawString(font, reserve, w / 2 - font.width(reserve) / 2, (int) (cy + radius - 26), GOLD, false);
         Component state = label(sunlit ? "SUNLIT // FULL FLUX" : "STORED LIGHT ONLY");
         g.drawString(font, state, w / 2 - font.width(state) / 2, (int) (cy + radius - 36), sunlit ? GOLD : GOLD_DIM, false);
+    }
+
+    // ------------------------------------------------------------------ Event Horizon
+
+    /** The sight: brackets close on what the seeker is working on, and a lock is marked in red wherever it is. */
+    private static void horizon(GuiGraphics g, Minecraft mc, LocalPlayer player, HorizonLockPayload seeker, float partial) {
+        int w = g.guiWidth(), h = g.guiHeight();
+        float cx = w / 2f, cy = h / 2f, radius = h * 0.46f;
+        boolean seeking = seeker.progress() > 0 && seeker.progress() < 1;
+        float[] seek = seeking ? mark(mc, seeker.seekId(), seeker.seekPos(), partial) : null;
+        float[] locked = seeker.locked() ? mark(mc, seeker.lockId(), seeker.lockPos(), partial) : null;
+        float time = mc.level.getGameTime() + partial;
+
+        begin();
+        Matrix4f m = g.pose().last().pose();
+        ring(m, cx, cy, radius, Math.max(w, h) * 1.2f, 0, 360, 0xF4060210, 72);
+        ring(m, cx, cy, 0, radius, 0, 360, 0x121A0A30, 48);
+        ring(m, cx, cy, radius - 3, radius, 0, 360, VIOLET_DIM, 72);
+        rect(m, cx - radius + 8, cy - 0.5f, cx - 14, cy + 0.5f, VIOLET_DIM);
+        rect(m, cx + 14, cy - 0.5f, cx + radius - 8, cy + 0.5f, VIOLET_DIM);
+        rect(m, cx - 0.5f, cy - radius + 8, cx + 0.5f, cy - 14, VIOLET_DIM);
+        rect(m, cx - 0.5f, cy + 14, cx + 0.5f, cy + radius - 8, VIOLET_DIM);
+        rect(m, cx - 1, cy - 1, cx + 1, cy + 1, WHITE);
+        if (seek != null) brackets(m, seek[0] * w, seek[1] * h, 34 - 20 * seeker.progress(), VIOLET);
+        if (locked != null) {
+            float pulse = 13 + (float) Math.sin(time * 1.2f) * 1.5f;
+            brackets(m, locked[0] * w, locked[1] * h, pulse, RED);
+            ring(m, locked[0] * w, locked[1] * h, pulse * 0.35f, pulse * 0.35f + 1, 0, 360, RED, 16);
+        }
+        end();
+
+        Font font = mc.font;
+        String state = seeker.locked() ? "LOCKED" : seeking ? String.format(Locale.ROOT, "TRACKING %03d%%", Math.round(seeker.progress() * 100)) : "NO TARGET";
+        Component top = label(state);
+        g.drawString(font, top, w / 2 - font.width(top) / 2, (int) (cy - radius + 14), seeker.locked() ? RED : seeking ? VIOLET : VIOLET_DIM, false);
+        Component order = label(seeker.locked() ? "RELEASE: FIRE AND FORGET" : "RELEASE: FIRE, STEER WITH YOUR AIM");
+        g.drawString(font, order, w / 2 - font.width(order) / 2, (int) (cy + radius - 24), VIOLET_DIM, false);
+    }
+
+    /** Where a seeker's target is on the screen right now; null if it is behind you or no longer here. */
+    private static float[] mark(Minecraft mc, int id, Vector3f pos, float partial) {
+        if (id < 0) return GemFxRenderer.toScreen(new Vec3(pos));
+        Entity entity = mc.level.getEntity(id);
+        return entity == null ? null : GemFxRenderer.toScreen(entity.getPosition(partial).add(0, entity.getBbHeight() / 2, 0));
+    }
+
+    private static void brackets(Matrix4f m, float x, float y, float size, int color) {
+        float arm = size * 0.4f, t = 1;
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                float ox = x + sx * size, oy = y + sy * size;
+                rect(m, Math.min(ox, ox - sx * arm), oy - t / 2, Math.max(ox, ox - sx * arm), oy + t / 2, color);
+                rect(m, ox - t / 2, Math.min(oy, oy - sy * arm), ox + t / 2, Math.max(oy, oy - sy * arm), color);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ drawing

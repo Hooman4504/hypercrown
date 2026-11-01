@@ -20,9 +20,16 @@ import java.util.function.Supplier;
 public final class HeldItemEntityRenderer<T extends Entity> extends EntityRenderer<T> {
     private final ItemRenderer items;
     private final Supplier<ItemStack> stack;
+    private final float rollPerTick;
 
     public HeldItemEntityRenderer(EntityRendererProvider.Context context, Supplier<ItemStack> stack) {
+        this(context, stack, 0);
+    }
+
+    /** {@code rollPerTick} turns it around its own length, in degrees, as a fin-stabilized missile does. */
+    public HeldItemEntityRenderer(EntityRendererProvider.Context context, Supplier<ItemStack> stack, float rollPerTick) {
         super(context);
+        this.rollPerTick = rollPerTick;
         this.items = context.getItemRenderer();
         this.stack = stack;
     }
@@ -31,7 +38,8 @@ public final class HeldItemEntityRenderer<T extends Entity> extends EntityRender
     public void render(T entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partial, entity.yRotO, entity.getYRot()) - 90));
-        pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partial, entity.xRotO, entity.getXRot()) + 90));
+        pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partial, entity.xRotO, entity.getXRot()) - 90));
+        if (rollPerTick != 0) pose.mulPose(Axis.YP.rotationDegrees((entity.tickCount + partial) * rollPerTick));
         items.renderStatic(stack.get(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);

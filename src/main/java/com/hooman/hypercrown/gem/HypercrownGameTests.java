@@ -460,6 +460,85 @@ public final class HypercrownGameTests {
         });
     }
 
+    /** Each hit's echo runs on its own clock: a later hit neither delays an earlier one nor lands with it. */
+    @GameTest(template = "test_floor")
+    public static void lastHourEchoesKeepTheirOwnTime(GameTestHelper helper) {
+        ServerPlayer wielder = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "echo_time_test"));
+        var husk = helper.spawn(EntityType.HUSK, 1, 1, 1);
+        husk.setNoAi(true);
+        double scale = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        DeferredStrikes.bank(helper.getLevel(), wielder, husk, 5);
+        helper.runAfterDelay(10, () -> DeferredStrikes.bank(helper.getLevel(), wielder, husk, 3));
+        helper.runAfterDelay(WeaponTuning.ECHO_DELAY + 3, () -> helper.assertTrue(Math.abs(husk.getHealth() - (20 - 5 * scale)) < 0.01, "first echo should land alone, left " + husk.getHealth()));
+        helper.runAfterDelay(WeaponTuning.ECHO_DELAY + 13, () -> {
+            helper.assertTrue(Math.abs(husk.getHealth() - (20 - 8 * scale)) < 0.01, "second echo should have landed, left " + husk.getHealth());
+            helper.succeed();
+        });
+    }
+
+    /** A black hole eats through solid ground in bulk, not a scattering of blocks. */
+    @GameTest(template = "test_floor", timeoutTicks = 200)
+    public static void blackHoleEatsTerrain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(new BlockPos(1, 190, 1)); // tests run side by side: above the others' blocks
+        Iterable<BlockPos> cube = BlockPos.betweenClosed(middle.offset(-5, -5, -5), middle.offset(5, 5, 5));
+        for (BlockPos pos : cube) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        com.hooman.hypercrown.weapon.BlackHole.open(level, null, net.minecraft.world.phys.Vec3.atCenterOf(middle));
+        // Terrain edits share a per-tick queue with any other hole in the level, so allow for them to drain.
+        helper.runAfterDelay(WeaponTuning.HOLE_TICKS + 40, () -> {
+            int left = 0;
+            for (BlockPos pos : cube) {
+                if (!level.getBlockState(pos).isAir()) left++;
+                level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(middle).inflate(32))) item.discard();
+            helper.assertTrue(left == 0, "the hole should have eaten all 1331 blocks of the cube, left " + left);
+            helper.succeed();
+        });
+    }
+
+    /** Held under the sight for long enough, a spot locks, and a slip of the aim to elsewhere does not lose it. */
+    @GameTest(template = "test_floor")
+    public static void horizonSeekerLocksOn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "seeker_test"));
+        BlockPos wall = helper.absolutePos(new BlockPos(1, 260, 8));
+        level.setBlock(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        player.moveTo(wall.getX() + 0.5, wall.getY() + 0.5 - player.getEyeHeight(), wall.getZ() - 6.5, 0, 0);
+        com.hooman.hypercrown.weapon.HorizonLock.begin(player);
+        for (int i = 1; i < WeaponTuning.HORIZON_LOCK_TICKS; i++) com.hooman.hypercrown.weapon.HorizonLock.track(player);
+        helper.assertTrue(com.hooman.hypercrown.weapon.HorizonLock.lock(player) == null, "locked too soon");
+        com.hooman.hypercrown.weapon.HorizonLock.track(player);
+        var lock = com.hooman.hypercrown.weapon.HorizonLock.lock(player);
+        helper.assertTrue(lock != null && lock.entity() == null && lock.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(wall)) < 1, "did not lock onto the block");
+        player.setYRot(180);
+        for (int i = 0; i < 10; i++) com.hooman.hypercrown.weapon.HorizonLock.track(player);
+        helper.assertTrue(com.hooman.hypercrown.weapon.HorizonLock.lock(player) != null, "looking away should not lose the lock");
+        com.hooman.hypercrown.weapon.HorizonLock.end(player);
+        level.setBlock(wall, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        helper.succeed();
+    }
+
+    /** A locked missile turns to its target at its turn rate, and goes off on arriving. */
+    @GameTest(template = "test_floor")
+    public static void lockedMissileHuntsItsTarget(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "missile_test"));
+        BlockPos start = helper.absolutePos(new BlockPos(1, 230, 1));
+        player.moveTo(start.getX(), start.getY(), start.getZ(), 0, 0);
+        var missile = new com.hooman.hypercrown.entity.SingularityMissile(level, player);
+        missile.setDeltaMovement(new net.minecraft.world.phys.Vec3(0, 0, WeaponTuning.ROCKET_LAUNCH_SPEED));
+        var target = missile.position().add(20, 0, 0);
+        missile.lockOn(new com.hooman.hypercrown.weapon.HorizonLock.Target(null, target));
+        var ahead = new net.minecraft.world.phys.Vec3(0, 0, 1);
+        var turned = com.hooman.hypercrown.entity.SingularityMissile.steer(ahead, new net.minecraft.world.phys.Vec3(1, 0, 0), Math.toRadians(10));
+        helper.assertTrue(Math.abs(turned.dot(ahead) - Math.cos(Math.toRadians(10))) < 1e-6, "steering should turn by exactly the limit");
+        // Ticked by hand: on its way it can leave the few chunks a test keeps loaded, where the world would stop ticking it.
+        for (int i = 0; i < 40 && !missile.isRemoved(); i++) missile.tick();
+        helper.assertTrue(missile.isRemoved(), "the missile should have reached its target and gone off");
+        helper.succeed();
+    }
+
     /** A plain socket keeps its own power; only an enhanced one counts as enhanced. */
     @GameTest(template = "test_floor")
     public static void enhancedSocketIsDetected(GameTestHelper helper) {

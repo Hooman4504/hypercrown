@@ -7,6 +7,7 @@ import com.hooman.hypercrown.gem.GemEffects;
 import com.hooman.hypercrown.gem.GemTargeting;
 import com.hooman.hypercrown.gem.GemTerrain;
 import com.hooman.hypercrown.gem.GemVisuals;
+import com.hooman.hypercrown.network.GemVisualPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +27,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -34,7 +38,7 @@ import java.util.UUID;
  * are ripped out and swallowed. When it runs out it collapses in a blast, and spits out what it took.
  */
 public final class BlackHole implements WeaponTasks.Task {
-    private static final int SWALLOW_INTERVAL = 2, TRIES_PER_SWALLOW = 8, DAMAGE_INTERVAL = 8;
+    private static final int DAMAGE_INTERVAL = 8, DEBRIS_PER_TICK = GemVisualPayload.MAX_EXTRA / 4;
 
     private final ServerLevel level;
     private final UUID owner;
@@ -42,13 +46,16 @@ public final class BlackHole implements WeaponTasks.Task {
     private final GemTerrain.Session terrain;
     private final GemTerrain.Swallowed swallowed = new GemTerrain.Swallowed();
     private final GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-    private int age, taken;
+    /** Every position in reach, nearest first but raggedly, so the hole eats outward without a clean sphere for an edge. */
+    private final List<BlockPos> reach = new ArrayList<>();
+    private int age, taken, cursor;
 
     private BlackHole(ServerLevel level, @Nullable Entity shooter, UUID owner, Vec3 center) {
         this.level = level;
         this.owner = owner;
         this.center = center;
         this.terrain = GemTerrain.begin(level, shooter instanceof ServerPlayer player ? player : null);
+        planReach();
         GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.SHADOW_AMETHYST, center, null, (float) WeaponTuning.HOLE_RADIUS,
                 WeaponTuning.MODE_HOLE, WeaponTuning.HOLE_TICKS, level.getRandom().nextLong(), 0, null);
         level.playSound(null, BlockPos.containing(center), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 3f, 0.6f);
@@ -65,7 +72,7 @@ public final class BlackHole implements WeaponTasks.Task {
     public boolean tick() {
         age++;
         pull();
-        if (age % SWALLOW_INTERVAL == 0) swallowBlocks();
+        swallowBlocks();
         if (age % 30 == 0) level.playSound(null, BlockPos.containing(center), SoundEvents.PORTAL_AMBIENT, SoundSource.PLAYERS, 3f, 0.5f);
         if (age < WeaponTuning.HOLE_TICKS) return false;
         collapse();
@@ -97,16 +104,31 @@ public final class BlackHole implements WeaponTasks.Task {
         }
     }
 
+    private void planReach() {
+        int r = (int) Math.ceil(WeaponTuning.HOLE_SWALLOW_RADIUS);
+        BlockPos middle = BlockPos.containing(center);
+        Map<BlockPos, Double> order = new HashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-r, -r, -r), middle.offset(r, r, r))) {
+            double distance = Math.sqrt(pos.distToCenterSqr(center));
+            if (distance <= WeaponTuning.HOLE_SWALLOW_RADIUS) order.put(pos.immutable(), distance + level.getRandom().nextDouble() * 3);
+        }
+        reach.addAll(order.keySet());
+        reach.sort(Comparator.comparingDouble(order::get));
+    }
+
     private void swallowBlocks() {
         if (taken >= WeaponTuning.HOLE_MAX_BLOCKS || !terrain.enabled()) return;
+        // The reach widens through the hole's life, and has come to its edge by the time the hole begins to close.
+        int due = (int) (reach.size() * Math.min(1.0, age / (WeaponTuning.HOLE_TICKS * 0.85)));
         List<Float> debris = new ArrayList<>();
-        for (int i = 0; i < TRIES_PER_SWALLOW; i++) {
-            double reach = WeaponTuning.HOLE_SWALLOW_RADIUS * Math.cbrt(level.getRandom().nextDouble());
-            Vec3 direction = new Vec3(level.getRandom().nextDouble() - 0.5, level.getRandom().nextDouble() - 0.5, level.getRandom().nextDouble() - 0.5).normalize();
-            BlockPos pos = BlockPos.containing(center.add(direction.scale(reach)));
+        int bitten = 0;
+        while (cursor < due && bitten < WeaponTuning.HOLE_BLOCKS_PER_TICK && taken < WeaponTuning.HOLE_MAX_BLOCKS) {
+            BlockPos pos = reach.get(cursor++);
             BlockState state = level.getBlockState(pos);
             if (state.isAir() || !terrain.swallow(pos, WeaponTuning.HOLE_MAX_HARDNESS, swallowed)) continue;
             taken++;
+            bitten++;
+            if (debris.size() >= DEBRIS_PER_TICK * 4) continue;
             Vec3 offset = Vec3.atCenterOf(pos).subtract(center);
             debris.add((float) offset.x); debris.add((float) offset.y); debris.add((float) offset.z); debris.add((float) Block.getId(state));
         }
