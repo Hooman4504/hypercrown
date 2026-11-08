@@ -7,11 +7,67 @@
       }
     ]
   },
+  "star.charge": {
+    "subtitle": "subtitles.hypercrown.star_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:star_charge"
+      }
+    ]
+  },
+  "star.impact": {
+    "subtitle": "subtitles.hypercrown.star_impact",
+    "sounds": [
+      {
+        "name": "hypercrown:star_impact"
+      }
+    ]
+  },
+  "missile.beep": {
+    "subtitle": "subtitles.hypercrown.missile_beep",
+    "sounds": [
+      {
+        "name": "hypercrown:missile_beep"
+      }
+    ]
+  },
+  "missile.impact": {
+    "subtitle": "subtitles.hypercrown.missile_impact",
+    "sounds": [
+      {
+        "name": "hypercrown:missile_impact"
+      }
+    ]
+  },
   "missile.launch": {
     "subtitle": "subtitles.hypercrown.missile_launch",
     "sounds": [
       {
         "name": "hypercrown:missile_launch"
+      }
+    ]
+  },
+  "reaper.swing": {
+    "subtitle": "subtitles.hypercrown.reaper_swing",
+    "sounds": [
+      {
+        "name": "hypercrown:reaper_swing"
+      }
+    ]
+  },
+  "reaper.rift": {
+    "subtitle": "subtitles.hypercrown.reaper_rift",
+    "sounds": [
+      {
+        "name": "hypercrown:reaper_rift"
+      }
+    ]
+  },
+  "reaper.blink": {
+    "subtitle": "subtitles.hypercrown.reaper_blink",
+    "sounds": [
+      {
+        "name": "hypercrown:reaper_blink"
       }
     ]
   }

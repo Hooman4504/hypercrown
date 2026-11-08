@@ -39,6 +39,8 @@ public final class VoidRift {
     /** A rift gives up waiting for its queued blocks after this long, so its items are never held forever. */
     private static final int MAX_SETTLE_TICKS = 200;
     private static final List<VoidRift> ACTIVE = new ArrayList<>();
+    /** A Void Reaper slash starts this far below the eyes. */
+    public static final double SLASH_EYE_DROP = 0.1;
 
     private final ServerLevel level;
     private final UUID owner;
@@ -50,10 +52,11 @@ public final class VoidRift {
     private final GemTerrain.Swallowed swallowed = new GemTerrain.Swallowed();
     private final Set<UUID> struck = new HashSet<>();
     private final GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-    private int nextCell;
+    private int nextCell, visual;
     private double lead;
-    private int age, settling;
-    private boolean closed;
+    private int age, settling, lingering;
+    private boolean closed, stopped;
+    private long seed;
 
     private VoidRift(ServerLevel level, UUID owner, RiftShape shape, Plan plan, double strength, GemTerrain.Session terrain) {
         this.level = level;
@@ -76,15 +79,49 @@ public final class VoidRift {
         RiftShape shape = new RiftShape(origin, direction, profile, roll);
         GemTerrain.Session terrain = GemTerrain.begin(level, user);
         Plan plan = plan(level, terrain, shape, profile.length());
-        ACTIVE.add(new VoidRift(level, user.getUUID(), shape, plan, strength, terrain));
-        Vec3 axis = shape.axis(), right = shape.right();
-        int travel = (int) Math.ceil(Math.max(0, plan.length - profile.start()) / profile.speed());
-        GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.VOID_EMERALD, origin, axis.scale(plan.length),
-                (float) profile.halfWidth(), (float) plan.length, travel + profile.scarTicks(),
-                level.getRandom().nextLong(), flags | (profile == RiftProfile.SLASH ? GemVisuals.FLAG_SLASH : 0), new float[]{
-                        (float) axis.x, (float) axis.y, (float) axis.z, (float) right.x, (float) right.y, (float) right.z});
+        VoidRift rift = new VoidRift(level, user.getUUID(), shape, plan, strength, terrain);
+        ACTIVE.add(rift);
+        rift.seed = level.getRandom().nextLong();
+        rift.visual = rift.show(plan.length, level.getGameTime(), flags);
         if (profile.cutsTerrain())
             level.playSound(null, BlockPos.containing(origin), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 2.5f, 0.5f);
+    }
+
+    /** Tells clients about the rift, flying to {@code reach}; one started in the past is that far along. */
+    private int show(double reach, long startTick, int flags) {
+        Vec3 axis = shape.axis(), right = shape.right();
+        int travel = (int) Math.ceil(Math.max(0, reach - profile.start()) / profile.speed());
+        return GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.VOID_EMERALD, shape.origin(), axis.scale(reach),
+                (float) profile.halfWidth(), (float) reach, travel + profile.scarTicks(),
+                seed, flags | (profile == RiftProfile.SLASH ? GemVisuals.FLAG_SLASH : 0), new float[]{
+                        (float) axis.x, (float) axis.y, (float) axis.z, (float) right.x, (float) right.y, (float) right.z}, startTick);
+    }
+
+    /** The newest Void Reaper slash of {@code player}'s that is still flying or still marks where it stopped, or null. */
+    public static @Nullable VoidRift latestSlash(ServerPlayer player) {
+        for (int i = ACTIVE.size() - 1; i >= 0; i--) {
+            VoidRift rift = ACTIVE.get(i);
+            if (rift.profile == RiftProfile.SLASH && !rift.stopped && rift.level == player.serverLevel() && rift.owner.equals(player.getUUID())) return rift;
+        }
+        return null;
+    }
+
+    /** The point on the rift's center line {@code back} blocks short of how far it has come. */
+    public Vec3 reached(double back) {
+        return shape.at(Math.max(0, lead - back));
+    }
+
+    public double progress() {
+        return lead;
+    }
+
+    /** Stops the rift where it is. It wounds nothing further and closes there, in front of anyone watching. */
+    public void stop() {
+        stopped = true;
+        if (lead >= length) return;
+        GemVisuals.end(level, visual);
+        // Started as long ago as it took to come this far, it arrives as soon as clients draw it and begins to close.
+        show(lead, level.getGameTime() - (long) Math.ceil(Math.max(0, lead - profile.start()) / profile.speed()), 0);
     }
 
     /**
@@ -143,6 +180,10 @@ public final class VoidRift {
 
     /** Returns true once the rift has closed and delivered everything it swallowed. */
     private boolean advance() {
+        if (stopped) {
+            deliver();
+            return true;
+        }
         age++;
         if (!closed) {
             double from = age == 1 ? 0 : lead;
@@ -160,6 +201,8 @@ public final class VoidRift {
             return false;
         }
         if (!swallowed.settled() && ++settling < MAX_SETTLE_TICKS) return false;
+        // A slash can still be stepped through while its scar is there to see.
+        if (profile == RiftProfile.SLASH && ++lingering < profile.scarTicks()) return false;
         deliver();
         return true;
     }
@@ -193,7 +236,7 @@ public final class VoidRift {
         // The box reaches back far enough to cover the trailing tips.
         AABB box = new AABB(shape.at(from - reach), shape.at(to)).inflate(reach);
         ServerPlayer user = ownerPlayer();
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = profile == RiftProfile.SLASH ? com.hooman.hypercrown.weapon.WeaponDamage.source(level, user, com.hooman.hypercrown.weapon.WeaponDamage.VOID_REAPER) : GemTargeting.source(level, user);
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
             if (struck.contains(entity.getUUID())) continue;
             double halfWidth = entity.getBbWidth() / 2, halfHeight = entity.getBbHeight() / 2;

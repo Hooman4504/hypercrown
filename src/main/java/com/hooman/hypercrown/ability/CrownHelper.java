@@ -86,6 +86,8 @@ public final class CrownHelper {
         // The client can't see the world record, so it uses the server's verdict (synced every 10 ticks);
         // otherwise a duplicate crown would still get client-predicted flight and instant mining.
         if (!balanced && p.level().isClientSide && !ClientCrownState.hypercrownAllowed(p.getUUID())) return false;
+        // With its ward broken, the crown's wearer loses the defenses that would otherwise make them unkillable.
+        if (!balanced && com.hooman.hypercrown.event.CrownWard.suppresses(a) && com.hooman.hypercrown.event.CrownWard.exposed(p)) return false;
         if (!balanced) return true;
         if (a.active) return true;
         if (crown.isEmpty()) return false;

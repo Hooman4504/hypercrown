@@ -161,6 +161,11 @@ public final class GemActivationHandler {
     private static void cancelWithRefund(ServerPlayer player, Charge charge, String messageKey) {
         CHARGING.remove(player.getUUID());
         GemVisuals.end(player.serverLevel(), charge.visual);
+        // The star is no longer coming, so neither is the sound of it.
+        if (charge.gem == CatastropheGem.CELESTIAL_SAPPHIRE) {
+            var stop = new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(ModRegistries.STAR_CHARGE.getId(), SoundSource.PLAYERS);
+            for (ServerPlayer listener : player.serverLevel().players()) listener.connection.send(stop);
+        }
         long now = player.getServer().overworld().getGameTime();
         CrownPlayerData data = player.getData(ModRegistries.PLAYER_DATA.get());
         long remaining = data.gemRemaining(charge.gem.id(), now);

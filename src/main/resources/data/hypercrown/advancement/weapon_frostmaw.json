@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:frostmaw"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.weapon_frostmaw.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.weapon_frostmaw.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "used": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

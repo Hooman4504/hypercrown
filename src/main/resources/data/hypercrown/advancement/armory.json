@@ -1,0 +1,49 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:last_hour"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.armory.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.armory.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "starcaster": {
+      "trigger": "minecraft:impossible"
+    },
+    "apocalypse_blade": {
+      "trigger": "minecraft:impossible"
+    },
+    "void_reaper": {
+      "trigger": "minecraft:impossible"
+    },
+    "diamondback": {
+      "trigger": "minecraft:impossible"
+    },
+    "frostmaw": {
+      "trigger": "minecraft:impossible"
+    },
+    "helioscope": {
+      "trigger": "minecraft:impossible"
+    },
+    "event_horizon": {
+      "trigger": "minecraft:impossible"
+    },
+    "tectonic_breaker": {
+      "trigger": "minecraft:impossible"
+    },
+    "gale_dancer": {
+      "trigger": "minecraft:impossible"
+    },
+    "last_hour": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

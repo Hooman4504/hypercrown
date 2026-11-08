@@ -59,6 +59,7 @@ public final class FrostPowers {
         level.playSound(null, target.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.5f, 0.6f);
         level.playSound(null, target.blockPosition(), SoundEvents.POWDER_SNOW_FALL, SoundSource.PLAYERS, 2f, 0.7f);
         if (!frozen) return;
+        if (user != null) WeaponAchievements.feat(user, com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW);
         target.setDeltaMovement(Vec3.ZERO);
         target.hurtMarked = true;
         GemTerrain.Session terrain = GemTerrain.begin(level, user);
@@ -126,7 +127,7 @@ public final class FrostPowers {
         public boolean tick() {
             raiseSpikes();
             ServerPlayer user = level.getServer().getPlayerList().getPlayer(owner);
-            DamageSource source = level.damageSources().freeze();
+            DamageSource source = user == null ? level.damageSources().freeze() : WeaponDamage.source(level, user, WeaponDamage.FROSTMAW);
             double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
             for (LivingEntity entity : GemEffects.living(level, center, radius + 1, 64)) {
                 if (struck.contains(entity.getUUID()) || !GemTargeting.canAffect(level, owner, entity, false)

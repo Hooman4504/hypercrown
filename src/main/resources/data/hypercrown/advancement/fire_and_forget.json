@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:weapon_event_horizon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:singularity_missile"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.fire_and_forget.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.fire_and_forget.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "fired": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -42,6 +42,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import com.hooman.hypercrown.weapon.WeaponTuning;
+import com.hooman.hypercrown.weapon.StarShockwave;
+import com.hooman.hypercrown.registry.ModRegistries;
 
 /**
  * Catastrophic gem combat, terrain edits, and short-lived area effects. Targeting goes through {@link GemTargeting},
@@ -75,6 +78,11 @@ public final class GemEffects {
                 Vec3 mid = eye.add(direction.normalize().scale(length / 2));
                 GemWarnings.channelStarted(level, user, gem, mid, length / 2, ticks);
                 visual = GemVisuals.channel(level, gem, eye, direction.normalize().scale(length), (float) length, ticks, enhanced);
+            }
+            case CELESTIAL_SAPPHIRE -> {
+                GemWarnings.channelStarted(level, user, gem, target, effectRadius(gem, enhanced), ticks);
+                visual = GemVisuals.channel(level, gem, target, Vec3.ZERO, (float) effectRadius(gem, enhanced), enhanced ? 2 : 1, ticks, enhanced);
+                level.playSound(null, BlockPos.containing(target), ModRegistries.STAR_CHARGE.get(), SoundSource.PLAYERS, 8f, (float) WeaponTuning.STAR_CHARGE_TICKS / ticks);
             }
             default -> {
                 GemWarnings.channelStarted(level, user, gem, target, effectRadius(gem, enhanced), ticks);
@@ -166,19 +174,23 @@ public final class GemEffects {
     // ------------------------------------------------------------------ Celestial Sapphire
 
     private static void orbitalStrike(ServerLevel level, ServerPlayer user, Vec3 center, double strength, int flags) {
+        level.playSound(null, BlockPos.containing(center), ModRegistries.STAR_IMPACT.get(), SoundSource.PLAYERS, 14f, 0.85f);
         level.playSound(null, BlockPos.containing(center), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0f, 0.65f);
         DamageSource source = GemTargeting.source(level, user);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
+        Set<LivingEntity> struck = new HashSet<>();
         for (LivingEntity entity : living(level, center, GemTuning.ORBITAL_EDGE_RADIUS, 256)) {
             if (!GemTargeting.canAffect(user, entity, true)) continue;
             double distance = entity.position().distanceTo(center);
             double raw = distance <= GemTuning.ORBITAL_CORE_RADIUS ? GemTuning.ORBITAL_CORE_DAMAGE
                     : distance <= GemTuning.ORBITAL_MID_RADIUS ? GemTuning.ORBITAL_MID_DAMAGE : GemTuning.ORBITAL_EDGE_DAMAGE;
             GemTargeting.hurt(entity, source, raw * strength, user, budget);
-            if (distance > GemTuning.ORBITAL_MID_RADIUS)
-                entity.knockback(1.0, center.x - entity.getX(), center.z - entity.getZ());
-            if (entity instanceof ServerPlayer player) GemActivationHandler.requestShake(player, 20, 0.65f);
+            struck.add(entity);
         }
+        for (ServerPlayer player : level.players())
+            if (player.position().distanceTo(center) <= GemTuning.ORBITAL_SHOCK_RADIUS * 2) GemActivationHandler.requestShake(player, 34, 1.3f);
+        StarShockwave.start(level, user.getUUID(), user, source, center, GemTuning.ORBITAL_SHOCK_RADIUS, GemTuning.ORBITAL_SHOCK_DAMAGE * strength, GemTuning.ORBITAL_SHOCK_SHOVE,
+                struck, budget, true, (flags & GemVisuals.FLAG_ENHANCED) != 0 ? 2 : 1, flags);
         GemTerrain.Session terrain = GemTerrain.begin(level, user);
         long seed = level.getRandom().nextLong();
         int craterRadius = Math.min(GemTuning.ORBITAL_CRATER, HypercrownConfig.MAX_CRATER_SIZE.get());

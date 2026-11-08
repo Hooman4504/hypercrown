@@ -40,6 +40,8 @@ import static com.hooman.hypercrown.HypercrownMod.MODID;
 public final class ModRegistries {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, MODID);
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, MODID);
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -52,6 +54,20 @@ public final class ModRegistries {
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_FLIGHT = SOUND_EVENTS.register("missile.flight",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_LAUNCH = SOUND_EVENTS.register("missile.launch",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_BEEP = SOUND_EVENTS.register("missile.beep",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_IMPACT = SOUND_EVENTS.register("missile.impact",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> STAR_CHARGE = SOUND_EVENTS.register("star.charge",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> STAR_IMPACT = SOUND_EVENTS.register("star.impact",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> REAPER_SWING = SOUND_EVENTS.register("reaper.swing",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> REAPER_RIFT = SOUND_EVENTS.register("reaper.rift",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> REAPER_BLINK = SOUND_EVENTS.register("reaper.blink",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
             DeferredRegister.create(Registries.MOB_EFFECT, MODID);
@@ -108,6 +124,13 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> SHARPENED_UNTIL = COMPONENTS.register("sharpened_until",
             () -> DataComponentType.<Long>builder().persistent(com.mojang.serialization.Codec.LONG)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> SWING_RISES = COMPONENTS.register("swing_rises",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
+    /** Game time until which a crown left by a player who logged out hangs in the air for them to come back to. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> HANG_UNTIL = COMPONENTS.register("hang_until",
+            () -> DataComponentType.<Long>builder().persistent(com.mojang.serialization.Codec.LONG)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
     /** Drawn as an Event Horizon missile in flight; not obtainable. */
     public static final DeferredItem<Item> SINGULARITY_MISSILE = ITEMS.register("singularity_missile", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.ThrownFrostmaw>> THROWN_FROSTMAW =
@@ -123,6 +146,22 @@ public final class ModRegistries {
                     BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops()));
     public static final DeferredItem<BlockItem> CELESTIAL_FOCUSING_TABLE = ITEMS.register("celestial_focusing_table",
             () -> new BlockItem(CELESTIAL_FOCUSING_TABLE_BLOCK.get(), new Item.Properties()));
+    /** As hard to break as obsidian, and it can't be pushed or blown up. */
+    public static final DeferredHolder<Block, com.hooman.hypercrown.block.CrownPedestalBlock> CROWN_PEDESTAL_BLOCK = BLOCKS.register(
+            "crown_pedestal", () -> new com.hooman.hypercrown.block.CrownPedestalBlock(BlockBehaviour.Properties.of()
+                    .strength(50F, 1200F).requiresCorrectToolForDrops().lightLevel(state -> 7)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)
+                    .sound(net.minecraft.world.level.block.SoundType.POLISHED_DEEPSLATE)));
+    public static final DeferredItem<BlockItem> CROWN_PEDESTAL = ITEMS.register("crown_pedestal",
+            () -> new BlockItem(CROWN_PEDESTAL_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+                    tooltip.add(Component.translatable("tooltip.hypercrown.crown_pedestal").withStyle(ChatFormatting.GRAY));
+                }
+            });
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<com.hooman.hypercrown.block.CrownPedestalBlockEntity>> CROWN_PEDESTAL_ENTITY =
+            BLOCK_ENTITY_TYPES.register("crown_pedestal", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(com.hooman.hypercrown.block.CrownPedestalBlockEntity::new, CROWN_PEDESTAL_BLOCK.get()).build(null));
 
     static {
         for (CatastropheGem gem : CatastropheGem.values()) {
@@ -197,6 +236,7 @@ public final class ModRegistries {
                         out.accept(EDGE_GEM.get());
                         out.accept(GRAVITY_GEM.get());
                         out.accept(CELESTIAL_FOCUSING_TABLE.get());
+                        out.accept(CROWN_PEDESTAL.get());
                         CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         CROWN_FORGED_WEAPONS.values().forEach(weapon -> out.accept(weapon.get()));
@@ -220,6 +260,7 @@ public final class ModRegistries {
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
         BLOCKS.register(bus);
+        BLOCK_ENTITY_TYPES.register(bus);
         MENUS.register(bus);
         LOOT_MODIFIERS.register(bus);
         ARMOR_MATERIALS.register(bus);

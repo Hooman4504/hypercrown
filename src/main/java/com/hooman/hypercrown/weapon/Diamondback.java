@@ -81,6 +81,7 @@ public final class Diamondback {
         int flags = stage == WeaponTuning.RAIL_STAGES.length - 1 ? GemVisuals.FLAG_IMPACT : 0;
         Railgun.fire((ServerLevel) player.level(), player, player.getEyePosition(), player.getLookAngle(),
                 HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), flags, shot.shot());
+        if (stage == WeaponTuning.RAIL_STAGES.length - 1) WeaponAchievements.feat(player, com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK);
     }
 
     public static void cancel(ServerPlayer player) {

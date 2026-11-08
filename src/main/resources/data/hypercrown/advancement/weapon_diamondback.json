@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:diamondback"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.weapon_diamondback.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.weapon_diamondback.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "used": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

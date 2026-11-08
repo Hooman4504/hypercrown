@@ -13,12 +13,22 @@ public final class HypercrownConfig {
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue CROWN_ENABLED, ALLOW_TRANSFER, ALLOW_UNFORGED, KEEP_ON_DEATH,
-            CREATIVE_RITUAL_COUNTS;
+            CREATIVE_RITUAL_COUNTS, CROWN_CONTEST, RITUAL_NEEDS_DRAGON_KILL, GUARD_DRAGON_EGG;
+    public static final ModConfigSpec.IntValue LOGOUT_GRACE_SECONDS, COMBAT_LOG_SECONDS, HOLD_MINUTES_TO_WIN, MIN_OTHER_PLAYERS,
+            REVEAL_START_BLOCKS, REVEAL_END_BLOCKS, EGG_REVEAL_BLOCKS;
+    public static final ModConfigSpec.BooleanValue CONTEST_BARS;
+    public static final ModConfigSpec.DoubleValue PEDESTAL_HOLD_RATE, ASCENSION_COOLDOWN_SCALE;
+    public static final ModConfigSpec.IntValue ASCENSION_HOURS;
+    public static final ModConfigSpec.BooleanValue NEW_EGG_EACH_SEASON, CHAMPION_TITLES;
+    public static final ModConfigSpec.BooleanValue CROWN_WARD;
+    public static final ModConfigSpec.DoubleValue WARD_POINTS, WARD_MAX_HIT_SHARE, WARD_SOLO_FACTOR, WARD_FACTOR_PER_PLAYER, WARD_REGEN,
+            WARD_FAST_REGEN, WARD_EXPOSED_REDUCTION, WARD_AFTER_EXPOSED;
+    public static final ModConfigSpec.IntValue WARD_REGEN_DELAY_SECONDS, WARD_EXPOSED_SECONDS, WARD_ATTACKER_WINDOW_SECONDS, WARD_MAX_PLAYERS;
     public static final ModConfigSpec.IntValue MAX_CROWNS, RITUAL_XP_LEVELS, BLINK_RANGE, BEAM_RANGE, IFRAME_TICKS;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
             REFLECT_FRACTION, INSTANT_KILL_CHANCE, BEAM_DAMAGE;
     public static final ModConfigSpec.BooleanValue GEMS_ENABLED, STRUCTURE_GEMS_ENABLED, ALLOW_GEMS_IN_SPAWN,
-            ALLOW_GEMS_IN_CLAIMED_LAND, GEM_OWNER_BINDING, GEM_ENHANCEMENTS_ENABLED;
+            ALLOW_GEMS_IN_CLAIMED_LAND, GEM_OWNER_BINDING, GEM_ENHANCEMENTS_ENABLED, UNIQUE_FORGED_WEAPONS;
     public static final ModConfigSpec.DoubleValue DEEPSLATE_GEM_CHANCE, STRUCTURE_GEM_CHANCE,
             GEM_DAMAGE_MULTIPLIER, PLAYER_DAMAGE_FROM_GEMS;
     public static final ModConfigSpec.IntValue MAX_CRATER_SIZE;
@@ -61,11 +71,69 @@ public final class HypercrownConfig {
         ALLOW_UNFORGED = b.comment("Do crowns from the creative tab / commands (no owner) have powers? Only until a crown is forged in this world.").define("allowUnforgedCrowns", true);
         KEEP_ON_DEATH = b.comment("Hypercrown returns to its owner on respawn instead of dropping (it is then never transferred).",
                 "Crowns inside container items (e.g. shulker boxes) still drop.").define("keepOnDeath", true);
+        CROWN_CONTEST = b.comment("Server contest rules: the Hypercrown must be worn, cannot be stored in containers, item frames or on mobs,",
+                "goes straight to whoever kills its holder, and belongs to whoever picks it up. Replaces keepOnDeath and allowTransfer.")
+                .define("crownContest", true);
+        LOGOUT_GRACE_SECONDS = b.comment("With crownContest: seconds the crown hangs where its holder logged out before it falls.",
+                "Logging back in within that time puts it back on. 0 drops it at once.").defineInRange("logoutGraceSeconds", 30, 0, 600);
+        COMBAT_LOG_SECONDS = b.comment("With crownContest: a holder who logs out within this many seconds of fighting another player",
+                "drops the crown at once, with no grace.").defineInRange("combatLogSeconds", 15, 0, 600);
+        HOLD_MINUTES_TO_WIN = b.comment("With crownContest: minutes of counted holding that win the contest. Time only counts while the",
+                "holder is online and wearing the crown, and starts over whenever the crown changes hands or falls.")
+                .defineInRange("holdMinutesToWin", 600, 1, 1_000_000);
+        MIN_OTHER_PLAYERS = b.comment("With crownContest: the hold time only counts while at least this many other players are online,",
+                "so the crown can't be won while everyone else is asleep.").defineInRange("minOtherPlayersOnline", 2, 0, 100);
+        PEDESTAL_HOLD_RATE = b.comment("With crownContest: how fast time counts while the crown rests on a pedestal with open sky, compared",
+                "with wearing it. 0 means pedestal time doesn't count.").defineInRange("pedestalHoldRate", 0.5, 0.0, 1.0);
+        ASCENSION_HOURS = b.comment("With crownContest: real-world hours the winner's ascension lasts before the crown shatters and a new",
+                "season starts. While ascended, the winner can't be hurt and their crown's cooldowns are shortened. 0 ends the season at once.")
+                .defineInRange("ascensionHours", 72, 0, 24 * 365);
+        ASCENSION_COOLDOWN_SCALE = b.comment("Crown ability cooldowns are multiplied by this while their wearer is ascended.")
+                .defineInRange("ascensionCooldownScale", 0.25, 0.0, 1.0);
+        NEW_EGG_EACH_SEASON = b.comment("When a season ends, set a new Dragon Egg on the End's exit portal for the next crown.")
+                .define("newEggEachSeason", true);
+        CHAMPION_TITLES = b.comment("Past winners have a crown before their name in chat and the player list.").define("championTitles", true);
+        CONTEST_BARS = b.comment("With crownContest: show everyone a bar at the top of the screen with who holds the crown, their progress,",
+                "and roughly where the crown and the Dragon Egg are.").define("contestBars", true);
+        REVEAL_START_BLOCKS = b.comment("How roughly the holder's position is given when they have just taken the crown, in blocks.")
+                .defineInRange("revealStartBlocks", 512, 1, 100_000);
+        REVEAL_END_BLOCKS = b.comment("How precisely the holder's position is given near the end of their hold, and a dropped crown's always.")
+                .defineInRange("revealEndBlocks", 32, 1, 100_000);
+        EGG_REVEAL_BLOCKS = b.comment("How precisely the Dragon Egg's position is given, wherever it is.").defineInRange("eggRevealBlocks", 64, 1, 100_000);
+        RITUAL_NEEDS_DRAGON_KILL = b.comment("Must the ritual's player have been at an Ender Dragon kill? The Dragon Egg it consumes is already proof.")
+                .define("ritualRequiresDragonKill", false);
+        GUARD_DRAGON_EGG = b.comment("The Dragon Egg cannot be stored in containers or item frames, and as a dropped item it cannot be destroyed or despawn.")
+                .define("guardDragonEgg", true);
         CREATIVE_RITUAL_COUNTS = b.comment("Does a creative-mode awakening ritual use up the world's crown? If false, it makes an",
                 "active test crown that a later survival ritual replaces (the test crown then becomes inert).")
                 .define("creativeRitualCountsTowardLimit", false);
+        UNIQUE_FORGED_WEAPONS = b.comment("The Crown Forge makes each forged weapon once per world, until the one it made is destroyed.",
+                "false lets it make any number of each.").define("uniqueForgedWeapons", true);
         RITUAL_XP_LEVELS = b.comment("XP levels sacrificed in the awakening ritual.").defineInRange("ritualXpLevels", 50, 0, 1000);
         POWER_SCALE = b.comment("Multiplier applied to Hypercrown ability strengths.").defineInRange("powerScale", 1.0, 0.0, 10.0);
+        b.pop();
+
+        b.comment("The Hypercrown's ward: its defenses hold until steady damage, above all from several players at once, wears the ward down.",
+                "While the ward holds, no single hit can kill the wearer. When it breaks, they are exposed for a few seconds: invulnerability",
+                "frames, damage reflection and knockback immunity stop working, and damage reduction drops to exposedDamageReduction.",
+                "Ward points are drained by the raw damage of each hit, before reductions.").push("ward");
+        CROWN_WARD = b.comment("Use the ward. false restores the crown's original, unbreakable defenses.").define("enabled", true);
+        WARD_POINTS = b.comment("The ward's size, in raw damage.").defineInRange("points", 100.0, 1.0, 100_000.0);
+        WARD_MAX_HIT_SHARE = b.comment("The most of the ward one hit can drain, as a share of its size, so no single blow breaks it.")
+                .defineInRange("maxHitShare", 0.4, 0.01, 1.0);
+        WARD_SOLO_FACTOR = b.comment("How much of a hit's raw damage drains the ward when one player (or anything else) is attacking.")
+                .defineInRange("soloFactor", 0.5, 0.0, 10.0);
+        WARD_FACTOR_PER_PLAYER = b.comment("Added to that for each other player who has hit the wearer recently.").defineInRange("factorPerPlayer", 0.5, 0.0, 10.0);
+        WARD_MAX_PLAYERS = b.comment("Players beyond this many don't drain it any faster.").defineInRange("maxPlayers", 4, 1, 100);
+        WARD_ATTACKER_WINDOW_SECONDS = b.comment("A player counts as attacking for this long after their last hit.").defineInRange("attackerWindowSeconds", 5, 1, 600);
+        WARD_REGEN = b.comment("Ward points restored each second, even while under attack.").defineInRange("regen", 4.0, 0.0, 100_000.0);
+        WARD_FAST_REGEN = b.comment("Ward points restored each second once the wearer hasn't been hit for regenDelaySeconds.")
+                .defineInRange("fastRegen", 15.0, 0.0, 100_000.0);
+        WARD_REGEN_DELAY_SECONDS = b.defineInRange("regenDelaySeconds", 3, 0, 600);
+        WARD_EXPOSED_SECONDS = b.comment("How long the wearer stays exposed once the ward breaks.").defineInRange("exposedSeconds", 5, 1, 600);
+        WARD_EXPOSED_REDUCTION = b.comment("The crown's damage reduction while exposed, instead of damageReduction.")
+                .defineInRange("exposedDamageReduction", 0.25, 0.0, 1.0);
+        WARD_AFTER_EXPOSED = b.comment("Share of the ward restored when the exposure ends.").defineInRange("afterExposedShare", 0.4, 0.0, 1.0);
         b.pop();
 
         b.comment("Enable/disable individual abilities").push("abilities");

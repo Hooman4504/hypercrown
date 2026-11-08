@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:last_hour"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.weapon_last_hour.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.weapon_last_hour.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "used": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

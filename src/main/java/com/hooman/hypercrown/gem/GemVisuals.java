@@ -37,19 +37,30 @@ public final class GemVisuals {
     /** Builder-free entry point: every field the client needs. Returns the instance id. */
     public static int send(ServerLevel level, Kind kind, CatastropheGem gem, Vec3 pos, @Nullable Vec3 aux,
                            float radius, float radius2, int duration, long seed, int flags, @Nullable float[] extra) {
+        return send(level, kind, gem, pos, aux, radius, radius2, duration, seed, flags, extra, level.getGameTime());
+    }
+
+    /** As above, for an effect that clients should draw as already {@code level.getGameTime() - startTick} ticks old. */
+    public static int send(ServerLevel level, Kind kind, CatastropheGem gem, Vec3 pos, @Nullable Vec3 aux,
+                           float radius, float radius2, int duration, long seed, int flags, @Nullable float[] extra, long startTick) {
         int id = NEXT_ID.getAndIncrement();
         Vec3 a = aux == null ? Vec3.ZERO : aux;
         GemVisualPayload payload = new GemVisualPayload(id, (byte) kind.ordinal(), (byte) gem.ordinal(), START, (byte) flags,
                 level.dimension().location(), pos.x, pos.y, pos.z, (float) a.x, (float) a.y, (float) a.z,
-                radius, radius2, Math.max(1, duration), level.getGameTime(), seed, extra == null ? new float[0] : extra);
+                radius, radius2, Math.max(1, duration), startTick, seed, extra == null ? new float[0] : extra);
         double range = viewRange(kind, pos, a, radius);
         PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, range, payload);
-        if (duration > 40) ACTIVE.put(id, new Active(level, payload, range, level.getGameTime() + duration));
+        if (duration > 40) ACTIVE.put(id, new Active(level, payload, range, startTick + duration));
         return id;
     }
 
     public static int channel(ServerLevel level, CatastropheGem gem, Vec3 pos, Vec3 aux, float radius, int ticks, boolean enhanced) {
-        return send(level, Kind.CHANNEL, gem, pos, aux, radius, 0, ticks, level.getRandom().nextLong(),
+        return channel(level, gem, pos, aux, radius, 0, ticks, enhanced);
+    }
+
+    /** A channel with one number for its painter: the Celestial Sapphire's reads it as the size of its falling star. */
+    public static int channel(ServerLevel level, CatastropheGem gem, Vec3 pos, Vec3 aux, float radius, float radius2, int ticks, boolean enhanced) {
+        return send(level, Kind.CHANNEL, gem, pos, aux, radius, radius2, ticks, level.getRandom().nextLong(),
                 enhanced ? FLAG_ENHANCED : 0, null);
     }
 

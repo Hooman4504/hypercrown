@@ -11,7 +11,6 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -48,24 +47,18 @@ public class HypercrownItem extends ArmorItem {
                 : Component.translatable("tooltip.hypercrown.unforged").withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    /** A dropped crown never despawns, cannot be destroyed, and refuses to fall into the void. */
+    /** A dropped crown never despawns, cannot be destroyed, refuses the void and hoppers, and hangs still during a logout grace. */
     @Override
     public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
         if (entity.level().isClientSide) return false;
-        entity.setUnlimitedLifetime();
-        if (!entity.isInvulnerable()) entity.setInvulnerable(true); // blocks cactus, explosions, etc.
+        return com.hooman.hypercrown.event.CrownContest.guardDropped(entity);
+    }
 
-        int minY = entity.level().getMinBuildHeight();
-        if (entity.getY() < minY + 1) {
-            Entity thrower = entity.getOwner();
-            if (thrower != null && thrower.level() == entity.level()) {
-                entity.teleportTo(thrower.getX(), thrower.getY() + 1, thrower.getZ());
-            } else {
-                entity.setPos(entity.getX(), minY + 1, entity.getZ());
-                entity.setNoGravity(true); // hover above the void until retrieved
-            }
-            entity.setDeltaMovement(Vec3.ZERO);
-        }
-        return false;
+    /** The world's crown is only ever worn: carried anywhere else in the inventory, it goes onto the head. */
+    @Override
+    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level level, Entity entity, int slot, boolean selected) {
+        if (level.isClientSide || !(entity instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        if (com.hooman.hypercrown.event.CrownSeasons.retired(player.getServer(), stack)) com.hooman.hypercrown.event.CrownSeasons.shatterHeld(player);
+        else com.hooman.hypercrown.event.CrownContest.enforceWorn(player, stack);
     }
 }

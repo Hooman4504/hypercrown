@@ -91,6 +91,26 @@ public final class ClientSetup {
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK).get(),
                 ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get(),
                 ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON).get());
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+                return hand == net.minecraft.world.InteractionHand.MAIN_HAND ? com.hooman.hypercrown.client.weapon.ReaperAnimation.REAP_POSE.getValue() : null;
+            }
+
+            @Override
+            public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.player.LocalPlayer player, net.minecraft.world.entity.HumanoidArm arm,
+                                                   ItemStack stack, float partial, float equip, float swing) {
+                return com.hooman.hypercrown.client.weapon.ReaperAnimation.transformHand(pose, player, arm, partial, equip);
+            }
+        }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get());
+    }
+
+    /** The Void Reaper's model switches to its void form while it is sharpened. */
+    @SubscribeEvent
+    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get(), HypercrownMod.id("sharpened"),
+                (stack, level, entity, seed) -> com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(stack) ? 1 : 0));
     }
 
     private static void raisePartAlongHead(ModelPart part) {
@@ -121,6 +141,7 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onEntityRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModRegistries.CROWN_PEDESTAL_ENTITY.get(), CrownPedestalRenderer::new);
         event.registerEntityRenderer(ModRegistries.THROWN_FROSTMAW.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
                 com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
         event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,

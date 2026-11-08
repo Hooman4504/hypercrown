@@ -76,10 +76,14 @@ public final class CrownLifecycleEvents {
         if (!HypercrownConfig.CROWN_ENABLED.get()) { fail(sp, Component.translatable("message.hypercrown.ritual.disabled")); return; }
         if (level.dimension() != Level.END) { fail(sp, Component.translatable("message.hypercrown.ritual.wrong_dimension")); return; }
         CrownPlayerData d = CrownHelper.data(sp);
-        if (!(d.killedDragon && d.killedWither && d.killedElder)) {
-            fail(sp, Component.translatable("message.hypercrown.ritual.unworthy",
-                    status(d.killedDragon, EntityType.ENDER_DRAGON), status(d.killedWither, EntityType.WITHER),
-                    status(d.killedElder, EntityType.ELDER_GUARDIAN)));
+        // The egg the ritual consumes already proves the dragon fell, so by default the kill itself is not asked for.
+        boolean dragonNeeded = HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get();
+        if (!((d.killedDragon || !dragonNeeded) && d.killedWither && d.killedElder)) {
+            fail(sp, dragonNeeded
+                    ? Component.translatable("message.hypercrown.ritual.unworthy", status(d.killedDragon, EntityType.ENDER_DRAGON),
+                            status(d.killedWither, EntityType.WITHER), status(d.killedElder, EntityType.ELDER_GUARDIAN))
+                    : Component.translatable("message.hypercrown.ritual.unworthy_two", status(d.killedWither, EntityType.WITHER),
+                            status(d.killedElder, EntityType.ELDER_GUARDIAN)));
             return;
         }
         int xp = HypercrownConfig.RITUAL_XP_LEVELS.get();
@@ -92,6 +96,7 @@ public final class CrownLifecycleEvents {
 
         // --- The sacrifice ---
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);   // Dragon Egg consumed
+        DragonEggTracker.consumed(sl.getServer());
         if (!sp.isCreative()) {
             sp.giveExperienceLevels(-xp);
             sp.setHealth(1.0f);
@@ -147,6 +152,7 @@ public final class CrownLifecycleEvents {
     @SubscribeEvent
     public static void onDrops(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        if (CrownContest.active()) { CrownContest.onDrops(event); return; }
         CrownPlayerData d = CrownHelper.data(sp);
         event.getDrops().removeIf(ie -> {
             if (!ie.getItem().is(ModRegistries.HYPERCROWN.get())) return false;
@@ -194,6 +200,27 @@ public final class CrownLifecycleEvents {
                     ctx.getSource().sendSuccess(() -> Component.literal("Hypercrown forge counter reset."), true);
                     return 1;
                 }))
+                .then(Commands.literal("weapons").executes(ctx -> {
+                    var registry = com.hooman.hypercrown.forge.ForgedWeaponRegistry.get(ctx.getSource().getServer());
+                    for (var kind : com.hooman.hypercrown.forge.CrownWeaponKind.values()) {
+                        var maker = registry.forger(kind);
+                        ctx.getSource().sendSuccess(() -> Component.literal(kind.kindName() + ": " + (maker == null ? "not forged" : "forged by " + maker.name())), false);
+                    }
+                    return registry.all().size();
+                }).then(Commands.literal("release").then(Commands.argument("weapon", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                java.util.Arrays.stream(com.hooman.hypercrown.forge.CrownWeaponKind.values()).map(com.hooman.hypercrown.forge.CrownWeaponKind::id), builder))
+                        .executes(ctx -> {
+                            String id = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "weapon");
+                            var kind = java.util.Arrays.stream(com.hooman.hypercrown.forge.CrownWeaponKind.values()).filter(k -> k.id().equals(id)).findFirst().orElse(null);
+                            if (kind == null) {
+                                ctx.getSource().sendFailure(Component.literal("Unknown weapon '" + id + "'."));
+                                return 0;
+                            }
+                            boolean released = com.hooman.hypercrown.forge.ForgedWeaponRegistry.get(ctx.getSource().getServer()).release(kind);
+                            ctx.getSource().sendSuccess(() -> Component.literal(released ? kind.kindName() + " can be forged again." : kind.kindName() + " was not forged."), true);
+                            return released ? 1 : 0;
+                        }))))
                 .then(Commands.literal("resetgemcooldowns")
                         .executes(ctx -> resetGemCooldowns(ctx.getSource(),
                                 ctx.getSource().getServer().getPlayerList().getPlayers()))

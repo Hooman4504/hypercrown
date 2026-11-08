@@ -36,7 +36,10 @@ final class WeaponFxPainters {
     static void paint(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
         int mode = Math.round(e.radius2);
         switch (e.gem) {
-            case CELESTIAL_SAPPHIRE -> starShell(d, e, pos, age, t, color, k);
+            case CELESTIAL_SAPPHIRE -> {
+                if (mode >= WeaponTuning.MODE_STAR_SHOCK) starShock(d, e, pos, age, t, color, k, view, accents, mode - WeaponTuning.MODE_STAR_SHOCK);
+                else starShell(d, e, pos, age, t, color, k);
+            }
             case APOCALYPTIC_RUBY -> {
                 if (mode == WeaponTuning.MODE_BLAZE_ARC) blazeArc(d, e, pos, age, t, k);
                 else fireball(d, e, pos, t, k);
@@ -67,6 +70,37 @@ final class WeaponFxPainters {
     }
 
     // ------------------------------------------------------------------ Starcaster
+
+    /** The sapphire's blue for a star, turning white and then gold as the tier climbs. */
+    private static float[] starColor(float[] color, int tier) {
+        return tier == 0 ? color : Fx.mix(color, Fx.rgb(1.0, 0.82, 0.45), tier == 1 ? 0.35 : 0.8);
+    }
+
+    /** The star itself, at the tip of the channel's descending beam. */
+    static void starFall(FxDraw d, Vec3 star, float t, float[] color, float k, int tier) {
+        float[] tint = starColor(color, tier), hot = Fx.mix(tint, Fx.WHITE, 0.7);
+        double size = (2 + 2.5 * tier) * (0.5 + 0.8 * t);
+        d.billboard(FxLayer.DISC, star, size * 2.2, tint, 0.55f * k * d.flash, d.time * 0.05f);
+        d.billboard(FxLayer.DISC, star, size, Fx.WHITE, k * d.flash, 0);
+        d.beam(FxLayer.BAND, star, star.add(0, 18 + 12 * tier, 0), size, hot, 0.5f * k, 0, 4);
+    }
+
+    /** The shockwave: a dome and a dust-raising front run outward, with the flash of the star's arrival behind them. */
+    private static void starShock(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents, int tier) {
+        float[] tint = starColor(color, tier), hot = Fx.mix(tint, Fx.WHITE, 0.7);
+        double r = Math.min(e.radius, age * WeaponTuning.SHOCK_SPEED);
+        float f = Fx.fade(t);
+        d.sphere(FxLayer.BAND, pos, r, false, tint, 0.3f * f * k, d.time * 0.04f, 40);
+        d.ring(FxLayer.ARC, pos, Math.max(0, r - 0.5), r + 0.5, 0.3, hot, f * k, d.time * 0.5f, 120);
+        d.ring(FxLayer.BAND, pos, Math.max(0, r - 2.2), r + 2.2, 0.8, tint, 0.6f * f * k, 0, 120);
+        d.ring(FxLayer.SMOKE, pos, Math.max(0, r - 5), r, 1.2, Fx.rgb(0.55, 0.55, 0.6), 0.45f * f * k, d.time * 0.03f, 64);
+        if (age < 16) {
+            float flash = Fx.fade(age / 16);
+            d.billboard(FxLayer.DISC, pos.add(0, 3, 0), (18 + 12 * tier) * Math.sqrt(flash), Fx.WHITE, flash * k * d.flash, 0);
+            d.beam(FxLayer.BAND, pos.add(0, 96, 0), pos, (6 + 6 * tier) * flash, hot, 0.8f * flash * k, 0, 6);
+            accents.flash((0.3f + 0.2f * tier) * flash * view, Fx.mix(tint, Fx.WHITE, 0.6));
+        }
+    }
 
     private static void starShell(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k) {
         float[] hot = Fx.mix(color, Fx.WHITE, 0.7);

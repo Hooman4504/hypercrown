@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "HYPERCROWN_REAP",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/hooman/hypercrown/client/weapon/ReaperAnimation",
+        "field": "REAP_POSE"
+      }
+    }
+  ]
+}

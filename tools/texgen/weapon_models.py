@@ -23,6 +23,7 @@ class Weapon:
         self.name, self.palette, self.grip, self.kind, self.hand = name, palette, grip, kind, hand
         self.first_hand, self.first_target = first_hand or hand, list(first_target)
         self.boxes = []
+        self.overrides = []
         self.index = {m: i for i, m in enumerate(palette)}
 
     def box(self, x0, y0, z0, x1, y1, z1, mat, rot=None):
@@ -63,7 +64,10 @@ class Weapon:
             if mat.endswith("*"):
                 element["neoforge_data"] = GLOW
             elements.append(element)
-        return {"gui_light": "front", "textures": {"t": tex, "particle": tex}, "elements": elements, "display": self.display()}
+        result = {"gui_light": "front", "textures": {"t": tex, "particle": tex}, "elements": elements, "display": self.display()}
+        if self.overrides:
+            result["overrides"] = self.overrides
+        return result
 
     # ------------------------------------------------------------------ transforms
 
@@ -214,6 +218,8 @@ def void_reaper():
         "pole": (42, 28, 62, 0.1), "wrap": (24, 16, 38), "metal": (82, 74, 102), "edge": (182, 158, 226), "gold": (120, 200, 132),
         "gem*": (72, 255, 150, 0.04), "void*": (168, 72, 255, 0.05), "hot*": (232, 196, 255, 0.03),
     }, (8, -3, 8), hand=1.05)
+    # Sharpened, it takes the form drawn by void_scythe.py.
+    w.overrides = [{"predicate": {"hypercrown:sharpened": 1}, "model": "hypercrown:item/void_reaper_sharpened"}]
     w.c(8, -15, 8, 1.1, 2.6, 1.1, "metal")
     w.c(8, 7, 8, 1.7, 42, 1.7, "pole")
     w.c(8, -3, 8, 2.1, 10, 2.1, "wrap")

@@ -79,6 +79,7 @@ final class GemFxPainters {
                 double r = e.radius * (1 - 0.8 * rise);
                 d.ring(FxLayer.BAND, pos, r - 0.4, r + 0.4, 0.2, hot, 0.7f * k, d.time * 0.1f, 96);
                 d.ground(FxLayer.DISC, pos, 2.5 + 3 * rise, 0.1, color, (0.3f + 0.4f * rise) * k, d.time * 0.02f, false);
+                WeaponFxPainters.starFall(d, pos.add(0, bottom, 0), t, color, k, Math.round(e.radius2));
             }
             case APOCALYPTIC_RUBY -> {
                 // A dark, swelling core over a slowly turning ring of embers; the fuse pulses in the last two seconds.

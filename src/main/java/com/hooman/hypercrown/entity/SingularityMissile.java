@@ -4,11 +4,13 @@ import com.hooman.hypercrown.item.weapon.EventHorizonItem;
 import com.hooman.hypercrown.registry.ModRegistries;
 import com.hooman.hypercrown.weapon.BlackHole;
 import com.hooman.hypercrown.weapon.HorizonLock;
+import com.hooman.hypercrown.weapon.MissileWarning;
 import com.hooman.hypercrown.weapon.WeaponTrace;
 import com.hooman.hypercrown.weapon.WeaponTuning;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
 public final class SingularityMissile extends Projectile {
     @Nullable private Entity lockedEntity;
     @Nullable private Vec3 lockedPosition;
+    @Nullable private Vec3 lastTargetCenter;
+    private Vec3 targetVelocity = Vec3.ZERO;
+    private int lastBeep;
 
     public SingularityMissile(EntityType<? extends SingularityMissile> type, Level level) {
         super(type, level);
@@ -82,7 +87,7 @@ public final class SingularityMissile extends Projectile {
         double speed = Math.min(WeaponTuning.ROCKET_CRUISE_SPEED, Math.max(motion.length(), WeaponTuning.ROCKET_LAUNCH_SPEED) + WeaponTuning.ROCKET_BOOST);
         Vec3 heading = motion.lengthSqr() < 1e-6 ? getOwnerLookOr(new Vec3(0, 1, 0)) : motion.normalize();
         boolean locked = lockedEntity != null || lockedPosition != null;
-        Vec3 aim = locked ? lockedAim() : lookedAt();
+        Vec3 aim = locked ? lockedAim(speed) : lookedAt();
         if (locked && position().distanceTo(lockedPosition) <= Math.max(WeaponTuning.ROCKET_FUSE, speed)) {
             burst(position());
             return;
@@ -94,22 +99,39 @@ public final class SingularityMissile extends Projectile {
             heading = steer(heading, aim.subtract(position()).normalize(), turn);
         }
         setDeltaMovement(heading.scale(speed));
+        warnTarget();
         HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
         if (hit.getType() != HitResult.Type.MISS && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hit)) hitTargetOrDeflectSelf(hit);
     }
 
+    /** A player being hunted hears it coming: the beeps come faster and higher as it closes. */
+    private void warnTarget() {
+        if (!(lockedEntity instanceof ServerPlayer target) || !target.isAlive()) return;
+        if (MissileWarning.incoming(target, this, position().distanceTo(target.getBoundingBox().getCenter()), tickCount - lastBeep)) lastBeep = tickCount;
+    }
+
     /** Where a locked missile steers now. A creature that dies or leaves leaves its last position as the target. */
-    private Vec3 lockedAim() {
+    private Vec3 lockedAim(double speed) {
+        Vec3 lead = Vec3.ZERO;
         if (lockedEntity != null) {
-            if (lockedEntity.isAlive() && lockedEntity.level() == level()) lockedPosition = lockedEntity.getBoundingBox().getCenter();
-            else lockedEntity = null;
+            if (lockedEntity.isAlive() && lockedEntity.level() == level()) {
+                lockedPosition = lockedEntity.getBoundingBox().getCenter();
+                // Players' motion is not tracked on the server, so the target's velocity is read from where it has been.
+                if (lastTargetCenter != null) targetVelocity = targetVelocity.scale(0.5).add(lockedPosition.subtract(lastTargetCenter).scale(0.5));
+                lastTargetCenter = lockedPosition;
+                // Aim at where it will be when the missile arrives, not where it is: a flier is never where it was.
+                double flight = Math.min(WeaponTuning.ROCKET_LEAD_MAX, position().distanceTo(lockedPosition) / Math.max(1, speed));
+                lead = targetVelocity.scale(flight);
+            } else {
+                lockedEntity = null;
+            }
         }
         Vec3 to = lockedPosition.subtract(position());
         double flat = to.horizontalDistance();
         // The Javelin's top attack: climb over anything between here and a distant target, then dive, if there is sky to do it in.
         if (flat > WeaponTuning.ROCKET_LOFT_MIN && level().canSeeSky(blockPosition()))
-            return lockedPosition.add(0, Math.min(WeaponTuning.ROCKET_LOFT_MAX, flat * WeaponTuning.ROCKET_LOFT), 0);
-        return lockedPosition;
+            return lockedPosition.add(lead).add(0, Math.min(WeaponTuning.ROCKET_LOFT_MAX, flat * WeaponTuning.ROCKET_LOFT), 0);
+        return lockedPosition.add(lead);
     }
 
     /** What the shooter is looking at, if they are still there with the launcher in hand. */

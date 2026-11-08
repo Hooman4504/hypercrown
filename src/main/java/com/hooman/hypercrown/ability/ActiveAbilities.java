@@ -79,7 +79,7 @@ public final class ActiveAbilities {
             default -> false;
         };
         if (consumed) {
-            startSlotCooldown(data, ability, now, HypercrownConfig.cooldownTicks(ability));
+            startSlotCooldown(data, ability, now, com.hooman.hypercrown.event.CrownSeasons.cooldown(p, HypercrownConfig.cooldownTicks(ability)));
             markUsed(p, data, ability);
             playActivationSound(p, ability);
             ModNetwork.syncTo(p);

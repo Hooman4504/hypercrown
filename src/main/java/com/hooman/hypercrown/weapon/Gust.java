@@ -31,8 +31,9 @@ public final class Gust {
     private Gust() {}
 
     public static void sweep(ServerLevel level, ServerPlayer user) {
+        WeaponAchievements.feat(user, com.hooman.hypercrown.forge.CrownWeaponKind.GALE_DANCER);
         Vec3 eye = user.getEyePosition(), look = user.getLookAngle();
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.GALE_DANCER);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         AABB box = new AABB(eye, eye).inflate(WeaponTuning.GUST_RANGE);
@@ -88,7 +89,7 @@ public final class Gust {
                 double was = lastSpeed.getOrDefault(entity.getUUID(), 0.0);
                 lastSpeed.put(entity.getUUID(), entity.getDeltaMovement().horizontalDistance());
                 if (!entity.horizontalCollision || was < 0.35) return false;
-                GemTargeting.hurt(entity, GemTargeting.source(level, user), WeaponTuning.GUST_WALL_DAMAGE * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), user, budget);
+                GemTargeting.hurt(entity, WeaponDamage.source(level, user, WeaponDamage.GALE_DANCER), WeaponTuning.GUST_WALL_DAMAGE * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), user, budget);
                 GemVisuals.proc(level, CatastropheGem.WIND_SAPPHIRE, entity.position().add(0, entity.getBbHeight() / 2, 0), 1.6f);
                 level.playSound(null, BlockPos.containing(entity.position()), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.2f, 0.6f);
                 return true;

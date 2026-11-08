@@ -43,7 +43,8 @@ public final class TectonicSlam {
     }
 
     private static void quake(ServerLevel level, ServerPlayer user, Vec3 at, double radius, double damage, LivingEntity spared, float fall) {
-        DamageSource source = GemTargeting.source(level, user);
+        WeaponAchievements.feat(user, com.hooman.hypercrown.forge.CrownWeaponKind.TECTONIC_BREAKER);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.TECTONIC_BREAKER);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         for (LivingEntity entity : GemEffects.living(level, at, radius, 64)) {

@@ -147,6 +147,11 @@ public final class DeveloperWorkspace {
             VisualEffect existing = workspace.visualEffects.stream().filter(v -> v.id.equals(visual.id)).findFirst().orElse(null);
             if (existing == null) {
                 workspace.visualEffects.add(visual);
+            } else if (visual.id.startsWith("gem_") && !existing.layers.isEmpty()) {
+                // Gem profiles used to be particle layers, with the tint in the layers and the profile's own tint left at the
+                // class default, a gold. Read as a shader tint that gold would repaint every gem effect, so take the gem's own.
+                existing.layers = new ArrayList<>();
+                existing.red = visual.red; existing.green = visual.green; existing.blue = visual.blue;
             } else if (existing.layers.isEmpty()) {
                 existing.layers = GSON.fromJson(GSON.toJson(visual.layers), new com.google.gson.reflect.TypeToken<List<VisualLayer>>() {}.getType());
                 // Keep the original source mix when upgrading the old one-particle profile format.

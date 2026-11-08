@@ -3,7 +3,11 @@ package com.hooman.hypercrown.forge;
 import com.hooman.hypercrown.ability.CrownHelper;
 import com.hooman.hypercrown.event.CrownWeaponEvents;
 import com.hooman.hypercrown.registry.ModRegistries;
+import com.hooman.hypercrown.config.HypercrownConfig;
+import com.hooman.hypercrown.weapon.WeaponAchievements;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +23,7 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
 
     private final SimpleContainer inputs = new SimpleContainer(INPUT_SLOTS);
     private final SimpleContainer result = new SimpleContainer(1);
+    private final Player user;
 
     public CrownForgeMenu(int containerId, Inventory inventory) {
         this(containerId, inventory, null);
@@ -26,6 +31,7 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
 
     public CrownForgeMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf ignoredData) {
         super(ModRegistries.CROWN_FORGE_MENU.get(), containerId);
+        this.user = inventory.player;
 
         for (int i = 0; i < INPUT_SLOTS; i++) {
             addSlot(new Slot(inputs, i, 26 + i * 22, 44));
@@ -36,9 +42,16 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
                 return false;
             }
 
+            /** The server's say: the world may already have made this weapon, which the client cannot know. */
+            @Override
+            public boolean mayPickup(Player player) {
+                CrownWeaponKind recipe = CrownForgeRecipes.find(inputs);
+                return player.level().isClientSide || recipe == null || available(player, recipe);
+            }
+
             @Override
             public void onTake(Player player, ItemStack stack) {
-                if (!player.level().isClientSide) consumeRecipe();
+                if (!player.level().isClientSide) consumeRecipe(player);
                 super.onTake(player, stack);
             }
         });
@@ -57,15 +70,32 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
         updateResult();
     }
 
+    private static boolean available(Player player, CrownWeaponKind kind) {
+        return !HypercrownConfig.UNIQUE_FORGED_WEAPONS.get() || !ForgedWeaponRegistry.get(player.getServer()).isForged(kind);
+    }
+
+    /** The result is the server's to work out, and it shows nothing for a weapon the world has made already. */
     private void updateResult() {
+        if (user.level().isClientSide) return;
         CrownWeaponKind recipe = CrownForgeRecipes.find(inputs);
-        result.setItem(0, recipe == null ? ItemStack.EMPTY : recipe.outputStack());
+        boolean taken = recipe != null && !available(user, recipe);
+        if (taken && user instanceof ServerPlayer player) {
+            ForgedWeaponRegistry.Entry maker = ForgedWeaponRegistry.get(player.getServer()).forger(recipe);
+            player.displayClientMessage(Component.translatable("message.hypercrown.weapon_taken", recipe.kindName(), maker == null ? "?" : maker.name()), true);
+        }
+        result.setItem(0, recipe == null || taken ? ItemStack.EMPTY : recipe.outputStack());
         broadcastChanges();
     }
 
-    private void consumeRecipe() {
+    private void consumeRecipe(Player player) {
         CrownWeaponKind recipe = CrownForgeRecipes.find(inputs);
         if (recipe == null) return;
+        if (player instanceof ServerPlayer forger) {
+            ForgedWeaponRegistry.get(forger.getServer()).claim(recipe, forger.getUUID(), forger.getGameProfile().getName());
+            WeaponAchievements.forged(forger, recipe);
+            forger.getServer().getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.hypercrown.weapon_forged", forger.getDisplayName(), recipe.kindName()), false);
+        }
         for (CrownWeaponEvents.ForgingStage stage : CrownWeaponEvents.ForgingStage.values()) {
             CrownWeaponEvents.triggerEvent(stage, recipe.kindName());
         }
@@ -85,6 +115,7 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index == RESULT_SLOT) {
+            if (!slot.mayPickup(player)) return ItemStack.EMPTY;
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, slots.size(), true)) return ItemStack.EMPTY;
             slot.onQuickCraft(stack, original);
             slot.onTake(player, original);

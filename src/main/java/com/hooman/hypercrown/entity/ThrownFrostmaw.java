@@ -86,7 +86,7 @@ public final class ThrownFrostmaw extends AbstractArrow {
     protected void onHitEntity(EntityHitResult result) {
         Entity entity = result.getEntity();
         Entity owner = getOwner();
-        DamageSource source = damageSources().trident(this, owner == null ? this : owner);
+        DamageSource source = com.hooman.hypercrown.weapon.WeaponDamage.of(level(), com.hooman.hypercrown.weapon.WeaponDamage.FROSTMAW_THROW, this, owner == null ? this : owner);
         float damage = WeaponTuning.FROST_THROW_DAMAGE + (fullCharge ? WeaponTuning.FROST_TOMB_BONUS : 0);
         if (level() instanceof ServerLevel server) damage = EnchantmentHelper.modifyDamage(server, getWeaponItem(), entity, source, damage);
         dealtDamage = true;

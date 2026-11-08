@@ -419,6 +419,45 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
+    /** Using a sharpened scythe puts you at your last rift and stops it; it waits until it has run out to go on cooldown. */
+    @GameTest(template = "test_floor")
+    public static void scytheStepsThroughItsRift(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "reaper_test"));
+        BlockPos at = helper.absolutePos(new BlockPos(1, 200, 1));
+        // Facing east, down the X axis.
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, -90, 0);
+        var scythe = com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER.outputStack();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, scythe);
+        var item = (com.hooman.hypercrown.item.weapon.VoidReaperItem) scythe.getItem();
+        item.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(scythe), "using it should sharpen it");
+        helper.assertFalse(player.getCooldowns().isOnCooldown(item), "a cooldown now would stop it being used while sharpened");
+
+        double startX = player.getX();
+        boolean firstCutRises = com.hooman.hypercrown.item.weapon.VoidReaperItem.nextCutRises(scythe);
+        item.onSwing(player, scythe);
+        helper.assertTrue(com.hooman.hypercrown.item.weapon.VoidReaperItem.nextCutRises(scythe) != firstCutRises, "cuts should take turns");
+        VoidRift rift = VoidRift.latestSlash(player);
+        helper.assertTrue(rift != null, "a swing should have cut a rift");
+        // A fake player has no client to be moved by, so where it would go is asked directly.
+        var feet = com.hooman.hypercrown.item.weapon.VoidReaperItem.standingRoom(player, rift);
+        helper.assertTrue(feet != null && Math.abs(feet.x - startX - rift.progress()) < 0.01, "should land " + rift.progress() + " along, not at " + feet);
+        item.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(VoidRift.latestSlash(player) == null, "the rift should have been stopped");
+        helper.assertTrue(player.getCooldowns().isOnCooldown(item), "no cooldown after stepping through");
+
+        player.getCooldowns().removeCooldown(item);
+        item.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertFalse(player.getCooldowns().isOnCooldown(item), "no rift should mean no step and no cooldown");
+
+        scythe.set(com.hooman.hypercrown.registry.ModRegistries.SHARPENED_UNTIL.get(), level.getGameTime());
+        item.inventoryTick(scythe, level, player, 0, true);
+        helper.assertFalse(com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(scythe), "the edge should wear off");
+        helper.assertTrue(player.getCooldowns().isOnCooldown(item), "the cooldown should start when the edge wears off");
+        helper.succeed();
+    }
+
     /** A tomb is a hollow shell, so the target freezes without suffocating. */
     @GameTest(template = "test_floor")
     public static void iceTombIsHollow(GameTestHelper helper) {
@@ -482,6 +521,13 @@ public final class HypercrownGameTests {
         var level = helper.getLevel();
         BlockPos middle = helper.absolutePos(new BlockPos(1, 190, 1)); // tests run side by side: above the others' blocks
         Iterable<BlockPos> cube = BlockPos.betweenClosed(middle.offset(-5, -5, -5), middle.offset(5, 5, 5));
+        // The cube can straddle chunks the test does not keep loaded, where the hole's edits are rightly skipped.
+        var chunks = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for (int cx = (middle.getX() - 14) >> 4; cx <= (middle.getX() + 14) >> 4; cx++)
+            for (int cz = (middle.getZ() - 14) >> 4; cz <= (middle.getZ() + 14) >> 4; cz++) {
+                chunks.add(new net.minecraft.world.level.ChunkPos(cx, cz));
+                level.setChunkForced(cx, cz, true);
+            }
         for (BlockPos pos : cube) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
         com.hooman.hypercrown.weapon.BlackHole.open(level, null, net.minecraft.world.phys.Vec3.atCenterOf(middle));
         // Terrain edits share a per-tick queue with any other hole in the level, so allow for them to drain.
@@ -492,9 +538,96 @@ public final class HypercrownGameTests {
                 level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
             }
             for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(middle).inflate(32))) item.discard();
+            for (var chunk : chunks) level.setChunkForced(chunk.x, chunk.z, false);
             helper.assertTrue(left == 0, "the hole should have eaten all 1331 blocks of the cube, left " + left);
             helper.succeed();
         });
+    }
+
+    /** Luck of the Sea makes the bigger stars likelier: at the same roll it can only ever improve the star. */
+    @GameTest(template = "test_floor")
+    public static void luckImprovesTheStar(GameTestHelper helper) {
+        for (double roll = 0; roll < 1; roll += 0.01)
+            for (int luck = 0; luck < 3; luck++)
+                if (com.hooman.hypercrown.weapon.StarStrike.Tier.of(luck + 1, roll).ordinal() < com.hooman.hypercrown.weapon.StarStrike.Tier.of(luck, roll).ordinal())
+                    helper.fail("the star got worse with luck at roll " + roll);
+        helper.assertTrue(com.hooman.hypercrown.weapon.StarStrike.Tier.of(0, 0.9) == com.hooman.hypercrown.weapon.StarStrike.Tier.STAR, "without luck a high roll is a plain star");
+        helper.assertTrue(com.hooman.hypercrown.weapon.StarStrike.Tier.of(3, 0.1) == com.hooman.hypercrown.weapon.StarStrike.Tier.SUPERNOVA, "luck III should make a low roll a supernova");
+        helper.succeed();
+    }
+
+    /** On a bite the Starcaster lands a catch and calls no strike: no cooldown, and something comes up. */
+    @GameTest(template = "test_floor")
+    public static void starcasterFishesOnABite(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "angler_test"));
+        BlockPos at = helper.absolutePos(new BlockPos(1, 250, 1));
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        var rod = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.hooman.hypercrown.HypercrownMod.id("starcaster"));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(rod));
+        var hook = new net.minecraft.world.entity.projectile.FishingHook(player, level, 0, 0);
+        try {
+            var nibble = net.minecraft.world.entity.projectile.FishingHook.class.getDeclaredField("nibble");
+            nibble.setAccessible(true);
+            nibble.setInt(hook, 20);
+        } catch (ReflectiveOperationException e) {
+            helper.fail("no nibble field: " + e);
+        }
+        player.fishing = hook;
+        rod.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        var box = new net.minecraft.world.phys.AABB(hook.position(), hook.position()).inflate(4);
+        var caught = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box);
+        boolean any = !caught.isEmpty();
+        caught.forEach(net.minecraft.world.entity.Entity::discard);
+        helper.assertTrue(any, "a bite should bring something up");
+        helper.assertTrue(hook.isRemoved(), "the bobber should come back in");
+        helper.assertFalse(player.getCooldowns().isOnCooldown(rod), "a catch should not call a strike");
+        helper.succeed();
+    }
+
+    /** A creature out past the star's blast is still hurt and thrown by the shockwave. */
+    // In a batch of its own: a blast from a test running beside this one would throw its pig too.
+    @GameTest(template = "test_floor", timeoutTicks = 200, batch = "star_shockwave")
+    public static void starShockwaveThrowsWhatItMisses(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "star_test"));
+        BlockPos middle = helper.absolutePos(new BlockPos(1, 240, 1));
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-16, -1, -3), middle.offset(16, -1, 3))) level.setBlock(pos, net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2);
+        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(500);
+        pig.setHealth(500);
+        // It panics when hurt and could run back toward the blast, but with no speed of its own only the shove moves it.
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        pig.moveTo(middle.getX() + 13.5, middle.getY(), middle.getZ() + 0.5, 0, 0);
+        // It stands outside the test's own area, and in an unticked chunk it would not move however hard it was thrown.
+        net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(pig.blockPosition());
+        level.setChunkForced(chunk.x, chunk.z, true);
+        level.addFreshEntity(pig);
+        double startX = pig.getX();
+        com.hooman.hypercrown.weapon.StarStrike.call(level, player, net.minecraft.world.phys.Vec3.atBottomCenterOf(middle), null, com.hooman.hypercrown.weapon.StarStrike.Tier.STAR);
+        helper.runAfterDelay(WeaponTuning.STAR_CHARGE_TICKS + 15, () -> {
+            float health = pig.getHealth();
+            double moved = pig.getX() - startX;
+            pig.discard();
+            level.setChunkForced(chunk.x, chunk.z, false);
+            for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-16, -1, -3), middle.offset(16, -1, 3))) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            helper.assertTrue(health < 500, "the shockwave should hurt beyond the star's radius");
+            helper.assertTrue(moved > 1, "the shockwave should throw it away from the impact, moved " + moved);
+            helper.succeed();
+        });
+    }
+
+    /** The lock warning beeps faster and higher the closer the missile is, and never slower than its slowest pulse. */
+    @GameTest(template = "test_floor")
+    public static void lockWarningQuickensAsMissileCloses(GameTestHelper helper) {
+        int far = com.hooman.hypercrown.weapon.MissileWarning.interval(400), mid = com.hooman.hypercrown.weapon.MissileWarning.interval(60),
+                near = com.hooman.hypercrown.weapon.MissileWarning.interval(5);
+        if (far != com.hooman.hypercrown.weapon.WeaponTuning.WARNING_SLOWEST || !(far > mid && mid > near) || near != 2)
+            helper.fail("beep gaps should shrink with range, got " + far + ", " + mid + ", " + near);
+        if (!(com.hooman.hypercrown.weapon.MissileWarning.pitch(5) > com.hooman.hypercrown.weapon.MissileWarning.pitch(60)
+                && com.hooman.hypercrown.weapon.MissileWarning.pitch(60) > com.hooman.hypercrown.weapon.MissileWarning.pitch(400)))
+            helper.fail("pitch should rise as the missile closes");
+        helper.succeed();
     }
 
     /** Held under the sight for long enough, a spot locks, and a slip of the aim to elsewhere does not lose it. */
@@ -519,6 +652,52 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
+    /** A rocket strapped to someone burns out the moment they are inside a black hole. */
+    @GameTest(template = "test_floor")
+    public static void blackHoleBurnsOutRockets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 280, 1));
+        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        pig.setNoAi(true);
+        pig.setNoGravity(true);
+        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        level.addFreshEntity(pig);
+        var rocket = new net.minecraft.world.entity.projectile.FireworkRocketEntity(level, new ItemStack(Items.FIREWORK_ROCKET), pig);
+        level.addFreshEntity(rocket);
+        com.hooman.hypercrown.weapon.BlackHole.open(level, null, net.minecraft.world.phys.Vec3.atCenterOf(at).add(3, 0, 0));
+        helper.runAfterDelay(5, () -> {
+            boolean burnedOut = rocket.isRemoved();
+            pig.discard();
+            rocket.discard();
+            helper.assertTrue(burnedOut, "the rocket should have burned out inside the black hole");
+            helper.succeed();
+        });
+    }
+
+    /** A creature near the middle of the sight is locked quickly, and kept while it drifts across the sight. */
+    @GameTest(template = "test_floor")
+    public static void horizonSeekerFollowsACreature(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "seeker_creature"));
+        BlockPos at = helper.absolutePos(new BlockPos(1, 270, 1));
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        var target = net.minecraft.world.entity.EntityType.PIG.create(level);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.moveTo(at.getX() + 0.5 + 1.0, at.getY() + 1, at.getZ() + 0.5 + 14, 0, 0);
+        level.addFreshEntity(target);
+        com.hooman.hypercrown.weapon.HorizonLock.begin(player);
+        for (int i = 0; i < WeaponTuning.HORIZON_ENTITY_LOCK_TICKS + 2; i++) {
+            target.moveTo(target.getX() - 0.05, target.getY(), target.getZ(), 0, 0);
+            com.hooman.hypercrown.weapon.HorizonLock.track(player);
+        }
+        var lock = com.hooman.hypercrown.weapon.HorizonLock.lock(player);
+        com.hooman.hypercrown.weapon.HorizonLock.end(player);
+        target.discard();
+        helper.assertTrue(lock != null && lock.entity() == target, "the seeker should have locked onto the pig");
+        helper.succeed();
+    }
+
     /** A locked missile turns to its target at its turn rate, and goes off on arriving. */
     @GameTest(template = "test_floor")
     public static void lockedMissileHuntsItsTarget(GameTestHelper helper) {
@@ -536,6 +715,77 @@ public final class HypercrownGameTests {
         // Ticked by hand: on its way it can leave the few chunks a test keeps loaded, where the world would stop ticking it.
         for (int i = 0; i < 40 && !missile.isRemoved(); i++) missile.tick();
         helper.assertTrue(missile.isRemoved(), "the missile should have reached its target and gone off");
+        helper.succeed();
+    }
+
+    /** Gem profiles saved in the old particle-layer format carried a gold tint, which must not repaint the gem's effects. */
+    @GameTest(template = "test_floor")
+    public static void oldGemProfilesKeepTheirOwnColor(GameTestHelper helper) {
+        var workspace = com.hooman.hypercrown.dev.DeveloperWorkspace.defaults();
+        var legacy = workspace.visualEffects.stream().filter(v -> v.id.equals("gem_frost_topaz")).findFirst().orElseThrow();
+        var wanted = new double[]{legacy.red, legacy.green, legacy.blue};
+        legacy.red = 1; legacy.green = 0.75; legacy.blue = 0.2;
+        legacy.layers.add(new com.hooman.hypercrown.dev.DeveloperWorkspace.VisualLayer());
+        var parsed = com.hooman.hypercrown.dev.DeveloperWorkspace.parse(com.hooman.hypercrown.dev.DeveloperWorkspace.GSON.toJson(workspace));
+        var migrated = parsed.visualEffects.stream().filter(v -> v.id.equals("gem_frost_topaz")).findFirst().orElseThrow();
+        helper.assertTrue(migrated.layers.isEmpty(), "the old layers should be dropped");
+        helper.assertTrue(migrated.red == wanted[0] && migrated.green == wanted[1] && migrated.blue == wanted[2], "the gem should have its own color back");
+        helper.succeed();
+    }
+
+    /** A world forges each weapon once; the record survives a save, and releasing it gives the weapon back. */
+    @GameTest(template = "test_floor")
+    public static void eachForgedWeaponIsMadeOnce(GameTestHelper helper) {
+        UUID first = UUID.randomUUID();
+        var registry = new com.hooman.hypercrown.forge.ForgedWeaponRegistry();
+        for (CrownWeaponKind kind : CrownWeaponKind.values()) {
+            helper.assertTrue(registry.claim(kind, first, "Maker"), kind + " could not be forged the first time");
+            helper.assertFalse(registry.claim(kind, UUID.randomUUID(), "Rival"), kind + " could be forged a second time");
+        }
+        var saved = registry.save(new net.minecraft.nbt.CompoundTag(), helper.getLevel().registryAccess());
+        var loaded = com.hooman.hypercrown.forge.ForgedWeaponRegistry.load(saved, helper.getLevel().registryAccess());
+        for (CrownWeaponKind kind : CrownWeaponKind.values())
+            helper.assertTrue(loaded.forger(kind) != null && loaded.forger(kind).forger().equals(first) && loaded.forger(kind).name().equals("Maker"), kind + " was not remembered");
+        helper.assertTrue(loaded.release(CrownWeaponKind.FROSTMAW) && loaded.claim(CrownWeaponKind.FROSTMAW, UUID.randomUUID(), "Next"), "a released weapon should be forgeable again");
+        helper.assertFalse(loaded.release(CrownWeaponKind.FROSTMAW) && loaded.release(CrownWeaponKind.FROSTMAW), "released twice");
+        helper.succeed();
+    }
+
+    /** Every weapon damage type is registered, worded, and takes the tags that keep armor and knockback as they were. */
+    @GameTest(template = "test_floor")
+    public static void weaponDeathsAreWorded(GameTestHelper helper) throws java.io.IOException {
+        var level = helper.getLevel();
+        var types = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        String lang;
+        try (var in = HypercrownGameTests.class.getResourceAsStream("/assets/hypercrown/lang/en_us.json")) {
+            lang = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        for (var key : com.hooman.hypercrown.weapon.WeaponDamage.ALL) {
+            var type = types.getHolder(key);
+            helper.assertTrue(type.isPresent(), key.location() + " is not a damage type");
+            String message = "death.attack." + type.get().value().msgId();
+            helper.assertTrue(lang.contains("\"" + message + "\"") && lang.contains("\"" + message + ".item\""), message + " has no words");
+            if (!key.equals(com.hooman.hypercrown.weapon.WeaponDamage.FROSTMAW_THROW))
+                helper.assertTrue(type.get().is(net.minecraft.tags.DamageTypeTags.NO_KNOCKBACK), key.location() + " should not knock back");
+        }
+        helper.assertTrue(types.getHolderOrThrow(com.hooman.hypercrown.weapon.WeaponDamage.HELIOSCOPE).is(net.minecraft.tags.DamageTypeTags.IS_FIRE), "the Helioscope burns");
+        helper.assertTrue(types.getHolderOrThrow(com.hooman.hypercrown.weapon.WeaponDamage.FROSTMAW).is(net.minecraft.tags.DamageTypeTags.IS_FREEZING), "the Frostmaw freezes");
+        helper.assertTrue(types.getHolderOrThrow(com.hooman.hypercrown.weapon.WeaponDamage.DIAMONDBACK).is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR), "the railgun goes through armor");
+        helper.succeed();
+    }
+
+    /** Every weapon has its advancement, and the arsenal wants all ten. */
+    @GameTest(template = "test_floor")
+    public static void weaponAdvancementsExist(GameTestHelper helper) {
+        var advancements = helper.getLevel().getServer().getAdvancements();
+        for (String path : new String[]{"forge_weapon", "fire_and_forget"})
+            helper.assertTrue(advancements.get(com.hooman.hypercrown.HypercrownMod.id(path)) != null, path + " is missing");
+        var armory = advancements.get(com.hooman.hypercrown.HypercrownMod.id("armory"));
+        helper.assertTrue(armory != null, "armory is missing");
+        for (CrownWeaponKind kind : CrownWeaponKind.values()) {
+            helper.assertTrue(advancements.get(com.hooman.hypercrown.HypercrownMod.id("weapon_" + kind.id())) != null, kind + " has no advancement");
+            helper.assertTrue(armory.value().criteria().containsKey(kind.id()), "the arsenal does not ask for " + kind);
+        }
         helper.succeed();
     }
 
@@ -575,6 +825,320 @@ public final class HypercrownGameTests {
             helper.assertTrue(CrownHelper.isCanonicalHypercrown(player), "canonical crown was rejected");
             helper.assertTrue(world.crownsForged() == 0, "uncounted forge used up the world limit");
         } finally {
+            world.reset();
+        }
+        helper.succeed();
+    }
+
+    /** The world's crown is always worn, hangs briefly for a holder who logs out, falls at once for one fleeing a fight, and goes to a killer. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void crownContestRules(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer holder = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "contest_holder"));
+        ServerPlayer rival = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "contest_rival"));
+        holder.moveTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 1.5)));
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        world.reset();
+        try {
+            UUID crownId = UUID.randomUUID();
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            crown.set(ModRegistries.OWNER.get(), new CrownOwner(holder.getUUID(), "contest_holder"));
+            crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            world.recordUncountedForge(holder.getUUID(), crownId);
+
+            // Carried in the inventory, it goes on the head, and the helmet that was there takes its place.
+            ItemStack helmet = new ItemStack(net.minecraft.world.item.Items.IRON_HELMET);
+            holder.setItemSlot(EquipmentSlot.HEAD, helmet);
+            holder.getInventory().items.set(5, crown);
+            com.hooman.hypercrown.event.CrownContest.enforceWorn(holder, crown);
+            helper.assertTrue(holder.getItemBySlot(EquipmentSlot.HEAD) == crown, "crown was not moved onto the head");
+            helper.assertTrue(holder.getInventory().items.get(5) == helmet, "helmet did not take the crown's slot");
+
+            // Logging out calmly: it hangs, and coming back in time puts it back on.
+            var hanging = com.hooman.hypercrown.event.CrownContest.leave(holder, crown, false);
+            helper.assertTrue(holder.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "crown stayed on a player who left");
+            helper.assertTrue(hanging.isNoGravity() && hanging.getItem().has(ModRegistries.HANG_UNTIL.get()), "crown did not hang");
+            helper.assertTrue(holder.getUUID().equals(world.hangingFor()), "hanging crown not recorded");
+            helper.assertTrue(com.hooman.hypercrown.event.CrownContest.reclaimHanging(holder), "returning holder did not get the crown back");
+            ItemStack back = holder.getItemBySlot(EquipmentSlot.HEAD);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownContest.isWorldCrown(level.getServer(), back), "reclaimed crown is not the world's crown");
+            helper.assertFalse(back.has(ModRegistries.HANG_UNTIL.get()), "reclaimed crown still marked as hanging");
+            helper.assertTrue(hanging.isRemoved(), "hanging crown was left behind as well");
+
+            // Logging out in a fight: it falls straight away, with no grace.
+            var fallen = com.hooman.hypercrown.event.CrownContest.leave(holder, back, true);
+            helper.assertFalse(fallen.isNoGravity() || fallen.getItem().has(ModRegistries.HANG_UNTIL.get()), "combat-logged crown hung");
+            helper.assertTrue(world.hangingFor() == null, "combat-logged crown recorded as hanging");
+            helper.assertFalse(com.hooman.hypercrown.event.CrownContest.reclaimHanging(holder), "combat logger got the crown back");
+            ItemStack dropped = fallen.getItem().copy();
+            fallen.discard();
+
+            // Killed by another player: it goes straight onto the killer's head, and they own it.
+            holder.setItemSlot(EquipmentSlot.HEAD, dropped);
+            com.hooman.hypercrown.event.CrownContest.giveToKiller(holder, rival, dropped);
+            helper.assertTrue(rival.getItemBySlot(EquipmentSlot.HEAD) == dropped, "killer is not wearing the crown");
+            helper.assertTrue(rival.getUUID().equals(world.currentOwner()), "killer is not the recorded owner");
+            helper.assertTrue(rival.getUUID().equals(dropped.get(ModRegistries.OWNER.get()).id()), "crown not bound to the killer");
+        } finally {
+            holder.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            rival.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            holder.getInventory().clearContent();
+            world.reset();
+        }
+        helper.succeed();
+    }
+
+    /** A mob made to hold the Dragon Egg lets go of it, and the dropped egg cannot be destroyed. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void dragonEggCannotBeKeptByMobs(GameTestHelper helper) {
+        var zombie = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(1, 2, 1));
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.DRAGON_EGG));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(zombie.getMainHandItem().isEmpty(), "zombie kept the egg");
+            var eggs = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, zombie.getBoundingBox().inflate(3),
+                    e -> e.getItem().is(net.minecraft.world.item.Items.DRAGON_EGG));
+            helper.assertFalse(eggs.isEmpty(), "egg was not dropped");
+            helper.assertTrue(eggs.get(0).isInvulnerable(), "dropped egg can be destroyed");
+            eggs.forEach(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /** Hold time needs other players online, starts over when the crown changes hands, and wins when it is reached. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void holdTimeWinsTheCrown(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer holder = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "hold_holder"));
+        ServerPlayer rival = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "hold_rival"));
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        world.reset();
+        try {
+            UUID crownId = UUID.randomUUID();
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            crown.set(ModRegistries.OWNER.get(), new CrownOwner(holder.getUUID(), "hold_holder"));
+            crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            world.recordUncountedForge(holder.getUUID(), crownId);
+            int needed = com.hooman.hypercrown.config.HypercrownConfig.MIN_OTHER_PLAYERS.get();
+            long target = com.hooman.hypercrown.event.CrownHold.target();
+
+            if (needed > 0) {
+                helper.assertFalse(com.hooman.hypercrown.event.CrownHold.advance(holder, needed - 1, 1200), "time counted with too few players online");
+                helper.assertTrue(world.holdTicks() == 0, "time was added with too few players online");
+            }
+            helper.assertTrue(com.hooman.hypercrown.event.CrownHold.advance(holder, needed, 1200), "time did not count");
+            helper.assertTrue(world.holdTicks() == 1200, "wrong hold time: " + world.holdTicks());
+
+            com.hooman.hypercrown.event.CrownContest.claim(rival, crown);
+            helper.assertTrue(world.holdTicks() == 0, "hold time survived the crown changing hands");
+            com.hooman.hypercrown.event.CrownContest.claim(rival, crown);
+            com.hooman.hypercrown.event.CrownHold.advance(rival, needed, 600);
+            com.hooman.hypercrown.event.CrownContest.claim(rival, crown);
+            helper.assertTrue(world.holdTicks() == 600, "reclaiming your own crown cost the time held");
+
+            com.hooman.hypercrown.event.CrownHold.advance(rival, needed, target);
+            helper.assertTrue(rival.getUUID().equals(world.winnerId()), "holding to the end did not win");
+            helper.assertFalse(com.hooman.hypercrown.event.CrownHold.advance(rival, needed, 20), "time kept counting after the win");
+        } finally {
+            world.reset();
+        }
+        helper.succeed();
+    }
+
+    /** Positions are given by the middle of a grid cell, and the grid narrows from the start size to the end size. */
+    @GameTest(template = "test_floor")
+    public static void revealIsRough(GameTestHelper helper) {
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.rough(10, 32) == 16, "rough position of 10");
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.rough(-1, 32) == -16, "rough position of -1");
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.rough(-33, 32) == -48, "rough position of -33");
+        int start = com.hooman.hypercrown.config.HypercrownConfig.REVEAL_START_BLOCKS.get(), end = com.hooman.hypercrown.config.HypercrownConfig.REVEAL_END_BLOCKS.get();
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.revealGrid(0) == start, "reveal does not start rough");
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.revealGrid(1) == end, "reveal does not end precise");
+        helper.assertTrue(com.hooman.hypercrown.event.CrownHold.duration(1200 * 125) .equals("2h 05m"), "duration format");
+        helper.succeed();
+    }
+
+    /** A placed egg that teleports is followed to where it landed, and forgotten once it is gone. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void placedEggIsFollowed(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        BlockPos first = helper.absolutePos(new BlockPos(1, 2, 1)), second = helper.absolutePos(new BlockPos(3, 2, 2));
+        try {
+            level.setBlock(first, net.minecraft.world.level.block.Blocks.DRAGON_EGG.defaultBlockState(), 3);
+            world.setEgg(CrownWorldData.EggState.PLACED, level.dimension().location().toString(), first.asLong(), null);
+            level.setBlock(first, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(second, net.minecraft.world.level.block.Blocks.DRAGON_EGG.defaultBlockState(), 3);
+            com.hooman.hypercrown.event.DragonEggTracker.update(level.getServer());
+            helper.assertTrue(world.eggState() == CrownWorldData.EggState.PLACED && world.eggPos() == second.asLong(), "teleported egg was not followed");
+            level.setBlock(second, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            com.hooman.hypercrown.event.DragonEggTracker.update(level.getServer());
+            helper.assertTrue(world.eggState() != CrownWorldData.EggState.PLACED || world.eggPos() != second.asLong(), "a missing egg is still shown as placed");
+        } finally {
+            level.setBlock(second, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            world.clearEgg();
+        }
+        helper.succeed();
+    }
+
+    /** The holder sets the crown on a pedestal, time counts slower there, a rival takes it, a logout sends it home, and breaking it drops it. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void pedestalHoldsTheCrown(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer holder = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "pedestal_holder"));
+        ServerPlayer rival = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "pedestal_rival"));
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        world.reset();
+        try {
+            level.setBlock(pos, ModRegistries.CROWN_PEDESTAL_BLOCK.get().defaultBlockState(), 3);
+            var pedestal = (com.hooman.hypercrown.block.CrownPedestalBlockEntity) level.getBlockEntity(pos);
+            helper.assertTrue(pedestal != null, "pedestal has no block entity");
+            helper.assertTrue(com.hooman.hypercrown.block.CrownPedestalBlock.openSky(level, pos), "test pedestal is not under open sky");
+            UUID crownId = UUID.randomUUID();
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            crown.set(ModRegistries.OWNER.get(), new CrownOwner(holder.getUUID(), "pedestal_holder"));
+            crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            world.recordUncountedForge(holder.getUUID(), crownId);
+            holder.setItemSlot(EquipmentSlot.HEAD, crown);
+
+            com.hooman.hypercrown.block.CrownPedestalBlock.use(holder, pedestal);
+            helper.assertTrue(pedestal.crown() == crown && holder.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "crown was not set on the pedestal");
+            helper.assertTrue(com.hooman.hypercrown.block.CrownPedestalBlock.spot(level, pos).equals(world.crownPedestal()), "pedestal not recorded");
+            helper.assertTrue(com.hooman.hypercrown.event.CrownHold.pedestal(level.getServer()) == pedestal, "pedestal not found by the hold timer");
+
+            int needed = com.hooman.hypercrown.config.HypercrownConfig.MIN_OTHER_PLAYERS.get();
+            long rate = Math.round(20 * com.hooman.hypercrown.config.HypercrownConfig.PEDESTAL_HOLD_RATE.get());
+            com.hooman.hypercrown.event.CrownHold.tickPedestal(level.getServer(), pedestal, needed);
+            helper.assertTrue(world.holdTicks() == rate, "pedestal time counted " + world.holdTicks() + ", not " + rate);
+
+            com.hooman.hypercrown.block.CrownPedestalBlock.use(rival, pedestal);
+            helper.assertTrue(rival.getItemBySlot(EquipmentSlot.HEAD) == crown && !pedestal.holds(), "rival did not take the crown");
+            helper.assertTrue(rival.getUUID().equals(world.currentOwner()) && world.holdTicks() == 0, "taking the crown did not change owner and reset time");
+            helper.assertTrue(world.crownPedestal() == null, "empty pedestal still recorded as holding the crown");
+
+            world.setPedestal(rival.getUUID(), com.hooman.hypercrown.block.CrownPedestalBlock.spot(level, pos));
+            helper.assertTrue(com.hooman.hypercrown.block.CrownPedestalBlock.sendHome(rival, crown), "crown was not sent home");
+            helper.assertTrue(pedestal.crown() == crown && rival.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "sent-home crown is not on the pedestal");
+
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            var dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(2),
+                    e -> e.getItem().is(ModRegistries.HYPERCROWN.get()));
+            helper.assertTrue(dropped.size() == 1, "breaking the pedestal did not drop the crown");
+            helper.assertTrue(world.crownPedestal() == null && world.pedestalOf(rival.getUUID()) == null, "broken pedestal still recorded");
+            dropped.forEach(net.minecraft.world.entity.Entity::discard);
+        } finally {
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            holder.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            rival.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            world.reset();
+        }
+        helper.succeed();
+    }
+
+    /** The ward drains faster with more attackers, no hit drains more than its share, nothing kills through it, and breaking it exposes the wearer. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void crownWardBreaksUnderTeamwork(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer wearer = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ward_wearer"));
+        ServerPlayer first = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ward_first"));
+        ServerPlayer second = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ward_second"));
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        world.reset();
+        try {
+            UUID crownId = UUID.randomUUID();
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            crown.set(ModRegistries.OWNER.get(), new CrownOwner(wearer.getUUID(), "ward_wearer"));
+            crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            world.recordUncountedForge(wearer.getUUID(), crownId);
+            wearer.setItemSlot(EquipmentSlot.HEAD, crown);
+            wearer.setHealth(20);
+            com.hooman.hypercrown.event.CrownWard.reset(wearer);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownWard.applies(wearer), "ward does not apply to the Hypercrown");
+
+            double solo = com.hooman.hypercrown.config.HypercrownConfig.WARD_SOLO_FACTOR.get();
+            double step = com.hooman.hypercrown.config.HypercrownConfig.WARD_FACTOR_PER_PLAYER.get();
+            double max = com.hooman.hypercrown.config.HypercrownConfig.WARD_POINTS.get();
+            double share = com.hooman.hypercrown.config.HypercrownConfig.WARD_MAX_HIT_SHARE.get();
+            var byFirst = level.damageSources().playerAttack(first);
+            var bySecond = level.damageSources().playerAttack(second);
+
+            // Nothing kills through a ward that holds.
+            helper.assertTrue(com.hooman.hypercrown.event.CrownWard.cap(wearer, 1000) == 19, "a lethal hit was not stopped by the ward");
+
+            double drained = com.hooman.hypercrown.event.CrownWard.drain(wearer, byFirst, 10);
+            helper.assertTrue(Math.abs(drained - 10 * solo) < 1e-6, "a lone attacker drained " + drained);
+            drained = com.hooman.hypercrown.event.CrownWard.drain(wearer, bySecond, 10);
+            helper.assertTrue(Math.abs(drained - 10 * (solo + step)) < 1e-6, "a second attacker drained " + drained);
+            drained = com.hooman.hypercrown.event.CrownWard.drain(wearer, byFirst, 10_000);
+            helper.assertTrue(Math.abs(drained - max * share) < 1e-6, "one huge hit drained " + drained);
+            helper.assertFalse(com.hooman.hypercrown.event.CrownWard.exposed(wearer), "the ward broke early");
+
+            for (int i = 0; i < 20 && !com.hooman.hypercrown.event.CrownWard.exposed(wearer); i++)
+                com.hooman.hypercrown.event.CrownWard.drain(wearer, i % 2 == 0 ? byFirst : bySecond, 10_000);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownWard.exposed(wearer), "the ward never broke");
+            helper.assertFalse(CrownHelper.has(wearer, com.hooman.hypercrown.ability.Ability.INVINCIBILITY_FRAMES), "invulnerability frames survived the break");
+            helper.assertFalse(CrownHelper.has(wearer, com.hooman.hypercrown.ability.Ability.KNOCKBACK_IMMUNITY), "knockback immunity survived the break");
+            helper.assertTrue(CrownHelper.has(wearer, com.hooman.hypercrown.ability.Ability.DAMAGE_REDUCTION), "damage reduction should stay, weakened");
+
+            // The breaking hit is still capped; after it, hits land in full.
+            helper.assertTrue(com.hooman.hypercrown.event.CrownWard.cap(wearer, 1000) == 19, "the breaking hit was not capped");
+            CrownHelper.data(wearer).wardBrokeAt -= 1;
+            helper.assertTrue(com.hooman.hypercrown.event.CrownWard.cap(wearer, 1000) == 1000, "an exposed wearer is still protected");
+        } finally {
+            com.hooman.hypercrown.event.CrownWard.reset(wearer);
+            wearer.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            world.reset();
+        }
+        helper.succeed();
+    }
+
+    /** Winning ascends the winner; ending the season shatters the crown, records the champion, and sets a new egg. */
+    @GameTest(template = "test_floor", batch = "crown_contest", timeoutTicks = 400)
+    public static void seasonEndsWithAscension(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer winner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "season_winner"));
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        world.reset();
+        int season = world.season();
+        net.minecraft.core.BlockPos egg = null;
+        var end = level.getServer().getLevel(net.minecraft.world.level.Level.END);
+        try {
+            UUID crownId = UUID.randomUUID();
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            crown.set(ModRegistries.OWNER.get(), new CrownOwner(winner.getUUID(), "season_winner"));
+            crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            world.recordUncountedForge(winner.getUUID(), crownId);
+            winner.setItemSlot(EquipmentSlot.HEAD, crown);
+
+            int needed = com.hooman.hypercrown.config.HypercrownConfig.MIN_OTHER_PLAYERS.get();
+            com.hooman.hypercrown.event.CrownHold.advance(winner, needed, com.hooman.hypercrown.event.CrownHold.target());
+            helper.assertTrue(winner.getUUID().equals(world.winnerId()), "no winner");
+            if (com.hooman.hypercrown.config.HypercrownConfig.ASCENSION_HOURS.get() > 0) {
+                helper.assertTrue(com.hooman.hypercrown.event.CrownSeasons.ascended(winner), "winner did not ascend");
+                helper.assertFalse(com.hooman.hypercrown.event.CrownWard.applies(winner), "the ward still applies to the ascended");
+                double scale = com.hooman.hypercrown.config.HypercrownConfig.ASCENSION_COOLDOWN_SCALE.get();
+                helper.assertTrue(com.hooman.hypercrown.event.CrownSeasons.cooldown(winner, 100) == (int) Math.round(100 * scale), "cooldowns not shortened");
+                com.hooman.hypercrown.event.CrownSeasons.endSeason(level.getServer());
+            }
+            winner.refreshDisplayName();
+            helper.assertTrue(winner.getDisplayName().getString().startsWith("\u2654"), "champion has no crown before their name: " + winner.getDisplayName().getString());
+
+            helper.assertTrue(world.season() == season + 1, "season did not advance");
+            helper.assertTrue(world.crownId() == null && world.winnerId() == null && world.crownsForged() == 0, "the old crown is still on record");
+            helper.assertTrue(world.isRetired(crownId), "the old crown was not retired");
+            helper.assertTrue(world.isChampion(winner.getUUID()), "the winner is not a champion");
+            com.hooman.hypercrown.event.CrownSeasons.shatterHeld(winner);
+            helper.assertTrue(winner.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "the retired crown did not shatter");
+
+            if (com.hooman.hypercrown.config.HypercrownConfig.NEW_EGG_EACH_SEASON.get() && end != null) {
+                helper.assertTrue(world.eggState() == CrownWorldData.EggState.PLACED, "no new egg was set");
+                egg = net.minecraft.core.BlockPos.of(world.eggPos());
+                helper.assertTrue(end.getBlockState(egg).is(net.minecraft.world.level.block.Blocks.DRAGON_EGG), "the new egg is not in the End");
+            }
+            helper.assertTrue(com.hooman.hypercrown.event.CrownSeasons.trophy(season).has(net.minecraft.core.component.DataComponents.LORE), "trophy has no inscription");
+        } finally {
+            if (egg != null && end != null) end.setBlockAndUpdate(egg, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            winner.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            world.clearEgg();
             world.reset();
         }
         helper.succeed();

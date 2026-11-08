@@ -78,9 +78,10 @@ public final class SolarRay {
         double raw = WeaponTuning.RAY_MIN_DAMAGE + (WeaponTuning.RAY_MAX_DAMAGE - WeaponTuning.RAY_MIN_DAMAGE) * focus(burn.focus);
         if (sunlit) raw *= WeaponTuning.RAY_SUNLIT_SCALE;
         target.invulnerableTime = 0;
-        DamageSource source = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.IN_FIRE), player);
+        DamageSource source = WeaponDamage.source(level, player, WeaponDamage.HELIOSCOPE);
         GemTargeting.hurt(target, source, raw * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), player, burn.budget);
         target.igniteForSeconds(6);
+        WeaponAchievements.feat(player, com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE);
     }
 
     private static void burnBlock(ServerLevel level, ServerPlayer player, BlockHitResult hit, Burn burn, boolean sunlit) {

@@ -197,7 +197,7 @@ public final class Railgun {
     /** Hits the line, chains from the first target, wounds around the blasts, and shoves what the shock wave reaches. */
     private static void strike(ServerLevel level, ServerPlayer user, Vec3 origin, Vec3 axis, Plan plan, double strength, Profile profile) {
         Vec3 end = origin.add(axis.scale(plan.length));
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = profile == GEM ? GemTargeting.source(level, user) : com.hooman.hypercrown.weapon.WeaponDamage.source(level, user, com.hooman.hypercrown.weapon.WeaponDamage.DIAMONDBACK);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         List<LivingEntity> victims = new ArrayList<>(GemEffects.livingAlong(level, origin, end, profile.lineRadius()));
         victims.removeIf(entity -> !GemTargeting.canAffect(user, entity, false));

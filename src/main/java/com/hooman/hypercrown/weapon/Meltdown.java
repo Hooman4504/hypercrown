@@ -27,7 +27,7 @@ public final class Meltdown {
     /** A crescent of flame thrown ahead of a full swing, whether or not the blade itself connects. */
     public static void blazingArc(ServerLevel level, ServerPlayer user) {
         Vec3 eye = user.getEyePosition(), look = user.getLookAngle();
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.APOCALYPSE_BLADE);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         AABB box = new AABB(eye, eye).inflate(WeaponTuning.BLAZE_RANGE);
@@ -46,7 +46,7 @@ public final class Meltdown {
     /** The target of a full-charge hit goes up in a small fireball, which burns whatever stands near it. */
     public static void hitBlast(ServerLevel level, ServerPlayer user, LivingEntity target) {
         Vec3 at = target.position().add(0, target.getBbHeight() / 2, 0);
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.APOCALYPSE_BLADE);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         for (LivingEntity entity : GemEffects.living(level, at, WeaponTuning.HIT_BLAST_RADIUS, 32)) {
@@ -64,10 +64,11 @@ public final class Meltdown {
 
     /** The charged slam: a small nuclear blast where the blade comes down, which the wielder is thrown back from. */
     public static void slam(ServerLevel level, ServerPlayer user) {
+        WeaponAchievements.feat(user, com.hooman.hypercrown.forge.CrownWeaponKind.APOCALYPSE_BLADE);
         Vec3 eye = user.getEyePosition(), look = user.getLookAngle();
         HitResult hit = WeaponTrace.look(user, eye, look, WeaponTuning.MELTDOWN_REACH, 0.5);
         Vec3 center = WeaponTrace.ground(level, hit.getType() == HitResult.Type.MISS ? eye.add(look.scale(WeaponTuning.MELTDOWN_REACH)) : hit.getLocation(), 12);
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.APOCALYPSE_BLADE);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         for (LivingEntity entity : GemEffects.living(level, center, WeaponTuning.MELTDOWN_RADIUS, 96)) {

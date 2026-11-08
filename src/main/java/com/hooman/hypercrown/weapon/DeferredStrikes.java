@@ -85,7 +85,7 @@ public final class DeferredStrikes {
     private static void pay(ServerLevel level, LivingEntity target, Debt debt) {
         ServerPlayer user = level.getServer().getPlayerList().getPlayer(debt.owner);
         target.invulnerableTime = 0;
-        GemTargeting.hurt(target, GemTargeting.source(level, user), debt.amount * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), user, new GemTargeting.BossBudget());
+        GemTargeting.hurt(target, WeaponDamage.source(level, user, WeaponDamage.LAST_HOUR), debt.amount * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), user, new GemTargeting.BossBudget());
         Vec3 at = middleOf(target);
         GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.TIME_QUARTZ, at, null, 2.5f, WeaponTuning.MODE_ECHO_STRIKE, 18, level.getRandom().nextLong(), 0, null);
         level.playSound(null, BlockPos.containing(at), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1.5f, 1.2f);

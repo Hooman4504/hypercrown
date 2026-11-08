@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:event_horizon"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.weapon_event_horizon.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.weapon_event_horizon.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "used": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

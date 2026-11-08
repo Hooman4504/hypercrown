@@ -40,6 +40,12 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
 
     // Transient (not saved)
     public long lastHurtTick = -10_000;
+    /** The last time this player hit, or was hit by, another player. */
+    public long lastPvpTick = -10_000;
+    /** The Hypercrown's ward (see CrownWard): its points (-1 = full), when exposure ends and began, the last hit, and who has been attacking. */
+    public double wardPoints = -1;
+    public long wardExposedUntil, wardBrokeAt = -1, wardLastHit = -10_000;
+    public final Map<java.util.UUID, Long> wardAttackers = new HashMap<>();
     public long beamChargeStart = -1;
 
     public long remaining(Ability a, long now) { return Math.max(0, readyAt[a.ordinal()] - now); }

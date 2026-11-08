@@ -1,0 +1,20 @@
+{
+  "parent": "hypercrown:forge_weapon",
+  "display": {
+    "icon": {
+      "id": "hypercrown:tectonic_breaker"
+    },
+    "title": {
+      "translate": "advancement.hypercrown.weapon_tectonic_breaker.title"
+    },
+    "description": {
+      "translate": "advancement.hypercrown.weapon_tectonic_breaker.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "used": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

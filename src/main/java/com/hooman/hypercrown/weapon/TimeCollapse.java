@@ -51,6 +51,7 @@ public final class TimeCollapse implements WeaponTasks.Task {
     }
 
     public static void open(ServerLevel level, ServerPlayer user, Vec3 center) {
+        WeaponAchievements.feat(user, com.hooman.hypercrown.forge.CrownWeaponKind.LAST_HOUR);
         WeaponTasks.add(new TimeCollapse(level, user, center));
     }
 
@@ -70,7 +71,7 @@ public final class TimeCollapse implements WeaponTasks.Task {
 
     private void collapse() {
         ServerPlayer user = user();
-        DamageSource source = GemTargeting.source(level, user);
+        DamageSource source = WeaponDamage.source(level, user, WeaponDamage.LAST_HOUR);
         GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         double radius = WeaponTuning.COLLAPSE_RADIUS;

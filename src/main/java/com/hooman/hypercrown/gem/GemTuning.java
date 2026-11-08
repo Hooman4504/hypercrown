@@ -14,6 +14,7 @@ public final class GemTuning {
     // Celestial Sapphire: designated strike with three zones.
     public static final double ORBITAL_CORE_RADIUS = 6, ORBITAL_MID_RADIUS = 15, ORBITAL_EDGE_RADIUS = 30;
     public static final double ORBITAL_CORE_DAMAGE = 100, ORBITAL_MID_DAMAGE = 55, ORBITAL_EDGE_DAMAGE = 20;
+    public static final double ORBITAL_SHOCK_RADIUS = 45, ORBITAL_SHOCK_DAMAGE = 16, ORBITAL_SHOCK_SHOVE = 3;
     public static final int ORBITAL_CRATER = 10, ORBITAL_CRATER_DEPTH = 3, ORBITAL_FIRE_RADIUS = 12;
 
     // Apocalyptic Ruby: tiered blast.

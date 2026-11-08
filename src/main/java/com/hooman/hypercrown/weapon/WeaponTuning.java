@@ -10,11 +10,17 @@ import com.hooman.hypercrown.gem.Railgun;
 public final class WeaponTuning {
     private WeaponTuning() {}
 
-    // Starcaster: the reeled-in bobber calls down shells, then a lance.
-    public static final double CAST_SPEED = 2.4, SHELL_RING = 6, SHELL_RADIUS = 4, SHELL_DAMAGE = 14;
-    public static final double LANCE_RADIUS = 9, LANCE_CORE_RADIUS = 4, LANCE_CORE_DAMAGE = 55, LANCE_EDGE_DAMAGE = 25;
-    public static final int STRIKE_FUSE = 40, STRIKE_SHELLS = 6, SHELL_CRATER = 2, SHELL_CRATER_DEPTH = 2;
-    public static final int LANCE_CRATER = 6, LANCE_CRATER_DEPTH = 3, STAR_COOLDOWN = 400;
+    // Starcaster: the reeled-in bobber calls down shells, then a star, whose size is a roll (see StarStrike.Tier).
+    public static final double CAST_SPEED = 2.4, SHELL_RADIUS = 4, SHELL_DAMAGE = 14;
+    public static final double SHOCK_SPEED = 2.5, SHOCK_LIFT = 0.55;
+    /** Chance of a comet and of a supernova, and what each level of Luck of the Sea adds to each. */
+    public static final double COMET_CHANCE = 0.27, SUPERNOVA_CHANCE = 0.08, STAR_LUCK_CHANCE = 0.07;
+    /** A hooked target stops being followed this long before impact: the last chance to get clear. */
+    public static final int STRIKE_COMMIT = 10;
+    /** The length of the charge sound at normal pitch. */
+    public static final int STAR_CHARGE_TICKS = 40;
+    public static final int SHELL_CRATER = 2, SHELL_CRATER_DEPTH = 2, STAR_COOLDOWN = 400;
+    public static final int MODE_STAR_SHELL = 0, MODE_STAR_SHOCK = 1;
 
     // Apocalypse Blade: every full swing throws a burning arc; a charged slam is a small nuclear blast.
     public static final double BLAZE_RANGE = 7, BLAZE_DAMAGE = 12, BLAZE_HALF_ANGLE = 60;
@@ -25,8 +31,10 @@ public final class WeaponTuning {
 
     // Void Reaper: sharpened swings cut small, fast rifts that leave terrain alone.
     public static final double SLASH_LENGTH = 24, SLASH_SPEED = 4.5, SLASH_START = 2, SLASH_HALF_WIDTH = 3.4, SLASH_HALF_HEIGHT = 1.0;
-    public static final double SLASH_OPEN_DISTANCE = 3, SLASH_DAMAGE = 16, SLASH_PULL_RADIUS = 5, SLASH_PULL = 0.12;
-    public static final int SLASH_SCAR_TICKS = 14, SHARPEN_TICKS = 300, SHARPEN_COOLDOWN = 900;
+    public static final double SLASH_OPEN_DISTANCE = 3, SLASH_DAMAGE = 8, SLASH_PULL_RADIUS = 5, SLASH_PULL = 0.12;
+    public static final int SLASH_SCAR_TICKS = 14, SHARPEN_TICKS = 600, SHARPEN_COOLDOWN = 1200;
+    /** After stepping through a rift, ticks until the scythe can do it again. */
+    public static final int RIFT_STEP_COOLDOWN = 30;
 
     // Diamondback: diamonds in, four stages of charge, the last as strong as the Thunder Diamond itself.
     /** Charge ticks to reach the stage, diamonds spent, cooldown after firing, and the shot. */
@@ -59,14 +67,20 @@ public final class WeaponTuning {
     public static final float RAY_MAX_HARDNESS = 30f, HELIO_SCOPE_FOV = 0.4f;
 
     // Event Horizon: an Ender Pearl-fed guided missile that becomes a black hole. Turn rates are in degrees a tick.
-    public static final double ROCKET_LAUNCH_SPEED = 2.2, ROCKET_CRUISE_SPEED = 3.4, ROCKET_BOOST = 0.14, ROCKET_RECOIL = 1.1, ROCKET_TAIL = 1.0;
-    public static final double ROCKET_LOOK_TURN = 5, ROCKET_LOCK_TURN = 10, ROCKET_TERMINAL_RANGE = 40, ROCKET_FUSE = 2.5, ROCKET_LOFT_MIN = 24, ROCKET_LOFT = 0.4, ROCKET_LOFT_MAX = 40;
+    public static final double ROCKET_LAUNCH_SPEED = 2.2, ROCKET_CRUISE_SPEED = 1.9, ROCKET_BOOST = 0.14, ROCKET_RECOIL = 1.1, ROCKET_TAIL = 1.0;
+    public static final double ROCKET_LOOK_TURN = 5, ROCKET_LOCK_TURN = 10, ROCKET_TERMINAL_RANGE = 40, ROCKET_LEAD_MAX = 30, ROCKET_FUSE = 2.5, ROCKET_LOFT_MIN = 24, ROCKET_LOFT = 0.4, ROCKET_LOFT_MAX = 40;
     public static final double HORIZON_LOCK_RANGE = 200, HORIZON_LOCK_INFLATE = 1, HORIZON_LOCK_SLOP = 3;
     public static final float HORIZON_SCOPE_FOV = 0.3f;
+    /** Degrees: a creature this close to the sight's center is acquired, and one already being tracked is kept within the wider cone. */
+    public static final double HORIZON_ASSIST_CONE = 5, HORIZON_STICKY_CONE = 14;
+    public static final int HORIZON_ENTITY_LOCK_TICKS = 12;
     public static final int HORIZON_LOCK_TICKS = 25, HORIZON_LOCK_GRACE = 6, HORIZON_SCOPE_DELAY = 4;
-    public static final double HOLE_RADIUS = 16, HOLE_HORIZON = 2.5, HOLE_PULL_EDGE = 0.08, HOLE_PULL_CENTER = 0.34;
-    public static final double HOLE_HORIZON_DAMAGE = 7, HOLE_SWALLOW_RADIUS = 13, HOLE_BLAST_RADIUS = 10, HOLE_BLAST_DAMAGE = 34;
+    public static final double HOLE_RADIUS = 16, HOLE_HORIZON = 2.5, HOLE_PULL_EDGE = 0.06, HOLE_PULL_CENTER = .26;
+    public static final double HOLE_HORIZON_DAMAGE = 16, HOLE_SWALLOW_RADIUS = 10, HOLE_BLAST_RADIUS = 10, HOLE_BLAST_DAMAGE = 34;
     public static final float HOLE_MAX_HARDNESS = 5f;
+    /** Lock warning: ticks between beeps at its slowest, blocks of range per tick of that gap, and the range over which the pitch climbs. */
+    public static final int WARNING_SLOWEST = 12;
+    public static final double WARNING_RANGE_PER_TICK = 8, WARNING_PITCH_RANGE = 120;
     public static final int ROCKET_LIFE = 100, HOLE_TICKS = 140, HOLE_MAX_BLOCKS = 3500, HOLE_BLOCKS_PER_TICK = 60, HORIZON_COOLDOWN = 240;
 
     // Tectonic Breaker: smashes hit far harder than a mace's and shake the ground around them.

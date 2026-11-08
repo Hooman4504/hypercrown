@@ -133,7 +133,7 @@ public final class GemTerrain {
             float hardness = state.getDestroySpeed(level, pos);
             if (hardness < 0 || hardness > maxHardness) return false;
             if (state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER) || state.is(Blocks.COMMAND_BLOCK)
-                    || state.is(Blocks.STRUCTURE_BLOCK) || state.is(Blocks.END_PORTAL_FRAME)) return false;
+                    || state.is(Blocks.STRUCTURE_BLOCK) || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.DRAGON_EGG)) return false;
             if (!state.getFluidState().isEmpty() && state.getBlock() == state.getFluidState().createLegacyBlock().getBlock())
                 return false; // pure fluid blocks are not "terrain" to break
             return true;

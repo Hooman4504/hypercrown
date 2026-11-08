@@ -60,12 +60,20 @@ public final class CombatEvents {
         // Defense
         if (!(target instanceof Player p) || !CrownHelper.isCrownActive(p)) return;
         if (src.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return; // /kill and void still work
+        if (CrownSeasons.ascended(p)) { // the season's winner, in their victory lap
+            event.setCanceled(true);
+            return;
+        }
 
         if (CrownHelper.has(p, Ability.ELEMENTAL_IMMUNITY)
                 && (src.is(DamageTypeTags.IS_FIRE) || src.is(DamageTypeTags.IS_EXPLOSION) || src.is(DamageTypeTags.IS_FALL))) {
             event.setCanceled(true);
             return;
         }
+        // Every blow from an attacker drains the ward, even one the invulnerability frames below then cancel.
+        boolean warded = CrownWard.applies(p);
+        if (warded && p instanceof net.minecraft.server.level.ServerPlayer wearer && src.getEntity() != null)
+            CrownWard.drain(wearer, src, event.getAmount());
         if (CrownHelper.has(p, Ability.INVINCIBILITY_FRAMES)
                 && CrownHelper.serverTime(p) - CrownHelper.data(p).lastHurtTick < HypercrownConfig.IFRAME_TICKS.get()) {
             event.setCanceled(true);
@@ -80,6 +88,7 @@ public final class CombatEvents {
         if (CrownHelper.has(p, Ability.DAMAGE_REDUCTION)) {
             float reduction = (float) (CrownHelper.isTacticalCrown(p)
                     ? HypercrownConfig.balancedGemStrength(HypercrownConfig.DAMAGE_REDUCTION, 0.10)
+                    : warded && CrownWard.exposed(p) ? HypercrownConfig.WARD_EXPOSED_REDUCTION.get()
                     : Mth.clamp(HypercrownConfig.scaled(HypercrownConfig.DAMAGE_REDUCTION), 0.0, 1.0));
             event.setAmount(event.getAmount() * (1f - reduction));
         }

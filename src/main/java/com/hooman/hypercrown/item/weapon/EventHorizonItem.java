@@ -91,7 +91,10 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
         SingularityMissile missile = new SingularityMissile(level, player);
         missile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, (float) WeaponTuning.ROCKET_LAUNCH_SPEED, 0);
         HorizonLock.Target lock = HorizonLock.lock(player);
-        if (lock != null) missile.lockOn(lock);
+        if (lock != null) {
+            missile.lockOn(lock);
+            com.hooman.hypercrown.weapon.WeaponAchievements.award(player, "fire_and_forget", "fired");
+        }
         level.addFreshEntity(missile);
         player.getCooldowns().addCooldown(this, WeaponTuning.HORIZON_COOLDOWN);
         stack.hurtAndBreak(4, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
