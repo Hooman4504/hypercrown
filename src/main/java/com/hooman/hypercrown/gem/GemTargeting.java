@@ -36,6 +36,7 @@ public final class GemTargeting {
         if (!entity.isAlive() || entity.isSpectator()) return false;
         if (user != null && entity.getUUID().equals(user.getUUID())) return allowCaster;
         if (entity instanceof Player player && player.isCreative()) return false;
+        if (GemProtection.shields(user, entity)) return false;
         if (HypercrownConfig.SPARE_TEAM_AND_PETS.get()) {
             if (user != null && (entity.isAlliedTo(user) || user.isAlliedTo(entity))) return false;
             if (entity instanceof OwnableEntity pet && pet.getOwnerUUID() != null) return false;

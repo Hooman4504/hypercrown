@@ -69,4 +69,50 @@ public final class GemTuning {
     // Time Quartz: stasis.
     public static final double TIME_RADIUS = 24;
     public static final int TIME_DURATION = 120, TIME_AFTER_SLOW_TICKS = 60, TIME_BOSS_SLOW_TICKS = 80;
+
+    // ------------------------------------------------------------------ offhand passives and abilities (see GemPowers)
+    // Ability cooldowns are in seconds, before quality (GemQuality), enhancement (x0.8) and abilityCooldownMultiplier.
+
+    // Celestial Sapphire: Starmark (full-charge melee hits make the target glow) / Guiding Star.
+    public static final int STARMARK_TICKS = 80, GUIDE_GLOW_TICKS = 160, GUIDE_SPEED_TICKS = 120, GUIDE_COOLDOWN = 30;
+    public static final double GUIDE_RANGE = 24, GUIDE_ALLY_RADIUS = 16;
+
+    // Apocalyptic Ruby: Ember Heart (less fire damage) / Overheat (Strength I and burning hits, then Weakness).
+    public static final double EMBER_FIRE_SCALE = 0.75;
+    public static final int OVERHEAT_TICKS = 120, OVERHEAT_IGNITE_SECONDS = 3, OVERHEAT_AFTER_TICKS = 80, OVERHEAT_COOLDOWN = 35;
+
+    // Void Emerald: Void Pull (drops and experience drift to you) / Fold (swap places with a target).
+    public static final double DRIFT_RADIUS = 6, DRIFT_SPEED = 0.06, FOLD_RANGE = 16;
+    public static final int FOLD_COOLDOWN = 25;
+
+    // Thunder Diamond: Static (built by sprinting and hits; Speed I from half charge) / Arc Dash (spends it).
+    public static final int STATIC_MAX = 100, STATIC_PER_SECOND = 2, STATIC_PER_HIT = 8, STATIC_DECAY = 1, STATIC_SPEED_AT = 50;
+    public static final int ARC_MIN_STATIC = 30, ARC_COOLDOWN = 8, ARC_SLOW_TICKS = 20;
+    public static final double ARC_BASE_DISTANCE = 4, ARC_EXTRA_DISTANCE = 8, ARC_BASE_DAMAGE = 2, ARC_EXTRA_DAMAGE = 6, ARC_HIT_RADIUS = 1.5;
+
+    // Frost Topaz: Rime Skin (no powder-snow freezing; melee attackers chilled) / Ice Wall.
+    public static final int RIME_CHILL_TICKS = 30, RIME_CHILL_INTERVAL = 60, ICE_WALL_TICKS = 100, ICE_WALL_COOLDOWN = 20;
+    public static final int ICE_WALL_WIDTH = 5, ICE_WALL_HEIGHT = 3, ICE_WALL_DISTANCE = 3;
+
+    // Solar Opal: Sunlit (gathers sunlight and mends in the sun) / Radiant Flash (spends it).
+    public static final int SUN_STORE_MAX = 100, SUN_PER_SECOND = 2, SUN_HEAL_INTERVAL = 100, FLASH_MIN_SUN = 25, FLASH_BLIND_TICKS = 40;
+    public static final int FLASH_IGNITE_SECONDS = 4, FLASH_COOLDOWN = 25;
+    public static final double SUN_HEAL = 1, FLASH_RADIUS = 6, FLASH_HEAL_PER_SUN = 1 / 25.0;
+
+    // Shadow Amethyst: Umbral (invisible while sneaking in the dark) / Shadowstep (behind a target, next hit harder).
+    public static final int UMBRAL_LIGHT = 7, UMBRAL_REFRESH_TICKS = 30, UMBRAL_LOCKOUT_TICKS = 60, SHADOWSTEP_STRIKE_TICKS = 60;
+    public static final int SHADOWSTEP_COOLDOWN = 22;
+    public static final double SHADOWSTEP_RANGE = 12, SHADOWSTEP_BONUS = 4;
+
+    // Tectonic Jade: Stoneblood (knockback resistance while standing) / Earthen Bulwark.
+    public static final double STONEBLOOD_RESISTANCE = 0.4;
+    public static final int BULWARK_TICKS = 80, BULWARK_COOLDOWN = 30;
+
+    // Wind Sapphire: Featherfall (falls count for less) / Updraft.
+    public static final double FEATHERFALL_BLOCKS = 6, FEATHERFALL_SCALE = 0.5, UPDRAFT_LIFT = 1.1, UPDRAFT_PUSH_RADIUS = 4, UPDRAFT_PUSH = 0.8;
+    public static final int UPDRAFT_SLOW_FALL_TICKS = 60, UPDRAFT_COOLDOWN = 15;
+
+    // Time Quartz: Borrowed Time (crown, gem and ultimate cooldowns 10% shorter) / Moment Anchor (mark a spot, return to it).
+    public static final double BORROWED_TIME_SCALE = 0.9, ANCHOR_RANGE = 48;
+    public static final int ANCHOR_TICKS = 120, ANCHOR_COOLDOWN = 25;
 }

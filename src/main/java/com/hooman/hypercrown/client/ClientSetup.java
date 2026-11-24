@@ -28,28 +28,69 @@ import java.util.List;
 @EventBusSubscriber(modid = HypercrownMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
     private static final String CATEGORY = "key.categories.hypercrown";
-    public static final KeyMapping BLINK = key("blink", GLFW.GLFW_KEY_V);
-    public static final KeyMapping ANCHOR = key("anchor", GLFW.GLFW_KEY_H);
-    public static final KeyMapping BEAM = key("energy_beam", GLFW.GLFW_KEY_G);
-    public static final KeyMapping WEATHER = key("weather_control", GLFW.GLFW_KEY_J);
+    /** The Hypercrown's four move keys: the moves of the gem the crown is switched to (see CrownMoves). */
+    public static final KeyMapping MOVE_1 = key("move_1", GLFW.GLFW_KEY_V);
+    public static final KeyMapping MOVE_2 = key("move_2", GLFW.GLFW_KEY_H);
+    public static final KeyMapping MOVE_3 = key("move_3", GLFW.GLFW_KEY_G);
+    public static final KeyMapping MOVE_4 = key("move_4", GLFW.GLFW_KEY_J);
+    /** Held, the scroll wheel switches the Hypercrown's gem (with the reorder key held too, it moves the gem in the crown's order). */
+    public static final KeyMapping GEM_SWITCH = key("gem_switch", GLFW.GLFW_KEY_LEFT_ALT);
+    /**
+     * Held with the gem switch key, scrolling moves the active gem along the crown's order instead of switching. It is a
+     * modifier, read straight off the keyboard (see {@link #held}), so it can share its key with sprint without either
+     * taking the press from the other, and the controls screen doesn't mark the pair as a conflict.
+     */
+    public static final KeyMapping GEM_REORDER = new KeyMapping("key.hypercrown.gem_reorder", Modifier.CONTEXT,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_CONTROL, CATEGORY);
+    /** Turns the blades on the wearer's back between a ring and a pair of wings. */
+    public static final KeyMapping BLADES = key("blades", GLFW.GLFW_KEY_UNKNOWN);
     public static final KeyMapping HYPERSTEP = key("hyperstep", GLFW.GLFW_KEY_C);
     public static final KeyMapping HYPERBREAK = key("hyperbreak", GLFW.GLFW_KEY_B);
     public static final KeyMapping GUARD = key("crown_guard", GLFW.GLFW_KEY_N);
     public static final KeyMapping AWARENESS = key("tactical_awareness", GLFW.GLFW_KEY_M);
     public static final KeyMapping FORGE = key("forge", GLFW.GLFW_KEY_K);
     public static final KeyMapping DEVELOPER = key("developer", GLFW.GLFW_KEY_F8);
+    /** The offhand gem's ability and ultimate. R and Y are free in vanilla and in this mod's other keys. */
+    public static final KeyMapping GEM_ABILITY = key("gem_ability", GLFW.GLFW_KEY_R);
+    public static final KeyMapping GEM_ULTIMATE = key("gem_ultimate", GLFW.GLFW_KEY_Y);
+    /** Opens the manual at the page of the hovered item (in a screen) or the held item (in the world), like a "what is this" key. */
+    public static final KeyMapping MANUAL_PAGE = new KeyMapping("key.hypercrown.manual_page", KeyConflictContext.UNIVERSAL,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY);
+    /** Cycles what an enhanced gem in the offhand calls up: its aura, its stand, both, neither. U is free in vanilla and here. */
+    public static final KeyMapping GEM_LOOK = key("gem_look", GLFW.GLFW_KEY_U);
+    /** Opens the Crown Atelier: how the worn Hypercrown and its abilities look. */
+    public static final KeyMapping ATELIER = key("atelier", GLFW.GLFW_KEY_O);
+    /** Opens the ban board: what is banned, the votes open, and calling a vote. Unbound by default; /bans opens it too. */
+    public static final KeyMapping BAN_BOARD = key("ban_board", GLFW.GLFW_KEY_UNKNOWN);
+    /** The Crown of Tactics' own keys. */
     public static final Map<Ability, KeyMapping> KEYS = Map.ofEntries(
-            Map.entry(Ability.BLINK, BLINK), Map.entry(Ability.PHASE_DASH, BLINK),
-            Map.entry(Ability.ANCHOR, ANCHOR), Map.entry(Ability.TIME_SNARE, ANCHOR),
-            Map.entry(Ability.ENERGY_BEAM, BEAM), Map.entry(Ability.CHAIN_LIGHTNING, BEAM),
-            Map.entry(Ability.WEATHER_CONTROL, WEATHER), Map.entry(Ability.CROWN_NOVA, WEATHER),
             Map.entry(Ability.HYPERSTEP, HYPERSTEP), Map.entry(Ability.HYPERBREAK, HYPERBREAK),
             Map.entry(Ability.CROWN_GUARD, GUARD), Map.entry(Ability.TACTICAL_AWARENESS, AWARENESS));
-    public static final List<List<Ability>> HYPERCROWN_SLOTS = List.of(
-            List.of(Ability.BLINK, Ability.PHASE_DASH),
-            List.of(Ability.ANCHOR, Ability.TIME_SNARE),
-            List.of(Ability.ENERGY_BEAM, Ability.CHAIN_LIGHTNING),
-            List.of(Ability.WEATHER_CONTROL, Ability.CROWN_NOVA));
+    public static final List<KeyMapping> MOVE_KEYS = List.of(MOVE_1, MOVE_2, MOVE_3, MOVE_4);
+
+    /** In game only, and never in conflict with another key: it is only ever held alongside the gem switch key. */
+    private static final class Modifier implements net.neoforged.neoforge.client.settings.IKeyConflictContext {
+        static final Modifier CONTEXT = new Modifier();
+
+        @Override
+        public boolean isActive() {
+            return KeyConflictContext.IN_GAME.isActive();
+        }
+
+        @Override
+        public boolean conflicts(net.neoforged.neoforge.client.settings.IKeyConflictContext other) {
+            return false;
+        }
+    }
+
+    /** Whether a key is physically held down right now, whatever other key mappings share it. */
+    public static boolean held(KeyMapping mapping) {
+        if (mapping.isUnbound()) return false;
+        InputConstants.Key key = mapping.getKey();
+        long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
+        return key.getType() == InputConstants.Type.MOUSE ? GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS
+                : InputConstants.isKeyDown(window, key.getValue());
+    }
 
     private static KeyMapping key(String name, int glfw) {
         return new KeyMapping("key.hypercrown." + name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, glfw, CATEGORY);
@@ -57,16 +98,23 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onKeys(RegisterKeyMappingsEvent event) {
-        List.of(BLINK, ANCHOR, BEAM, WEATHER, HYPERSTEP, HYPERBREAK, GUARD, AWARENESS)
+        List.of(MOVE_1, MOVE_2, MOVE_3, MOVE_4, GEM_SWITCH, GEM_REORDER, BLADES, HYPERSTEP, HYPERBREAK, GUARD, AWARENESS)
                 .forEach(event::register);
         event.register(FORGE);
+        event.register(ATELIER);
         event.register(DEVELOPER);
+        event.register(GEM_ABILITY);
+        event.register(GEM_ULTIMATE);
+        event.register(MANUAL_PAGE);
+        event.register(GEM_LOOK);
+        event.register(BAN_BOARD);
     }
 
     @SubscribeEvent
     public static void onMenuScreens(RegisterMenuScreensEvent event) {
         event.register(ModRegistries.CROWN_FORGE_MENU.get(), CrownForgeScreen::new);
         event.register(ModRegistries.CELESTIAL_FOCUSING_MENU.get(), CelestialFocusingScreen::new);
+        event.register(ModRegistries.GEM_RELIQUARY_MENU.get(), GemReliquaryScreen::new);
     }
 
     @SubscribeEvent
@@ -81,7 +129,46 @@ public final class ClientSetup {
                     raisePartAlongHead(humanoid.hat);
                 }
             }
-        }, ModRegistries.HYPERCROWN.get(), ModRegistries.TACTICAL_CROWN.get());
+        }, ModRegistries.TACTICAL_CROWN.get());
+        // The Hypercrown's armor layer depends on its skin: the flat crown sits raised on the head, the netherite helmet
+        // is an ordinary helmet (with its trim, if it has one), and the 3D skins draw nothing here (CrownRender draws the
+        // crown's model instead). A trim shows only on the netherite helmet: dressed as a crown, it keeps it but hides it.
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public Model getGenericArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                if (slot == EquipmentSlot.HEAD && stack.has(net.minecraft.core.component.DataComponents.TRIM)
+                        && com.hooman.hypercrown.crown.CrownStyle.of(stack).skinKind() != com.hooman.hypercrown.crown.CrownStyle.Skin.NETHERITE_HELMET) {
+                    UNTRIMMED.inner = original;
+                    return UNTRIMMED;
+                }
+                return original;
+            }
+
+            @Override
+            public void setupModelAnimations(LivingEntity entity, ItemStack stack, EquipmentSlot slot, Model model,
+                                             float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
+                                             float netHeadYaw, float headPitch) {
+                if (model instanceof Untrimmed untrimmed) model = untrimmed.inner;
+                if (slot != EquipmentSlot.HEAD || !(model instanceof HumanoidModel<?> humanoid)) return;
+                switch (com.hooman.hypercrown.crown.CrownStyle.of(stack).skinKind()) {
+                    case GOLD_FLAT -> {
+                        raisePartAlongHead(humanoid.head);
+                        raisePartAlongHead(humanoid.hat);
+                    }
+                    case GOLD_3D, NETHERITE_3D -> {
+                        // Only a player has the layer that draws the 3D crown; anything else keeps the flat one.
+                        if (entity instanceof net.minecraft.world.entity.player.Player) {
+                            humanoid.head.visible = false;
+                            humanoid.hat.visible = false;
+                        } else {
+                            raisePartAlongHead(humanoid.head);
+                            raisePartAlongHead(humanoid.hat);
+                        }
+                    }
+                    case NETHERITE_HELMET -> { }
+                }
+            }
+        }, ModRegistries.HYPERCROWN.get());
         // Guns and the lens are held out in front with both hands, not hung at the side.
         event.registerItem(new IClientItemExtensions() {
             @Override
@@ -105,13 +192,63 @@ public final class ClientSetup {
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get());
     }
 
-    /** The Void Reaper's model switches to its void form while it is sharpened. */
+    /** The Void Reaper's model switches to its void form while it is sharpened, and the Hypercrown's follows its skin. */
     @SubscribeEvent
     public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
-                ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get(), HypercrownMod.id("sharpened"),
-                (stack, level, entity, seed) -> com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(stack) ? 1 : 0));
+        event.enqueueWork(() -> {
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                    ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get(), HypercrownMod.id("sharpened"),
+                    (stack, level, entity, seed) -> com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(stack) ? 1 : 0);
+            // 0 is the model's own look (the 3D gold crown); see the overrides in models/item/hypercrown.json.
+            net.minecraft.client.renderer.item.ItemProperties.register(ModRegistries.HYPERCROWN.get(), HypercrownMod.id("skin"),
+                    (stack, level, entity, seed) -> switch (com.hooman.hypercrown.crown.CrownStyle.of(stack).skinKind()) {
+                        case GOLD_3D -> 0;
+                        case GOLD_FLAT -> 1;
+                        case NETHERITE_3D -> 2;
+                        case NETHERITE_HELMET -> 3;
+                    });
+        });
     }
+
+    /** Every player model gets the layer that draws a worn Hypercrown's own parts (see CrownRender). */
+    @SubscribeEvent
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void onAddLayers(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
+        for (net.minecraft.client.resources.PlayerSkin.Model skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)
+                renderer.addLayer(new CrownRender.Layer(renderer));
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)
+                renderer.addLayer(new com.hooman.hypercrown.client.stand.GemStands.Layer(renderer));
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)
+                renderer.addLayer(new com.hooman.hypercrown.client.fx.HeldGems.Layer(renderer));
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)
+                renderer.addLayer(new com.hooman.hypercrown.client.stand.GemAuras.Layer(renderer));
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer) {
+                renderer.addLayer(new CrownBlades.Layer(renderer));
+                CrownBlades.replaceElytra(renderer, event.getEntityModels());
+            }
+        }
+    }
+
+    /**
+     * An armor model drawn without its trim: the armor layer draws a trim by drawing the model again through the trim's
+     * sprite, so that pass (and only that) is left out.
+     */
+    private static final class Untrimmed extends Model {
+        HumanoidModel<?> inner;
+
+        Untrimmed() {
+            super(net.minecraft.client.renderer.RenderType::armorCutoutNoCull);
+        }
+
+        @Override
+        public void renderToBuffer(com.mojang.blaze3d.vertex.PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, int light, int overlay, int color) {
+            if (inner == null || buffer instanceof net.minecraft.client.renderer.SpriteCoordinateExpander) return;
+            inner.renderToBuffer(pose, buffer, light, overlay, color);
+        }
+    }
+
+    private static final Untrimmed UNTRIMMED = new Untrimmed();
 
     private static void raisePartAlongHead(ModelPart part) {
         float offset = -2.0F;
@@ -135,6 +272,9 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HypercrownMod.id("ability_hud"), CrownHud::render);
+        event.registerAboveAll(HypercrownMod.id("crown_intro"), CrownIntro::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, HypercrownMod.id("gem_hud"), GemHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CAMERA_OVERLAYS, HypercrownMod.id("shadowstalk"), ShadowstalkClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
                 com.hooman.hypercrown.client.weapon.WeaponHud::render);
     }

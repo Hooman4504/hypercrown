@@ -20,7 +20,36 @@ import java.util.List;
 public final class ModNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("3");
+        PayloadRegistrar r = event.registrar("9");
+        r.playToClient(com.hooman.hypercrown.ban.BanState.TYPE, com.hooman.hypercrown.ban.BanState.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.BanClient.receive(p)));
+        r.playToServer(com.hooman.hypercrown.ban.BanAction.TYPE, com.hooman.hypercrown.ban.BanAction.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.ban.Bans.handle(player, p);
+        }));
+        r.playToServer(CrownStylePayload.TYPE, CrownStylePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) CrownStylePayload.apply(player, p.style());
+        }));
+        r.playToServer(CrownGemPayload.TYPE, CrownGemPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) CrownGemPayload.apply(player, p);
+        }));
+        r.playToClient(ShadowstalkPayload.TYPE, ShadowstalkPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.ability.Shadowstalk.receive(ctx.player(), p)));
+        r.playToClient(CrownIntroPayload.TYPE, CrownIntroPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.CrownIntro.play()));
+        r.playToServer(GemAbilityPayload.TYPE, GemAbilityPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.gem.GemPowers.useAbility(player);
+        }));
+        r.playToServer(StarterGemChoicePayload.TYPE, StarterGemChoicePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.gem.StarterGems.choose(player, p.gem());
+        }));
+        r.playToClient(StandActionPayload.TYPE, StandActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.stand.GemStands.act(p.entity(), p.action(), p.ticks())));
+        r.playToClient(GemStatePayload.TYPE, GemStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.GemHud.receive(p)));
+        r.playToClient(StarterGemOfferPayload.TYPE, StarterGemOfferPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.StarterGemScreen.open(p.gems(), p.pick())));
+        r.playToClient(StarterGemResultPayload.TYPE, StarterGemResultPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.StarterGemScreen.result(p.gem())));
         r.playToServer(ActivateAbilityPayload.TYPE, ActivateAbilityPayload.STREAM_CODEC, ModNetwork::handleActivate);
         r.playToServer(GemActivationPayload.TYPE, GemActivationPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) GemActivationHandler.activate(player, p);

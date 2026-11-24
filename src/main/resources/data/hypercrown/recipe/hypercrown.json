@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["NAN", "GTG"],
+  "key": {
+    "N": { "item": "minecraft:netherite_ingot" },
+    "A": { "item": "hypercrown:apex_core" },
+    "G": { "item": "minecraft:gold_block" },
+    "T": { "item": "hypercrown:tactical_crown" }
+  },
+  "result": { "id": "hypercrown:hypercrown", "count": 1 }
+}

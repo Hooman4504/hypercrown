@@ -21,6 +21,18 @@ uniform float WarpY;
 uniform float WarpWidth;
 uniform float WarpHeight;
 uniform float WarpRoll;
+uniform float RippleA;
+uniform float RippleAX;
+uniform float RippleAY;
+uniform float RippleARadius;
+uniform float RippleAWidth;
+uniform float RippleAPinch;
+uniform float RippleB;
+uniform float RippleBX;
+uniform float RippleBY;
+uniform float RippleBRadius;
+uniform float RippleBWidth;
+uniform float RippleBPinch;
 uniform float Impact;
 uniform float ImpactInvert;
 uniform float ImpactX;
@@ -46,6 +58,22 @@ vec2 lensed(vec2 coord) {
     p += vec2(sin(q.y * 7.0 + t * 5.0), sin(q.x * 6.0 - t * 4.0)) * fall * WarpHeight * 0.14;
     p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
     return clamp(center + p / vec2(aspect, 1.0), vec2(0.0), vec2(1.0));
+}
+
+// Bends the image around a point where space was folded (a crown teleport) or struck (a blast): a ring of refraction
+// at the given radius pushes the picture outward, and the middle is pinched in toward the point. Radius and width are
+// in screen heights. Returns how far to move the sample, and adds the ring's brightness to glint.
+vec2 rippled(vec2 coord, float strength, vec2 center, float radius, float width, float pinch, inout float glint) {
+    float aspect = oneTexel.y / oneTexel.x;
+    vec2 p = (coord - center) * vec2(aspect, 1.0);
+    float r = length(p);
+    vec2 dir = r > 0.0001 ? p / r : vec2(0.0);
+    float d = (r - radius) / max(width, 0.002);
+    float band = exp(-d * d);
+    float inside = exp(-r * r / max(radius * radius * 0.6, 0.0004));
+    glint += band * strength;
+    float shift = (band * 0.035 - inside * pinch * 0.06) * strength;
+    return -dir * shift / vec2(aspect, 1.0);
 }
 
 float step_(float edge, float x) {
@@ -76,12 +104,23 @@ vec3 impactFrame(vec2 coord, float luma) {
 void main() {
     vec2 coord = texCoord;
     if (Warp > 0.0) coord = lensed(coord);
+    float glint = 0.0;
+    vec2 bend = vec2(0.0);
+    if (RippleA > 0.0) bend += rippled(coord, RippleA, vec2(RippleAX, RippleAY), RippleARadius, RippleAWidth, RippleAPinch, glint);
+    if (RippleB > 0.0) bend += rippled(coord, RippleB, vec2(RippleBX, RippleBY), RippleBRadius, RippleBWidth, RippleBPinch, glint);
+    coord = clamp(coord + bend, vec2(0.0), vec2(1.0));
     if (Heat > 0.0) {
         float t = Time * 6.2831853;
         float wave = sin(coord.y * 90.0 + t * 8.0) * 0.5 + sin(coord.x * 70.0 - t * 6.0 + coord.y * 20.0) * 0.5;
         coord += vec2(wave, wave * 0.6) * Heat * 0.0035;
     }
     vec3 color = texture(DiffuseSampler, coord).rgb;
+    if (glint > 0.0) {
+        // The bent ring splits the light a little, like the edge of a lens.
+        color.r = texture(DiffuseSampler, clamp(coord + bend * 0.15, vec2(0.0), vec2(1.0))).r;
+        color.b = texture(DiffuseSampler, clamp(coord - bend * 0.15, vec2(0.0), vec2(1.0))).b;
+        color += vec3(0.04, 0.036, 0.055) * min(glint, 1.0);
+    }
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(color, vec3(luma) * vec3(0.92, 0.95, 1.08), Desaturate);
     color += vec3(FlashR, FlashG, FlashB) * Flash;

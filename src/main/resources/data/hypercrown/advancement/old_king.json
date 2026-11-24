@@ -1,0 +1,7 @@
+{
+  "parent": "hypercrown:artifact_used",
+  "display": { "icon": {"id": "minecraft:netherite_chestplate"},
+    "title": {"translate": "advancement.hypercrown.old_king.title"}, "description": {"translate": "advancement.hypercrown.old_king.desc"},
+    "frame": "challenge", "announce_to_chat": true },
+  "criteria": { "used": { "trigger": "minecraft:impossible" } }
+}

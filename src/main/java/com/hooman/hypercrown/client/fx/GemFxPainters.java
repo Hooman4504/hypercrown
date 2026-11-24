@@ -25,8 +25,22 @@ final class GemFxPainters {
         /** The strongest rift's lensing: strength, then its screen center, half extents (screen heights) and roll. */
         float warp, warpX, warpY, warpWidth, warpHeight, warpRoll;
 
+        /**
+         * Up to two rings of bent space on screen (teleports, blasts): strength, center x and y (0..1, origin bottom
+         * left), radius and width in screen heights, and how hard the middle is pinched inward.
+         */
+        final float[][] ripples = new float[2][6];
+
         void flash(float amount, float[] color) {
             if (amount > flash) { flash = amount; flashColor = color; }
+        }
+
+        /** Keeps the two strongest ripples of the frame. */
+        void ripple(float strength, float x, float y, float radius, float width, float pinch) {
+            if (strength <= 0.003f) return;
+            int weakest = ripples[0][0] <= ripples[1][0] ? 0 : 1;
+            if (strength <= ripples[weakest][0]) return;
+            ripples[weakest] = new float[]{Math.min(1f, strength), x, y, radius, width, pinch};
         }
     }
 
@@ -48,10 +62,12 @@ final class GemFxPainters {
             case PROC -> proc(d, e, pos, t, color, intensity);
             case SWALLOW -> swallowed(d, e, pos, age, t);
             case WEAPON -> WeaponFxPainters.paint(d, e, pos, age, t, color, intensity, view, accents);
+            case CROWN -> CrownFxPainters.paint(d, e, pos, age, t, view, accents);
         }
         if (e.has(GemVisuals.FLAG_ENHANCED) && (e.kind == GemVisuals.Kind.BURST || e.kind == GemVisuals.Kind.ZONE) && age < 30) {
             float a = Fx.fade(age / 30) * 0.7f * intensity;
-            d.ring(FxLayer.BAND, pos, 1.0 + age * 0.12, 1.6 + age * 0.12, 0.3, Fx.rgb(0.85, 0.5, 1.0), a, d.time * 0.05f, 48);
+            // An enhanced gem's extra ring is its own colour, lightened (every enhanced gem was one violet before).
+            d.ring(FxLayer.BAND, pos, 1.0 + age * 0.12, 1.6 + age * 0.12, 0.3, Fx.mix(color, Fx.WHITE, 0.35), a, d.time * 0.05f, 48);
         }
     }
 
@@ -643,11 +659,20 @@ final class GemFxPainters {
     }
 
     /** Small glow at the hand of a player holding a catastrophe gem (no server traffic involved). */
+    /**
+     * The glow of a gem in hand, in the gem's own colour. An enhanced gem's is larger, with a bright heart turning the
+     * other way, so the two read apart without the enhanced ones all sharing one colour.
+     */
     static void heldAura(FxDraw d, Vec3 hand, CatastropheGem gem, boolean enhanced, float time) {
         float k = Fx.intensity(gem);
         if (k <= 0) return;
         float pulse = 0.6f + 0.4f * (float) Math.sin(time * 0.15);
-        float[] color = enhanced ? Fx.rgb(0.85, 0.5, 1.0) : Fx.color(gem);
-        d.billboard(FxLayer.DISC, hand, 0.32, color, 0.65f * pulse * k, time * 0.03f);
+        float[] color = Fx.color(gem);
+        if (!enhanced) {
+            d.billboard(FxLayer.DISC, hand, 0.32, color, 0.65f * pulse * k, time * 0.03f);
+            return;
+        }
+        d.billboard(FxLayer.DISC, hand, 0.42, color, 0.6f * pulse * k, time * 0.03f);
+        d.billboard(FxLayer.DISC, hand, 0.2, Fx.mix(color, Fx.WHITE, 0.55), 0.55f * (1.3f - 0.3f * pulse) * k, -time * 0.05f);
     }
 }

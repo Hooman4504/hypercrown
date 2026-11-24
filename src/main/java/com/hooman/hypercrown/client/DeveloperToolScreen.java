@@ -18,9 +18,12 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /** Dark, tabbed in-game authoring interface for the server workspace. */
-public final class DeveloperToolScreen extends Screen {
+public final class DeveloperToolScreen extends FittedScreen {
     private enum Tab { ABILITIES, PARTICLES, EFFECTS, SOUNDS, CONFIG, DEBUG, LOGS }
-    private record Field(EditBox box, String label, String help, Consumer<String> commit) {}
+    /** {@code stored}: saved with the workspace, but nothing on the server reads it. Drawn dimmer and labelled as such. */
+    private record Field(EditBox box, String label, String help, Consumer<String> commit, boolean stored) {}
+    private static final String STORED_SUFFIX = " · not executed";
+    private static final int LIVE_COLOR = 0xFF80D6A2, TEST_COLOR = 0xFFFFC36A, STORED_COLOR = 0xFF8C93A6;
     private record ViewState(Tab tab, String selectedAbility, String selectedParticle, String selectedEffect, String selectedLayer, String selectedSound, String selectedConfig,
                             String configCategory, String configSearch, int abilityOffset, int particleOffset, int soundOffset, int visualOffset, int visualLayerOffset, int effectScroll,
                             int configOffset, int logOffset, int abilityPage, int particlePage, int effectPage, int soundPage) {}
@@ -91,8 +94,12 @@ public final class DeveloperToolScreen extends Screen {
         catch (RuntimeException exception) { return DeveloperWorkspace.defaults(); }
     }
 
+    /** The workshop's forms need about this much room; on smaller windows it draws at a smaller GUI scale (see FittedScreen). */
+    @Override protected int minWidth() { return 600; }
+    @Override protected int minHeight() { return 340; }
+
     @Override
-    protected void init() {
+    protected void layout() {
         clearWidgets();
         fields.clear();
         paragraphSink.clear();
@@ -134,11 +141,15 @@ public final class DeveloperToolScreen extends Screen {
     }
 
     private void initAbilities() {
-        addSelectableList("ability", workspace.abilities.stream().map(a -> (a.core ? "◆ " : "+ ") + a.name).toList(),
+        addSelectableList("ability", workspace.abilities.stream().map(a -> (a.core ? "LIVE  " : "TEST  ") + a.name).toList(),
                 workspace.abilities.stream().map(a -> a.id).toList(), abilityOffset,
                 id -> { commitFields(); selectedAbility = id; abilityPage = 0; init(); });
         DeveloperWorkspace.AbilityDraft a = currentAbility();
         if (a != null) {
+            // A live ability is one of the crown's own; only two of its fields reach the server. A draft exists only here.
+            addParagraph(a.core ? "LIVE ABILITY: Enabled and Cooldown change the running server. Every other field is a note."
+                    : "TEST-ONLY DRAFT: runs only when an operator presses Test. Players never get it; it has no key, cooldown or cost.",
+                    panelY + 58, a.core ? LIVE_COLOR : TEST_COLOR);
             if (abilityPage == 0) {
                 int y = panelY + 72;
                 int gap = 8;
@@ -146,38 +157,59 @@ public final class DeveloperToolScreen extends Screen {
                 addField("Display name", a.name, formX, y, half, s -> a.name = s, "Shown in this developer workspace. Existing abilities still use their registered translation key.");
                 addField("ID", a.id, formX + half + gap, y, half, s -> setAbilityId(a, s), a.core ? "Registered IDs cannot be renamed." : "Stable lowercase id used by exports and ability chains.", a.core);
                 y += 42;
-                addField("Description", a.description, formX, y, formWidth, s -> a.description = s, "Authoring notes; core gameplay descriptions remain code and translation driven.");
+                addStoredField("Description", a.description, formX, y, formWidth, s -> a.description = s, "authoring notes. In-game descriptions come from code and translations.");
                 y += 42;
                 int quarter = (formWidth - gap * 3) / 4;
-                addField("Enabled", Boolean.toString(a.enabled), formX, y, quarter, s -> a.enabled = Boolean.parseBoolean(s), "For core abilities this updates the live Hypercrown server setting.");
-                addField("Cooldown (s)", number(a.cooldownSeconds), formX + quarter + gap, y, quarter, s -> a.cooldownSeconds = decimal(s, a.cooldownSeconds), "For core abilities this updates the server setting immediately. Four core abilities retain their code-enforced minimum cooldown.");
-                addField("Mana cost", number(a.manaCost), formX + (quarter + gap) * 2, y, quarter, s -> a.manaCost = decimal(s, a.manaCost), "Stored design metadata. Hypercrown has no mana resource system.");
-                addField("Damage", number(a.damage), formX + (quarter + gap) * 3, y, quarter, s -> a.damage = decimal(s, a.damage), a.core ? "Metadata only for registered abilities. Their effects are implemented in code." : "Damage or healing amount for this custom test ability.");
+                addField("Enabled", Boolean.toString(a.enabled), formX, y, quarter, s -> a.enabled = Boolean.parseBoolean(s), a.core ? "Live: saving this turns the ability on or off on the server." : "A disabled draft can't be tested or chained to.");
+                if (a.core) addField("Cooldown (s)", number(a.cooldownSeconds), formX + quarter + gap, y, quarter, s -> a.cooldownSeconds = decimal(s, a.cooldownSeconds), "Live: saving this changes the server's cooldown. Passive abilities have none, and four abilities keep their code-enforced minimum.");
+                else addStoredField("Cooldown (s)", number(a.cooldownSeconds), formX + quarter + gap, y, quarter, s -> a.cooldownSeconds = decimal(s, a.cooldownSeconds), "a test runs every time Test is pressed; drafts have no cooldown.");
+                addStoredField("Mana cost", number(a.manaCost), formX + (quarter + gap) * 2, y, quarter, s -> a.manaCost = decimal(s, a.manaCost), "Hypercrown has no mana.");
+                if (a.core) addStoredField("Damage", number(a.damage), formX + (quarter + gap) * 3, y, quarter, s -> a.damage = decimal(s, a.damage), "a live ability's damage is set in code and the server config.");
+                else addField("Damage", number(a.damage), formX + (quarter + gap) * 3, y, quarter, s -> a.damage = decimal(s, a.damage), "Damage or healing amount when this draft is tested.");
                 y += 42;
-                addField("Target range", number(a.range), formX, y, half, s -> a.range = decimal(s, a.range), "Custom test target search range in blocks. Range for core abilities remains code controlled.");
-                addField("Duration (ticks)", Integer.toString(a.durationTicks), formX + half + gap, y, half, s -> a.durationTicks = integer(s, a.durationTicks), "Custom effect duration; 20 ticks equal one second.");
+                if (a.core) {
+                    addStoredField("Target range", number(a.range), formX, y, half, s -> a.range = decimal(s, a.range), "a live ability's range is set in code and the server config.");
+                    addStoredField("Duration (ticks)", Integer.toString(a.durationTicks), formX + half + gap, y, half, s -> a.durationTicks = integer(s, a.durationTicks), "a live ability's durations are set in code.");
+                } else {
+                    addField("Target range", number(a.range), formX, y, half, s -> a.range = decimal(s, a.range), "How far a test looks for targets, in blocks.");
+                    addField("Duration (ticks)", Integer.toString(a.durationTicks), formX + half + gap, y, half, s -> a.durationTicks = integer(s, a.durationTicks), "How long the 'effect' action's effect lasts when tested; 20 ticks are one second.");
+                }
             } else if (abilityPage == 1) {
                 int y = panelY + 72;
                 int gap = 8, half = (formWidth - gap) / 2;
-                addField("Action", a.action, formX, y, half, s -> a.action = s.toLowerCase(Locale.ROOT), "Custom actions: damage, effect, launch, heal, or visual. Core behavior is unchanged.");
-                addField("Target", a.target, formX + half + gap, y, half, s -> a.target = s.toLowerCase(Locale.ROOT), "Custom targets: self, nearest_enemy, or all_enemies.");
+                if (a.core) {
+                    addStoredField("Action", a.action, formX, y, half, s -> a.action = s.toLowerCase(Locale.ROOT), "what a live ability does is set in code.");
+                    addStoredField("Target", a.target, formX + half + gap, y, half, s -> a.target = s.toLowerCase(Locale.ROOT), "who a live ability affects is set in code.");
+                } else {
+                    addField("Action", a.action, formX, y, half, s -> a.action = s.toLowerCase(Locale.ROOT), "What a test does: damage, effect, launch, heal, or visual.");
+                    addField("Target", a.target, formX + half + gap, y, half, s -> a.target = s.toLowerCase(Locale.ROOT), "Who a test affects: self, nearest_enemy, or all_enemies.");
+                }
                 y += 42;
-                addField("Trigger", a.trigger, formX, y, half, s -> a.trigger = s, "Core triggers are fixed by the registered ability. Custom abilities are currently test-triggered from this screen.");
-                addField("Condition", a.condition, formX + half + gap, y, half, s -> a.condition = s, "Authoring metadata. The custom test executor does not evaluate arbitrary condition text.");
+                addStoredField("Trigger", a.trigger, formX, y, half, s -> a.trigger = s, a.core ? "a live ability's trigger is fixed by its code." : "a draft is only ever run by the Test button.");
+                addStoredField("Condition", a.condition, formX + half + gap, y, half, s -> a.condition = s, "condition text is never evaluated.");
                 y += 42;
-                addField("Effect ID", a.effect, formX, y, half, s -> a.effect = s, "Registry id for a Minecraft mob effect, used by custom action 'effect'.");
-                addField("Chain to custom ability", a.chain, formX + half + gap, y, half, s -> a.chain = s, "Optional custom ability id. Test chains are limited to four steps.");
-                addParagraph("Custom actions run on the server with registered Minecraft effects. Mana cost and arbitrary trigger/condition expressions are saved as design metadata.", panelY + panelHeight - 86, 0xFFB7C2D8);
+                if (a.core) {
+                    addStoredField("Effect ID", a.effect, formX, y, half, s -> a.effect = s, "a live ability's effects are set in code.");
+                    addStoredField("Chain to custom ability", a.chain, formX + half + gap, y, half, s -> a.chain = s, "live abilities don't chain.");
+                } else {
+                    addField("Effect ID", a.effect, formX, y, half, s -> a.effect = s, "Registry id of a Minecraft mob effect, used when a draft with the 'effect' action is tested.");
+                    addField("Chain to custom ability", a.chain, formX + half + gap, y, half, s -> a.chain = s, "Another draft's id to run after this one when tested. Chains stop after four steps.");
+                }
+                addParagraph(a.core ? "Greyed fields are notes kept with the workspace. Change a live ability's behavior in code or the server config."
+                        : "A test runs on the server with real damage and effects. Greyed fields are saved but never run.", panelY + panelHeight - 86, 0xFFB7C2D8);
             } else {
                 int y = panelY + 72;
                 int gap = 8, half = (formWidth - gap) / 2;
-                addField("Particle id", a.particle, formX, y, Math.max(60, half - 86), s -> a.particle = s, "Simple Minecraft or mod particle id, or minecraft:dust.");
+                if (a.core) addStoredField("Particle id", a.particle, formX, y, Math.max(60, half - 86), s -> a.particle = s, "a live ability's visuals are set in code.");
+                else addField("Particle id", a.particle, formX, y, Math.max(60, half - 86), s -> a.particle = s, "Shown at the player when this draft is tested. A simple Minecraft or mod particle id, or minecraft:dust.");
                 addRenderableWidget(Button.builder(Component.literal("Next"), button -> { commitFields(); a.particle = nextRegisteredId(BuiltInRegistries.PARTICLE_TYPE.keySet().stream().map(Object::toString).sorted().toList(), a.particle); localDirty = true; init(); })
                         .bounds(formX + half - 82, y + 11, 82, 20).build());
-                addField("Sound id", a.sound, formX + half + gap, y, Math.max(60, half - 86), s -> a.sound = s, "Sound event id from Minecraft, Hypercrown, or another loaded mod/resource pack.");
+                if (a.core) addStoredField("Sound id", a.sound, formX + half + gap, y, Math.max(60, half - 86), s -> a.sound = s, "a live ability's sounds are set in code.");
+                else addField("Sound id", a.sound, formX + half + gap, y, Math.max(60, half - 86), s -> a.sound = s, "Played when this draft is tested. A sound event id from Minecraft, Hypercrown, or another loaded mod or resource pack.");
                 addRenderableWidget(Button.builder(Component.literal("Next"), button -> { commitFields(); a.sound = nextRegisteredId(BuiltInRegistries.SOUND_EVENT.keySet().stream().map(Object::toString).sorted().toList(), a.sound); localDirty = true; init(); })
                         .bounds(formX + half + gap + half - 82, y + 11, 82, 20).build());
-                addParagraph("A custom ability test emits the selected visual feedback at the player. Core audiovisual behavior stays in its registered implementation.", y + 58, 0xFFB7C2D8);
+                addParagraph(a.core ? "A live ability's particles and sounds come from its code. These two fields are notes."
+                        : "Testing this draft shows the particle and plays the sound at the player.", y + 58, 0xFFB7C2D8);
             }
             addPageButtons(abilityPage, 3, page -> { commitFields(); abilityPage = page; init(); });
         }
@@ -237,8 +269,8 @@ public final class DeveloperToolScreen extends Screen {
                 addField("Green 0–1", number(p.green), formX + (third + gap) * 2, y, third, s -> p.green = decimal(s, p.green), "Dust green channel.");
                 y += 42;
                 addField("Blue 0–1", number(p.blue), formX, y, third, s -> p.blue = decimal(s, p.blue), "Dust blue channel.");
-                addField("Alpha 0–1", number(p.alpha), formX + third + gap, y, third, s -> p.alpha = decimal(s, p.alpha), "Stored in the preset; vanilla particles do not expose per-particle alpha.");
-                addField("Color animation", p.colorAnimation, formX + (third + gap) * 2, y, third, s -> p.colorAnimation = s.toLowerCase(Locale.ROOT), "none, fade, pulse, rainbow. Stored for format compatibility; vanilla dust preview uses a static color.");
+                addStoredField("Alpha 0–1", number(p.alpha), formX + third + gap, y, third, s -> p.alpha = decimal(s, p.alpha), "vanilla particles have no per-particle alpha.");
+                addStoredField("Color animation", p.colorAnimation, formX + (third + gap) * 2, y, third, s -> p.colorAnimation = s.toLowerCase(Locale.ROOT), "the dust preview uses one fixed color. Values: none, fade, pulse, rainbow.");
                 y += 42;
                 addField("Custom path points", p.path, formX, y, formWidth, s -> p.path = s, "Semicolon-separated x,y,z points, for example 0,0,0;1,1,0;0,2,0.");
             }
@@ -540,9 +572,9 @@ public final class DeveloperToolScreen extends Screen {
                 int third = (formWidth - gap * 2) / 3;
                 addField("Volume", number(s.volume), formX, y, third, value -> s.volume = decimal(value, s.volume), "Volume from 0 to 4.");
                 addField("Pitch", number(s.pitch), formX + third + gap, y, third, value -> s.pitch = decimal(value, s.pitch), "Pitch from 0.01 to 2.");
-                addField("Distance", number(s.distance), formX + (third + gap) * 2, y, third, value -> s.distance = decimal(value, s.distance), "Saved as intended attenuation distance. Actual rolloff follows the sound event and vanilla sound engine.");
+                addStoredField("Distance", number(s.distance), formX + (third + gap) * 2, y, third, value -> s.distance = decimal(value, s.distance), "how far a sound carries follows the sound event and the vanilla sound engine.");
                 y += 42;
-                addField("Trigger", s.trigger, formX, y, third, value -> s.trigger = value, "cast, hit, tick, end, or a custom trigger name.");
+                addStoredField("Trigger", s.trigger, formX, y, third, value -> s.trigger = value, "a sound preset only plays from the Preview button. Notes such as cast, hit, tick or end.");
                 addField("Attachment", s.attachment, formX + third + gap, y, third, value -> s.attachment = value.toLowerCase(Locale.ROOT), "player, target, or world.");
                 addField("World X", number(s.x), formX + (third + gap) * 2, y, third, value -> s.x = decimal(value, s.x), "Fixed X when attachment is world.");
                 y += 42;
@@ -655,13 +687,13 @@ public final class DeveloperToolScreen extends Screen {
         }).bounds(formX, y, 210, 20).build());
         y += 36;
         addParagraph("Server: " + serverLabel(), formX, y, 0xFFE5E1EF); y += 18;
-        addParagraph("Registered abilities: " + workspace.abilities.stream().filter(a -> a.core).count(), formX, y, 0xFFBAC4D9); y += 18;
-        addParagraph("Custom test abilities: " + workspace.abilities.stream().filter(a -> !a.core).count(), formX, y, 0xFFBAC4D9); y += 18;
+        addParagraph("Live abilities (the crown's own): " + workspace.abilities.stream().filter(a -> a.core).count(), formX, y, LIVE_COLOR); y += 18;
+        addParagraph("Test-only drafts: " + workspace.abilities.stream().filter(a -> !a.core).count(), formX, y, TEST_COLOR); y += 18;
         addParagraph("Particle previews running: " + (snapshot == null ? 0 : snapshot.activeParticlePreviews), formX, y, 0xFFBAC4D9); y += 18;
         addParagraph("Queued sounds: " + (snapshot == null ? 0 : snapshot.pendingSounds), formX, y, 0xFFBAC4D9); y += 24;
         addParagraph("/hypercrown dev and /hc dev open this operator-only panel. F8 is the in-game keybind.", formX, y, 0xFFB7C2D8); y += 16;
         addParagraph("Reload rereads this world's workspace and applies core enable/cooldown settings without a server restart.", formX, y, 0xFFB7C2D8); y += 16;
-        addParagraph("Custom abilities currently run only from Test. Mana, arbitrary conditions, and custom hotkeys require code integration.", formX, y, 0xFFFFC36A);
+        addParagraph("Drafts, particle presets and sound presets only run from Test and Preview. Greyed fields are saved but never run.", formX, y, TEST_COLOR);
         addRenderableWidget(Button.builder(Component.literal("Reload workspace"), button -> {
             pendingSave = false; DeveloperToolClient.request("reload", "");
         }).bounds(formX, panelY + panelHeight - 60, 160, 20).build());
@@ -771,7 +803,17 @@ public final class DeveloperToolScreen extends Screen {
         box.setEditable(!locked);
         box.setResponder(s -> { localDirty = true; ticksSinceEdit = 0; });
         addRenderableWidget(box);
-        fields.add(new Field(box, label, help, commit));
+        fields.add(new Field(box, label, help, commit, false));
+    }
+
+    /** A field that is only saved: its label says so, and so does its tooltip, so it can't be taken for a working setting. */
+    private void addStoredField(String label, String value, int x, int y, int w, Consumer<String> commit, String help) {
+        int before = fields.size();
+        addField(label, value, x, y, w, commit, "Not executed: " + help);
+        if (fields.size() > before) {
+            Field field = fields.remove(fields.size() - 1);
+            fields.add(new Field(field.box(), field.label(), field.help(), field.commit(), true));
+        }
     }
 
     private void addParagraph(String text, int x, int y, int color) {
@@ -1102,7 +1144,7 @@ public final class DeveloperToolScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderFitted(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, 0xFF080B14);
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xFF0D1323);
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, 0xFFFFB84F);
@@ -1113,7 +1155,7 @@ public final class DeveloperToolScreen extends Screen {
             graphics.drawString(font, clip(snapshot.message, Math.max(32, panelWidth - 258)), panelX + 238, panelY + 9, color, false);
         }
         drawParagraphs(graphics);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.renderFitted(graphics, mouseX, mouseY, partialTick);
         if (tab == Tab.EFFECTS) {
             drawParticleGraph(graphics, mouseX, mouseY);
             if (effectScrollMax() > 0) {
@@ -1127,7 +1169,9 @@ public final class DeveloperToolScreen extends Screen {
             }
         }
         for (Field field : fields) {
-            if (field.box().visible) graphics.drawString(font, field.label(), field.box().getX(), field.box().getY() - 10, 0xFFBFC9DE, false);
+            if (!field.box().visible) continue;
+            String label = field.stored() ? clip(field.label() + STORED_SUFFIX, field.box().getWidth()) : field.label();
+            graphics.drawString(font, label, field.box().getX(), field.box().getY() - 10, field.stored() ? STORED_COLOR : 0xFFBFC9DE, false);
         }
         for (Field field : fields) {
             if (field.box().visible && field.box().isMouseOver(mouseX, mouseY)) {
@@ -1138,7 +1182,7 @@ public final class DeveloperToolScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    protected boolean fittedMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (tab == Tab.EFFECTS && scrollY != 0
                 && mouseX >= formX && mouseX < panelX + panelWidth - 8
                 && mouseY >= effectContentTop() && mouseY < effectContentBottom()) {
@@ -1150,11 +1194,11 @@ public final class DeveloperToolScreen extends Screen {
             }
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.fittedMouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    protected boolean fittedMouseClicked(double mouseX, double mouseY, int button) {
         if (tab == Tab.EFFECTS && button == 0) {
             for (GraphNode node : graphNodes) {
                 if (mouseX >= node.x() && mouseX < node.x() + node.width()
@@ -1166,7 +1210,7 @@ public final class DeveloperToolScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.fittedMouseClicked(mouseX, mouseY, button);
     }
 
     @Override

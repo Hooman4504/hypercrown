@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class GemVisuals {
     /** Visual families; the client picks a gem-specific shader treatment for each. */
-    public enum Kind { CHANNEL, RING, BURST, ZONE, ARC, PROC, SWALLOW, WEAPON }
+    public enum Kind { CHANNEL, RING, BURST, ZONE, ARC, PROC, SWALLOW, WEAPON, /** A crown ability (see CrownVisuals). */ CROWN }
 
     public static final byte START = 0, UPDATE = 1, END = 2;
     public static final int FLAG_ENHANCED = 1, FLAG_GLASS = 2, FLAG_ABSORBED = 4, FLAG_SUNLIT = 8;
@@ -139,7 +139,7 @@ public final class GemVisuals {
 
     private static double viewRange(Kind kind, Vec3 pos, Vec3 aux, float radius) {
         double extent = radius;
-        if (kind == Kind.BURST || kind == Kind.CHANNEL) extent = Math.max(extent, aux.length()); // line effects
+        if (kind == Kind.BURST || kind == Kind.CHANNEL || kind == Kind.CROWN) extent = Math.max(extent, aux.length()); // line effects
         return Math.max(48, Math.min(320, extent + 128));
     }
 

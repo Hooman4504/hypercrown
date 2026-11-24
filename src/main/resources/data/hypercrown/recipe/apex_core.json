@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:nether_star" },
+    { "item": "hypercrown:abyssal_eye" },
+    { "item": "hypercrown:sculk_heart" }
+  ],
+  "result": { "id": "hypercrown:apex_core", "count": 1 }
+}

@@ -17,7 +17,11 @@ public enum Ability {
     // Active (keybind)
     BLINK(true), ANCHOR(true), ENERGY_BEAM(true), WEATHER_CONTROL(true),
     HYPERSTEP(true), HYPERBREAK(true), CROWN_GUARD(true), TACTICAL_AWARENESS(true),
-    PHASE_DASH(true), TIME_SNARE(true), CHAIN_LIGHTNING(true), CROWN_NOVA(true);
+    PHASE_DASH(true), TIME_SNARE(true), CHAIN_LIGHTNING(true), CROWN_NOVA(true),
+    PERMAFROST(true), CORONA(true),
+    // Hypercrown moves beyond each gem's first (see CrownMoves)
+    SHADOWSTALK(true), BLACK_HOLE(true), REAP(true), SHADOW_SUMMON(true);
+    // NOTE: CrownPlayerData.usedMask keeps a bit per ability in a long: past 64 abilities it needs more.
 
     public final boolean active;
 
@@ -27,19 +31,9 @@ public enum Ability {
 
     public String langKey() { return "ability.hypercrown." + key(); }
 
-    /** The other ability sharing this one's Hypercrown key slot, or null. Slot partners share a cooldown. */
-    public Ability slotPartner() {
-        return switch (this) {
-            case BLINK -> PHASE_DASH;
-            case PHASE_DASH -> BLINK;
-            case ANCHOR -> TIME_SNARE;
-            case TIME_SNARE -> ANCHOR;
-            case ENERGY_BEAM -> CHAIN_LIGHTNING;
-            case CHAIN_LIGHTNING -> ENERGY_BEAM;
-            case WEATHER_CONTROL -> CROWN_NOVA;
-            case CROWN_NOVA -> WEATHER_CONTROL;
-            default -> null;
-        };
+    /** The Crown of Tactics' own abilities; every other one is the Hypercrown's and comes from a gem set in it. */
+    public boolean tactical() {
+        return this == HYPERSTEP || this == HYPERBREAK || this == CROWN_GUARD || this == TACTICAL_AWARENESS;
     }
 
     public static final List<Ability> ACTIVES = Arrays.stream(values()).filter(a -> a.active).toList();

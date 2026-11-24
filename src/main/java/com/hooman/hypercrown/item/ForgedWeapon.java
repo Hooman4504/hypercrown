@@ -23,14 +23,23 @@ public interface ForgedWeapon {
     /** The attack button came down with this weapon in the main hand, whether or not it hit anything. */
     default void onSwing(ServerPlayer player, ItemStack stack) {}
 
+    /** One short line; what the weapon does and how to use it are on its manual page (the manual key opens it). */
     default void appendWeaponTooltip(List<Component> tooltip) {
-        String key = "tooltip.hypercrown.forged_weapon." + kind().id();
-        tooltip.add(Component.translatable(key).withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.translatable(key + ".controls").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.hypercrown.forged_weapon." + kind().id() + ".short").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
     /** A client's input; everything it asks for is checked again here. */
     static void handleInput(ServerPlayer player, WeaponInputPayload.Action action) {
+        // In the shadows (Shadowstalk) nothing can be used, a weapon's own moves included.
+        if (com.hooman.hypercrown.ability.Shadowstalk.phased(player)) {
+            if (action == WeaponInputPayload.Action.RAIL_CHARGE || action == WeaponInputPayload.Action.RAIL_FIRE) Diamondback.cancel(player);
+            return;
+        }
+        // A banned weapon has no powers: no swing, no railgun.
+        if (action != WeaponInputPayload.Action.RAIL_CANCEL && com.hooman.hypercrown.ban.BanEnforcer.refuse(player, player.getMainHandItem())) {
+            if (action == WeaponInputPayload.Action.RAIL_CHARGE || action == WeaponInputPayload.Action.RAIL_FIRE) Diamondback.cancel(player);
+            return;
+        }
         switch (action) {
             case SWING -> {
                 ItemStack stack = player.getMainHandItem();

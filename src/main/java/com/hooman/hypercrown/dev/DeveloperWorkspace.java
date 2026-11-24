@@ -32,7 +32,7 @@ public final class DeveloperWorkspace {
             AbilityDraft draft = new AbilityDraft();
             draft.id = ability.key();
             draft.name = title(ability.key());
-            draft.description = "Registered Hypercrown ability: " + ability.key();
+            draft.description = "Live Hypercrown ability: " + ability.key();
             draft.core = true;
             draft.active = ability.active;
             draft.enabled = true;
@@ -211,6 +211,14 @@ public final class DeveloperWorkspace {
         if (ids.stream().distinct().count() != ids.size()) throw new JsonParseException("Duplicate " + kind + " id.");
     }
 
+    /**
+     * An entry on the workshop's ability tab. One with {@link #core} set stands for a registered crown ability: of its
+     * fields, only {@link #enabled} and {@link #cooldownSeconds} reach the server (as config values); the rest are
+     * notes. One without is a draft, which only ever runs when an operator presses Test, and then uses {@link #action},
+     * {@link #target}, {@link #damage}, {@link #range}, {@link #durationTicks}, {@link #effect}, {@link #particle},
+     * {@link #sound} and {@link #chain}. {@link #manaCost}, {@link #trigger} and {@link #condition} are never executed
+     * for either kind, and neither is a draft's cooldown.
+     */
     public static final class AbilityDraft {
         public String id = "custom_ability";
         public String name = "Custom Ability";

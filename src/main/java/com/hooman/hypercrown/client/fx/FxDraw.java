@@ -80,6 +80,18 @@ final class FxDraw {
     }
 
     /**
+     * Where a sphere of {@code radius} blocks around a world point lands on screen: its center (0..1, origin bottom
+     * left) and its radius in screen heights. Null if the point is behind the camera.
+     */
+    float[] screenDisc(Vec3 p, double radius) {
+        float[] center = project(p);
+        float[] edge = project(p.add(left.x() * radius, left.y() * radius, left.z() * radius));
+        if (center == null || edge == null) return null;
+        float dx = (edge[0] - center[0]) * aspect(), dy = edge[1] - center[1];
+        return new float[]{center[0], center[1], (float) Math.sqrt(dx * dx + dy * dy)};
+    }
+
+    /**
      * A tear in space across {@code center}: {@code halfWidth} runs tip to tip, {@code halfHeight} across the opening,
      * and the tips are bent by {@code sweep}. The rift shader cuts the lens out of this sheet, whose margin holds the
      * halo.
@@ -114,6 +126,58 @@ final class FxDraw {
         pose.translate(-0.5, -0.5, -0.5);
         int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(c));
         mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+    }
+
+    /** Directions to draw something tilted in: {@code x} and {@code z} span its plane, {@code y} is its up. */
+    record Frame(Vec3 x, Vec3 y, Vec3 z) {
+        static final Frame WORLD = new Frame(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+
+        /** {@code c} moved by these amounts along the frame's axes. */
+        Vec3 at(Vec3 c, double dx, double dy, double dz) {
+            return new Vec3(c.x + x.x * dx + y.x * dy + z.x * dz, c.y + x.y * dx + y.y * dy + z.y * dz, c.z + x.z * dx + y.z * dy + z.z * dz);
+        }
+
+        /** The world's frame turned so that its up becomes {@code up} (the shortest turn, so it changes smoothly). */
+        static Frame tiltedTo(Vec3 up) {
+            Vec3 u = up.normalize();
+            if (u.y > 0.99999) return WORLD;
+            org.joml.Quaternionf turn = new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0, 1, 0), u.toVector3f());
+            org.joml.Vector3f ax = turn.transform(new org.joml.Vector3f(1, 0, 0)), az = turn.transform(new org.joml.Vector3f(0, 0, 1));
+            return new Frame(new Vec3(ax), u, new Vec3(az));
+        }
+    }
+
+    /** A {@link #wall} standing up along a frame's {@code y} (for one tilted with what it belongs to). */
+    void wall(FxLayer layer, Frame f, Vec3 c, double rBottom, double rTop, double y0, double y1, float[] color, float alpha,
+              float scroll, float twist, int segs) {
+        if (alpha <= 0.002f || (rBottom <= 0 && rTop <= 0)) return;
+        VertexConsumer vc = buffer(layer);
+        float a = glow(layer, alpha);
+        int n = segments(segs);
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+            float u0 = (float) i / n * 6 + scroll, u1 = (float) (i + 1) / n * 6 + scroll;
+            Vec3 p0 = f.at(c, Math.cos(a0) * rBottom, y0, Math.sin(a0) * rBottom), p1 = f.at(c, Math.cos(a1) * rBottom, y0, Math.sin(a1) * rBottom);
+            Vec3 p2 = f.at(c, Math.cos(a1 + twist) * rTop, y1, Math.sin(a1 + twist) * rTop), p3 = f.at(c, Math.cos(a0 + twist) * rTop, y1, Math.sin(a0 + twist) * rTop);
+            vertex(vc, p0.x, p0.y, p0.z, u0, 0, color, a);
+            vertex(vc, p1.x, p1.y, p1.z, u1, 0, color, a);
+            vertex(vc, p2.x, p2.y, p2.z, u1, 1, color, a);
+            vertex(vc, p3.x, p3.y, p3.z, u0, 1, color, a);
+        }
+    }
+
+    /** A {@link #ground} square lying in a frame's plane, {@code y} along its up. */
+    void ground(FxLayer layer, Frame f, Vec3 c, double half, double y, float[] color, float alpha, float rotation, boolean face) {
+        if (half <= 0 || alpha <= 0.002f) return;
+        double cos = Math.cos(rotation) * half, sin = Math.sin(rotation) * half;
+        float o = face ? 2f : 0f;
+        VertexConsumer vc = buffer(layer);
+        float a = glow(layer, alpha);
+        Vec3 p0 = f.at(c, -cos + sin, y, -sin - cos), p1 = f.at(c, cos + sin, y, sin - cos), p2 = f.at(c, cos - sin, y, sin + cos), p3 = f.at(c, -cos - sin, y, -sin + cos);
+        vertex(vc, p0.x, p0.y, p0.z, o, 0, color, a);
+        vertex(vc, p1.x, p1.y, p1.z, o + 1, 0, color, a);
+        vertex(vc, p2.x, p2.y, p2.z, o + 1, 1, color, a);
+        vertex(vc, p3.x, p3.y, p3.z, o, 1, color, a);
     }
 
     /** Horizontal annulus. v runs from the inner (0) to the outer (1) edge; u runs around and scrolls. */
@@ -290,6 +354,17 @@ final class FxDraw {
         vertex(vc, c.x + lx - ux, c.y + ly - uy, c.z + lz - uz, 1, 0, color, a);
         vertex(vc, c.x + lx + ux, c.y + ly + uy, c.z + lz + uz, 1, 1, color, a);
         vertex(vc, c.x - lx + ux, c.y - ly + uy, c.z - lz + uz, 0, 1, color, a);
+    }
+
+    /** A flat four-cornered face, its corners in order round it; u runs from p0 to p1 (0 to {@code uEnd}), v from p1 to p2. */
+    void quad(FxLayer layer, Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, float[] color, float alpha, float uEnd) {
+        if (alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(layer);
+        float a = glow(layer, alpha);
+        vertex(vc, p0.x, p0.y, p0.z, 0, 0, color, a);
+        vertex(vc, p1.x, p1.y, p1.z, uEnd, 0, color, a);
+        vertex(vc, p2.x, p2.y, p2.z, uEnd, 1, color, a);
+        vertex(vc, p3.x, p3.y, p3.z, 0, 1, color, a);
     }
 
     /** A hard-edged camera-facing disc of flat color, with none of the smoke layer's billows; see gem_smoke.fsh. */

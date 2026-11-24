@@ -9,6 +9,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +37,7 @@ public final class GemFxRenderer {
     private static boolean disabledByError;
     private static boolean irisChecked;
     private static Object irisApi;
-    private static Method irisPackInUse;
+    private static Method irisPackInUse, irisShadowPass;
     /** The view of the frame's world, kept for the pass after the hand and for HUD marks on things in the world. */
     private static final Matrix4f FRAME_PROJECTION = new Matrix4f(), FRAME_MODEL_VIEW = new Matrix4f();
     private static float framePartial;
@@ -89,6 +90,11 @@ public final class GemFxRenderer {
         }
     }
 
+    /** Whether gem effects are being drawn (they are on, their shaders loaded, and nothing has gone wrong drawing them). */
+    public static boolean drawing() {
+        return !disabledByError && GemFxShaders.ready() && HypercrownClientConfig.get(HypercrownClientConfig.SHADER_EFFECTS, true);
+    }
+
     /** Where a world point lands on the screen this frame (0..1, origin top left), or null if it is behind the camera. */
     public static float[] toScreen(Vec3 point) {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -131,26 +137,41 @@ public final class GemFxRenderer {
         }
     }
 
-    /** Iris is optional and has no compile dependency here, so its API is looked up once by name. */
-    private static boolean shaderPackInUse() {
-        if (!irisChecked) {
-            irisChecked = true;
-            if (ModList.get().isLoaded("iris")) {
-                try {
-                    Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                    irisApi = api.getMethod("getInstance").invoke(null);
-                    irisPackInUse = api.getMethod("isShaderPackInUse");
-                } catch (ReflectiveOperationException | LinkageError e) {
-                    HypercrownMod.LOGGER.warn("Could not reach the Iris API; gem visuals may be hidden by shader packs. {}", e.toString());
-                }
-            }
-        }
+    /** Whether a shader pack is drawing the world (Iris is optional and has no compile dependency here, so its API is looked up once by name). */
+    public static boolean shaderPackInUse() {
+        reachIris();
         if (irisPackInUse == null) return false;
         try {
             return (boolean) irisPackInUse.invoke(irisApi);
         } catch (ReflectiveOperationException e) {
             irisPackInUse = null;
             return false;
+        }
+    }
+
+    /** Whether a shader pack is drawing its shadows just now (what is drawn then only casts a shadow). */
+    public static boolean shadowPass() {
+        reachIris();
+        if (irisShadowPass == null) return false;
+        try {
+            return (boolean) irisShadowPass.invoke(irisApi);
+        } catch (ReflectiveOperationException e) {
+            irisShadowPass = null;
+            return false;
+        }
+    }
+
+    private static void reachIris() {
+        if (irisChecked) return;
+        irisChecked = true;
+        if (!ModList.get().isLoaded("iris")) return;
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            irisApi = api.getMethod("getInstance").invoke(null);
+            irisPackInUse = api.getMethod("isShaderPackInUse");
+            irisShadowPass = api.getMethod("isRenderingShadowPass");
+        } catch (ReflectiveOperationException | LinkageError e) {
+            HypercrownMod.LOGGER.warn("Could not reach the Iris API; gem visuals may be hidden by shader packs. {}", e.toString());
         }
     }
 
@@ -175,6 +196,8 @@ public final class GemFxRenderer {
                 GemFxPainters.paint(draw, effect, now, partial, accents);
             }
             heldGemAuras(draw, level, camera, partial);
+            CrownFxPainters.auras(draw, level, camera, partial);
+            RelicFxPainters.fallenStars(draw, level, camera, partial);
             WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
             WeaponFxPainters.missileThrust(draw, camera, partial);
             GemFxPost.aimImpact(draw);
@@ -184,6 +207,8 @@ public final class GemFxRenderer {
             buffers.endBatch(GemFxRenderTypes.DISC);
             buffers.endBatch(GemFxRenderTypes.BAND);
             buffers.endBatch(GemFxRenderTypes.ARC);
+            // The auras' light, laid out as their holders were drawn.
+            if (GemFxShaders.auraReady()) AuraLight.paint(buffers);
             buffers.endBatch(); // whatever real block models the effects drew (swallowed debris)
         } catch (RuntimeException e) {
             disabledByError = true;
@@ -198,13 +223,22 @@ public final class GemFxRenderer {
         for (Player player : level.players()) {
             if (player.position().distanceToSqr(eye) > AURA_RANGE * AURA_RANGE) continue;
             if (player == camera.getEntity() && !camera.isDetached()) continue; // not in your own first-person view
-            ItemStack main = player.getMainHandItem();
-            ItemStack stack = main.getItem() instanceof CatastropheGemItem ? main : player.getOffhandItem();
-            if (!(stack.getItem() instanceof CatastropheGemItem gem)) continue;
-            float body = (float) Math.toRadians(player.yBodyRotO + (player.yBodyRot - player.yBodyRotO) * partial);
-            Vec3 base = player.getPosition(partial).add(0, player.getBbHeight() * 0.45, 0);
-            Vec3 hand = base.add(-Math.cos(body) * 0.4, 0, -Math.sin(body) * 0.4).add(-Math.sin(body) * 0.25, 0, Math.cos(body) * 0.25);
-            GemFxPainters.heldAura(draw, hand, gem.gem(), gem.isEnhanced(), draw.time);
+            // A glow on each gem held, in the hand that holds it.
+            for (HumanoidArm arm : HumanoidArm.values()) {
+                ItemStack stack = player.getItemInHand(HeldGems.hand(player, arm));
+                if (!(stack.getItem() instanceof CatastropheGemItem gem)) continue;
+                Vec3 hand = HeldGems.at(player, arm, level.getGameTime() + (double) partial);
+                if (hand == null) hand = roughHand(player, arm, partial); // not drawn this frame (or drawn by another mod)
+                GemFxPainters.heldAura(draw, hand, gem.gem(), gem.isEnhanced(), draw.time);
+            }
         }
+    }
+
+    /** About where a hand at a player's side is, from their body alone. */
+    private static Vec3 roughHand(Player player, HumanoidArm arm, float partial) {
+        float body = (float) Math.toRadians(player.yBodyRotO + (player.yBodyRot - player.yBodyRotO) * partial);
+        double out = arm == HumanoidArm.RIGHT ? 0.4 : -0.4;
+        Vec3 base = player.getPosition(partial).add(0, player.getBbHeight() * 0.45, 0);
+        return base.add(-Math.cos(body) * out, 0, -Math.sin(body) * out).add(-Math.sin(body) * 0.25, 0, Math.cos(body) * 0.25);
     }
 }

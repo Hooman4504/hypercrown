@@ -45,6 +45,7 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
         private final SimpleContainer grid = new SimpleContainer(GRID_SIZE);
         private final SimpleContainer result = new SimpleContainer(1);
         private final ContainerLevelAccess access;
+        private final Player user;
 
         public FocusingCraftingMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf ignoredData) {
             this(containerId, inventory, ContainerLevelAccess.NULL);
@@ -53,6 +54,7 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
         public FocusingCraftingMenu(int containerId, Inventory inventory, ContainerLevelAccess access) {
             super(ModRegistries.CELESTIAL_FOCUSING_MENU.get(), containerId);
             this.access = access;
+            this.user = inventory.player;
 
             for (int row = 0; row < 3; row++) {
                 for (int column = 0; column < 3; column++) {
@@ -88,9 +90,41 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
 
         private void updateResult() {
             CatastropheGem gem = CelestialFocusingRecipes.find(grid);
-            result.setItem(0, gem == null ? ItemStack.EMPTY
-                    : new ItemStack(ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(gem).get()));
+            result.setItem(0, gem == null ? ItemStack.EMPTY : enhanced(gem));
             broadcastChanges();
+        }
+
+        /**
+         * The enhanced gem, keeping what the gems that make it carried: their owner (only gems of one owner, or unbound
+         * ones, combine) and the lowest quality among them. Empty if the gems belong to different players, or if any is a
+         * copy of a gem rather than the genuine one, or two are copies of one gem (see GemDuplicates). A bound result is a
+         * new gem, with an identity of its own.
+         */
+        private ItemStack enhanced(CatastropheGem gem) {
+            ItemStack out = new ItemStack(ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(gem).get());
+            com.hooman.hypercrown.item.CrownOwner owner = null;
+            com.hooman.hypercrown.gem.GemQuality lowest = com.hooman.hypercrown.gem.GemQuality.PRISTINE;
+            var server = user instanceof net.minecraft.server.level.ServerPlayer player ? player.getServer() : null;
+            for (int slot = 0; slot < GRID_SIZE; slot++) {
+                ItemStack stack = grid.getItem(slot);
+                if (!(stack.getItem() instanceof CatastropheGemItem)) continue;
+                if (server != null && !com.hooman.hypercrown.gem.GemDuplicates.verified(server, stack)) return ItemStack.EMPTY;
+                for (int other = 0; other < slot; other++)
+                    if (com.hooman.hypercrown.gem.GemDuplicates.sameGem(stack, grid.getItem(other))) return ItemStack.EMPTY;
+                com.hooman.hypercrown.item.CrownOwner other = stack.get(ModRegistries.OWNER.get());
+                if (other != null && owner != null && !other.id().equals(owner.id())) return ItemStack.EMPTY;
+                if (other != null) owner = other;
+                com.hooman.hypercrown.gem.GemQuality quality = com.hooman.hypercrown.gem.GemQuality.of(stack);
+                if (quality.tier() < lowest.tier()) lowest = quality;
+            }
+            if (owner != null) {
+                out.set(ModRegistries.OWNER.get(), owner);
+                // Recorded in the ledger once it is taken and looked over (a result never taken leaves nothing behind).
+                out.set(ModRegistries.GEM_IDENTITY.get(), new com.hooman.hypercrown.gem.GemIdentity(java.util.UUID.randomUUID(),
+                        java.util.concurrent.ThreadLocalRandom.current().nextLong() | 1));
+            }
+            com.hooman.hypercrown.gem.GemQuality.set(out, lowest);
+            return out;
         }
 
         private void consumeRecipe() {
@@ -103,6 +137,8 @@ public final class CelestialFocusingTableBlock extends CraftingTableBlock {
                 if (stack.isEmpty()) continue;
                 if (stack.getItem() instanceof CatastropheGemItem && gems > 0) {
                     int used = Math.min(gems, stack.getCount());
+                    if (user instanceof net.minecraft.server.level.ServerPlayer player)
+                        com.hooman.hypercrown.gem.GemDuplicates.spend(player.getServer(), stack);
                     stack.shrink(used);
                     gems -= used;
                 } else if (stack.is(net.minecraft.world.item.Items.GOLD_INGOT) && gold > 0) {

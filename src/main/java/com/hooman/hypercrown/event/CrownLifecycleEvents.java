@@ -43,55 +43,152 @@ import java.util.Collection;
 /** Boss tracking, the one-time awakening ritual, death handling, admin command. */
 @EventBusSubscriber(modid = HypercrownMod.MODID)
 public final class CrownLifecycleEvents {
+    /** How long after an announced ritual's wait is over its player has to finish it, in ticks. */
+    public static final int RITUAL_CLAIM_TICKS = 5 * 60 * 20;
+    /** Announced rituals in progress, by player: when the wait ends and when the chance to finish runs out (overworld time). */
+    private static final java.util.Map<java.util.UUID, long[]> ANNOUNCED = new java.util.HashMap<>();
 
-    /** Credits every player within 128 blocks when a required boss dies (fair in multiplayer). */
+    /** Where an announced ritual stands for a player. */
+    public enum RitualGate { OPEN, ANNOUNCED, WAITING }
+
+    /**
+     * The boss-credit rule: a player in the boss's dimension, within {@code bossCreditRadius} blocks of it when it
+     * dies. Everyone there is credited, whoever struck the last blow, so a group can earn the ritual together.
+     */
+    public static boolean earnsBossCredit(net.minecraft.world.phys.Vec3 player, net.minecraft.world.phys.Vec3 boss) {
+        double radius = HypercrownConfig.BOSS_CREDIT_RADIUS.get();
+        return player.distanceToSqr(boss) <= radius * radius;
+    }
+
+    /**
+     * With {@code ritualAnnounceSeconds} above 0, the ritual takes two uses: the first is ANNOUNCED and starts the wait,
+     * uses during the wait are WAITING, and one after it (within {@link #RITUAL_CLAIM_TICKS}) is OPEN. Otherwise always OPEN.
+     */
+    public static RitualGate ritualGate(java.util.UUID player, long now) {
+        int wait = HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.get() * 20;
+        if (wait <= 0) {
+            ANNOUNCED.remove(player);
+            return RitualGate.OPEN;
+        }
+        long[] window = ANNOUNCED.get(player);
+        if (window == null || now > window[1]) {
+            ANNOUNCED.put(player, new long[]{now + wait, now + wait + RITUAL_CLAIM_TICKS});
+            return RitualGate.ANNOUNCED;
+        }
+        if (now < window[0]) return RitualGate.WAITING;
+        ANNOUNCED.remove(player);
+        return RitualGate.OPEN;
+    }
+
+    /** Ticks left in a player's announced wait, or 0. */
+    public static long ritualWait(java.util.UUID player, long now) {
+        long[] window = ANNOUNCED.get(player);
+        return window == null ? 0 : Math.max(0, window[0] - now);
+    }
+
+    /** Credits every player near enough when the dragon dies (see {@link #earnsBossCredit}); only asked for with ritualRequiresDragonKill. */
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
         if (!(dead.level() instanceof ServerLevel level)) return;
         EntityType<?> t = dead.getType();
-        if (t != EntityType.ENDER_DRAGON && t != EntityType.WITHER && t != EntityType.ELDER_GUARDIAN) return;
+        if (t != EntityType.ENDER_DRAGON) return;
         for (ServerPlayer sp : level.players()) {
-            if (sp.distanceToSqr(dead) > 128 * 128) continue;
-            CrownPlayerData d = CrownHelper.data(sp);
-            if (t == EntityType.ENDER_DRAGON) d.killedDragon = true;
-            else if (t == EntityType.WITHER) d.killedWither = true;
-            else d.killedElder = true;
-            sp.displayClientMessage(Component.translatable("message.hypercrown.boss_credit", dead.getDisplayName())
-                    .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+            if (!earnsBossCredit(sp.position(), dead.position())) continue;
+            CrownHelper.data(sp).killedDragon = true;
+            if (HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get())
+                sp.displayClientMessage(Component.translatable("message.hypercrown.boss_credit", dead.getDisplayName())
+                        .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         }
     }
 
-    /** Awakening ritual: right-click the Dragon Egg in the End with the Unawakened Crown. */
+    /** The drops an Apex Core is fused from: the Elder Guardian's and the Warden's, when a player brought them down. */
+    @SubscribeEvent
+    public static void onBossDrops(LivingDropsEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (!event.isRecentlyHit() || dead.level().isClientSide) return;
+        net.minecraft.world.item.Item drop = dead.getType() == EntityType.ELDER_GUARDIAN ? ModRegistries.ABYSSAL_EYE.get()
+                : dead.getType() == EntityType.WARDEN ? ModRegistries.SCULK_HEART.get() : null;
+        if (drop == null) return;
+        net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(dead.level(), dead.getX(), dead.getY() + 0.5, dead.getZ(), new ItemStack(drop));
+        item.setDefaultPickUpDelay();
+        item.setGlowingTag(true);
+        event.getDrops().add(item);
+    }
+
+    /** What the awakening asks of this player and this crown, each line marked met or not. */
+    private static void reportRitual(ServerPlayer sp, ItemStack crown) {
+        CrownPlayerData d = CrownHelper.data(sp);
+        CrownWorldData world = CrownWorldData.get(sp.getServer());
+        sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.report.title").withStyle(ChatFormatting.GOLD), false);
+        if (!HypercrownConfig.CROWN_ENABLED.get()) requirement(sp, false, Component.translatable("message.hypercrown.ritual.disabled"));
+        if (world.crownsForged() >= HypercrownConfig.MAX_CROWNS.get())
+            requirement(sp, false, Component.translatable("message.hypercrown.ritual.already_forged"));
+        int gems = HypercrownConfig.AWAKEN_GEMS.get(), set = com.hooman.hypercrown.crown.CrownGems.count(crown);
+        if (gems > 0) requirement(sp, set >= gems, Component.translatable("message.hypercrown.ritual.report.gems", gems, set));
+        if (HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get())
+            requirement(sp, d.killedDragon, Component.translatable("message.hypercrown.ritual.report.boss", EntityType.ENDER_DRAGON.getDescription(),
+                    HypercrownConfig.BOSS_CREDIT_RADIUS.get()));
+        int xp = HypercrownConfig.RITUAL_XP_LEVELS.get();
+        if (xp > 0) requirement(sp, sp.isCreative() || sp.experienceLevel >= xp, Component.translatable("message.hypercrown.ritual.report.xp", xp, sp.experienceLevel));
+        requirement(sp, sp.level().dimension() == Level.END, Component.translatable("message.hypercrown.ritual.report.egg"));
+        int announce = HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.get();
+        if (announce > 0) sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.report.announced", announce).withStyle(ChatFormatting.GRAY), false);
+        sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.report.cost").withStyle(ChatFormatting.GRAY), false);
+    }
+
+    private static void requirement(ServerPlayer sp, boolean met, Component text) {
+        sp.displayClientMessage(Component.literal(met ? "✔ " : "✘ ").append(text).withStyle(met ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+    }
+
+    /**
+     * The awakening: use a crafted Hypercrown on the Dragon Egg in the End, from the hand, or with an empty hand while
+     * wearing it. The same crown, with its gems and its looks, becomes the world's one awakened crown.
+     */
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!event.getItemStack().is(ModRegistries.UNAWAKENED_CROWN.get())) return;
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         if (!level.getBlockState(pos).is(Blocks.DRAGON_EGG)) return;
+        ItemStack held = event.getItemStack();
+        ItemStack worn = event.getEntity().getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        ItemStack crown;
+        if (held.is(ModRegistries.HYPERCROWN.get()) && !com.hooman.hypercrown.crown.CrownGems.awakened(held)) crown = held;
+        else if (held.isEmpty() && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && worn.is(ModRegistries.HYPERCROWN.get())
+                && !com.hooman.hypercrown.crown.CrownGems.awakened(worn)) crown = worn;
+        else return;
         event.setCanceled(true); // stop the egg teleporting
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (!(level instanceof ServerLevel sl) || !(event.getEntity() instanceof ServerPlayer sp)) return;
 
-        if (!HypercrownConfig.CROWN_ENABLED.get()) { fail(sp, Component.translatable("message.hypercrown.ritual.disabled")); return; }
-        if (level.dimension() != Level.END) { fail(sp, Component.translatable("message.hypercrown.ritual.wrong_dimension")); return; }
         CrownPlayerData d = CrownHelper.data(sp);
-        // The egg the ritual consumes already proves the dragon fell, so by default the kill itself is not asked for.
-        boolean dragonNeeded = HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get();
-        if (!((d.killedDragon || !dragonNeeded) && d.killedWither && d.killedElder)) {
-            fail(sp, dragonNeeded
-                    ? Component.translatable("message.hypercrown.ritual.unworthy", status(d.killedDragon, EntityType.ENDER_DRAGON),
-                            status(d.killedWither, EntityType.WITHER), status(d.killedElder, EntityType.ELDER_GUARDIAN))
-                    : Component.translatable("message.hypercrown.ritual.unworthy_two", status(d.killedWither, EntityType.WITHER),
-                            status(d.killedElder, EntityType.ELDER_GUARDIAN)));
+        CrownWorldData world = CrownWorldData.get(sp.getServer());
+        int xp = HypercrownConfig.RITUAL_XP_LEVELS.get();
+        boolean ready = HypercrownConfig.CROWN_ENABLED.get() && level.dimension() == Level.END
+                && com.hooman.hypercrown.crown.CrownGems.count(crown) >= HypercrownConfig.AWAKEN_GEMS.get()
+                && (d.killedDragon || !HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get())
+                && (sp.isCreative() || sp.experienceLevel >= xp)
+                && world.crownsForged() < HypercrownConfig.MAX_CROWNS.get();
+        if (!ready) {
+            reportRitual(sp, crown);
             return;
         }
-        int xp = HypercrownConfig.RITUAL_XP_LEVELS.get();
-        if (!sp.isCreative() && sp.experienceLevel < xp) { fail(sp, Component.translatable("message.hypercrown.ritual.xp", xp)); return; }
-        CrownWorldData world = CrownWorldData.get(sp.getServer());
-        if (world.crownsForged() >= HypercrownConfig.MAX_CROWNS.get()) {
-            fail(sp, Component.translatable("message.hypercrown.ritual.already_forged"));
-            return;
+
+        // Every requirement is met. An announced ritual tells the server first and makes its player wait.
+        long now = sp.getServer().overworld().getGameTime();
+        if (!sp.isCreative()) switch (ritualGate(sp.getUUID(), now)) {
+            case ANNOUNCED -> {
+                int seconds = HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.get();
+                sp.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.ritual.announced",
+                        sp.getDisplayName(), seconds).withStyle(ChatFormatting.GOLD), false);
+                sl.playSound(null, pos, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 3f, 0.6f);
+                return;
+            }
+            case WAITING -> {
+                fail(sp, Component.translatable("message.hypercrown.ritual.waiting", (ritualWait(sp.getUUID(), now) + 19) / 20));
+                return;
+            }
+            case OPEN -> {}
         }
 
         // --- The sacrifice ---
@@ -103,11 +200,9 @@ public final class CrownLifecycleEvents {
             sp.getFoodData().setFoodLevel(1);
             sp.getFoodData().setSaturation(0f);
         }
-        ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
         java.util.UUID crownId = java.util.UUID.randomUUID();
         crown.set(ModRegistries.OWNER.get(), new CrownOwner(sp.getUUID(), sp.getGameProfile().getName()));
         crown.set(ModRegistries.CROWN_ID.get(), crownId);
-        sp.setItemInHand(event.getHand(), crown);
         boolean uncountedTest = sp.isCreative() && !HypercrownConfig.CREATIVE_RITUAL_COUNTS.get();
         if (uncountedTest) {
             world.recordUncountedForge(sp.getUUID(), crownId);
@@ -116,6 +211,9 @@ public final class CrownLifecycleEvents {
         } else {
             world.recordForge(sp.getUUID(), crownId);
         }
+        sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.awakened").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        com.hooman.hypercrown.ability.ActiveAbilities.award(sp, "awakened");
+        ModNetwork.syncTo(sp);
 
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(sl);
         if (bolt != null) { bolt.moveTo(Vec3.atBottomCenterOf(pos)); bolt.setVisualOnly(true); sl.addFreshEntity(bolt); }
@@ -138,10 +236,6 @@ public final class CrownLifecycleEvents {
         sl.playSound(null, pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 2f, 1f);
         if (!uncountedTest) sp.getServer().getPlayerList().broadcastSystemMessage(
                 Component.translatable("message.hypercrown.forged", sp.getDisplayName()).withStyle(ChatFormatting.GOLD), false);
-    }
-
-    private static Component status(boolean done, EntityType<?> type) {
-        return type.getDescription().copy().withStyle(done ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 
     private static void fail(ServerPlayer sp, Component msg) {
@@ -182,7 +276,24 @@ public final class CrownLifecycleEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             ModNetwork.syncTo(sp);
             DeveloperToolService.syncClient(sp);
+            introduce(sp);
         }
+    }
+
+    /** Putting a Hypercrown on for the first time plays its title sequence for the wearer. */
+    @SubscribeEvent
+    public static void onEquip(net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent event) {
+        if (event.getSlot() == net.minecraft.world.entity.EquipmentSlot.HEAD && event.getTo().is(ModRegistries.HYPERCROWN.get())
+                && event.getEntity() instanceof ServerPlayer sp) introduce(sp);
+    }
+
+    /** Plays the Hypercrown's title sequence for a player wearing one who has never seen it. */
+    public static void introduce(ServerPlayer sp) {
+        if (sp instanceof net.neoforged.neoforge.common.util.FakePlayer || !CrownHelper.isHypercrown(sp) || !CrownHelper.isCrownActive(sp)) return;
+        CrownPlayerData data = CrownHelper.data(sp);
+        if (data.crownIntroSeen) return;
+        data.crownIntroSeen = true;
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, com.hooman.hypercrown.network.CrownIntroPayload.INSTANCE);
     }
 
     /** /hypercrown status | reset (op level 2) */

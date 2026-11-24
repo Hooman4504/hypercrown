@@ -1,7 +1,104 @@
 {
   "loader": "neoforge:separate_transforms",
-  "base": { "parent": "hypercrown:item/hypercrown_3d" },
+  "base": {
+    "parent": "hypercrown:item/hypercrown_3d"
+  },
   "perspectives": {
-    "gui": { "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/hypercrown" } }
-  }
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "hypercrown:item/hypercrown"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:skin": 1
+      },
+      "model": "hypercrown:item/hypercrown_flat"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 2
+      },
+      "model": "hypercrown:item/hypercrown_netherite"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3
+      },
+      "model": "minecraft:item/netherite_helmet"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.1
+      },
+      "model": "minecraft:item/netherite_helmet_quartz_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.2
+      },
+      "model": "minecraft:item/netherite_helmet_iron_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.3
+      },
+      "model": "minecraft:item/netherite_helmet_netherite_darker_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.4
+      },
+      "model": "minecraft:item/netherite_helmet_redstone_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.5
+      },
+      "model": "minecraft:item/netherite_helmet_copper_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.6
+      },
+      "model": "minecraft:item/netherite_helmet_gold_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.7
+      },
+      "model": "minecraft:item/netherite_helmet_emerald_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.8
+      },
+      "model": "minecraft:item/netherite_helmet_diamond_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 0.9
+      },
+      "model": "minecraft:item/netherite_helmet_lapis_trim"
+    },
+    {
+      "predicate": {
+        "hypercrown:skin": 3,
+        "trim_type": 1.0
+      },
+      "model": "minecraft:item/netherite_helmet_amethyst_trim"
+    }
+  ]
 }

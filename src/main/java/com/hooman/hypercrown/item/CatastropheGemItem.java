@@ -42,12 +42,22 @@ public final class CatastropheGemItem extends Item {
     public CatastropheGem gem() { return gem; }
     public boolean isEnhanced() { return enhanced; }
 
+    /**
+     * Right-click: socket (sneaking, with a socketable tool in the other hand), or, from the main hand, the ultimate.
+     * From the offhand, where a gem lives for its passive, right-click does nothing else: an ultimate there is on its own
+     * key, so that using whatever is in the main hand can never set one off by accident.
+     */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        InteractionHand targetHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        // Sneaking sockets: into the tool or crown in the other hand, or, from the main hand, into the Hypercrown being worn.
+        ItemStack worn = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        boolean mount = player.isCrouching() && (canSocketInto(player, player.getItemInHand(targetHand))
+                || (hand == InteractionHand.MAIN_HAND && worn.is(ModRegistries.HYPERCROWN.get())
+                && com.hooman.hypercrown.crown.CrownGems.refusal(worn, gem) == null));
+        if (hand == InteractionHand.OFF_HAND && !mount) return InteractionResultHolder.pass(stack);
         if (level.isClientSide) {
-            InteractionHand targetHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-            boolean mount = player.isCrouching() && canSocketInto(player, player.getItemInHand(targetHand));
             if (mount) {
                 PacketDistributor.sendToServer(new GemActivationPayload(gem.ordinal(), hand == InteractionHand.OFF_HAND, enhanced, true));
             } else if (gem.requiresConfirmation()) {
@@ -102,21 +112,84 @@ public final class CatastropheGemItem extends Item {
         return value == Math.rint(value) ? Integer.toString((int) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
+    /**
+     * A copy of a bound gem that isn't the genuine one is taken away (see GemDuplicates); in anyone's inventory but its
+     * owner's, a bound gem goes back to its owner (see GemBinding).
+     */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        if (level.isClientSide || !(entity instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        if (com.hooman.hypercrown.gem.GemDuplicates.check(player, stack)) return;
+        com.hooman.hypercrown.gem.GemBinding.checkHolder(player, stack);
+    }
+
+    /** The passive's tooltip, with its live numbers. */
+    public static Component passiveDescription(CatastropheGem gem) {
+        return Component.translatable("tooltip.hypercrown.gem.passive." + gem.id(), (Object[]) layerNumbers(gem, true));
+    }
+
+    /** The ability's tooltip, with its live numbers. */
+    public static Component abilityDescription(CatastropheGem gem) {
+        return Component.translatable("tooltip.hypercrown.gem.ability." + gem.id(), (Object[]) layerNumbers(gem, false));
+    }
+
+    private static String[] layerNumbers(CatastropheGem gem, boolean passive) {
+        return switch (gem) {
+            case CELESTIAL_SAPPHIRE -> passive ? new String[]{n(GemTuning.STARMARK_TICKS / 20.0)}
+                    : new String[]{n(GemTuning.GUIDE_RANGE), n(GemTuning.GUIDE_GLOW_TICKS / 20.0), n(GemTuning.GUIDE_ALLY_RADIUS), n(GemTuning.GUIDE_SPEED_TICKS / 20.0)};
+            case APOCALYPTIC_RUBY -> passive ? new String[]{n(Math.round((1 - GemTuning.EMBER_FIRE_SCALE) * 100))}
+                    : new String[]{n(GemTuning.OVERHEAT_TICKS / 20.0), n(GemTuning.OVERHEAT_IGNITE_SECONDS), n(GemTuning.OVERHEAT_AFTER_TICKS / 20.0)};
+            case VOID_EMERALD -> passive ? new String[]{n(GemTuning.DRIFT_RADIUS)} : new String[]{n(GemTuning.FOLD_RANGE)};
+            case THUNDER_DIAMOND -> passive ? new String[]{n(GemTuning.STATIC_PER_SECOND), n(GemTuning.STATIC_PER_HIT), n(GemTuning.STATIC_MAX), n(GemTuning.STATIC_SPEED_AT)}
+                    : new String[]{n(GemTuning.ARC_MIN_STATIC), n(GemTuning.ARC_BASE_DISTANCE), n(GemTuning.ARC_BASE_DISTANCE + GemTuning.ARC_EXTRA_DISTANCE),
+                    n(GemTuning.ARC_BASE_DAMAGE), n(GemTuning.ARC_BASE_DAMAGE + GemTuning.ARC_EXTRA_DAMAGE)};
+            case FROST_TOPAZ -> passive ? new String[]{n(GemTuning.RIME_CHILL_TICKS / 20.0), n(GemTuning.RIME_CHILL_INTERVAL / 20.0)}
+                    : new String[]{n(GemTuning.ICE_WALL_WIDTH), n(GemTuning.ICE_WALL_HEIGHT), n(GemTuning.ICE_WALL_DISTANCE), n(GemTuning.ICE_WALL_TICKS / 20.0)};
+            case SOLAR_OPAL -> passive ? new String[]{n(GemTuning.SUN_PER_SECOND), n(GemTuning.SUN_STORE_MAX), n(GemTuning.SUN_HEAL / 2), n(GemTuning.SUN_HEAL_INTERVAL / 20.0)}
+                    : new String[]{n(GemTuning.FLASH_MIN_SUN), n(GemTuning.FLASH_RADIUS), n(GemTuning.FLASH_BLIND_TICKS / 20.0), n(GemTuning.FLASH_IGNITE_SECONDS),
+                    n(GemTuning.SUN_STORE_MAX * GemTuning.FLASH_HEAL_PER_SUN / 2)};
+            case SHADOW_AMETHYST -> passive ? new String[]{n(GemTuning.UMBRAL_LIGHT), n(GemTuning.UMBRAL_LOCKOUT_TICKS / 20.0)}
+                    : new String[]{n(GemTuning.SHADOWSTEP_RANGE), n(GemTuning.SHADOWSTEP_BONUS), n(GemTuning.SHADOWSTEP_STRIKE_TICKS / 20.0)};
+            case TECTONIC_JADE -> passive ? new String[]{n(Math.round(GemTuning.STONEBLOOD_RESISTANCE * 100))} : new String[]{n(GemTuning.BULWARK_TICKS / 20.0)};
+            case WIND_SAPPHIRE -> passive ? new String[]{n(GemTuning.FEATHERFALL_BLOCKS), n(Math.round((1 - GemTuning.FEATHERFALL_SCALE) * 100))}
+                    : new String[]{n(GemTuning.UPDRAFT_SLOW_FALL_TICKS / 20.0), n(GemTuning.UPDRAFT_PUSH_RADIUS)};
+            case TIME_QUARTZ -> passive ? new String[]{n(Math.round((1 - GemTuning.BORROWED_TIME_SCALE) * 100))}
+                    : new String[]{n(GemTuning.ANCHOR_TICKS / 20.0), n(GemTuning.ANCHOR_RANGE)};
+        };
+    }
+
+    /**
+     * A short tooltip: quality and owner, then one line for each layer with its key and cooldown. What each layer does,
+     * in full, is on the gem's manual page (the manual key over the gem opens it).
+     */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(description(gem).copy().withStyle(ChatFormatting.GRAY));
-        if (gem.channelTicks() > 0) tooltip.add(Component.translatable("tooltip.hypercrown.gem.channel",
-                format(gem.channelTicks() / 20.0)).withStyle(ChatFormatting.DARK_GRAY));
-        if (enhanced) tooltip.add(Component.translatable(gem.zoneGem() ? "tooltip.hypercrown.gem.enhanced_zone"
-                : "tooltip.hypercrown.gem.enhanced").withStyle(ChatFormatting.LIGHT_PURPLE));
+        com.hooman.hypercrown.gem.GemQuality quality = com.hooman.hypercrown.gem.GemQuality.of(stack);
+        CrownOwner owner = stack.get(ModRegistries.OWNER.get());
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.quality_short", quality.label()).withStyle(ChatFormatting.GRAY));
+        tooltip.add(owner != null ? Component.translatable("tooltip.hypercrown.gem.bound_short", owner.name()).withStyle(ChatFormatting.YELLOW)
+                : Component.translatable("tooltip.hypercrown.gem.unbound_short").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.passive_short", Component.translatable("passive.hypercrown.gem." + gem.id()))
+                .withStyle(quality.passive() ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
+        int abilityCooldown = enhanced ? Math.round(com.hooman.hypercrown.gem.GemPowers.abilitySeconds(gem) * 0.8f) : com.hooman.hypercrown.gem.GemPowers.abilitySeconds(gem);
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ability_short", Component.keybind("key.hypercrown.gem_ability"),
+                Component.translatable("ability.hypercrown.gem." + gem.id()), abilityCooldown).withStyle(quality.ability() ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
         // Base cooldown (the server's cooldownMultiplier may lengthen it; it is not readable before joining a world).
         int cooldown = enhanced ? Math.round(gem.cooldownSeconds() * 0.8f) : gem.cooldownSeconds();
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.cooldown", cooldown).withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.socket_hint").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.translatable((enhanced ? "tooltip.hypercrown.gem.enhanced_socket_power." : "tooltip.hypercrown.gem.socket_power.") + gem.id()).withStyle(ChatFormatting.DARK_PURPLE));
-        if (gem.requiresConfirmation()) tooltip.add(Component.translatable("tooltip.hypercrown.gem.confirm").withStyle(ChatFormatting.GOLD));
-        if (gem.consumed()) tooltip.add(Component.translatable("tooltip.hypercrown.gem.single_use").withStyle(ChatFormatting.RED));
-        else tooltip.add(Component.translatable("tooltip.hypercrown.gem.repair", gem.charges()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.bound").withStyle(ChatFormatting.DARK_GRAY));
+        Component uses = com.hooman.hypercrown.gem.GemActivationHandler.spent(stack) ? Component.translatable("tooltip.hypercrown.gem.uses_spent")
+                : gem.consumed() ? Component.translatable("tooltip.hypercrown.gem.uses_single")
+                : Component.translatable("tooltip.hypercrown.gem.uses", stack.getMaxDamage() - stack.getDamageValue(), gem.charges());
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ultimate_short", Component.keybind("key.hypercrown.gem_ultimate"),
+                Component.translatable("ultimate.hypercrown.gem." + gem.id()), cooldown, uses)
+                .withStyle(quality.ultimate() && !com.hooman.hypercrown.gem.GemActivationHandler.spent(stack) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.DARK_GRAY));
+        if (enhanced) tooltip.add(Component.translatable(gem.zoneGem() ? "tooltip.hypercrown.gem.enhanced_zone"
+                : "tooltip.hypercrown.gem.enhanced").withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (quality != com.hooman.hypercrown.gem.GemQuality.PRISTINE) {
+            Component material = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(com.hooman.hypercrown.gem.GemQuality.REPAIR_MATERIALS)
+                    .flatMap(set -> set.stream().findFirst()).map(item -> (Component) item.value().getDescription())
+                    .orElse(Component.translatable("tooltip.hypercrown.gem.repair_material_none"));
+            int levels = com.hooman.hypercrown.config.HypercrownConfig.SPEC.isLoaded() ? com.hooman.hypercrown.config.HypercrownConfig.GEM_REPAIR_LEVELS.get() : 8;
+            tooltip.add(Component.translatable("tooltip.hypercrown.gem.repair_short", material, levels).withStyle(ChatFormatting.AQUA));
+        }
     }
 }

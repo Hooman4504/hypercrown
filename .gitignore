@@ -22,3 +22,5 @@ run
 run-gametest
 run-server
 run-client2
+run-claimtest
+run-uishots

@@ -1,265 +1,426 @@
 package com.hooman.hypercrown.client;
 
-import com.hooman.hypercrown.item.CrownManualItem;
+import com.hooman.hypercrown.client.ManualBook.Block;
+import com.hooman.hypercrown.client.ManualBook.Chapter;
+import com.hooman.hypercrown.client.ManualBook.Page;
 import com.hooman.hypercrown.registry.ModRegistries;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Royal, paginated in-game guide opened by using the Crown Field Manual item. */
-public final class CrownManualScreen extends Screen {
-    private static final int[] SECTION_STARTS = {0, 2, 3, 4, 13, 28};
-    private static final String[] SECTION_KEYS = {
-            "manual.section.crafting", "manual.section.ritual", "manual.section.controls",
-            "manual.section.active", "manual.section.passive", "manual.section.tactics"
-    };
-    private static final int[] TAB_COLORS = {0xFFE9B95E, 0xFFDB9B63, 0xFF78D9E8, 0xFFC9A5FF, 0xFF9BE7C2, 0xFFF0A765};
-    private static final int PANEL_MAX_WIDTH = 480;
-    private static final int PANEL_MAX_HEIGHT = 300;
+/**
+ * The Crown Field Manual: chapters down the left (with a search box), the page on the right, scrolled with the wheel
+ * or the keys. Items shown on a page can be clicked to open their own page. Opened by using the manual, or by the
+ * manual key over any of the mod's items (see {@link #openFor}), and in that case closing it returns to the screen it
+ * was opened from. Fits any window and GUI scale (see {@link FittedScreen}).
+ */
+public final class CrownManualScreen extends FittedScreen {
+    private static final int FRAME = 0xFFE3B85E, INK = 0xF20B1020, PAPER = 0xCC101629, SIDEBAR = 0xEE0E1224, DIM = 0xFF8E89A8, TEXT = 0xFFE4E0EF;
+    private static final int HEADER = 24, FOOTER = 22, ROW = 13, SCROLL_STEP = 14;
 
-    private int page;
-    private int panelX;
-    private int panelY;
-    private int panelWidth;
-    private int panelHeight;
+    private final @Nullable Screen parent;
+    private final List<Chapter> chapters = ManualBook.chapters();
+    private int chapter, page;
+    private double scroll, sideScroll;
+    private EditBox search;
+    private String query = "";
 
-    private CrownManualScreen() {
+    // Layout, in this screen's coordinates.
+    private int panelX, panelY, panelW, panelH, sideW, bodyX, bodyY, bodyW, bodyH;
+    private int contentHeight;
+    private final List<Hit> hits = new ArrayList<>();
+    private final List<SideRow> sideRows = new ArrayList<>();
+
+    /** Something on screen that can be clicked: a page link (an item, a sidebar row) or a button. */
+    private record Hit(int x0, int y0, int x1, int y1, Runnable action) {
+        boolean contains(double x, double y) { return x >= x0 && x < x1 && y >= y0 && y < y1; }
+    }
+
+    private record SideRow(Component label, int color, @Nullable ItemStack icon, int chapter, int page, int indent) {}
+
+    private CrownManualScreen(@Nullable Screen parent, int chapter, int page) {
         super(Component.translatable("manual.title"));
+        this.parent = parent;
+        this.chapter = Mth.clamp(chapter, 0, chapters.size() - 1);
+        this.page = Mth.clamp(page, 0, chapters.get(this.chapter).pages().size() - 1);
     }
 
     public static void open() {
-        Minecraft.getInstance().setScreen(new CrownManualScreen());
+        Minecraft.getInstance().setScreen(new CrownManualScreen(null, 0, 0));
+    }
+
+    /** Opens a chapter (by its id) at one of its pages. */
+    public static void openAt(String chapterId, int page) {
+        List<Chapter> book = ManualBook.chapters();
+        int chapter = 0;
+        for (int i = 0; i < book.size(); i++) if (book.get(i).id().equals(chapterId)) chapter = i;
+        Minecraft.getInstance().setScreen(new CrownManualScreen(null, chapter, page));
+    }
+
+    /**
+     * Opens the page of this item, returning to {@code parent} when closed. True if the item has a page; otherwise the
+     * manual opens at its start and says there is no page for it.
+     */
+    public static boolean openFor(ItemStack stack, @Nullable Screen parent) {
+        List<Chapter> book = ManualBook.chapters();
+        ManualBook.Location where = ManualBook.pageFor(book, stack);
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(where == null ? new CrownManualScreen(parent, 0, 0) : new CrownManualScreen(parent, where.chapter(), where.page()));
+        if (where == null && !stack.isEmpty() && mc.player != null)
+            mc.player.displayClientMessage(Component.translatable("manual.no_page", stack.getHoverName()).withStyle(ChatFormatting.GRAY), true);
+        return where != null;
+    }
+
+    @Override protected int minWidth() { return 400; }
+    @Override protected int minHeight() { return 240; }
+
+    @Override
+    protected void layout() {
+        panelW = Math.min(width - 12, 660);
+        panelH = Math.min(height - 12, 400);
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+        sideW = Mth.clamp(panelW * 3 / 10, 116, 170);
+        bodyX = panelX + sideW + 14;
+        bodyW = panelX + panelW - 12 - bodyX - 6;
+        bodyY = panelY + HEADER + 34;
+        bodyH = panelY + panelH - FOOTER - 6 - bodyY;
+        search = new EditBox(font, panelX + 8, panelY + HEADER + 4, sideW - 8, 14, Component.translatable("manual.search"));
+        search.setHint(Component.translatable("manual.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setValue(query);
+        search.setResponder(value -> { query = value; sideScroll = 0; });
+        addRenderableWidget(search);
+    }
+
+    private Page current() { return chapters.get(chapter).pages().get(page); }
+
+    private void go(int chapter, int page) {
+        this.chapter = Mth.clamp(chapter, 0, chapters.size() - 1);
+        this.page = Mth.clamp(page, 0, chapters.get(this.chapter).pages().size() - 1);
+        scroll = 0;
+    }
+
+    private void step(int delta) {
+        int flat = 0, total = 0;
+        for (int c = 0; c < chapters.size(); c++) {
+            if (c < chapter) flat += chapters.get(c).pages().size();
+            total += chapters.get(c).pages().size();
+        }
+        int target = Mth.clamp(flat + page + delta, 0, total - 1);
+        for (int c = 0; c < chapters.size(); c++) {
+            int size = chapters.get(c).pages().size();
+            if (target < size) { go(c, target); return; }
+            target -= size;
+        }
+    }
+
+    private int flatIndex() {
+        int flat = 0;
+        for (int c = 0; c < chapter; c++) flat += chapters.get(c).pages().size();
+        return flat + page;
+    }
+
+    private int pageCount() {
+        return chapters.stream().mapToInt(c -> c.pages().size()).sum();
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    @Override
+    protected void renderFitted(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        hits.clear();
+        g.fill(0, 0, width, height, 0xA0000000);
+        frame(g);
+        header(g, mouseX, mouseY);
+        sidebar(g, mouseX, mouseY);
+        body(g, mouseX, mouseY);
+        footer(g, mouseX, mouseY);
+        for (var renderable : renderables) renderable.render(g, mouseX, mouseY, partialTick);
+        hoverTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        updateLayout();
-        graphics.fill(0, 0, width, height, 0xA0000000);
-        drawFrame(graphics);
-        drawHeader(graphics);
-        drawTabs(graphics, mouseX, mouseY);
-        drawPage(graphics);
-        drawFooter(graphics, mouseX, mouseY);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected void renderBlurredBackground(float partialTick) {}
+
+    private int color() { return chapters.get(chapter).color(); }
+
+    private void frame(GuiGraphics g) {
+        int x = panelX, y = panelY, r = panelX + panelW, b = panelY + panelH;
+        g.fill(x, y, r, b, FRAME);
+        g.fill(x + 1, y + 1, r - 1, b - 1, 0xFF201D36);
+        g.fill(x + 2, y + 2, r - 2, b - 2, INK);
+        g.fill(x + 2, y + 2, r - 2, y + HEADER, 0xFF17152C);
+        g.fill(x + 2, y + HEADER, r - 2, y + HEADER + 1, 0xFF51436E);
+        g.fill(x + 4, y + HEADER + 1, x + sideW + 4, b - FOOTER - 2, SIDEBAR);
+        g.fill(x + sideW + 4, y + HEADER + 1, x + sideW + 5, b - FOOTER - 2, 0xFF3A3354);
+        g.fill(x + 2, b - FOOTER - 2, r - 2, b - FOOTER - 1, 0xFF51436E);
+        g.fill(x + 2, y + 2, x + 6, y + 14, 0xFFE8BF68);
+        g.fill(r - 6, b - 14, r - 2, b - 2, 0xFFC7A0F4);
     }
 
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
+    private void header(GuiGraphics g, int mouseX, int mouseY) {
+        g.renderItem(new ItemStack(ModRegistries.CROWN_MANUAL.get()), panelX + 5, panelY + 4);
+        g.drawString(font, Component.translatable("manual.title"), panelX + 25, panelY + 8, 0xFFFFD980, false);
+        Component crumb = chapters.get(chapter).title().copy().append("  ›  ").append(current().title());
+        int crumbX = panelX + 25 + font.width(Component.translatable("manual.title")) + 12;
+        int crumbMax = panelX + panelW - 30 - crumbX;
+        if (crumbMax > 40) g.drawString(font, clip(crumb, crumbMax), crumbX, panelY + 8, DIM, false);
+        int closeX = panelX + panelW - 20;
+        boolean over = mouseX >= closeX && mouseX < closeX + 14 && mouseY >= panelY + 5 && mouseY < panelY + 19;
+        g.fill(closeX, panelY + 5, closeX + 14, panelY + 19, over ? 0xFF4A3D66 : 0xFF342B4D);
+        g.drawCenteredString(font, "×", closeX + 7, panelY + 8, 0xFFE2D7F1);
+        hits.add(new Hit(closeX, panelY + 5, closeX + 14, panelY + 19, this::onClose));
     }
 
-    private void updateLayout() {
-        panelWidth = Math.min(PANEL_MAX_WIDTH, width - 24);
-        panelHeight = Math.min(PANEL_MAX_HEIGHT, height - 24);
-        panelX = (width - panelWidth) / 2;
-        panelY = (height - panelHeight) / 2;
-    }
-
-    private void drawFrame(GuiGraphics graphics) {
-        int x = panelX;
-        int y = panelY;
-        int right = x + panelWidth;
-        int bottom = y + panelHeight;
-        graphics.fill(x, y, right, bottom, 0xFFE3B85E);
-        graphics.fill(x + 1, y + 1, right - 1, bottom - 1, 0xFF201D36);
-        graphics.fill(x + 3, y + 3, right - 3, bottom - 3, 0xF20B1020);
-        graphics.fill(x + 4, y + 4, right - 4, y + 42, 0xFF17152C);
-        graphics.fill(x + 12, y + 44, right - 12, bottom - 40, 0xCC101629);
-
-        // Small gold corner marks and a violet spine make the panel read like a relic folio.
-        graphics.fill(x + 3, y + 3, x + 8, y + 21, 0xFFE8BF68);
-        graphics.fill(right - 8, bottom - 21, right - 3, bottom - 3, 0xFFC7A0F4);
-        graphics.fill(x + 8, bottom - 4, right - 8, bottom - 3, 0xFF7759A7);
-        graphics.fill(x + 8, y + 41, right - 8, y + 42, 0xFF51436E);
-    }
-
-    private void drawHeader(GuiGraphics graphics) {
-        int x = panelX;
-        int y = panelY;
-        graphics.renderItem(new ItemStack(ModRegistries.CROWN_MANUAL.get()), x + 14, y + 10);
-        graphics.drawString(font, Component.translatable("manual.title"), x + 38, y + 10, 0xFFFFD980, false);
-        graphics.drawString(font, Component.translatable("manual.subtitle"), x + 38, y + 23, 0xFFAAA5C7, false);
-
-        int closeX = x + panelWidth - 26;
-        graphics.fill(closeX, y + 8, closeX + 16, y + 24, 0xFF342B4D);
-        graphics.drawCenteredString(font, Component.literal("×"), closeX + 8, y + 11, 0xFFE2D7F1);
-        graphics.drawString(font, Component.translatable("manual.page_counter", page + 1, CrownManualItem.PAGES.size()),
-                x + panelWidth - 89, y + 28, 0xFFBEB6D2, false);
-    }
-
-    private void drawTabs(GuiGraphics graphics, int mouseX, int mouseY) {
-        int gap = 4;
-        int left = panelX + 14;
-        int top = panelY + 49;
-        int available = panelWidth - 28 - gap * (SECTION_KEYS.length - 1);
-        int tabWidth = available / SECTION_KEYS.length;
-        int active = activeSection();
-        for (int i = 0; i < SECTION_KEYS.length; i++) {
-            int tabX = left + i * (tabWidth + gap);
-            int tabRight = tabX + tabWidth;
-            boolean selected = i == active;
-            boolean hovered = mouseX >= tabX && mouseX < tabRight && mouseY >= top && mouseY < top + 21;
-            int bg = selected ? 0xFF302847 : hovered ? 0xFF29243E : 0xFF19182D;
-            graphics.fill(tabX, top, tabRight, top + 21, bg);
-            graphics.fill(tabX, top + 19, tabRight, top + 21, selected ? TAB_COLORS[i] : 0xFF403956);
-            graphics.drawCenteredString(font, Component.translatable(SECTION_KEYS[i]), (tabX + tabRight) / 2,
-                    top + 6, selected ? TAB_COLORS[i] : 0xFFD5CEE3);
-        }
-    }
-
-    private void drawPage(GuiGraphics graphics) {
-        int cardX = panelX + 17;
-        int cardY = panelY + 78;
-        int cardRight = panelX + panelWidth - 17;
-        int cardBottom = panelY + panelHeight - 43;
-        graphics.fill(cardX, cardY, cardRight, cardBottom, 0xAA0A0E1C);
-        graphics.fill(cardX, cardY, cardX + 2, cardBottom, TAB_COLORS[activeSection()]);
-
-        String bodyKey = CrownManualItem.PAGES.get(page);
-        String pageId = bodyKey.substring(bodyKey.lastIndexOf('.') + 1);
-        graphics.drawString(font, Component.translatable("manual.page.title." + pageId), cardX + 14, cardY + 12,
-                TAB_COLORS[activeSection()], false);
-
-        Component body = Component.translatable(bodyKey);
-        int bodyWidth = cardRight - cardX - 28;
-        int bodyY = cardY + 31;
-        graphics.drawWordWrap(font, body, cardX + 14, bodyY, bodyWidth, 0xFFE4E0EF);
-
-        if (page == 0) {
-            drawCraftingRecipe(graphics, cardY + 91, fragmentIngredients(), new ItemStack(ModRegistries.CROWN_FRAGMENT.get()));
-        } else if (page == 1) {
-            drawCraftingRecipe(graphics, cardY + 91, assemblyIngredients(), new ItemStack(ModRegistries.UNAWAKENED_CROWN.get()));
-        } else if (page == 2) {
-            drawRitual(graphics, cardY + 93);
-        }
-    }
-
-    private void drawCraftingRecipe(GuiGraphics graphics, int top, List<ItemStack> ingredients, ItemStack output) {
-        int center = panelX + panelWidth / 2;
-        int startX = center - 92;
-        for (int i = 0; i < ingredients.size(); i++) {
-            int column = i % 3;
-            int row = i / 3;
-            int slotX = startX + column * 22;
-            int slotY = top + row * 22;
-            graphics.fill(slotX, slotY, slotX + 20, slotY + 20, 0xFF25243B);
-            graphics.fill(slotX, slotY, slotX + 20, slotY + 1, 0xFF6B5B86);
-            graphics.fill(slotX, slotY + 19, slotX + 20, slotY + 20, 0xFF6B5B86);
-            if (!ingredients.get(i).isEmpty()) graphics.renderItem(ingredients.get(i), slotX + 2, slotY + 2);
-        }
-        graphics.drawCenteredString(font, Component.literal("›"), center + 25, top + 23, 0xFFFFD980);
-        int outputX = center + 57;
-        int outputY = top + 23;
-        graphics.fill(outputX - 3, outputY - 3, outputX + 23, outputY + 23, 0xFF302847);
-        graphics.fill(outputX - 3, outputY - 3, outputX + 23, outputY - 2, 0xFFE3B85E);
-        graphics.renderItem(output, outputX + 2, outputY + 2);
-        graphics.drawCenteredString(font, Component.translatable("manual.crafting_table"), center, top + 70, 0xFFAAA5C7);
-    }
-
-    private List<ItemStack> fragmentIngredients() {
-        return List.of(
-                new ItemStack(Items.NETHERITE_BLOCK), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.NETHERITE_BLOCK),
-                new ItemStack(Items.HEART_OF_THE_SEA), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.HEART_OF_THE_SEA),
-                new ItemStack(Items.NETHERITE_BLOCK), new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.NETHERITE_BLOCK));
-    }
-
-    private List<ItemStack> assemblyIngredients() {
-        return List.of(
-                new ItemStack(ModRegistries.CROWN_FRAGMENT.get()), ItemStack.EMPTY, new ItemStack(ModRegistries.CROWN_FRAGMENT.get()),
-                ItemStack.EMPTY, new ItemStack(ModRegistries.CROWN_FRAGMENT.get()), ItemStack.EMPTY,
-                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
-    }
-
-    private void drawRitual(GuiGraphics graphics, int top) {
-        int center = panelX + panelWidth / 2;
-        graphics.renderItem(new ItemStack(ModRegistries.UNAWAKENED_CROWN.get()), center - 99, top + 8);
-        graphics.drawCenteredString(font, Component.translatable("manual.ritual.use_on"), center - 53, top + 13, 0xFFBEB6D2);
-        graphics.renderItem(new ItemStack(Items.DRAGON_EGG), center - 19, top + 8);
-        graphics.drawCenteredString(font, Component.literal("›"), center + 23, top + 13, 0xFFFFD980);
-        graphics.renderItem(new ItemStack(ModRegistries.HYPERCROWN.get()), center + 51, top + 8);
-        graphics.drawCenteredString(font, Component.translatable("manual.ritual.result"), center + 91, top + 13, 0xFFC9A5FF);
-    }
-
-    private void drawFooter(GuiGraphics graphics, int mouseX, int mouseY) {
-        int y = panelY + panelHeight - 30;
-        drawNavButton(graphics, panelX + 15, y, 86, Component.translatable("manual.previous"), page > 0,
-                mouseX, mouseY);
-        drawNavButton(graphics, panelX + panelWidth - 101, y, 86, Component.translatable("manual.next"),
-                page < CrownManualItem.PAGES.size() - 1, mouseX, mouseY);
-        graphics.drawCenteredString(font, Component.translatable("manual.navigation_hint"), panelX + panelWidth / 2,
-                y + 7, 0xFF8E89A8);
-    }
-
-    private void drawNavButton(GuiGraphics graphics, int x, int y, int buttonWidth, Component text, boolean enabled,
-                               int mouseX, int mouseY) {
-        boolean hovered = mouseX >= x && mouseX < x + buttonWidth && mouseY >= y && mouseY < y + 20;
-        int bg = !enabled ? 0xFF171725 : hovered ? 0xFF43365F : 0xFF2C2642;
-        graphics.fill(x, y, x + buttonWidth, y + 20, bg);
-        graphics.fill(x, y + 19, x + buttonWidth, y + 20, enabled ? 0xFF8D6BBC : 0xFF373348);
-        graphics.drawCenteredString(font, text, x + buttonWidth / 2, y + 6, enabled ? 0xFFE8E0F4 : 0xFF77758A);
-    }
-
-    private int activeSection() {
-        if (page < 2) return 0;
-        if (page == 2) return 1;
-        if (page == 3) return 2;
-        if (page < 13) return 3;
-        if (page < 28) return 4;
-        return 5;
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
-        updateLayout();
-        int closeX = panelX + panelWidth - 26;
-        if (mouseX >= closeX && mouseX < closeX + 16 && mouseY >= panelY + 8 && mouseY < panelY + 24) {
-            onClose();
-            return true;
-        }
-        int tabY = panelY + 49;
-        int gap = 4;
-        int tabWidth = (panelWidth - 28 - gap * (SECTION_KEYS.length - 1)) / SECTION_KEYS.length;
-        for (int i = 0; i < SECTION_STARTS.length; i++) {
-            int tabX = panelX + 14 + i * (tabWidth + gap);
-            if (mouseX >= tabX && mouseX < tabX + tabWidth && mouseY >= tabY && mouseY < tabY + 21) {
-                page = SECTION_STARTS[i];
-                return true;
+    private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
+        sideRows.clear();
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        for (int c = 0; c < chapters.size(); c++) {
+            Chapter ch = chapters.get(c);
+            if (q.isEmpty()) {
+                sideRows.add(new SideRow(ch.title(), ch.color(), ch.icon(), c, -1, 0));
+                if (c == chapter) for (int p = 0; p < ch.pages().size(); p++) sideRows.add(new SideRow(ch.pages().get(p).title(), ch.color(), null, c, p, 1));
+            } else {
+                for (int p = 0; p < ch.pages().size(); p++)
+                    if (matches(ch.pages().get(p), q)) sideRows.add(new SideRow(ch.pages().get(p).title(), ch.color(), ch.pages().get(p).icon(), c, p, 0));
             }
         }
-        int navY = panelY + panelHeight - 30;
-        if (mouseY >= navY && mouseY < navY + 20) {
-            if (mouseX >= panelX + 15 && mouseX < panelX + 101 && page > 0) page--;
-            else if (mouseX >= panelX + panelWidth - 101 && mouseX < panelX + panelWidth - 15
-                    && page < CrownManualItem.PAGES.size() - 1) page++;
+        int top = panelY + HEADER + 22, bottom = panelY + panelH - FOOTER - 4, left = panelX + 6, right = panelX + sideW + 2;
+        int total = sideRows.size() * ROW;
+        sideScroll = Mth.clamp(sideScroll, 0, Math.max(0, total - (bottom - top)));
+        scissor(g, left, top, right, bottom);
+        for (int i = 0; i < sideRows.size(); i++) {
+            SideRow row = sideRows.get(i);
+            int y = top + i * ROW - (int) sideScroll;
+            if (y + ROW < top || y > bottom) continue;
+            boolean selected = row.chapter() == chapter && (row.page() == page || row.page() < 0 && !q.isEmpty());
+            boolean header = row.page() < 0;
+            boolean over = mouseX >= left && mouseX < right && mouseY >= Math.max(y, top) && mouseY < Math.min(y + ROW, bottom);
+            if (selected && !header || over) g.fill(left, y, right, y + ROW, selected && !header ? 0xFF2C2645 : 0xFF221E38);
+            if (selected && !header) g.fill(left, y, left + 2, y + ROW, row.color());
+            int textX = left + 4 + row.indent() * 8;
+            if (row.icon() != null) {
+                g.pose().pushPose();
+                g.pose().translate(textX, y + 1, 0);
+                g.pose().scale(0.6875f, 0.6875f, 1);
+                g.renderItem(row.icon(), 0, 0);
+                g.pose().popPose();
+                textX += 14;
+            }
+            int color = header ? row.color() : selected ? 0xFFFFFFFF : 0xFFC9C3DA;
+            g.drawString(font, clip(row.label(), right - textX - 2), textX, y + 3, color, false);
+            int chapterIndex = row.chapter(), pageIndex = Math.max(0, row.page());
+            if (over) hits.add(new Hit(left, Math.max(y, top), right, Math.min(y + ROW, bottom), () -> go(chapterIndex, pageIndex)));
+        }
+        g.disableScissor();
+        if (sideRows.isEmpty()) g.drawString(font, Component.translatable("manual.search_none"), left + 4, top + 3, DIM, false);
+        scrollbar(g, right + 1, top, bottom, sideScroll, total);
+    }
+
+    private static boolean matches(Page page, String query) {
+        if (page.title().getString().toLowerCase(Locale.ROOT).contains(query)) return true;
+        for (Block block : page.blocks())
+            if (block instanceof ManualBook.Text text && text.text().getString().toLowerCase(Locale.ROOT).contains(query)) return true;
+        return false;
+    }
+
+    private void body(GuiGraphics g, int mouseX, int mouseY) {
+        Page p = current();
+        // The page's own heading: a large icon and its title.
+        int titleY = panelY + HEADER + 6;
+        g.pose().pushPose();
+        g.pose().translate(bodyX, titleY, 0);
+        g.pose().scale(1.5f, 1.5f, 1);
+        g.renderItem(p.icon(), 0, 0);
+        g.pose().popPose();
+        g.drawString(font, clip(p.title(), bodyW - 30), bodyX + 30, titleY + 3, color(), false);
+        g.drawString(font, Component.translatable("manual.page_counter", flatIndex() + 1, pageCount()), bodyX + 30, titleY + 14, DIM, false);
+        g.fill(bodyX, bodyY - 4, bodyX + bodyW, bodyY - 3, 0xFF3A3354);
+
+        int y = bodyY - (int) scroll;
+        contentHeight = 0;
+        scissor(g, bodyX - 2, bodyY - 2, bodyX + bodyW + 2, bodyY + bodyH);
+        for (Block block : p.blocks()) {
+            int used = drawBlock(g, block, bodyX, y, bodyW, mouseX, mouseY);
+            y += used;
+            contentHeight += used;
+        }
+        g.disableScissor();
+        scroll = Mth.clamp(scroll, 0, Math.max(0, contentHeight - bodyH));
+        scrollbar(g, bodyX + bodyW + 3, bodyY, bodyY + bodyH, scroll, contentHeight);
+    }
+
+    /** Draws one block at the top of {@code y} and returns the height it took. */
+    private int drawBlock(GuiGraphics g, Block block, int x, int y, int w, int mouseX, int mouseY) {
+        boolean visible = y < bodyY + bodyH && y > bodyY - 400;
+        if (block instanceof ManualBook.Heading heading) {
+            if (visible) {
+                g.drawString(font, clip(heading.text(), w), x, y + 5, heading.color(), false);
+                g.fill(x, y + 15, x + Math.min(w, font.width(heading.text())), y + 16, (heading.color() & 0x00FFFFFF) | 0x66000000);
+            }
+            return 19;
+        }
+        if (block instanceof ManualBook.Text text) {
+            List<FormattedCharSequence> lines = font.split(text.text(), w);
+            for (int i = 0; i < lines.size(); i++)
+                if (y + i * 10 < bodyY + bodyH && y + i * 10 > bodyY - 12) g.drawString(font, lines.get(i), x, y + i * 10, TEXT, false);
+            return lines.size() * 10 + 6;
+        }
+        if (block instanceof ManualBook.Facts facts) {
+            int labelW = 0;
+            for (Component[] row : facts.rows()) labelW = Math.max(labelW, font.width(row[0]));
+            labelW = Math.min(labelW + 8, w / 2);
+            int used = 0;
+            for (Component[] row : facts.rows()) {
+                List<FormattedCharSequence> value = font.split(row[1], Math.max(40, w - labelW));
+                if (y + used < bodyY + bodyH && y + used > bodyY - 12) {
+                    g.drawString(font, clip(row[0], labelW - 4), x, y + used, DIM, false);
+                    for (int i = 0; i < value.size(); i++) g.drawString(font, value.get(i), x + labelW, y + used + i * 10, TEXT, false);
+                }
+                used += Math.max(1, value.size()) * 10 + 1;
+            }
+            return used + 6;
+        }
+        if (block instanceof ManualBook.Recipe recipe) {
+            int gridX = x + Math.max(0, (w - 116) / 2), top = y + 2;
+            for (int i = 0; i < 9; i++) slot(g, recipe.grid().get(i), gridX + (i % 3) * 20, top + (i / 3) * 20, mouseX, mouseY);
+            g.drawString(font, "›", gridX + 66, top + 26, 0xFFFFD980, false);
+            slot(g, recipe.result(), gridX + 80, top + 20, mouseX, mouseY);
+            g.drawString(font, recipe.station(), gridX, top + 63, DIM, false);
+            return 80;
+        }
+        if (block instanceof ManualBook.Flow flow) {
+            int count = flow.items().size();
+            int span = count * 20 + (count - 1) * 14;
+            int left = x + Math.max(0, (w - span) / 2), top = y + 4;
+            for (int i = 0; i < count; i++) {
+                int slotX = left + i * 34;
+                slot(g, flow.items().get(i), slotX, top, mouseX, mouseY);
+                if (i < flow.joins().size()) g.drawCenteredString(font, flow.joins().get(i), slotX + 27, top + 6, 0xFFFFD980);
+            }
+            List<FormattedCharSequence> caption = font.split(flow.caption(), w);
+            for (int i = 0; i < caption.size(); i++) g.drawString(font, caption.get(i), x, top + 26 + i * 10, DIM, false);
+            return 32 + caption.size() * 10;
+        }
+        return 0;
+    }
+
+    private ItemStack hovered = ItemStack.EMPTY;
+
+    /** An item in a slot frame. Hovering shows its tooltip; clicking opens its page, if it has one. */
+    private void slot(GuiGraphics g, ItemStack stack, int x, int y, int mouseX, int mouseY) {
+        if (y + 20 < bodyY || y > bodyY + bodyH) return;
+        g.fill(x, y, x + 20, y + 20, 0xFF25243B);
+        g.fill(x, y, x + 20, y + 1, 0xFF6B5B86);
+        g.fill(x, y + 19, x + 20, y + 20, 0xFF6B5B86);
+        if (stack.isEmpty()) return;
+        g.renderItem(stack, x + 2, y + 2);
+        boolean over = mouseX >= x && mouseX < x + 20 && mouseY >= Math.max(y, bodyY) && mouseY < Math.min(y + 20, bodyY + bodyH);
+        if (!over) return;
+        g.fill(x + 1, y + 1, x + 19, y + 19, 0x40FFFFFF);
+        hovered = stack;
+        ManualBook.Location where = ManualBook.pageFor(chapters, stack);
+        if (where != null) hits.add(new Hit(x, y, x + 20, y + 20, () -> go(where.chapter(), where.page())));
+    }
+
+    private void hoverTooltip(GuiGraphics g, int mouseX, int mouseY) {
+        if (hovered.isEmpty()) return;
+        g.renderTooltip(font, hovered, mouseX, mouseY);
+        hovered = ItemStack.EMPTY;
+    }
+
+    private void scrollbar(GuiGraphics g, int x, int top, int bottom, double offset, int total) {
+        int track = bottom - top;
+        if (total <= track) return;
+        int thumb = Math.max(12, track * track / total);
+        int thumbY = top + (int) ((track - thumb) * offset / (total - track));
+        g.fill(x, top, x + 2, bottom, 0xFF2A2640);
+        g.fill(x, thumbY, x + 2, thumbY + thumb, color());
+    }
+
+    private void footer(GuiGraphics g, int mouseX, int mouseY) {
+        int y = panelY + panelH - FOOTER + 2;
+        int buttonW = Math.min(80, (panelW - 40) / 4);
+        navButton(g, panelX + 6, y, buttonW, Component.translatable("manual.previous"), flatIndex() > 0, mouseX, mouseY, () -> step(-1));
+        navButton(g, panelX + panelW - 6 - buttonW, y, buttonW, Component.translatable("manual.next"), flatIndex() < pageCount() - 1, mouseX, mouseY, () -> step(1));
+        Component hint = Component.translatable("manual.navigation_hint", ClientSetup.MANUAL_PAGE.getTranslatedKeyMessage());
+        int hintW = panelW - 2 * buttonW - 24;
+        if (hintW > 60) g.drawCenteredString(font, clip(hint, hintW), panelX + panelW / 2, y + 5, DIM);
+    }
+
+    private void navButton(GuiGraphics g, int x, int y, int w, Component label, boolean enabled, int mouseX, int mouseY, Runnable action) {
+        boolean over = enabled && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 16;
+        g.fill(x, y, x + w, y + 16, !enabled ? 0xFF171725 : over ? 0xFF43365F : 0xFF2C2642);
+        g.fill(x, y + 15, x + w, y + 16, enabled ? 0xFF8D6BBC : 0xFF373348);
+        g.drawCenteredString(font, clip(label, w - 4), x + w / 2, y + 4, enabled ? 0xFFE8E0F4 : 0xFF77758A);
+        if (enabled) hits.add(new Hit(x, y, x + w, y + 16, action));
+    }
+
+    /** The text, cut to fit {@code pixels} with an ellipsis if it doesn't. */
+    private FormattedCharSequence clip(Component text, int pixels) {
+        if (font.width(text) <= pixels) return text.getVisualOrderText();
+        net.minecraft.network.chat.FormattedText cut = font.substrByWidth(text, Math.max(0, pixels - font.width("…")));
+        return net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.composite(cut, Component.literal("…")));
+    }
+
+    // ------------------------------------------------------------------ input
+
+    @Override
+    protected boolean fittedMouseClicked(double mouseX, double mouseY, int button) {
+        if (super.fittedMouseClicked(mouseX, mouseY, button)) return true;
+        // A click anywhere else takes the keyboard back from the search box.
+        search.setFocused(false);
+        setFocused(null);
+        if (button != 0) return false;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (!hits.get(i).contains(mouseX, mouseY)) continue;
+            hits.get(i).action().run();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
+    }
+
+    @Override
+    protected boolean fittedMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < panelX + sideW + 4) sideScroll -= scrollY * ROW * 2;
+        else scroll -= scrollY * SCROLL_STEP * 2;
+        return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 263 && page > 0) {
-            page--;
-            return true;
+        if (search.isFocused() && keyCode != 256) return super.keyPressed(keyCode, scanCode, modifiers);
+        switch (keyCode) {
+            case 263 -> { step(-1); return true; }        // left
+            case 262 -> { step(1); return true; }         // right
+            case 265 -> { scroll -= SCROLL_STEP; return true; }  // up
+            case 264 -> { scroll += SCROLL_STEP; return true; }  // down
+            case 266 -> { scroll -= bodyH - 20; return true; }   // page up
+            case 267 -> { scroll += bodyH - 20; return true; }   // page down
+            case 268 -> { go(0, 0); return true; }        // home
+            default -> { }
         }
-        if (keyCode == 262 && page < CrownManualItem.PAGES.size() - 1) {
-            page++;
-            return true;
-        }
-        if (keyCode == 268) {
-            page = 0;
-            return true;
-        }
-        if (keyCode == 269) {
-            page = CrownManualItem.PAGES.size() - 1;
+        if (ClientSetup.MANUAL_PAGE.matches(keyCode, scanCode)) {
+            onClose();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
     }
 
     @Override

@@ -1,0 +1,7 @@
+{
+  "parent": "hypercrown:crown_gem",
+  "display": { "icon": {"id": "hypercrown:time_quartz"},
+    "title": {"translate": "advancement.hypercrown.crown_complete.title"}, "description": {"translate": "advancement.hypercrown.crown_complete.desc"},
+    "frame": "challenge", "announce_to_chat": true },
+  "criteria": { "used": { "trigger": "minecraft:impossible" } }
+}

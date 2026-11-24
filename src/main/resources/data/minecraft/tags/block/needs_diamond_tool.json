@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "hypercrown:crown_pedestal"
+    "hypercrown:crown_pedestal",
+    "hypercrown:gem_reliquary"
   ]
 }

@@ -78,7 +78,8 @@ final class GemFxPost {
         float warp = Math.min(1f, a.warp);
         long sinceImpact = System.nanoTime() - impactStart;
         boolean impact = sinceImpact < 2 * IMPACT_BEAT_NANOS;
-        if (!impact && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f) return;
+        boolean rippling = a.ripples[0][0] > 0.003f || a.ripples[1][0] > 0.003f;
+        if (!impact && !rippling && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f) return;
         Minecraft mc = Minecraft.getInstance();
         try {
             if (chain == null) {
@@ -102,6 +103,16 @@ final class GemFxPost {
             chain.setUniform("WarpWidth", a.warpWidth);
             chain.setUniform("WarpHeight", a.warpHeight);
             chain.setUniform("WarpRoll", a.warpRoll);
+            for (int i = 0; i < 2; i++) {
+                String name = i == 0 ? "RippleA" : "RippleB";
+                float[] ripple = a.ripples[i];
+                chain.setUniform(name, ripple[0]);
+                chain.setUniform(name + "X", ripple[1]);
+                chain.setUniform(name + "Y", ripple[2]);
+                chain.setUniform(name + "Radius", ripple[3]);
+                chain.setUniform(name + "Width", ripple[4]);
+                chain.setUniform(name + "Pinch", ripple[5]);
+            }
             chain.setUniform("Impact", impact ? 1f : 0f);
             chain.setUniform("ImpactInvert", sinceImpact < IMPACT_BEAT_NANOS ? 0f : 1f);
             chain.setUniform("ImpactX", impactX);

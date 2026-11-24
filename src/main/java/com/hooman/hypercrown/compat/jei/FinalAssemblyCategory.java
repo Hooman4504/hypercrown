@@ -28,7 +28,7 @@ public final class FinalAssemblyCategory extends AbstractRecipeCategory<Hypercro
     public void setRecipe(IRecipeLayoutBuilder builder, HypercrownJeiPlugin.FinalAssemblyRecipe recipe, IFocusGroup focuses) {
         builder.addInputSlot(2, 7)
                 .setStandardSlotBackground()
-                .addItemStack(new ItemStack(ModRegistries.UNAWAKENED_CROWN.get()));
+                .addItemStack(new ItemStack(ModRegistries.HYPERCROWN.get()));
         builder.addInputSlot(24, 7)
                 .setStandardSlotBackground()
                 .addItemStack(Blocks.DRAGON_EGG.asItem().getDefaultInstance());

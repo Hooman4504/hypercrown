@@ -46,7 +46,7 @@ public final class GemWorldEvents {
         if (!com.hooman.hypercrown.config.HypercrownConfig.GEMS_ENABLED.get()) return;
         if (placed && com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_NATURAL_ONLY.get()) return;
         var random = level.getRandom();
-        double rate = 0.0001 * com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_GEM_CHANCE.get();
+        double rate = 0.0001 * com.hooman.hypercrown.config.HypercrownConfig.DEEPSLATE_GEM_CHANCE.get() * com.hooman.hypercrown.omen.Omens.gemFactor(level.getServer());
         if (rate <= 0) return;
         if (random.nextDouble() < rate) {
             int ordinaryCount = com.hooman.hypercrown.gem.CatastropheGem.values().length - 1;

@@ -1,6 +1,6 @@
 {
-  "display": { "icon": {"id": "hypercrown:crown_fragment"},
+  "display": { "icon": {"id": "hypercrown:apex_core"},
     "title": {"translate": "advancement.hypercrown.fragment.title"}, "description": {"translate": "advancement.hypercrown.fragment.desc"},
     "background": "minecraft:textures/block/gold_block.png", "frame": "task" },
-  "criteria": { "has": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [ {"items": "hypercrown:crown_fragment"} ] } } }
+  "criteria": { "has": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [ {"items": "hypercrown:apex_core"} ] } } }
 }

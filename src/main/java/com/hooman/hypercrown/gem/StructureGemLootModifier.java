@@ -36,7 +36,8 @@ public final class StructureGemLootModifier extends LootModifier {
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         if (!HypercrownConfig.GEMS_ENABLED.get() || !HypercrownConfig.STRUCTURE_GEMS_ENABLED.get()) return generatedLoot;
         if (!context.getQueriedLootTableId().equals(table)) return generatedLoot;
-        double effectiveChance = Math.min(1.0, chance * HypercrownConfig.STRUCTURE_GEM_CHANCE.get());
+        double effectiveChance = Math.min(1.0, chance * HypercrownConfig.STRUCTURE_GEM_CHANCE.get()
+                * com.hooman.hypercrown.omen.Omens.structureFactor(context.getLevel().getServer()));
         if (effectiveChance <= 0 || context.getRandom().nextDouble() >= effectiveChance) return generatedLoot;
         CatastropheGem gem = CatastropheGem.byId(gemId);
         if (gem != null) generatedLoot.add(gem.stack());

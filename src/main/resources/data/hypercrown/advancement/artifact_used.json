@@ -1,0 +1,6 @@
+{
+  "parent": "hypercrown:fragment",
+  "display": { "icon": {"id": "hypercrown:chaos_dice"},
+    "title": {"translate": "advancement.hypercrown.artifact_used.title"}, "description": {"translate": "advancement.hypercrown.artifact_used.desc"} },
+  "criteria": { "used": { "trigger": "minecraft:impossible" } }
+}

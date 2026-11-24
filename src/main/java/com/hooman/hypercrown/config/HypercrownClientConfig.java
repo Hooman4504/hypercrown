@@ -11,14 +11,15 @@ public final class HypercrownClientConfig {
     public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES;
     public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS;
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
+    public static final ModConfigSpec.BooleanValue CROWN_AURA_FIRST_PERSON, CROWN_GEM_BAR, GEM_STANDS, GEM_AURAS;
 
     public enum Quality { LOW, MEDIUM, HIGH }
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.comment("Catastrophe gem visuals. These settings affect only this client.").push("gemVisuals");
-        SHADER_EFFECTS = b.comment("Draw gem effects (rings, beams, blasts, zones) with Hypercrown's shaders.",
-                "If false, gems show no mod visuals; sounds and warnings still play.").define("shaderEffects", true);
+        SHADER_EFFECTS = b.comment("Draw gem effects (rings, beams, blasts, zones, and the light of gem auras) with Hypercrown's shaders.",
+                "If false, gems show no mod visuals (auras keep only their solid parts); sounds and warnings still play.").define("shaderEffects", true);
         SCREEN_EFFECTS = b.comment("Allow brief screen-space accents: impact flash, heat shimmer, Time Quartz desaturation.")
                 .define("screenEffects", true);
         IMPACT_FRAMES = b.comment("Allow impact frames: for an instant after a forged weapon's biggest blows, the screen turns to stark black and white.",
@@ -30,6 +31,19 @@ public final class HypercrownClientConfig {
         EFFECT_BRIGHTNESS = b.comment("Overall brightness of gem effects.").defineInRange("effectBrightness", 1.0, 0.25, 1.5);
         QUALITY = b.comment("Geometry detail of gem effects. LOW uses fewer segments, ember streaks and arcs.")
                 .defineEnum("quality", Quality.HIGH);
+        b.pop();
+        b.comment("The Hypercrown on this client.").push("crown");
+        CROWN_AURA_FIRST_PERSON = b.comment("Draw your own crown's aura around you in first person. Off by default, so it never gets in the way of your view;",
+                "you always see it in third person, and other players always see it.").define("auraInFirstPerson", false);
+        CROWN_GEM_BAR = b.comment("Show the Hypercrown's gem bar on the left of the screen: its gems, the one it is switched to, and that gem's moves.")
+                .define("gemBar", true);
+        b.pop();
+        b.comment("What an enhanced gem in the offhand calls up around its holder (only for show). The gem look key cycles these in game.")
+                .push("enhancedGems");
+        GEM_AURAS = b.comment("Draw gem auras: effects in the gem's theme around its holder, yours and everyone else's (and the aura of the gem a",
+                "Hypercrown is switched to).").define("auras", true);
+        GEM_STANDS = b.comment("Draw gem stands: a figure of the gem looming behind its holder's shoulder, yours and everyone else's.")
+                .define("stands", false);
         b.pop();
         SPEC = b.build();
     }
@@ -43,6 +57,15 @@ public final class HypercrownClientConfig {
 
     public static boolean get(ModConfigSpec.BooleanValue value, boolean fallback) {
         try { return value.get(); } catch (RuntimeException e) { return fallback; }
+    }
+
+    /** Sets whether auras and stands are drawn, and saves it (for the gem look key). */
+    public static void setGemLook(boolean auras, boolean stands) {
+        try {
+            GEM_AURAS.set(auras);
+            GEM_STANDS.set(stands);
+            GEM_AURAS.save();
+        } catch (RuntimeException ignored) { } // config not loaded yet
     }
 
     public static Quality quality() {

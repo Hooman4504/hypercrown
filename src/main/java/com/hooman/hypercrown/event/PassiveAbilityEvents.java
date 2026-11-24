@@ -29,7 +29,6 @@ import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.List;
-import java.util.function.DoubleSupplier;
 
 import static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.*;
 
@@ -38,17 +37,17 @@ import static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operati
 public final class PassiveAbilityEvents {
 
     private record AttrBonus(Ability ability, Holder<Attribute> attribute, ResourceLocation id,
-                             AttributeModifier.Operation op, DoubleSupplier amount) {}
+                             AttributeModifier.Operation op, java.util.function.ToDoubleFunction<Player> amount) {}
 
     // Transient attribute modifiers: removed automatically when the crown comes off.
     private static final List<AttrBonus> BONUSES = List.of(
-            new AttrBonus(Ability.FLIGHT, NeoForgeMod.CREATIVE_FLIGHT, HypercrownMod.id("flight"), ADD_VALUE, () -> 1.0),
+            new AttrBonus(Ability.FLIGHT, NeoForgeMod.CREATIVE_FLIGHT, HypercrownMod.id("flight"), ADD_VALUE, p -> 1.0),
             new AttrBonus(Ability.SPEED, Attributes.MOVEMENT_SPEED, HypercrownMod.id("speed"), ADD_MULTIPLIED_BASE,
-                    () -> HypercrownConfig.scaled(HypercrownConfig.SPEED_BONUS)),
+                    p -> CrownHelper.scaled(p, HypercrownConfig.SPEED_BONUS)),
             new AttrBonus(Ability.WEAPON_MASTERY, Attributes.ATTACK_DAMAGE, HypercrownMod.id("weapon_mastery"), ADD_MULTIPLIED_TOTAL,
-                    () -> HypercrownConfig.scaled(HypercrownConfig.DAMAGE_BONUS)),
-            new AttrBonus(Ability.KNOCKBACK_IMMUNITY, Attributes.KNOCKBACK_RESISTANCE, HypercrownMod.id("knockback"), ADD_VALUE, () -> 1.0),
-            new AttrBonus(Ability.KNOCKBACK_IMMUNITY, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, HypercrownMod.id("explosion_knockback"), ADD_VALUE, () -> 1.0));
+                    p -> CrownHelper.scaled(p, HypercrownConfig.DAMAGE_BONUS)),
+            new AttrBonus(Ability.KNOCKBACK_IMMUNITY, Attributes.KNOCKBACK_RESISTANCE, HypercrownMod.id("knockback"), ADD_VALUE, p -> 1.0),
+            new AttrBonus(Ability.KNOCKBACK_IMMUNITY, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, HypercrownMod.id("explosion_knockback"), ADD_VALUE, p -> 1.0));
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -65,9 +64,9 @@ public final class PassiveAbilityEvents {
                             case SPEED -> HypercrownConfig.balancedGemStrength(HypercrownConfig.SPEED_BONUS, 0.05);
                             case WEAPON_MASTERY -> HypercrownConfig.balancedGemStrength(HypercrownConfig.DAMAGE_BONUS, 0.08);
                             case KNOCKBACK_IMMUNITY -> 0.25;
-                            default -> b.amount().getAsDouble();
+                            default -> b.amount().applyAsDouble(p);
                         }
-                        : b.amount().getAsDouble();
+                        : b.amount().applyAsDouble(p);
                 AttributeModifier existing = inst.getModifier(b.id());
                 if (existing == null || existing.amount() != amount) // avoid re-syncing every tick
                     inst.addOrUpdateTransientModifier(new AttributeModifier(b.id(), amount, b.op()));
@@ -82,7 +81,7 @@ public final class PassiveAbilityEvents {
         if (CrownHelper.has(p, Ability.SURVIVAL) && p.tickCount % 20 == 0) {
             p.getFoodData().setFoodLevel(20);
             p.getFoodData().setSaturation(20f);
-            if (p.getHealth() < p.getMaxHealth()) p.heal(2.0f * HypercrownConfig.POWER_SCALE.get().floatValue()); // 1 heart/s
+            if (p.getHealth() < p.getMaxHealth()) p.heal(2.0f * (float) CrownHelper.power(p)); // 1 heart/s at full resonance
             p.setAirSupply(p.getMaxAirSupply());
             p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, false));
         }
@@ -92,6 +91,7 @@ public final class PassiveAbilityEvents {
                     .toList().forEach(p::removeEffect);
         }
         if (CrownHelper.has(p, Ability.ELEMENTAL_IMMUNITY) && p.isOnFire()) p.clearFire();
+        com.hooman.hypercrown.ability.ActiveAbilities.coronaTick(sp, CrownHelper.data(p), CrownHelper.serverTime(p));
         if (CrownHelper.isCrownActive(p) && p.tickCount % 20 == 0) {
             CrownPlayerData data = CrownHelper.data(p);
             if (CrownHelper.isTacticalCrown(p) && data.momentum > 0

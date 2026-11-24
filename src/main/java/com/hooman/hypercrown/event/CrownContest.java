@@ -103,7 +103,18 @@ public final class CrownContest {
 
     /** Whether the contest rules keep this item out of containers and away from mobs. */
     public static boolean contested(MinecraftServer server, ItemStack stack) {
-        return (active() && isWorldCrown(server, stack)) || (guardsEgg() && stack.is(Items.DRAGON_EGG));
+        return (active() && isWorldCrown(server, stack)) || (guardsEgg() && stack.is(Items.DRAGON_EGG))
+                || com.hooman.hypercrown.gem.GemBinding.follows(stack);
+    }
+
+    /**
+     * The only screens a bound gem may sit in: an anvil (to repair it), the Celestial Focusing Table (to enhance it) and
+     * the Gem Reliquary (its owner's own vault, which takes only their gems).
+     */
+    private static boolean holdsGems(AbstractContainerMenu menu) {
+        return menu instanceof net.minecraft.world.inventory.AnvilMenu
+                || menu instanceof com.hooman.hypercrown.block.GemReliquaryBlock.Menu
+                || menu instanceof com.hooman.hypercrown.block.CelestialFocusingTableBlock.FocusingCraftingMenu;
     }
 
     private static long now(MinecraftServer server) {
@@ -289,12 +300,17 @@ public final class CrownContest {
         AbstractContainerMenu menu = player.containerMenu;
         if (menu == player.inventoryMenu) return;
         for (Slot slot : menu.slots) {
-            if (slot.container instanceof Inventory) continue;
+            // A result slot only shows what taking it would make; moving that out would copy it, not move it.
+            if (slot.container instanceof Inventory || slot.container instanceof net.minecraft.world.inventory.ResultContainer) continue;
             ItemStack stack = slot.getItem();
             if (stack.isEmpty() || !contested(player.getServer(), stack)) continue;
+            // A smithing table may trim the crown: it only ever hands back the crown it was given, trimmed or not.
+            if (menu instanceof net.minecraft.world.inventory.SmithingMenu && stack.is(ModRegistries.HYPERCROWN.get())) continue;
+            boolean gem = com.hooman.hypercrown.gem.GemBinding.follows(stack);
+            if (gem && holdsGems(menu)) continue;
             slot.set(ItemStack.EMPTY);
-            if (!player.getInventory().add(stack)) player.drop(stack, false);
-            player.displayClientMessage(Component.translatable(stack.is(Items.DRAGON_EGG)
+            if (!player.getInventory().add(stack)) player.drop(stack, false); // a bound gem dropped this way goes home
+            player.displayClientMessage(Component.translatable(gem ? "message.hypercrown.gem.cannot_store" : stack.is(Items.DRAGON_EGG)
                     ? "message.hypercrown.egg.cannot_store" : "message.hypercrown.crown.cannot_store").withStyle(ChatFormatting.RED), true);
             menu.broadcastChanges();
         }

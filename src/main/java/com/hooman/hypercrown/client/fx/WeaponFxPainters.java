@@ -52,6 +52,13 @@ final class WeaponFxPainters {
                     default -> launchBlast(d, e, pos, age, t, color, k, accents);
                 }
             }
+            case VOID_EMERALD -> {
+                switch (mode) {
+                    case WeaponTuning.MODE_CROWN_HOLE -> crownHole(d, e, pos, age, t, color, k, view, accents);
+                    case WeaponTuning.MODE_CROWN_HOLE_CLOSE -> crownHoleClose(d, e, pos, age, t, color, k, view, accents);
+                    default -> holeBlast(d, e, pos, age, t, color, k, view, accents);
+                }
+            }
             case TECTONIC_JADE -> quake(d, e, pos, age, t, color, k);
             case WIND_SAPPHIRE -> {
                 if (mode == WeaponTuning.MODE_GUST) gust(d, e, pos, age, t, color, k);
@@ -180,6 +187,35 @@ final class WeaponFxPainters {
     private static void blackHole(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
         float closing = Fx.clamp01((t - 0.92) / 0.08);
         double core = WeaponTuning.HOLE_HORIZON * Fx.easeOut(age / 14) * (1 - 0.92 * closing);
+        drawHole(d, e, pos, core, e.radius, color, k, view, accents, closing, 3.4);
+    }
+
+    /**
+     * The crown's Black Hole (Void Emerald): the same hole, growing. {@code aux} is its horizon at the start and full
+     * grown, and how long it grows; full grown, it shudders until the server collapses it.
+     */
+    private static void crownHole(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
+        double grow = Fx.clamp01(age / Math.max(1, e.aux.z)), eased = grow * grow * (3 - 2 * grow);
+        double core = (e.aux.x + (e.aux.y - e.aux.x) * eased) * Fx.easeOut(age / 10);
+        if (grow >= 1) core *= 1 + 0.07 * Math.sin(d.time * 2.3) + 0.03 * Math.sin(d.time * 5.1);
+        drawHole(d, e, pos, core, e.radius * (0.28 + 0.72 * eased), color, k, view, accents, 0, CROWN_HOLE_WARP);
+    }
+
+    /** The crown's Black Hole closed early: it shrinks to nothing. {@code radius} is its horizon then, {@code aux.x} its reach. */
+    private static void crownHoleClose(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
+        float left = 1 - Fx.easeOut(t);
+        drawHole(d, e, pos, e.radius * left, Math.max(1, e.aux.x) * left, color, k * Fx.fade(t * 0.6), view, accents, t, CROWN_HOLE_WARP);
+    }
+
+    /** How far the crown's Black Hole bends the screen around it, in horizons: half the Event Horizon's, which looms over the wearer's view. */
+    private static final double CROWN_HOLE_WARP = 1.7;
+
+    /**
+     * A hole with a horizon of {@code core}, matter falling in from {@code reach}, and space bending around it out to
+     * {@code warp} horizons, less as {@code closing} nears 1.
+     */
+    private static void drawHole(FxDraw d, FxEffect e, Vec3 pos, double core, double reach, float[] color, float k, float view,
+                                 GemFxPainters.Accents accents, float closing, double warp) {
         float[] hot = Fx.mix(color, Fx.WHITE, 0.65);
         Vec3 toCamera = d.camera().subtract(pos).normalize();
         Vec3 right = RiftShape.rightOf(toCamera), up = right.cross(toCamera).normalize();
@@ -200,10 +236,10 @@ final class WeaponFxPainters {
             double phase = (d.time * (0.018 + 0.02 * Fx.unit(e.seed, i, 71)) + Fx.unit(e.seed, i, 72)) % 1.0;
             double lat = (Fx.unit(e.seed, i, 73) - 0.5) * Math.PI, lon = Fx.unit(e.seed, i, 74) * Math.PI * 2 + phase * 2.4;
             Vec3 dir = new Vec3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-            double r = core * 1.2 + (e.radius - core * 1.2) * (1 - phase), r2 = core * 1.2 + (r - core * 1.2) * 0.82;
+            double r = core * 1.2 + (reach - core * 1.2) * (1 - phase), r2 = core * 1.2 + (r - core * 1.2) * 0.82;
             d.beam(FxLayer.BAND, pos.add(dir.scale(r)), pos.add(dir.scale(r2)), 0.1, color, Fx.window(phase, 0.3, 0.85) * 0.7f * k, 0, 1);
         }
-        GemFxPainters.warp(d, accents, pos, right, up, core * 3.4, core * 3.4, 0.95f * view * k * (1 - closing));
+        GemFxPainters.warp(d, accents, pos, right, up, core * warp, core * warp, 0.95f * view * k * (1 - closing));
     }
 
     /** A launcher going off: the flash at the muzzle, shock rings ahead of it, and the backblast out behind the shooter. */

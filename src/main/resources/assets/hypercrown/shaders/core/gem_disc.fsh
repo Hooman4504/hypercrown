@@ -30,8 +30,11 @@ float distanceFade(float d) { return 1.0 - smoothstep(180.0, 260.0, d); }
 
 void main() {
     float t = GameTime * 1200.0;
+    // No ternary inside a larger expression here or below: Veil re-prints core shaders without the brackets around
+    // one, which turns "x * (face ? a : b)" into "(x * face) ? a : b" and fails to compile.
     bool face = uv.x >= 2.0;
-    vec2 p = (face ? uv - vec2(2.0, 0.0) : uv) * 2.0 - 1.0;
+    float faceAmount = face ? 1.0 : 0.0;
+    vec2 p = (uv - vec2(2.0 * faceAmount, 0.0)) * 2.0 - 1.0;
     float r = length(p);
     if (r > 1.0) discard;
     float a = atan(p.y, p.x);
@@ -48,6 +51,7 @@ void main() {
         intensity = (core * 1.4 + rays) * (1.0 - smoothstep(0.7, 1.0, r));
     }
     intensity *= tint.a * distanceFade(viewDistance);
-    vec3 color = mix(tint.rgb, vec3(1.0), clamp(1.0 - r * 2.2, 0.0, 1.0) * (face ? 0.2 : 0.8));
+    float whiten = mix(0.8, 0.2, faceAmount);
+    vec3 color = mix(tint.rgb, vec3(1.0), clamp(1.0 - r * 2.2, 0.0, 1.0) * whiten);
     fragColor = vec4(min(color * intensity, vec3(4.0)), 1.0) * ColorModulator;
 }

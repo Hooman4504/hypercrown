@@ -1,0 +1,9 @@
+{
+  "values": [
+    "hypercrown:hypercrown",
+    "hypercrown:tactical_crown",
+    { "id": "#minecraft:enchantable/durability", "required": false },
+    { "id": "#c:tools", "required": false },
+    { "id": "#c:armors", "required": false }
+  ]
+}

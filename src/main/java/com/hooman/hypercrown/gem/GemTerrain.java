@@ -22,18 +22,40 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Every block a gem changes goes through a session here. A session checks the mobGriefing rule, the configured
  * {@link TerrainDamageMode}, block hardness, block entities and {@link GemProtection} for each chunk it touches, and
  * counts against {@code maxBlocksPerActivation}. Accepted edits are queued and applied at most
  * {@code maxBlocksPerTick} per tick, so a large effect spreads over several ticks instead of one long spike.
+ *
+ * <p>An edit is a promise about the block that was there when it was queued, so it is checked again when it is applied
+ * (see {@link #conflict}): the block must still be in the state that was queued, and the terrain and protection rules
+ * must still allow the change. An edit that fails is skipped, never forced, so nothing a player or the world did in
+ * between is overwritten. Edits are never applied to chunks that are not loaded, and are never saved: whatever is
+ * still queued when its chunk unloads or the server stops is dropped.
  */
 public final class GemTerrain {
     /** Blocks that NATURAL_ONLY mode may break: stone, soil, sand, gravel, deepslate, netherrack and similar. */
     public static final TagKey<Block> NATURAL_TERRAIN = TagKey.create(Registries.BLOCK, HypercrownMod.id("gem_natural_terrain"));
 
     private static final Map<ServerLevel, Deque<Edit>> QUEUES = new HashMap<>();
+    /** Positions this queue has changed since it was last empty, to tell its own knock-on changes from someone else's. */
+    private static final Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongSet> APPLIED = new HashMap<>();
+
+    /** Which blocks an edit may change; checked when it is queued and again when it is applied. */
+    private enum Rule {
+        /** Breaking terrain: any block in FULL mode, otherwise only natural terrain. */
+        BREAK,
+        /** Breaking any kind of block (the rift, the railgun slug, the black hole). */
+        CUT,
+        /** A replacement allowed in NATURAL_ONLY mode as well (freezing, melting, fire). */
+        SOFT
+    }
+
+    /** Why a queued edit was not applied. */
+    public enum Conflict { NONE, UNLOADED, CHANGED, RULES, PROTECTED }
 
     private GemTerrain() {}
 
@@ -51,23 +73,69 @@ public final class GemTerrain {
         Deque<Edit> queue = QUEUES.get(level);
         if (queue == null || queue.isEmpty()) return;
         int budget = HypercrownConfig.MAX_BLOCKS_PER_TICK.get();
+        it.unimi.dsi.fastutil.longs.LongSet applied = APPLIED.computeIfAbsent(level, l -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet());
+        // Protection is asked again for each edit; one cache per user keeps that to one question per chunk per tick.
+        Map<UUID, GemProtection> protections = new HashMap<>();
+        // Skipped edits count against the budget too, so a tick's work is bounded whatever the queue holds.
         while (budget-- > 0 && !queue.isEmpty()) {
             Edit edit = queue.poll();
             if (edit.into != null) edit.into.pending--;
-            if (!level.isLoaded(edit.pos)) continue;
+            if (conflict(level, edit, applied, protections) != Conflict.NONE) continue;
             BlockState current = level.getBlockState(edit.pos);
-            if (current.getBlock() != edit.expected.getBlock() || current.hasBlockEntity()) continue; // changed since queued
             if (edit.drop) Block.dropResources(current, level, edit.pos);
             if (edit.into != null) edit.into.collect(current, level, edit.pos);
             level.setBlock(edit.pos, edit.replacement, Block.UPDATE_ALL);
+            applied.add(edit.pos.asLong());
             if (edit.replacement.is(Blocks.FROSTED_ICE))
                 level.scheduleTick(edit.pos, Blocks.FROSTED_ICE, Mth.nextInt(level.getRandom(), 60, 120));
         }
+        if (queue.isEmpty()) applied.clear();
     }
 
-    public static void clear() { QUEUES.clear(); }
+    /**
+     * Whether a queued edit can still be applied, and if not, why. In order: its chunk must be loaded; the block must
+     * be in the exact state that was queued; the terrain rules must still allow it (they can change while it waits);
+     * and protection must still allow it for the user who caused it.
+     *
+     * <p>The one allowance on the state: a block next to one this queue has just changed may have been reshaped by that
+     * change (a fence losing a connection, grass losing its snow, leaves counting their distance again). If it is still
+     * the same kind of block, that is the queue's own doing and not a conflict. Anywhere else, any difference is.
+     */
+    private static Conflict conflict(ServerLevel level, Edit edit, it.unimi.dsi.fastutil.longs.LongSet applied, Map<UUID, GemProtection> protections) {
+        if (!level.isLoaded(edit.pos)) return Conflict.UNLOADED;
+        BlockState current = level.getBlockState(edit.pos);
+        if (current != edit.expected && (current.getBlock() != edit.expected.getBlock() || !touches(applied, edit.pos))) return Conflict.CHANGED;
+        if (current.hasBlockEntity()) return Conflict.CHANGED;
+        if (!mayAlterTerrain(level)) return Conflict.RULES;
+        if (edit.rule == Rule.BREAK && HypercrownConfig.TERRAIN_DAMAGE_MODE.get() != TerrainDamageMode.FULL && !current.is(NATURAL_TERRAIN))
+            return Conflict.RULES;
+        GemProtection protection = protections.computeIfAbsent(edit.user == null ? NOBODY : edit.user,
+                id -> new GemProtection(level, edit.user == null ? null : level.getServer().getPlayerList().getPlayer(edit.user)));
+        return protection.allows(edit.pos, 0) ? Conflict.NONE : Conflict.PROTECTED;
+    }
 
-    private record Edit(BlockPos pos, BlockState expected, BlockState replacement, boolean drop, @Nullable Swallowed into) {}
+    private static final UUID NOBODY = new UUID(0, 0);
+
+    private static boolean touches(it.unimi.dsi.fastutil.longs.LongSet applied, BlockPos pos) {
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values())
+            if (applied.contains(pos.relative(side).asLong())) return true;
+        return false;
+    }
+
+    /** Drops every queued edit. Called when the server stops: queued edits are not saved and not replayed. */
+    public static void clear() {
+        QUEUES.clear();
+        APPLIED.clear();
+    }
+
+    /** For tests: how many edits are waiting for this level. */
+    public static int queued(ServerLevel level) {
+        Deque<Edit> queue = QUEUES.get(level);
+        return queue == null ? 0 : queue.size();
+    }
+
+    private record Edit(BlockPos pos, BlockState expected, BlockState replacement, boolean drop, @Nullable Swallowed into,
+                        Rule rule, @Nullable UUID user) {}
 
     /** Collects the drops of removed blocks in merged stacks, instead of spawning an item for every block. */
     public static final class Swallowed {
@@ -104,11 +172,13 @@ public final class GemTerrain {
     public static final class Session {
         private final ServerLevel level;
         private final GemProtection protection;
+        private final @Nullable UUID user;
         private final boolean enabled;
         private int remaining;
 
         private Session(ServerLevel level, @Nullable ServerPlayer user) {
             this.level = level;
+            this.user = user == null ? null : user.getUUID();
             this.protection = new GemProtection(level, user);
             this.enabled = mayAlterTerrain(level);
             this.remaining = HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.get();
@@ -127,7 +197,8 @@ public final class GemTerrain {
 
         /** Like {@link #breakable}, but for any kind of block: the Void Emerald's rift is not limited to natural terrain. */
         public boolean cuttable(BlockPos pos, float maxHardness) {
-            if (!level.isInWorldBounds(pos)) return false;
+            // Looking at a block in an unloaded chunk would load it; an effect never does that.
+            if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) return false;
             BlockState state = level.getBlockState(pos);
             if (state.isAir() || state.hasBlockEntity()) return false;
             float hardness = state.getDestroySpeed(level, pos);
@@ -142,20 +213,20 @@ public final class GemTerrain {
         /** Queues removal of a block (to air). Returns true if accepted. */
         public boolean remove(BlockPos pos, float maxHardness, boolean drop) {
             if (!enabled() || !breakable(pos, maxHardness) || !protection.allows(pos, 0)) return false;
-            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), drop, null);
+            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), drop, null, Rule.BREAK);
         }
 
         /** Like {@link #remove} without drops, but for any kind of block: the railgun slug's own path. */
         public boolean removeAny(BlockPos pos, float maxHardness) {
             if (!enabled() || !cuttable(pos, maxHardness) || !protection.allows(pos, 0)) return false;
-            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), false, null);
+            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), false, null, Rule.CUT);
         }
 
         /** Queues removal of a block with its drops going {@code into} the collection. Returns true if accepted. */
         public boolean swallow(BlockPos pos, float maxHardness, Swallowed into) {
             if (!enabled() || !cuttable(pos, maxHardness) || !protection.allows(pos, 0)) return false;
             into.pending++;
-            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), false, into);
+            return queue(pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), false, into, Rule.CUT);
         }
 
         /**
@@ -166,12 +237,12 @@ public final class GemTerrain {
             if (!enabled() || !level.isInWorldBounds(pos) || !protection.allows(pos, 0)) return false;
             BlockState state = level.getBlockState(pos);
             if (state.hasBlockEntity()) return false;
-            return queue(pos, state, replacement, false, null);
+            return queue(pos, state, replacement, false, null, Rule.SOFT);
         }
 
-        private boolean queue(BlockPos pos, BlockState expected, BlockState replacement, boolean drop, @Nullable Swallowed into) {
+        private boolean queue(BlockPos pos, BlockState expected, BlockState replacement, boolean drop, @Nullable Swallowed into, Rule rule) {
             remaining--;
-            QUEUES.computeIfAbsent(level, l -> new ArrayDeque<>()).add(new Edit(pos.immutable(), expected, replacement, drop, into));
+            QUEUES.computeIfAbsent(level, l -> new ArrayDeque<>()).add(new Edit(pos.immutable(), expected, replacement, drop, into, rule, user));
             return true;
         }
     }

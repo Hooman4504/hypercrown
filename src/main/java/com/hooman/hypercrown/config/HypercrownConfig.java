@@ -12,8 +12,14 @@ public final class HypercrownConfig {
     private static final Map<Ability, ModConfigSpec.IntValue> COOLDOWN = new EnumMap<>(Ability.class);
 
     public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.BooleanValue CROWN_ENABLED, ALLOW_TRANSFER, ALLOW_UNFORGED, KEEP_ON_DEATH,
+    public static final ModConfigSpec.IntValue UNAWAKENED_SOCKETS, AWAKEN_GEMS;
+    public static final ModConfigSpec.BooleanValue SOUL_SHARDS, OMENS;
+    public static final ModConfigSpec.IntValue SOUL_COOLDOWN_MINUTES, SOUL_WHISPERS, SOUL_REPAIR_LEVELS, SOUL_SIPHON_MINUTES, SOUL_SIPHON_MAX_HEARTS,
+            OMEN_INTERVAL_MINUTES, OMEN_JITTER_MINUTES, OMEN_MIN_PLAYERS, REGALIA_REPAIR_NETHERITE, REGALIA_REPAIR_LEVELS;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_OMENS;
+    public static final ModConfigSpec.BooleanValue CROWN_ENABLED, ALLOW_TRANSFER, KEEP_ON_DEATH,
             CREATIVE_RITUAL_COUNTS, CROWN_CONTEST, RITUAL_NEEDS_DRAGON_KILL, GUARD_DRAGON_EGG;
+    public static final ModConfigSpec.IntValue BOSS_CREDIT_RADIUS, RITUAL_ANNOUNCE_SECONDS;
     public static final ModConfigSpec.IntValue LOGOUT_GRACE_SECONDS, COMBAT_LOG_SECONDS, HOLD_MINUTES_TO_WIN, MIN_OTHER_PLAYERS,
             REVEAL_START_BLOCKS, REVEAL_END_BLOCKS, EGG_REVEAL_BLOCKS;
     public static final ModConfigSpec.BooleanValue CONTEST_BARS;
@@ -21,14 +27,36 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue ASCENSION_HOURS;
     public static final ModConfigSpec.BooleanValue NEW_EGG_EACH_SEASON, CHAMPION_TITLES;
     public static final ModConfigSpec.BooleanValue CROWN_WARD;
+    public static final ModConfigSpec.BooleanValue GEM_PASSIVES, GEM_ACTIVES, GEM_DEATH_QUALITY_LOSS, STARTER_TIME_QUARTZ, GEM_REMOVE_OLD_DUPLICATES;
+    public static final ModConfigSpec.DoubleValue GEM_ACTIVE_COOLDOWN_MULTIPLIER;
+    public static final ModConfigSpec.IntValue GEM_REPAIR_LEVELS;
+    public static final ModConfigSpec.EnumValue<StarterMode> STARTER_GEM;
+
+    /** How each player gets their first catastrophe gem. */
+    public enum StarterMode {
+        /** A screen on first join shows every gem; touching the gem reveals, at random, the one the player receives. */
+        ROLL,
+        /** The server gives one at random on first join, with no screen. */
+        RANDOM,
+        /** The same screen, but the player picks their gem. */
+        PICK,
+        /** No starter gems. */
+        OFF
+    }
     public static final ModConfigSpec.DoubleValue WARD_POINTS, WARD_MAX_HIT_SHARE, WARD_SOLO_FACTOR, WARD_FACTOR_PER_PLAYER, WARD_REGEN,
             WARD_FAST_REGEN, WARD_EXPOSED_REDUCTION, WARD_AFTER_EXPOSED;
     public static final ModConfigSpec.IntValue WARD_REGEN_DELAY_SECONDS, WARD_EXPOSED_SECONDS, WARD_ATTACKER_WINDOW_SECONDS, WARD_MAX_PLAYERS;
     public static final ModConfigSpec.IntValue MAX_CROWNS, RITUAL_XP_LEVELS, BLINK_RANGE, BEAM_RANGE, IFRAME_TICKS;
+    public static final ModConfigSpec.IntValue SHADOWSTALK_SECONDS, SHADOWSTALK_COOLDOWN_MAX, SHADOWSTALK_WATCH_RADIUS, ESCAPE_LOCK_SECONDS;
+    public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE;
+    public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH;
+    /** Shadowstalk's shortest cooldown, in seconds (the same setting as cooldowns.shadowstalk). */
+    public static ModConfigSpec.IntValue COOLDOWN_SHADOWSTALK_FALLBACK;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
             REFLECT_FRACTION, INSTANT_KILL_CHANCE, BEAM_DAMAGE;
     public static final ModConfigSpec.BooleanValue GEMS_ENABLED, STRUCTURE_GEMS_ENABLED, ALLOW_GEMS_IN_SPAWN,
-            ALLOW_GEMS_IN_CLAIMED_LAND, GEM_OWNER_BINDING, GEM_ENHANCEMENTS_ENABLED, UNIQUE_FORGED_WEAPONS;
+            ALLOW_GEMS_IN_CLAIMED_LAND, GEM_OWNER_BINDING, GEM_ENHANCEMENTS_ENABLED, UNIQUE_FORGED_WEAPONS, SHIELD_ENTITIES,
+            FTB_CHUNKS_INTEGRATION, OPAC_INTEGRATION;
     public static final ModConfigSpec.DoubleValue DEEPSLATE_GEM_CHANCE, STRUCTURE_GEM_CHANCE,
             GEM_DAMAGE_MULTIPLIER, PLAYER_DAMAGE_FROM_GEMS;
     public static final ModConfigSpec.IntValue MAX_CRATER_SIZE;
@@ -40,6 +68,13 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue MAX_BLOCKS_PER_TICK, MAX_BLOCKS_PER_ACTIVATION, WARNING_RANGE_BONUS,
             MAX_PROCS_PER_SWING, CONTROL_IMMUNITY_SECONDS, DEEPSLATE_WORLD_CAP_PER_GEM;
     public static final ModConfigSpec.EnumValue<TerrainDamageMode> TERRAIN_DAMAGE_MODE;
+    public static final ModConfigSpec.BooleanValue BANS, BAN_VOTES, BAN_ALLOW_MODS, BAN_VOTE_ON_ADMIN_BANS, BAN_EXEMPT_CREATIVE,
+            DEATH_DROPS_RESISTANT, DEATH_DROPS_GATHER, CRAFTED_BY;
+    public static final ModConfigSpec.IntValue BAN_VOTE_MINUTES, BAN_MIN_VOTERS, BAN_PROPOSAL_COOLDOWN_HOURS, BAN_RETRY_HOURS,
+            BAN_MAX_OPEN_VOTES, BAN_MIN_PLAYTIME_MINUTES, DEATH_DROPS_MINUTES;
+    public static final ModConfigSpec.DoubleValue BAN_PASS_SHARE, BAN_TURNOUT_SHARE;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> BAN_DURATIONS;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> BAN_PROTECTED;
     public static final ModConfigSpec.EnumValue<VoidRiftDelivery> VOID_RIFT_DELIVERY;
 
     /** Where the Void Emerald's rift puts the blocks it swallowed. */
@@ -68,7 +103,10 @@ public final class HypercrownConfig {
         MAX_CROWNS = b.comment("Only one Hypercrown may be forged per world (fixed at 1; reserved for future use).").defineInRange("maxCrownsPerWorld", 1, 1, 1);
         ALLOW_TRANSFER = b.comment("If true (and keepOnDeath is false), a player who kills the crown's owner becomes its new owner.",
                 "Only the recorded owner can ever use the Hypercrown's powers.").define("allowTransfer", false);
-        ALLOW_UNFORGED = b.comment("Do crowns from the creative tab / commands (no owner) have powers? Only until a crown is forged in this world.").define("allowUnforgedCrowns", true);
+        UNAWAKENED_SOCKETS = b.comment("How many catastrophe gems a crafted Hypercrown holds. Awakening it at the Dragon Egg opens all ten sockets.")
+                .defineInRange("unawakenedSockets", 3, 0, 10);
+        AWAKEN_GEMS = b.comment("How many gems a Hypercrown must hold before it can be awakened at the Dragon Egg.")
+                .defineInRange("gemsToAwaken", 3, 0, 10);
         KEEP_ON_DEATH = b.comment("Hypercrown returns to its owner on respawn instead of dropping (it is then never transferred).",
                 "Crowns inside container items (e.g. shulker boxes) still drop.").define("keepOnDeath", true);
         CROWN_CONTEST = b.comment("Server contest rules: the Hypercrown must be worn, cannot be stored in containers, item frames or on mobs,",
@@ -100,6 +138,13 @@ public final class HypercrownConfig {
         REVEAL_END_BLOCKS = b.comment("How precisely the holder's position is given near the end of their hold, and a dropped crown's always.")
                 .defineInRange("revealEndBlocks", 32, 1, 100_000);
         EGG_REVEAL_BLOCKS = b.comment("How precisely the Dragon Egg's position is given, wherever it is.").defineInRange("eggRevealBlocks", 64, 1, 100_000);
+        BOSS_CREDIT_RADIUS = b.comment("With ritualRequiresDragonKill: who gets credit for the dragon. Every player in its dimension within this many",
+                "blocks of it when it dies, whoever struck the last blow.")
+                .defineInRange("bossCreditRadius", 128, 1, 10_000);
+        RITUAL_ANNOUNCE_SECONDS = b.comment("If above 0, the awakening is announced: the first use of the Hypercrown on the Dragon Egg tells the whole",
+                "server and starts this many seconds of waiting, and the same player must use it on the egg again afterwards (within five",
+                "minutes) to finish. 0 completes the ritual at once, unannounced until it is done. Creative-mode rituals are never delayed.")
+                .defineInRange("ritualAnnounceSeconds", 0, 0, 3600);
         RITUAL_NEEDS_DRAGON_KILL = b.comment("Must the ritual's player have been at an Ender Dragon kill? The Dragon Egg it consumes is already proof.")
                 .define("ritualRequiresDragonKill", false);
         GUARD_DRAGON_EGG = b.comment("The Dragon Egg cannot be stored in containers or item frames, and as a dropped item it cannot be destroyed or despawn.")
@@ -109,8 +154,9 @@ public final class HypercrownConfig {
                 .define("creativeRitualCountsTowardLimit", false);
         UNIQUE_FORGED_WEAPONS = b.comment("The Crown Forge makes each forged weapon once per world, until the one it made is destroyed.",
                 "false lets it make any number of each.").define("uniqueForgedWeapons", true);
-        RITUAL_XP_LEVELS = b.comment("XP levels sacrificed in the awakening ritual.").defineInRange("ritualXpLevels", 50, 0, 1000);
-        POWER_SCALE = b.comment("Multiplier applied to Hypercrown ability strengths.").defineInRange("powerScale", 1.0, 0.0, 10.0);
+        RITUAL_XP_LEVELS = b.comment("XP levels sacrificed in the awakening ritual.").defineInRange("awakeningXpLevels", 30, 0, 1000);
+        POWER_SCALE = b.comment("Multiplier applied to Hypercrown ability strengths, on top of the crown's resonance (55% with one gem, 100% with ten).")
+                .defineInRange("powerScale", 1.0, 0.0, 10.0);
         b.pop();
 
         b.comment("The Hypercrown's ward: its defenses hold until steady damage, above all from several players at once, wears the ward down.",
@@ -141,30 +187,65 @@ public final class HypercrownConfig {
         b.pop();
 
         b.comment("Active ability cooldowns in seconds").push("cooldowns");
-        COOLDOWN.put(Ability.BLINK, b.defineInRange("blink", 5, 0, 3600));
+        COOLDOWN.put(Ability.BLINK, b.defineInRange("blink", 6, 0, 3600));
         COOLDOWN.put(Ability.ANCHOR, b.defineInRange("anchor", 30, 0, 3600));
-        COOLDOWN.put(Ability.ENERGY_BEAM, b.defineInRange("energy_beam", 10, 0, 3600));
+        COOLDOWN.put(Ability.ENERGY_BEAM, b.defineInRange("energy_beam", 12, 0, 3600));
         COOLDOWN.put(Ability.WEATHER_CONTROL, b.defineInRange("weather_control", 60, 0, 3600));
         COOLDOWN.put(Ability.HYPERSTEP, b.defineInRange("hyperstep", 12, 1, 3600));
         COOLDOWN.put(Ability.HYPERBREAK, b.defineInRange("hyperbreak", 30, 1, 3600));
         COOLDOWN.put(Ability.CROWN_GUARD, b.defineInRange("crown_guard", 35, 1, 3600));
         COOLDOWN.put(Ability.TACTICAL_AWARENESS, b.defineInRange("tactical_awareness", 15, 1, 3600));
-        COOLDOWN.put(Ability.PHASE_DASH, b.defineInRange("phase_dash", 18, 0, 3600));
+        COOLDOWN.put(Ability.PHASE_DASH, b.defineInRange("phase_dash", 12, 0, 3600));
         COOLDOWN.put(Ability.TIME_SNARE, b.defineInRange("time_snare", 30, 0, 3600));
-        COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 25, 0, 3600));
-        COOLDOWN.put(Ability.CROWN_NOVA, b.defineInRange("crown_nova", 35, 0, 3600));
+        COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 20, 0, 3600));
+        COOLDOWN.put(Ability.CROWN_NOVA, b.defineInRange("crown_nova", 30, 0, 3600));
+        COOLDOWN.put(Ability.PERMAFROST, b.defineInRange("permafrost", 28, 0, 3600));
+        COOLDOWN.put(Ability.CORONA, b.defineInRange("corona", 40, 0, 3600));
+        COOLDOWN_SHADOWSTALK_FALLBACK = b.comment("Shadowstalk's shortest cooldown, after a moment in the shadows; it grows to",
+                "tuning.shadowstalk.cooldownMaxSeconds for a stay of the full length. Counted from when Shadowstalk ends.").defineInRange("shadowstalk", 600, 0, 7200);
+        COOLDOWN.put(Ability.SHADOWSTALK, COOLDOWN_SHADOWSTALK_FALLBACK);
+        COOLDOWN.put(Ability.BLACK_HOLE, b.comment("Counted from when the black hole opens.").defineInRange("black_hole", 30, 0, 3600));
+        COOLDOWN.put(Ability.SHADOW_SUMMON, b.comment("After storing or summoning something (marking a build's corner is free).")
+                .defineInRange("shadow_summon", 60, 0, 3600));
+        COOLDOWN.put(Ability.REAP, b.comment("Spent when the chains take hold, even if Time Quartz's invincibility breaks them.").defineInRange("reap", 900, 0, 7200));
         b.pop();
 
         b.comment("Ability tuning").push("tuning");
+        // The strengths below are at full resonance (all ten gems); a crown with fewer gems gets a share (see CrownGems.resonance).
         SPEED_BONUS = b.comment("Hypercrown speed bonus (+3.0 = +300%)").defineInRange("speedBonus", 3.0, 0.0, 20.0);
         DAMAGE_BONUS = b.comment("Hypercrown damage bonus (+5.0 = +500%)").defineInRange("damageBonus", 5.0, 0.0, 100.0);
         DAMAGE_REDUCTION = b.comment("Hypercrown incoming damage reduction fraction").defineInRange("damageReduction", 0.9, 0.0, 1.0);
         REFLECT_FRACTION = b.comment("Hypercrown reflected damage fraction").defineInRange("reflectFraction", 0.5, 0.0, 10.0);
         INSTANT_KILL_CHANCE = b.defineInRange("instantKillChance", 0.01, 0.0, 1.0);
         IFRAME_TICKS = b.comment("Hypercrown invulnerability after being hurt, in ticks").defineInRange("invincibilityTicks", 40, 0, 400);
-        BLINK_RANGE = b.defineInRange("blinkRange", 20, 1, 128);
-        BEAM_RANGE = b.defineInRange("beamRange", 50, 1, 128);
-        BEAM_DAMAGE = b.comment("Hypercrown beam damage at full charge").defineInRange("beamDamage", 60.0, 0.0, 10000.0);
+        BLINK_RANGE = b.comment("How far Blink reaches, in blocks").defineInRange("blinkDistance", 32, 1, 128);
+        BEAM_RANGE = b.comment("How far the Energy Beam reaches, in blocks").defineInRange("energyBeamRange", 64, 1, 128);
+        BEAM_DAMAGE = b.comment("Energy Beam damage along its line at full charge and full resonance").defineInRange("energyBeamDamage", 90.0, 0.0, 10000.0);
+        b.comment("Shadowstalk (the Shadow Amethyst's second move): unseen, flying through blocks, unable to touch anything.").push("shadowstalk");
+        SHADOWSTALK_SECONDS = b.comment("The longest a wearer can stay in the shadows, in seconds.").defineInRange("seconds", 180, 5, 1800);
+        SHADOWSTALK_COOLDOWN_MAX = b.comment("The cooldown after a stay of the full length, in seconds (a short stay gets cooldowns.shadowstalk;",
+                "longer ones in between).").defineInRange("cooldownMaxSeconds", 1800, 0, 14400);
+        SHADOWSTALK_STOP_RESISTANCE = b.comment("Blocks at least this blast resistant can't be passed through: 1200 is obsidian, crying obsidian,",
+                "netherite blocks, ancient debris, anvils and respawn anchors. Bedrock and every other unbreakable block always stop it,",
+                "as do blocks in claimed land and spawn protection (see gems.allowGemsInClaimedLand and allowGemsInSpawn).")
+                .defineInRange("stopResistance", 1200.0, 0.0, 3_600_000.0);
+        SHADOWSTALK_WATCH_RADIUS = b.comment("Players within this many blocks of someone in the shadows feel watched (a message and a sound,",
+                "not where from). 0 turns it off.").defineInRange("watchRadius", 8, 0, 64);
+        b.pop();
+        b.comment("REAP (the Shadow Amethyst's fourth move): chains that bind what you are looking at, hold it fast, and snap.").push("reap");
+        REAP_RANGE = b.comment("How far REAP reaches, in blocks. It takes exact aim: the player's own outline, nothing in the way.").defineInRange("range", 20, 1, 64);
+        REAP_HEALTH_SHARE = b.comment("The share of the health its target has that REAP takes when its chains snap (0.8 = 80%), through armour,",
+                "enchantments and effects, after destroying every Totem of Undying they carry. A share of what is left, so it never kills.",
+                "Not scaled by resonance or playerDamageFromGems.").defineInRange("healthShare", 0.8, 0.0, 1.0);
+        b.pop();
+        b.comment("Shadow Summon (the Shadow Amethyst's third move): one item, one creature and one build kept in the shadows.").push("shadowSummon");
+        SHADOW_SUMMON_MAX_SIZE = b.comment("The largest build it can take, in blocks along each side.").defineInRange("maxSize", 30, 1, 64);
+        SHADOW_SUMMON_REACH = b.comment("How far it reaches: the blocks marked for a build, where things are summoned, and (half this) a creature.")
+                .defineInRange("reach", 32, 4, 128);
+        b.pop();
+        ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, and Anchor's return) can't be used within",
+                "this many seconds of hitting, or being hit by, another player. Every hit, either way, starts it again, and logging out doesn't",
+                "clear it: a wearer can't slip away just by not being hit for a moment.").defineInRange("escapeLockSeconds", 180, 0, 1800);
         b.pop();
 
         b.comment("Ultra-rare catastrophe gems").push("gems");
@@ -205,19 +286,59 @@ public final class HypercrownConfig {
                 .defineInRange("maxProcsPerSwing", 2, 1, 4);
         CONTROL_IMMUNITY_SECONDS = b.comment("After a gem or forged weapon roots or freezes a target, it is Tempered (immune to further",
                 "roots and freezes) for this many seconds.").defineInRange("controlImmunitySeconds", 6, 0, 60);
-        GEM_OWNER_BINDING = b.comment("Bind each catastrophe gem to its first activating player.").define("ownerBinding", true);
+        GEM_OWNER_BINDING = b.comment("Bind each catastrophe gem to the first player whose ability, ultimate or socketing of it succeeds (starter gems are",
+                "bound from the start). A refused, cancelled or interrupted use does not bind it. A bound gem works for no one else, and it",
+                "follows its owner: it comes back to them after death, can't be dropped, stored in a container, framed, given to a mob or",
+                "picked up by anyone else, and waits for them (saved with the world) while they are offline or their inventory is full.",
+                "false: gems are never bound and can be passed around as ordinary items.")
+                .define("ownerBinding", true);
+        GEM_REMOVE_OLD_DUPLICATES = b.comment("Bound gems are kept to one copy each: a copy left behind (in a grave, a corpse, a restored inventory) is taken",
+                "away once the real one has moved on. Gems bound before that existed can't be told apart from a copy, so with this on, if",
+                "a player has more than one of the same such gem, all but the best are taken away. Every gem taken away is kept in the",
+                "world's save, and an operator can give it back (/hypercrown gems setaside, /hypercrown gems restore).")
+                .define("removeOldDuplicates", true);
         GEM_ENHANCEMENTS_ENABLED = b.comment("Allow the Celestial Focusing Table to make enhanced gems.").define("enhancementsEnabled", true);
+        GEM_PASSIVES = b.comment("Gems held in the offhand give their passive. false turns every gem passive off.").define("offhandPassives", true);
+        GEM_ACTIVES = b.comment("Gems held in the offhand have an ability (the gem ability key). false turns every gem ability off; ultimates are unaffected.")
+                .define("offhandAbilities", true);
+        GEM_ACTIVE_COOLDOWN_MULTIPLIER = b.comment("Multiplier on gem ability cooldowns (not ultimates, which use cooldownMultiplier).")
+                .defineInRange("abilityCooldownMultiplier", 1.0, 0.5, 10.0);
+        GEM_DEATH_QUALITY_LOSS = b.comment("A bound gem loses one quality tier each time its owner dies. With ownerBinding off, whoever carries it.")
+                .define("deathQualityLoss", true);
+        GEM_REPAIR_LEVELS = b.comment("Experience levels an anvil asks for each quality tier restored (one hypercrown:gem_repair_materials item per tier).")
+                .defineInRange("repairLevelsPerTier", 8, 0, 100);
+        STARTER_GEM = b.comment("How each player gets their first gem, once per player per world. ROLL: a screen on first join lets them read about",
+                "every gem, then reveals the one they receive, picked at random. PICK: the same screen, but they choose. RANDOM: given at random on",
+                "first join, with no screen. OFF: none. /startergem reopens a closed screen. Starter gems are bound to their player and Pristine.")
+                .defineEnum("starterGemMode", StarterMode.ROLL);
+        STARTER_TIME_QUARTZ = b.comment("Whether Time Quartz, the rarest gem, can be a starter gem.").define("starterIncludesTimeQuartz", false);
         b.pop();
 
-        b.comment("World interaction limits").push("gemWorld");
-        ALLOW_GEMS_IN_SPAWN = b.comment("Allow catastrophe gems inside the world spawn protection radius.").define("allowGemsInSpawn", false);
-        ALLOW_GEMS_IN_CLAIMED_LAND = b.comment("If false, gem activation posts GemProtectionCheckEvent so a claim integration can block it.",
-                "Hypercrown ships no claim-mod integrations; without one, this setting has no effect.").define("allowGemsInClaimedLand", true);
+        b.comment("World interaction limits. A protected place is the world's spawn protection radius, or land a protection",
+                "integration says is protected from the player. In a protected place, nothing in this mod (gems, forged weapons, crown",
+                "abilities) changes blocks, and gems cannot be activated. Damage, knockback and status effects from forged weapons, sockets",
+                "and crown abilities are not stopped there unless shieldEntitiesInProtectedAreas is on: like a sword's, they are left to the",
+                "server's own PvP and protection rules.").push("gemWorld");
+        ALLOW_GEMS_IN_SPAWN = b.comment("true: the world spawn protection radius (server.properties spawn-protection) is not a protected place.",
+                "Unlike vanilla spawn protection, operators are not exempt.").define("allowGemsInSpawn", false);
+        ALLOW_GEMS_IN_CLAIMED_LAND = b.comment("false: claimed land is a protected place. Hypercrown asks by posting GemProtectionCheckEvent, which is answered by its",
+                "optional integrations (below) and by any other mod that listens for it. With no claim mod and no listener, nothing is ever",
+                "refused and this setting changes nothing. true: nothing is asked, and claims are ignored.").define("allowGemsInClaimedLand", false);
+        SHIELD_ENTITIES = b.comment("true: an entity standing in a protected place cannot be hurt, moved or given an effect by another player's gem, socket,",
+                "forged weapon or crown ability. false (default): only blocks and gem activation are protected, as described above.")
+                .define("shieldEntitiesInProtectedAreas", false);
+        FTB_CHUNKS_INTEGRATION = b.comment("Use FTB Chunks claims when that mod is installed: a chunk is protected from a player its team does not let edit blocks",
+                "(or, for shielding entities, attack entities). Has no effect, and needs nothing, when FTB Chunks is not installed.")
+                .define("ftbChunksIntegration", true);
+        OPAC_INTEGRATION = b.comment("Use Open Parties and Claims when that mod is installed: a chunk is protected from a player its claim does not give access to.",
+                "Has no effect, and needs nothing, when the mod is not installed.").define("openPartiesAndClaimsIntegration", true);
         MAX_CRATER_SIZE = b.comment("Maximum radius of gem-created craters and block clearing (blocks).")
                 .defineInRange("maxCraterSize", 25, 1, 25);
         TERRAIN_DAMAGE_MODE = b.comment("OFF: gems never change blocks. NATURAL_ONLY: only blocks in the hypercrown:gem_natural_terrain",
                 "tag (plus freezing/melting water, ice and snow). FULL: any breakable non-block-entity block (old behavior).",
-                "All modes also require the mobGriefing game rule and pass every chunk through GemProtectionCheckEvent.",
+                "All modes also require the mobGriefing game rule and never change blocks in a protected place (see above).",
+                "Each change is checked again when it is applied: it is skipped if the block is no longer what was planned for, or the",
+                "rules or protection have changed. Changes still waiting when their chunk unloads or the server stops are dropped.",
                 "The Void Emerald's rift returns what it cuts, so NATURAL_ONLY does not limit it to natural blocks.")
                 .defineEnum("terrainDamageMode", TerrainDamageMode.NATURAL_ONLY);
         MAX_BLOCKS_PER_TICK = b.comment("Block changes applied per server tick; larger effects are spread over several ticks.")
@@ -230,6 +351,71 @@ public final class HypercrownConfig {
         RESPECT_FIRE_TICK = b.comment("Gem fire placement honors the doFireTick game rule.").define("respectFireTick", true);
         SOLAR_MELTS_GLASS = b.comment("Solar Opal also melts glass and glass panes (it always melts ice and snow).")
                 .define("solarMeltsGlass", false);
+        b.pop();
+
+        b.comment("Soul shards: what a player leaves behind when another player kills them.").push("soulShards");
+        SOUL_SHARDS = b.comment("Players killed by another player drop a soul shard of themselves.").define("enabled", true);
+        SOUL_COOLDOWN_MINUTES = b.comment("A player drops at most one shard in this many real minutes, so a friend can't farm them (the Soul Harvest omen ignores it).")
+                .defineInRange("cooldownMinutes", 30, 0, 10_000);
+        SOUL_WHISPERS = b.comment("How many times a shard can be used to track its owner before it crumbles.").defineInRange("whispers", 3, 1, 100);
+        SOUL_REPAIR_LEVELS = b.comment("Levels to repair one gem quality tier at an anvil with another player's shard (instead of a block of diamond).")
+                .defineInRange("repairLevels", 3, 0, 100);
+        SOUL_SIPHON_MINUTES = b.comment("How long, in real minutes, a heart taken with a siphon stays taken.").defineInRange("siphonMinutes", 60, 1, 10_000);
+        SOUL_SIPHON_MAX_HEARTS = b.comment("The most hearts a player can gain, or lose, through siphons at once.").defineInRange("siphonMaxHearts", 3, 0, 10);
+        b.pop();
+
+        b.comment("Omens: random events that come over the server now and then.").push("omens");
+        OMENS = b.comment("Have omens at all.").define("enabled", true);
+        OMEN_INTERVAL_MINUTES = b.comment("About how many minutes pass between omens. The clock only runs while minPlayers are online.")
+                .defineInRange("intervalMinutes", 60, 5, 10_000);
+        OMEN_JITTER_MINUTES = b.comment("Each wait is the interval plus or minus up to this many minutes, so omens can't be timed.")
+                .defineInRange("jitterMinutes", 20, 0, 10_000);
+        OMEN_MIN_PLAYERS = b.comment("Omens only come while at least this many players are online.").defineInRange("minPlayers", 2, 1, 1000);
+        DISABLED_OMENS = b.comment("Omens that never come, by id: deep_stirs, soul_harvest, the_marked, quickening, gravity_lapse, golden_hour,",
+                "coronation, starfall, kings_bequest.").defineListAllowEmpty("disabled", java.util.List.of(), () -> "", o -> o instanceof String);
+        REGALIA_REPAIR_NETHERITE = b.comment("Netherite ingots to mend one piece of the Old King's Regalia at an anvil.").defineInRange("regaliaRepairNetherite", 4, 1, 64);
+        REGALIA_REPAIR_LEVELS = b.comment("Levels to mend one piece of the Old King's Regalia.").defineInRange("regaliaRepairLevels", 20, 0, 1000);
+        b.pop();
+
+        b.comment("Bans: players vote to ban an item, a tag's items, a set of items, or a whole mod, for a while. A banned thing can't be used at all: not",
+                "used, eaten, placed, worn, swung or mined with, and its powers (gems, crown moves, forged weapons) stay off.",
+                "It can still be crafted, carried, stored and traded. Operators can also ban and lift directly (/bans admin).").push("bans");
+        BANS = b.comment("Have bans at all. false lifts nothing, but stops every ban from applying and closes voting.").define("enabled", true);
+        BAN_VOTES = b.comment("Players can call votes. false: only operators ban and lift.").define("votes", true);
+        BAN_VOTE_MINUTES = b.comment("How long a vote stays open, in real minutes.").defineInRange("voteMinutes", 5, 1, 1440);
+        BAN_PASS_SHARE = b.comment("The share of the votes cast that must be yes for a vote to pass (0.6 = at least 60%).")
+                .defineInRange("passShare", 0.6, 0.5, 1.0);
+        BAN_MIN_VOTERS = b.comment("The fewest votes (yes and no together) a vote needs to count at all.").defineInRange("minVoters", 3, 1, 1000);
+        BAN_TURNOUT_SHARE = b.comment("The share of the players online when a vote closes who must have voted (0.5 = half).",
+                "A vote needs whichever is more: this or minVoters.").defineInRange("turnoutShare", 0.5, 0.0, 1.0);
+        BAN_PROPOSAL_COOLDOWN_HOURS = b.comment("How long, in real hours, a player waits after calling a vote before they can call another.")
+                .defineInRange("proposalCooldownHours", 12, 0, 10_000);
+        BAN_RETRY_HOURS = b.comment("After a vote on something fails, how long, in real hours, before anyone can call a vote on it again.")
+                .defineInRange("retryHours", 12, 0, 10_000);
+        BAN_MAX_OPEN_VOTES = b.comment("How many votes can be open at once.").defineInRange("maxOpenVotes", 2, 1, 20);
+        BAN_MIN_PLAYTIME_MINUTES = b.comment("How long, in minutes of play on this server, a player must have played to call or cast a vote.")
+                .defineInRange("minPlaytimeMinutes", 60, 0, 100_000);
+        BAN_DURATIONS = b.comment("The ban lengths players can vote for, in real hours. 0 means until lifted by another vote (or an operator).")
+                .defineListAllowEmpty("durations", java.util.List.of(24, 72, 168, 0), () -> 24, o -> o instanceof Integer i && i >= 0);
+        BAN_ALLOW_MODS = b.comment("Players can vote to ban a whole mod (every item and block from it).").define("modVotes", true);
+        BAN_PROTECTED = b.comment("What can never be banned: mod ids (\"minecraft\" protects only the game as a whole; its items can still",
+                "be banned one by one), item ids (\"minecraft:bread\"; a tag or set holding it can't be banned either) or tags (\"#minecraft:logs\").").defineListAllowEmpty("protected",
+                java.util.List.of("minecraft", "neoforge", "hypercrown"), () -> "", o -> o instanceof String);
+        BAN_VOTE_ON_ADMIN_BANS = b.comment("Players can vote to lift a ban an operator made.").define("votesLiftOperatorBans", false);
+        BAN_EXEMPT_CREATIVE = b.comment("Players in creative mode (and spectators) are not held to bans.").define("exemptCreative", true);
+        b.pop();
+
+        b.comment("What a player drops when they die.").push("deathDrops");
+        DEATH_DROPS_RESISTANT = b.comment("Death drops can't be destroyed by fire, lava, cactus, lightning or explosions, and blasts don't scatter them.",
+                "They still fall into the void, and /kill still removes them.").define("resistant", true);
+        DEATH_DROPS_GATHER = b.comment("Death drops land in a heap where the player died instead of flying everywhere.").define("gather", true);
+        DEATH_DROPS_MINUTES = b.comment("How long death drops last before they despawn, in minutes (vanilla is 5; the game allows at most 27).")
+                .defineInRange("lifetimeMinutes", 15, 1, 27);
+        b.pop();
+
+        b.comment("Crafted gear remembers who made it.").push("craftedBy");
+        CRAFTED_BY = b.comment("Armor, weapons, tools and anything else with durability (and items in the hypercrown:signs_crafter tag)",
+                "record the player who crafted them, shown in their tooltip. Repairing in the crafting grid keeps the first maker.").define("enabled", true);
         b.pop();
 
         SPEC = b.build();

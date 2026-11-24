@@ -18,6 +18,22 @@ repositories {
         name = "ModMaven"
         url = "https://modmaven.dev"
     }
+    // Claim mods, for the optional protection integrations. Hypercrown compiles against them and never requires them.
+    maven {
+        name = "FTB"
+        url = "https://maven.ftb.dev/releases"
+        content { includeGroup "dev.ftb.mods" }
+    }
+    maven {
+        name = "Architectury"
+        url = "https://maven.architectury.dev/"
+        content { includeGroup "dev.architectury" }
+    }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
 }
 
 base {
@@ -56,10 +72,22 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // A development tool: makes a test world, screenshots every Hypercrown screen at GUI scales 2, 3 and 4 into
+        // run-uishots/screenshots, then quits (see client/dev/UiShots).
+        uiShots {
+            client()
+            gameDirectory = project.file('run-uishots')
+            programArguments.addAll '--username', 'UiShots', '--width', '1920', '--height', '1080'
+            systemProperty 'hypercrown.uiShots', '2,3,4'
+            // gradlew runUiShots -PuiShotsOnly=stands: just the stands (stands:solar_opal,tectonic_jade for some); auras likewise.
+            systemProperty 'hypercrown.uiShotsOnly', project.findProperty('uiShotsOnly') ?: ''
+        }
+
         server {
             server()
             // Separate from run/ so client-only mods in run/mods don't crash the dedicated server.
-            gameDirectory = project.file('run-server')
+            // With -PclaimMods, a folder of its own, so that testing a claim mod never touches the normal dev server world.
+            gameDirectory = project.file(project.hasProperty('claimMods') ? 'run-claimtest' : 'run-server')
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
@@ -126,6 +154,23 @@ dependencies {
     // Compile against JEI's API only; the full mod is a development runtime dependency.
     compileOnly "mezz.jei:jei-${mc_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${mc_version}-neoforge:${jei_version}"
+
+    // Optional protection integrations: compiled against the claim mods, which are not needed to build a server or to play.
+    compileOnly("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
+    compileOnly("maven.modrinth:open-parties-and-claims:${opac_version}") { transitive = false }
+    // -PclaimMods=ftb or -PclaimMods=opac loads one of them into the development runs, so that its integration's GameTests run
+    // against the real mod: gradlew runGameTestServer -PclaimMods=ftb
+    if (project.findProperty('claimMods') == 'ftb') {
+        localRuntime "dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}"
+        localRuntime "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}"
+        localRuntime "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}"
+        localRuntime "dev.architectury:architectury-neoforge:${architectury_version}"
+    }
+    if (project.findProperty('claimMods') == 'opac') {
+        localRuntime("maven.modrinth:open-parties-and-claims:${opac_version}") { transitive = false }
+    }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar

@@ -17,6 +17,55 @@ public final class GemFxRenderTypes extends RenderType {
     public static final RenderType DISC = additive("hypercrown_gem_disc", () -> GemFxShaders.disc);
     public static final RenderType SMOKE = translucent("hypercrown_gem_smoke", () -> GemFxShaders.smoke);
     public static final RenderType RIFT = translucent("hypercrown_gem_rift", () -> GemFxShaders.rift);
+    /** Gem auras' light, and their smoke, shadow and snow (one shader; which a quad is, it says itself). */
+    public static final RenderType AURA_LIGHT = additive("hypercrown_gem_aura_light", () -> GemFxShaders.aura);
+    public static final RenderType AURA_SHADE = translucent("hypercrown_gem_aura_shade", () -> GemFxShaders.aura);
+    /** Aura light on a player drawn in a screen: added to the screen at once, not composed with a world. */
+    public static final RenderType AURA_GUI = create("hypercrown_gem_aura_gui", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1 << 16, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.auraGui))
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .createCompositeState(false));
+    /** The Hypercrown's title sequence: a full-screen shader, its light added over the screen. */
+    public static final RenderType INTRO = create("hypercrown_crown_intro", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 256, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.intro))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .createCompositeState(false));
+    /** Additive light for screens, without a shader of its own (vertex colours). */
+    public static final RenderType GUI_GLOW = create("hypercrown_gui_glow", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 14, false, false,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+    /** Afterimages: a model drawn again as added light, with its own texture (one type for each, as vanilla's eyes). */
+    private static final java.util.function.Function<net.minecraft.resources.ResourceLocation, RenderType> GHOST = net.minecraft.Util.memoize(texture ->
+            create("hypercrown_gem_ghost", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1 << 16, false, false,
+                    CompositeState.builder()
+                            .setShaderState(new ShaderStateShard(() -> GemFxShaders.ghost))
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            .setCullState(CULL)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .setLightmapState(NO_LIGHTMAP)
+                            .setOutputState(PARTICLES_TARGET)
+                            .createCompositeState(false)));
+
+    public static RenderType ghost(net.minecraft.resources.ResourceLocation texture) {
+        return GHOST.apply(texture);
+    }
 
     /** For the pass after the hand: the world's depth is gone by then and the particles target has been composed. */
     public static final RenderType ARC_OVER = create("hypercrown_gem_arc_over", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, false,

@@ -52,14 +52,11 @@ def hypercrown():
     return c.render()
 
 
-def unawakened_crown():
+def hypercrown_netherite():
+    """The Hypercrown in its netherite skin: the same crown, dark, with gold trim for its side stones."""
     c = Canvas()
-    tarnish = hexramp("#16131a", "#2e2a33", "#4a4450", "#655e68", "#857c78", "#a69a86")
-    crown(c, tarnish, hexramp("#100c16", "#211a2c", "#33284a", "#463864", "#5c4c80", "#7a6a9e"),
-          side_jewel=STONE, dim=True)
-    # cracks
-    for x, y in ((10, 19), (10, 20), (11, 21), (11, 22), (22, 9), (22, 10), (21, 11), (25, 20), (24, 21)):
-        c.px(x, y, tarnish, 1)
+    crown(c, NETHERITE, CROWN_VIOLET, side_jewel=GOLD)
+    sparkle(c, 6, 4, size=1)
     return c.render()
 
 
@@ -70,20 +67,60 @@ def tactical_crown():
     return c.render()
 
 
-def crown_fragment():
+ABYSS = hexramp("#04141c", "#0a2c3a", "#12505e", "#1f8088", "#49b8ae", "#b4f2dc")
+ABYSS_IRIS = hexramp("#2a0d04", "#6a2108", "#b04a0e", "#e8861c", "#ffc24a", "#fff0b0")
+SCULK = hexramp("#02080c", "#05161d", "#0a2a34", "#0f4250", "#1a6470", "#38a0a4")
+SCULK_GLOW = hexramp("#03303a", "#0a5c66", "#12939a", "#29d6d0", "#8af6ec", "#e6fffb")
+
+
+def abyssal_eye():
+    """The Elder Guardian's eye: a prismarine orb with a slit pupil in an orange iris, and three broken spines."""
     c = Canvas()
-    # one crown point and a broken piece of band, jagged at the break
-    shape = [(6, 26), (6, 12), (10.5, 3.5), (15, 12), (17, 15), (19.5, 14), (21, 17), (24.5, 16.5), (23, 20),
-             (26, 22.5), (22.5, 25), (24, 28.5), (6, 28.5)]
-    c.paint(c.poly_mask(shape), GOLD, 3)
-    c.shade(c.poly_mask([(6, 26), (6, 12), (10.5, 3.5), (9, 12), (9, 26)]), 4)
-    c.shade(c.poly_mask([(10.5, 3.5), (15, 12), (13, 18), (12, 12)]), 2)
-    c.shade(c.poly_mask([(6, 20), (26, 20), (26, 21.5), (6, 21.5)]), 5)
-    c.shade(c.poly_mask([(6, 27), (24, 27), (24, 28.5), (6, 28.5)]), 1)
-    c.dome(c.ellipse_mask(10.5, 3.6, 2.0, 2.0), GOLD, 10.5, 3.6, 2, 2, lo=2, hi=5)
-    jm = c.poly_mask([(13, 21.5), (15.5, 24), (13, 26.5), (10.5, 24)])
-    c.dome(jm, CROWN_VIOLET, 13, 24, 2.5, 2.5, lo=2, hi=5)
-    sparkle(c, 21, 7, size=1, mat=GOLD)
+    for x0, y0, x1, y1 in ((16, 5, 16, 1), (6, 9, 2.5, 6), (26, 9, 29.5, 6)):
+        c.paint(c.poly_mask([(x0 - 1.6, y0), (x1, y1), (x0 + 1.6, y0)]), ABYSS_IRIS, 3)
+    orb = c.ellipse_mask(16, 17, 11.5, 11.5)
+    c.dome(orb, ABYSS, 16, 17, 11.5, 11.5, lo=1, hi=5)
+    iris = c.ellipse_mask(16, 17, 6.6, 6.6)
+    c.dome(iris, ABYSS_IRIS, 16, 17, 6.6, 6.6, lo=2, hi=5)
+    c.paint(c.poly_mask([(16, 11.5), (18.2, 17), (16, 22.5), (13.8, 17)]), ABYSS, 0)
+    c.px(12, 12, WHITE, 5)
+    c.px(13, 12, WHITE, 4)
+    c.px(12, 13, WHITE, 4)
+    return c.render()
+
+
+def sculk_heart():
+    """The Warden's heart: a dark sculk heart, split by glowing veins around a bright core."""
+    c = Canvas()
+    shape = [(16, 28.5), (4.5, 16.5), (3.5, 11), (6, 6.5), (10.5, 4.5), (14, 6), (16, 9), (18, 6), (21.5, 4.5), (26, 6.5),
+             (28.5, 11), (27.5, 16.5)]
+    heart = c.poly_mask(shape)
+    c.dome(heart, SCULK, 15, 14, 14, 15, lo=1, hi=4)
+    for pts in ([(16, 10), (15, 13), (17, 16), (15, 20), (16, 26)], [(15, 13), (11, 12), (8, 14)], [(17, 16), (21, 15), (24, 12)],
+                [(15, 20), (12, 22)], [(21, 15), (22, 19)]):
+        for x, y in _line(pts):
+            if heart[y, x]:
+                c.px(x, y, SCULK_GLOW, 4)
+    c.dome(c.ellipse_mask(16, 15.5, 3.2, 3.2), SCULK_GLOW, 16, 15.5, 3.2, 3.2, lo=3, hi=5)
+    c.px(9, 8, SCULK_GLOW, 3)
+    c.px(23, 8, SCULK_GLOW, 3)
+    return c.render()
+
+
+def apex_core():
+    """The three boss drops fused: a white star core in a gold cage, banded with the eye's teal and the heart's glow."""
+    c = Canvas()
+    outer = regular(8, 16, 16, 14.5, 14.5, math.pi / 8)
+    inner = regular(8, 16, 16, 10.5, 10.5, math.pi / 8)
+    c.facets(outer, inner, GOLD)
+    c.dome(c.ellipse_mask(16, 16, 9.6, 9.6), SCULK, 16, 16, 9.6, 9.6, lo=1, hi=4)
+    c.dome(c.ellipse_mask(16, 16, 7.2, 7.2), ABYSS, 16, 16, 7.2, 7.2, lo=2, hi=5)
+    star = [(16, 8.5), (17.8, 14.2), (23.5, 16), (17.8, 17.8), (16, 23.5), (14.2, 17.8), (8.5, 16), (14.2, 14.2)]
+    c.paint(c.poly_mask(star), WHITE, 4)
+    c.dome(c.ellipse_mask(16, 16, 2.6, 2.6), WHITE, 16, 16, 2.6, 2.6, lo=4, hi=5)
+    for x, y in ((16, 3), (29, 16), (16, 29), (3, 16)):
+        c.dome(c.ellipse_mask(x, y, 1.7, 1.7), SCULK_GLOW, x, y, 1.7, 1.7, lo=3, hi=5)
+    sparkle(c, 24, 7, size=1)
     return c.render()
 
 
@@ -220,9 +257,11 @@ def table_bottom():
 
 ITEMS = {
     "hypercrown": hypercrown,
-    "unawakened_crown": unawakened_crown,
+    "hypercrown_netherite": hypercrown_netherite,
     "tactical_crown": tactical_crown,
-    "crown_fragment": crown_fragment,
+    "abyssal_eye": abyssal_eye,
+    "sculk_heart": sculk_heart,
+    "apex_core": apex_core,
     "strider_gem": strider_gem,
     "bulwark_gem": bulwark_gem,
     "edge_gem": edge_gem,
@@ -249,6 +288,18 @@ def crown_material():
     return c.render(outline=False, inner_edges=False)
 
 
+def crown_netherite_material():
+    """The same brushed material in netherite, for the crown's netherite skin."""
+    c = Canvas(16)
+    all_ = np.ones((16, 16), bool)
+    c.paint(all_, NETHERITE, 3)
+    _speckle(c, all_, 29, levels=(2, 3, 4), weight=(0.25, 0.55, 0.2))
+    c.shade(c.cy < 2, 4)
+    c.shade(c.cy < 1, 5)
+    c.shade(c.cy > 15, 2)
+    return c.render(outline=False, inner_edges=False)
+
+
 def crown_jewel_material():
     c = Canvas(16)
     all_ = np.ones((16, 16), bool)
@@ -256,4 +307,4 @@ def crown_jewel_material():
     return c.render(outline=False, inner_edges=False)
 
 
-MATERIALS = {"hypercrown_gold": crown_material, "hypercrown_gem": crown_jewel_material}
+MATERIALS = {"hypercrown_gold": crown_material, "hypercrown_netherite_metal": crown_netherite_material, "hypercrown_gem": crown_jewel_material}

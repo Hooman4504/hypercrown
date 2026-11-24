@@ -1,0 +1,6 @@
+{
+  "parent": "hypercrown:fragment",
+  "display": { "icon": {"id": "hypercrown:soul_shard"},
+    "title": {"translate": "advancement.hypercrown.soul_shard.title"}, "description": {"translate": "advancement.hypercrown.soul_shard.desc"} },
+  "criteria": { "has": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [ {"items": "hypercrown:soul_shard"} ] } } }
+}

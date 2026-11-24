@@ -1,0 +1,4 @@
+{
+  "parent": "hypercrown:item/hypercrown_3d",
+  "textures": { "crown": "hypercrown:item/hypercrown_netherite_metal", "particle": "hypercrown:item/hypercrown_netherite_metal" }
+}

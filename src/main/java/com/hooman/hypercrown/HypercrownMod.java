@@ -24,6 +24,8 @@ public final class HypercrownMod {
         container.registerConfig(ModConfig.Type.SERVER, HypercrownConfig.SPEC);
         // CLIENT config: per-player visual settings (flashes, camera shake, effect quality). Not loaded on servers.
         container.registerConfig(ModConfig.Type.CLIENT, com.hooman.hypercrown.config.HypercrownClientConfig.SPEC);
+        // Optional claim-mod integrations: each loads only if its mod is installed.
+        com.hooman.hypercrown.protection.ProtectionIntegrations.init();
     }
 
     public static ResourceLocation id(String path) {

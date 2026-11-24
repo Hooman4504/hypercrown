@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Compact bottom-left status strip for the crown's powers.
+ * The crowns' HUD: the Hypercrown's gem bar ({@link CrownBar}), or the Crown of Tactics' compact bottom-left strip.
  */
 public final class CrownHud {
     private static final int PANEL_WIDTH = 160;
@@ -32,6 +32,10 @@ public final class CrownHud {
         if (mc.player == null || mc.options.hideGui) return;
         renderDeveloperOverlay(g, mc);
         if (!CrownHelper.isCrownActive(mc.player)) return;
+        if (CrownHelper.isHypercrown(mc.player)) {
+            CrownBar.render(g);
+            return;
+        }
 
         List<Ability> enabled = ClientEvents.displayedAbilities(mc.player);
 
@@ -54,15 +58,7 @@ public final class CrownHud {
         g.fill(panelWidth - 1, 0, panelWidth, panelHeight, 0x885C4A82);
         g.fill(1, panelHeight - 1, panelWidth - 1, panelHeight, 0x885C4A82);
 
-        boolean hypercrown = CrownHelper.isHypercrown(mc.player);
-        Component title = Component.translatable(hypercrown
-                ? "hud.hypercrown.title" : "hud.tactical_crown.title");
-        if (hypercrown) drawRainbowWaveTitle(g, mc, title, 7, 3);
-        else g.drawString(mc.font, title, 7, 3, 0xFFFFE9A5);
-        if (hypercrown) {
-            Component cycleHint = Component.translatable("hud.hypercrown.cycle_hint");
-            g.drawString(mc.font, cycleHint, panelWidth - mc.font.width(cycleHint) - 7, 3, 0xFFB4A4D5);
-        }
+        g.drawString(mc.font, Component.translatable("hud.tactical_crown.title"), 7, 3, 0xFFFFE9A5);
         g.fill(6, TITLE_HEIGHT, panelWidth - 6, TITLE_HEIGHT + 1, 0x665E5476);
 
         for (int i = 0; i < enabled.size(); i++)
@@ -85,21 +81,6 @@ public final class CrownHud {
         graphics.drawString(mc.font, "Jobs: " + state.activeParticlePreviews + " particle / " + state.pendingSounds + " sound",
                 x, y + 39, 0xFFBAC4D9, false);
         graphics.drawString(mc.font, "Crown: " + (CrownHelper.isCrownActive(mc.player) ? "active" : "inactive"), x, y + 52, 0xFF80D6A2, false);
-    }
-
-    private static void drawRainbowWaveTitle(GuiGraphics g, Minecraft mc, Component title, int x, int y) {
-        String text = title.getString();
-        float hueOffset = (System.currentTimeMillis() % 10_000L) / 10_000.0f;
-        long time = System.currentTimeMillis();
-        int charX = x;
-        for (int i = 0; i < text.length(); i++) {
-            String character = text.substring(i, i + 1);
-            float hue = (hueOffset + i * 0.075f) % 1.0f;
-            int color = 0xFF000000 | Mth.hsvToRgb(hue, 1.0f, 1.0f);
-            int waveY = y + Math.round((float) Math.sin(time * 0.003 + i * 0.65) * 1.1f);
-            g.drawString(mc.font, character, charX, waveY, color);
-            charX += mc.font.width(character);
-        }
     }
 
     private static void drawAbilityRow(GuiGraphics g, Minecraft mc, Ability ability,
@@ -127,7 +108,8 @@ public final class CrownHud {
         Component name = Component.translatable("hud.hypercrown.short." + ability.key());
         g.drawString(mc.font, name, x + 5, y + 4, 0xFFE8E2F3);
 
-        String key = ClientSetup.KEYS.get(ability).getTranslatedKeyMessage().getString();
+        net.minecraft.client.KeyMapping mapping = ClientEvents.keyFor(mc.player, ability);
+        String key = mapping == null ? "" : mapping.getTranslatedKeyMessage().getString();
         String status = key + "  " + label.getString();
         int statusWidth = mc.font.width(status);
         g.drawString(mc.font, status, x + width - statusWidth - 5, y + 4, labelColor);

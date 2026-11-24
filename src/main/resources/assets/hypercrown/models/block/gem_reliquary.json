@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_bottom_top", "textures": { "particle": "hypercrown:block/gem_reliquary_side", "side": "hypercrown:block/gem_reliquary_side", "top": "hypercrown:block/gem_reliquary_top", "bottom": "hypercrown:block/gem_reliquary_bottom" } }

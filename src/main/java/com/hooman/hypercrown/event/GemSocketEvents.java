@@ -33,7 +33,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * On-hit abilities for catastrophe gems socketed in the main-hand weapon or the worn Hypercrown. An enhanced gem has its
+ * On-hit abilities for catastrophe gems socketed in the main-hand weapon. (Gems set in the Hypercrown give it abilities
+ * and passives instead; see {@code CrownGems}.) An enhanced gem has its
  * own, stronger power (see {@link EnhancedGemProcs}). Procs follow {@link WeaponProcRules}; control effects are capped
  * by {@link ControlRules}.
  */
@@ -50,7 +51,7 @@ public final class GemSocketEvents {
 
         for (ItemStack stack : socketedItems(player)) {
             CatastropheGem gem = CatastropheGem.byId(stack.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()));
-            if (gem == null) continue;
+            if (gem == null || !procAllowed(player, stack)) continue;
             if (isEnhanced(stack)) WeaponProcRules.run(() -> EnhancedGemProcs.apply(player, level, event.getEntity(), gem, event.getNewDamage()));
             else WeaponProcRules.run(() -> applyProc(player, level, event.getEntity(), gem));
         }
@@ -60,24 +61,34 @@ public final class GemSocketEvents {
         return Boolean.TRUE.equals(stack.get(ModRegistries.SOCKETED_GEM_ENHANCED.get())) && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
     }
 
-    /** True if {@code player}'s main-hand weapon or worn Hypercrown holds this gem in its enhanced form. */
+    /** True if {@code player}'s main-hand weapon holds this gem in its enhanced form, and it works for them. */
     public static boolean hasEnhancedSocket(ServerPlayer player, CatastropheGem gem) {
         for (ItemStack stack : socketedItems(player))
-            if (isEnhanced(stack) && gem.id().equals(stack.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()))) return true;
+            if (isEnhanced(stack) && procAllowed(player, stack) && gem.id().equals(stack.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()))) return true;
         return false;
     }
 
-    /** The main-hand weapon and the worn Hypercrown. Off-hand sockets do not fire (one swing, one weapon). */
+    /**
+     * Whether a socket's gem works for this player: gems are enabled, and the gem was theirs (with owner binding on).
+     * Sockets made before sockets recorded an owner work for whoever holds the tool, as they always did. A dormant gem
+     * can't be socketed, and a socketed gem keeps the quality it had, so a socket is never dormant.
+     */
+    public static boolean procAllowed(net.minecraft.world.entity.player.Player player, ItemStack tool) {
+        if (!HypercrownConfig.GEMS_ENABLED.get()) return false;
+        if (com.hooman.hypercrown.ban.BanEnforcer.gem(player, CatastropheGem.byId(tool.get(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()))) != null) return false;
+        com.hooman.hypercrown.item.CrownOwner owner = tool.get(ModRegistries.SOCKETED_GEM_OWNER.get());
+        return owner == null || !HypercrownConfig.GEM_OWNER_BINDING.get() || owner.id().equals(player.getUUID());
+    }
+
+    /** The main-hand weapon. Off-hand sockets do not fire (one swing, one weapon). */
     private static List<ItemStack> socketedItems(ServerPlayer player) {
-        List<ItemStack> result = new ArrayList<>(2);
+        List<ItemStack> result = new ArrayList<>(1);
         addIfSocketed(result, player.getMainHandItem());
-        ItemStack crown = player.getItemBySlot(EquipmentSlot.HEAD);
-        if (crown.is(ModRegistries.HYPERCROWN.get())) addIfSocketed(result, crown);
         return result;
     }
 
     private static void addIfSocketed(List<ItemStack> items, ItemStack stack) {
-        if (stack.has(ModRegistries.SOCKETED_CATASTROPHE_GEM.get())) items.add(stack);
+        if (stack.has(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()) && !stack.is(ModRegistries.HYPERCROWN.get())) items.add(stack);
     }
 
     private static void applyProc(ServerPlayer player, ServerLevel level, LivingEntity target, CatastropheGem gem) {

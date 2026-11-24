@@ -1,0 +1,6 @@
+{
+  "parent": "hypercrown:forged",
+  "display": { "icon": {"id": "hypercrown:celestial_sapphire"},
+    "title": {"translate": "advancement.hypercrown.crown_gem.title"}, "description": {"translate": "advancement.hypercrown.crown_gem.desc"} },
+  "criteria": { "used": { "trigger": "minecraft:impossible" } }
+}

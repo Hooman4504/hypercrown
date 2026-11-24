@@ -699,6 +699,9 @@ public final class DeveloperToolService {
             Ability ability = Ability.valueOf(draft.id.toUpperCase(Locale.ROOT));
             if (!ability.active) throw new IllegalArgumentException("Passive abilities cannot be manually activated; observe them while wearing the appropriate crown.");
             if (!CrownHelper.has(player, ability)) throw new IllegalArgumentException("Equip a crown with this registered ability before testing it.");
+            // A Hypercrown's move is on its keys only while it is switched to the move's gem: switch to it first.
+            com.hooman.hypercrown.gem.CatastropheGem gem = com.hooman.hypercrown.crown.CrownGems.source(ability);
+            if (gem != null && CrownHelper.isHypercrown(player)) com.hooman.hypercrown.crown.CrownGems.select(CrownHelper.wornCrown(player), gem);
             ActiveAbilities.handle(player, ability, player.isShiftKeyDown(), false);
             if (ability == Ability.ENERGY_BEAM) {
                 state.beams.removeIf(test -> test.player.equals(player.getUUID()));

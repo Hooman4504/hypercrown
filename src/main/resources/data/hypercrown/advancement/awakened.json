@@ -1,0 +1,7 @@
+{
+  "parent": "hypercrown:crown_gem",
+  "display": { "icon": {"id": "minecraft:dragon_egg"},
+    "title": {"translate": "advancement.hypercrown.awakened.title"}, "description": {"translate": "advancement.hypercrown.awakened.desc"},
+    "frame": "challenge", "announce_to_chat": true },
+  "criteria": { "used": { "trigger": "minecraft:impossible" } }
+}

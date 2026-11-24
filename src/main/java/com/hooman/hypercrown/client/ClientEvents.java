@@ -7,14 +7,14 @@ import com.hooman.hypercrown.dev.DeveloperWorkspace;
 import com.hooman.hypercrown.network.ActivateAbilityPayload;
 import com.hooman.hypercrown.network.ClientCrownState;
 import com.hooman.hypercrown.network.OpenCrownForgePayload;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,38 +24,47 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3f;
 
 import java.util.List;
-import java.util.EnumMap;
-import java.util.Map;
 
 @EventBusSubscriber(modid = HypercrownMod.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1.0f, 0.82f, 0.2f), 0.8f);
     private static final DustParticleOptions VIOLET = new DustParticleOptions(new Vector3f(0.68f, 0.32f, 1.0f), 0.72f);
-    private static boolean beamHeld;
-    private static boolean beamAltHeld;
+    /** The slot whose key is held to charge the Energy Beam, or -1. */
+    private static int beamSlot = -1;
     private static int beamChargeTicks;
-    private static final Map<Ability, Ability> SELECTED_ABILITIES = new EnumMap<>(Ability.class);
+    /** The slot whose key is held to keep a Black Hole open, or -1 (letting go tells the server to close it). */
+    private static int holeSlot = -1;
+    private static final boolean[] SLOT_DOWN = new boolean[com.hooman.hypercrown.crown.CrownMoves.COUNT];
 
     public static boolean isBeamCharging() {
-        return beamHeld;
+        return beamSlot >= 0;
     }
 
     public static float beamChargeProgress() {
         return Math.min(1.0f, beamChargeTicks / 40.0f);
     }
 
-    public static Ability selectedAbility(Ability slot) {
-        return SELECTED_ABILITIES.getOrDefault(slot, slot);
+    /** Lets go of a beam being charged without firing it (the crown was switched to another gem). */
+    public static void dropBeam() {
+        beamSlot = -1;
+        beamChargeTicks = 0;
     }
 
+    /** The abilities the Crown of Tactics' HUD lists: its own. */
     public static List<Ability> displayedAbilities(LocalPlayer player) {
-        if (CrownHelper.isHypercrown(player)) {
-            return ClientSetup.HYPERCROWN_SLOTS.stream()
-                    .map(slot -> selectedAbility(slot.get(0)))
-                    .filter(ability -> CrownHelper.has(player, ability))
-                    .toList();
-        }
         return Ability.ACTIVES.stream().filter(ability -> CrownHelper.has(player, ability)).toList();
+    }
+
+    /** The key an ability is on right now, or null: the Crown of Tactics' own keys, or a Hypercrown move's. */
+    public static KeyMapping keyFor(LocalPlayer player, Ability ability) {
+        if (ability.tactical()) return ClientSetup.KEYS.get(ability);
+        int slot = com.hooman.hypercrown.crown.CrownMoves.slotOf(ability);
+        return slot < 0 ? null : ClientSetup.MOVE_KEYS.get(slot);
+    }
+
+    /** The gem the worn Hypercrown is switched to, or null. */
+    private static com.hooman.hypercrown.gem.CatastropheGem activeGem(LocalPlayer p) {
+        com.hooman.hypercrown.crown.CrownGems.Socketed active = com.hooman.hypercrown.crown.CrownGems.active(CrownHelper.wornCrown(p));
+        return active == null ? null : active.gem();
     }
 
     @SubscribeEvent
@@ -64,65 +73,120 @@ public final class ClientEvents {
         if (mc.player == null || mc.level == null) return;
         ClientCrownState.tick();
         while (ClientSetup.DEVELOPER.consumeClick()) DeveloperToolClient.open();
+        while (ClientSetup.BAN_BOARD.consumeClick()) if (mc.screen == null) BanBoardScreen.open();
         handleKeys(mc.player);
-        spawnAuras(mc);
+        spawnTrails(mc);
+    }
+
+    /**
+     * The offhand gem's keys. The ability goes to the server, which reads the offhand itself. The ultimate takes the
+     * same path as right-clicking the gem in the main hand, confirmation screen included.
+     */
+    private static void handleGemKeys(LocalPlayer p) {
+        net.minecraft.world.item.ItemStack offhand = p.getOffhandItem();
+        com.hooman.hypercrown.item.CatastropheGemItem gem = offhand.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem item ? item : null;
+        if (CrownHelper.sealsGems(p)) {
+            // A worn Hypercrown holds the gems' power: their keys only say so.
+            boolean pressed = false;
+            while (ClientSetup.GEM_ABILITY.consumeClick()) pressed = true;
+            while (ClientSetup.GEM_ULTIMATE.consumeClick()) pressed = true;
+            if (pressed) p.displayClientMessage(Component.translatable("message.hypercrown.gem.crowned"), true);
+            return;
+        }
+        while (ClientSetup.GEM_ABILITY.consumeClick()) {
+            if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
+            else PacketDistributor.sendToServer(com.hooman.hypercrown.network.GemAbilityPayload.INSTANCE);
+        }
+        while (ClientSetup.GEM_ULTIMATE.consumeClick()) {
+            if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
+            else if (gem.gem().requiresConfirmation()) GemConfirmationScreen.open(gem.gem(), true, gem.isEnhanced());
+            else PacketDistributor.sendToServer(new com.hooman.hypercrown.network.GemActivationPayload(gem.gem().ordinal(), true, gem.isEnhanced(), false));
+        }
+    }
+
+    /** The gem look key: what an enhanced gem in the offhand calls up, in turn: its aura, its stand, both, neither. */
+    private static void handleGemLookKey(LocalPlayer p) {
+        while (ClientSetup.GEM_LOOK.consumeClick()) {
+            boolean auras = com.hooman.hypercrown.config.HypercrownClientConfig.get(com.hooman.hypercrown.config.HypercrownClientConfig.GEM_AURAS, true);
+            boolean stands = com.hooman.hypercrown.config.HypercrownClientConfig.get(com.hooman.hypercrown.config.HypercrownClientConfig.GEM_STANDS, false);
+            // aura -> stand -> both -> neither -> aura
+            boolean nextAuras, nextStands;
+            if (auras && !stands) { nextAuras = false; nextStands = true; }
+            else if (!auras && stands) { nextAuras = true; nextStands = true; }
+            else if (auras) { nextAuras = false; nextStands = false; }
+            else { nextAuras = true; nextStands = false; }
+            com.hooman.hypercrown.config.HypercrownClientConfig.setGemLook(nextAuras, nextStands);
+            String look = nextAuras && nextStands ? "both" : nextAuras ? "aura" : nextStands ? "stand" : "none";
+            p.displayClientMessage(Component.translatable("message.hypercrown.gem_look." + look), true);
+        }
     }
 
     private static void handleKeys(LocalPlayer p) {
+        handleGemKeys(p);
+        handleGemLookKey(p);
         boolean hypercrown = CrownHelper.isHypercrown(p) && CrownHelper.isCrownActive(p);
         while (ClientSetup.FORGE.consumeClick()) {
-            if (hypercrown) PacketDistributor.sendToServer(OpenCrownForgePayload.INSTANCE);
+            if (!hypercrown) continue;
+            if (CrownHelper.isAwakened(p)) PacketDistributor.sendToServer(OpenCrownForgePayload.INSTANCE);
+            else p.displayClientMessage(Component.translatable("message.hypercrown.forge.needs_awakening"), true);
         }
-        boolean altDown = Screen.hasAltDown();
-        for (List<Ability> slot : ClientSetup.HYPERCROWN_SLOTS) {
-            Ability base = slot.get(0);
-            if (base == Ability.ENERGY_BEAM) continue;
-            while (ClientSetup.KEYS.get(base).consumeClick()) {
-                if (hypercrown && altDown) cycleAbility(base, slot);
-                else {
-                    Ability selected = selectedAbility(base);
-                    if (CrownHelper.has(p, selected)) send(selected, p.isShiftKeyDown(), false);
-                }
+        while (ClientSetup.ATELIER.consumeClick()) {
+            if (hypercrown) CrownAtelierScreen.open();
+            else p.displayClientMessage(Component.translatable("message.hypercrown.atelier.needs_crown"), true);
+        }
+        com.hooman.hypercrown.gem.CatastropheGem gem = hypercrown ? activeGem(p) : null;
+        while (ClientSetup.BLADES.consumeClick()) if (hypercrown) CrownBar.toggleBlades(p);
+        for (int i = 0; i < com.hooman.hypercrown.crown.CrownMoves.COUNT; i++) {
+            KeyMapping key = ClientSetup.MOVE_KEYS.get(i);
+            boolean pressed = false;
+            while (key.consumeClick()) pressed = true;
+            boolean down = key.isDown();
+            // A held key repeats its click (the keyboard's own repeat): only a key that wasn't already down counts as a
+            // press, or holding one would fire a move again and again (and close a held Black Hole).
+            if (SLOT_DOWN[i] && down) pressed = false;
+            if (pressed && hypercrown) {
+                Ability move = gem == null ? null : com.hooman.hypercrown.crown.CrownMoves.move(gem, i);
+                CrownBar.pressed(i);
+                if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.slot_empty"), true);
+                else if (move == null) p.displayClientMessage(Component.translatable("message.hypercrown.move_wip", i + 1,
+                        Component.translatable("item.hypercrown." + gem.id())), true);
+                else if (!CrownHelper.has(p, move)) p.displayClientMessage(Component.translatable("message.hypercrown.move_unavailable",
+                        Component.translatable(move.langKey())), true);
+                else if (move == Ability.ENERGY_BEAM) {
+                    if (ClientCrownState.remaining(Ability.ENERGY_BEAM) > 0) send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), false); // the server says how long is left
+                    else if (beamSlot < 0) { // press starts the charge; letting go fires
+                        beamSlot = i;
+                        beamChargeTicks = 0;
+                        send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), false);
+                    }
+                } else if (move == Ability.BLACK_HOLE) { // held: the press opens it, letting go closes it
+                    holeSlot = i;
+                    send(move, p.isShiftKeyDown(), false);
+                } else send(move, p.isShiftKeyDown(), false);
+            }
+            SLOT_DOWN[i] = down;
+        }
+        if (holeSlot >= 0) {
+            boolean held = hypercrown && SLOT_DOWN[holeSlot] && gem != null && com.hooman.hypercrown.crown.CrownMoves.move(gem, holeSlot) == Ability.BLACK_HOLE;
+            if (!held) {
+                send(Ability.BLACK_HOLE, p.isShiftKeyDown(), true);
+                holeSlot = -1;
             }
         }
-        for (Ability ability : List.of(Ability.HYPERSTEP, Ability.HYPERBREAK,
-                Ability.CROWN_GUARD, Ability.TACTICAL_AWARENESS)) {
+        if (beamSlot >= 0) {
+            boolean held = hypercrown && SLOT_DOWN[beamSlot] && gem != null && com.hooman.hypercrown.crown.CrownMoves.move(gem, beamSlot) == Ability.ENERGY_BEAM
+                    && CrownHelper.has(p, Ability.ENERGY_BEAM);
+            if (held) beamChargeTicks = Math.min(40, beamChargeTicks + 1);
+            else {
+                send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), true);
+                beamSlot = -1;
+                beamChargeTicks = 0;
+            }
+        }
+        for (Ability ability : ClientSetup.KEYS.keySet()) {
             while (ClientSetup.KEYS.get(ability).consumeClick())
                 if (CrownHelper.has(p, ability)) send(ability, p.isShiftKeyDown(), false);
         }
-        boolean beamPressed = false;
-        while (ClientSetup.BEAM.consumeClick()) beamPressed = true;
-        boolean beamDown = ClientSetup.BEAM.isDown();
-        Ability beamAbility = selectedAbility(Ability.ENERGY_BEAM);
-        if (hypercrown && altDown && beamDown && !beamAltHeld) {
-            cycleAbility(Ability.ENERGY_BEAM, ClientSetup.HYPERCROWN_SLOTS.get(2));
-            beamAbility = selectedAbility(Ability.ENERGY_BEAM);
-        } else if (beamPressed && beamAbility != Ability.ENERGY_BEAM && CrownHelper.has(p, beamAbility)) {
-            send(beamAbility, p.isShiftKeyDown(), false);
-        }
-        boolean down = !altDown && beamAbility == Ability.ENERGY_BEAM
-                && CrownHelper.has(p, Ability.ENERGY_BEAM) && beamDown;
-        if (down && !beamHeld) beamChargeTicks = 0;
-        if (down) beamChargeTicks = Math.min(40, beamChargeTicks + 1);
-        if (down != beamHeld) {
-            send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), !down);
-            beamHeld = down;
-            if (!down) beamChargeTicks = 0;
-        }
-        beamAltHeld = altDown && beamDown;
-    }
-
-    private static void cycleAbility(Ability slot, List<Ability> choices) {
-        int current = choices.indexOf(selectedAbility(slot));
-        Ability next = choices.get((current + 1) % choices.size());
-        SELECTED_ABILITIES.put(slot, next);
-        Minecraft.getInstance().player.displayClientMessage(
-                net.minecraft.network.chat.Component.translatable("message.hypercrown.selected",
-                        net.minecraft.network.chat.Component.translatable(next.langKey())), true);
-        Minecraft.getInstance().level.playLocalSound(
-                Minecraft.getInstance().player.blockPosition(),
-                net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-                net.minecraft.sounds.SoundSource.PLAYERS, 0.55f, 1.25f + choices.indexOf(next) * 0.2f, false);
     }
 
     private static void send(Ability a, boolean sneak, boolean released) {
@@ -130,102 +194,27 @@ public final class ClientEvents {
     }
 
     /**
-     * Client-only particles for every visible crowned player; zero network cost.
+     * The sparks a crowned player leaves at their feet as they move: client-only particles, zero network cost. The
+     * halo and the aura around the body are drawn by shaders instead (see {@code client.fx.CrownFxPainters}), so
+     * nothing floats in front of the wearer's eyes.
      */
-    private static void spawnAuras(Minecraft mc) {
+    private static void spawnTrails(Minecraft mc) {
         if (mc.level.getGameTime() % 2 != 0) return;
-        RandomSource rand = mc.level.random;
         for (AbstractClientPlayer p : mc.level.players()) {
-            if (p.isInvisible() || !CrownHelper.isCrownActive(p)) continue;
-            boolean self = p == mc.player;
-            boolean firstPerson = self && mc.options.getCameraType().isFirstPerson();
-            double auraPhase = mc.level.getGameTime() * 0.105 + p.getId() * 0.71;
-            if (!firstPerson) { // twin rotating rings form a crown-shaped halo
-                double headY = p.getY() + p.getBbHeight() + 0.19 + Math.sin(auraPhase * 0.5) * 0.035;
-                ParticleOptions gold = self && ClientCrownState.anyCoolingDown() ? VIOLET : GOLD;
-                for (int i = 0; i < 12; i++) {
-                    double angle = auraPhase + i * (Math.PI * 2 / 12);
-                    double radius = 0.52 * layerSpread("crown_aura", gold);
-                    emitVisualParticle(mc, "crown_aura", gold, p.getX() + Math.cos(angle) * radius, headY,
-                            p.getZ() + Math.sin(angle) * radius, 0, 0.004, 0);
-                }
-                for (int i = 0; i < 8; i++) {
-                    double angle = -auraPhase * 0.82 + i * (Math.PI * 2 / 8);
-                    double radius = 0.7 * layerSpread("crown_aura", ParticleTypes.END_ROD);
-                    emitVisualParticle(mc, "crown_aura", ParticleTypes.END_ROD,
-                            p.getX() + Math.cos(angle) * radius, headY + 0.13,
-                            p.getZ() + Math.sin(angle) * radius, 0, 0.006, 0);
-                }
-            }
-            if (rand.nextDouble() < 0.34) emitVisualParticle(mc, "crown_aura", ParticleTypes.END_ROD,
-                    p.getRandomX(0.72), p.getY() + rand.nextDouble() * p.getBbHeight(), p.getRandomZ(0.72), 0, 0.025, 0);
+            if (p.isInvisible() || !CrownHelper.isHypercrown(p) || !CrownHelper.isCrownActive(p)) continue;
+            if (com.hooman.hypercrown.crown.CrownGems.count(CrownHelper.wornCrown(p)) == 0) continue;
             Vec3 movement = p.getDeltaMovement();
-            if (movement.horizontalDistanceSqr() > 0.01) {
-                double trailX = p.getX() - movement.x * 1.4;
-                double trailZ = p.getZ() - movement.z * 1.4;
-                emitVisualParticle(mc, "crown_aura", ParticleTypes.ELECTRIC_SPARK, trailX, p.getY() + 0.18, trailZ, 0, 0.01, 0);
-                emitVisualParticle(mc, "crown_aura", VIOLET, trailX, p.getY() + 0.42, trailZ, 0, 0.025, 0);
-            }
-            if (self && beamHeld) { // charging sparks in front of the eyes
-                double beamPhase = mc.level.getGameTime() * 0.14 + p.getId() * 0.71;
-                Vec3 forward = p.getViewVector(1f).normalize();
-                Vec3 reference = Math.abs(forward.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-                Vec3 right = forward.cross(reference).normalize();
-                Vec3 up = right.cross(forward).normalize();
-                Vec3 center = p.getEyePosition().add(forward.scale(0.75));
-                float charge = beamChargeProgress();
-                double innerRadius = 0.22 + charge * 0.98;
-                double outerRadius = 0.4 + charge * 1.55;
-
-                // Both rings are built from a basis perpendicular to the look vector,
-                // so they stay face-on to the player instead of lying in world XY.
-                int innerPoints = 24;
-                for (int i = 0; i < innerPoints; i++) {
-                    double angle = beamPhase * 1.7 + i * (Math.PI * 2 / innerPoints);
-                    ParticleOptions source = i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : GOLD;
-                    double radius = innerRadius * layerSpread("crown_beam", source);
-                    Vec3 point = center.add(right.scale(Math.cos(angle) * radius)).add(up.scale(Math.sin(angle) * radius));
-                    emitVisualParticle(mc, "crown_beam", source, point.x, point.y, point.z, 0, 0, 0);
-                }
-
-                // A larger, gently tilted counter-rotating ring makes the full charge
-                // feel like a widening aperture around the beam's axis.
-                double tilt = Math.toRadians(24);
-                Vec3 outerUp = up.scale(Math.cos(tilt)).add(forward.scale(Math.sin(tilt)));
-                int outerPoints = 36;
-                for (int i = 0; i < outerPoints; i++) {
-                    double angle = -beamPhase * 1.05 + i * (Math.PI * 2 / outerPoints);
-                    ParticleOptions source = i % 4 == 0 ? GOLD : ParticleTypes.END_ROD;
-                    double radius = outerRadius * layerSpread("crown_beam", source);
-                    Vec3 point = center.add(right.scale(Math.cos(angle) * radius)).add(outerUp.scale(Math.sin(angle) * radius));
-                    emitVisualParticle(mc, "crown_beam", source, point.x, point.y, point.z, 0, 0, 0);
-                }
-
-                for (int i = 0; i < 3 + Math.round(charge * 7); i++) {
-                    double angle = beamPhase * 2.2 + i * 2.399;
-                    double radius = innerRadius * (0.25 + (i % 3) * 0.12);
-                    Vec3 spark = center.add(right.scale(Math.cos(angle) * radius))
-                            .add(up.scale(Math.sin(angle) * radius));
-                    ParticleOptions source = i % 2 == 0 ? ParticleTypes.ENCHANT : ParticleTypes.ELECTRIC_SPARK;
-                    emitVisualParticle(mc, "crown_beam", source, spark.x, spark.y, spark.z,
-                            -forward.x * 0.02, -forward.y * 0.02, -forward.z * 0.02);
-                }
-            }
+            if (movement.horizontalDistanceSqr() <= 0.01) continue;
+            double trailX = p.getX() - movement.x * 1.4;
+            double trailZ = p.getZ() - movement.z * 1.4;
+            emitVisualParticle(mc, "crown_aura", ParticleTypes.ELECTRIC_SPARK, trailX, p.getY() + 0.18, trailZ, 0, 0.01, 0);
+            emitVisualParticle(mc, "crown_aura", VIOLET, trailX, p.getY() + 0.3, trailZ, 0, 0.02, 0);
         }
-    }
-
-    private static DeveloperWorkspace.VisualLayer layer(String effectId, ParticleOptions source) {
-        return DeveloperToolClient.visualLayer(effectId, source);
-    }
-
-    private static double layerSpread(String effectId, ParticleOptions source) {
-        DeveloperWorkspace.VisualLayer layer = layer(effectId, source);
-        return layer == null ? 1 : layer.spread;
     }
 
     private static void emitVisualParticle(Minecraft mc, String effectId, ParticleOptions source,
                                            double x, double y, double z, double vx, double vy, double vz) {
-        DeveloperWorkspace.VisualLayer layer = layer(effectId, source);
+        DeveloperWorkspace.VisualLayer layer = DeveloperToolClient.visualLayer(effectId, source);
         if (layer != null && (!layer.enabled || layer.density <= 0)) return;
         double density = layer == null ? 1 : layer.density;
         int copies = (int) density;

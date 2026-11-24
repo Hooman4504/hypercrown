@@ -51,6 +51,15 @@ public class CrownWorldData extends SavedData {
 
     public record Champion(int season, UUID id, String name, long wonAt) {}
 
+    /** Players who have had their starter gem; the world's record, so dying, reconnecting or a restart can't give another. */
+    private final java.util.Set<UUID> starterGranted = new java.util.HashSet<>();
+    /**
+     * Bound gems on their way back to their owners: taken from a death, dropped, or found where they don't belong, and
+     * kept here (saved with the world) until the owner is online with room for them. An item is in exactly one place:
+     * it is removed from wherever it was before it is put here, and removed from here before it is given back.
+     */
+    private final java.util.Map<UUID, List<net.minecraft.world.item.ItemStack>> returningGems = new java.util.HashMap<>();
+
     /** A block in a dimension. */
     public record Spot(String dim, long pos) {}
 
@@ -95,6 +104,15 @@ public class CrownWorldData extends SavedData {
         for (int i = 0; i < champs.size(); i++) {
             CompoundTag c = champs.getCompound(i);
             d.champions.add(new Champion(c.getInt("season"), c.getUUID("id"), c.getString("name"), c.getLong("wonAt")));
+        }
+        ListTag starters = tag.getList("starterGranted", 11);
+        for (int i = 0; i < starters.size(); i++) d.starterGranted.add(NbtUtils.loadUUID(starters.get(i)));
+        CompoundTag returning = tag.getCompound("returningGems");
+        for (String key : returning.getAllKeys()) {
+            ListTag items = returning.getList(key, 10);
+            List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
+            for (int i = 0; i < items.size(); i++) net.minecraft.world.item.ItemStack.parse(provider, items.getCompound(i)).ifPresent(stacks::add);
+            if (!stacks.isEmpty()) d.returningGems.put(UUID.fromString(key), stacks);
         }
         d.holdTicks = tag.getLong("holdTicks");
         d.holdMilestone = tag.getInt("holdMilestone");
@@ -153,6 +171,16 @@ public class CrownWorldData extends SavedData {
             champs.add(one);
         }
         tag.put("champions", champs);
+        ListTag starters = new ListTag();
+        starterGranted.forEach(u -> starters.add(NbtUtils.createUUID(u)));
+        tag.put("starterGranted", starters);
+        CompoundTag returning = new CompoundTag();
+        returningGems.forEach((owner, stacks) -> {
+            ListTag items = new ListTag();
+            for (net.minecraft.world.item.ItemStack stack : stacks) if (!stack.isEmpty()) items.add(stack.save(provider));
+            if (!items.isEmpty()) returning.put(owner.toString(), items);
+        });
+        tag.put("returningGems", returning);
         tag.putLong("holdTicks", holdTicks);
         tag.putInt("holdMilestone", holdMilestone);
         if (winnerId != null) { tag.putUUID("winnerId", winnerId); tag.putString("winnerName", winnerName); }
@@ -196,6 +224,45 @@ public class CrownWorldData extends SavedData {
     public void forgetPedestal(Spot spot) {
         if (pedestals.values().removeIf(spot::equals)) setDirty();
         if (spot.equals(crownPedestal())) setCrownPedestal(null);
+    }
+    public boolean starterGranted(UUID player) { return starterGranted.contains(player); }
+    /** Records the grant; false if this player already had one. */
+    public boolean recordStarter(UUID player) { boolean added = starterGranted.add(player); if (added) setDirty(); return added; }
+    public void clearStarter(UUID player) { if (starterGranted.remove(player)) setDirty(); }
+    /** The gems waiting for this player (live list: change it only through the methods below). */
+    public List<net.minecraft.world.item.ItemStack> returningGems(UUID player) {
+        return java.util.Collections.unmodifiableList(returningGems.getOrDefault(player, List.of()));
+    }
+    public void addReturningGem(UUID player, net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty()) return;
+        returningGems.computeIfAbsent(player, k -> new ArrayList<>()).add(stack);
+        setDirty();
+    }
+    /** Takes a waiting gem off the list, to be given to its owner. */
+    public net.minecraft.world.item.ItemStack takeReturningGem(UUID player, int index) {
+        List<net.minecraft.world.item.ItemStack> stacks = returningGems.get(player);
+        if (stacks == null || index < 0 || index >= stacks.size()) return net.minecraft.world.item.ItemStack.EMPTY;
+        net.minecraft.world.item.ItemStack taken = stacks.remove(index);
+        if (stacks.isEmpty()) returningGems.remove(player);
+        setDirty();
+        return taken;
+    }
+    /** Takes this exact waiting gem off the list (a duplicate, see GemDuplicates). False if it isn't there. */
+    public boolean removeReturningGem(UUID player, net.minecraft.world.item.ItemStack stack) {
+        List<net.minecraft.world.item.ItemStack> stacks = returningGems.get(player);
+        if (stacks == null) return false;
+        for (int i = 0; i < stacks.size(); i++)
+            if (stacks.get(i) == stack) {
+                takeReturningGem(player, i);
+                return true;
+            }
+        return false;
+    }
+    /** For changes made to a waiting gem in place (its quality, on its owner's death). */
+    public void markReturningChanged() { setDirty(); }
+    /** For tests: the world record as it would be saved, read back. */
+    public static CrownWorldData roundTrip(CrownWorldData data, HolderLookup.Provider provider) {
+        return load(data.save(new CompoundTag(), provider), provider);
     }
     public int season() { return season; }
     public long ascensionEnds() { return ascensionEnds; }

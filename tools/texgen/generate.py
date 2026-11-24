@@ -3,7 +3,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-import gems, misc  # noqa: E402
+import gems, misc, relics  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "hypercrown", "textures")
 
@@ -19,6 +19,10 @@ for name in gems.GEMS:
     save(gems.enhanced(name), "item", "enhanced_" + name)
 for name, fn in misc.ITEMS.items():
     save(fn(), "item", name)
+for name, fn in relics.ITEMS.items():
+    save(fn(), "item", name)
+for name, fn in relics.BLOCKS.items():
+    save(fn(), "block", name)
 for name, fn in misc.BLOCKS.items():
     save(fn(), "block", name)
 print("textures written")
@@ -29,3 +33,6 @@ import gui
 gui.crown_forge()
 gui.celestial_focusing()
 print("gui written")
+import stands
+stands.save(ROOT)
+print("stand materials written")

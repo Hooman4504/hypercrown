@@ -42,9 +42,9 @@ public final class CrownWard {
         return HypercrownConfig.SPEC.isLoaded() && HypercrownConfig.CROWN_WARD.get();
     }
 
-    /** Whether the ward applies to this player: they wear an active Hypercrown, not the Crown of Tactics. */
+    /** Whether the ward applies to this player: they wear the awakened Hypercrown (a crafted one has no ward). */
     public static boolean applies(Player player) {
-        return enabled() && CrownHelper.isHypercrown(player) && CrownHelper.isCrownActive(player) && !CrownSeasons.ascended(player);
+        return enabled() && CrownHelper.isAwakened(player) && !CrownSeasons.ascended(player);
     }
 
     private static double max() {

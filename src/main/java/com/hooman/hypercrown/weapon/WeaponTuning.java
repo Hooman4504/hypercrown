@@ -105,5 +105,7 @@ public final class WeaponTuning {
     public static final int MODE_BLAZE_ARC = 0, MODE_FIREBALL = 1;
     public static final int MODE_HOLE = 0, MODE_HOLE_BLAST = 1, MODE_LAUNCH = 2;
     public static final int MODE_GUST = 0, MODE_AIR_STEP = 1;
+    // The Void Emerald's: the crown's Black Hole (growing, closing early, collapsing).
+    public static final int MODE_CROWN_HOLE = 0, MODE_CROWN_HOLE_CLOSE = 1, MODE_CROWN_HOLE_BLAST = 2;
     public static final int MODE_CLOCK = 0, MODE_COLLAPSE = 1, MODE_ECHO = 2, MODE_ECHO_STRIKE = 3;
 }

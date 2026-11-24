@@ -39,7 +39,7 @@ public final class CombatEvents {
         if (src.getEntity() instanceof Player attacker && src.getDirectEntity() == attacker
                 && !(target instanceof Player) && !target.getType().is(Tags.EntityTypes.BOSSES)
                 && CrownHelper.has(attacker, Ability.INSTANT_KILL)
-                && attacker.getRandom().nextDouble() < HypercrownConfig.scaled(HypercrownConfig.INSTANT_KILL_CHANCE)) {
+                && attacker.getRandom().nextDouble() < CrownHelper.scaled(attacker, HypercrownConfig.INSTANT_KILL_CHANCE)) {
             event.setAmount(Float.MAX_VALUE / 4);
             if (target.level() instanceof ServerLevel sl)
                 sl.sendParticles(ParticleTypes.SOUL, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.5, 0.3, 0.05);
@@ -83,13 +83,14 @@ public final class CombatEvents {
         if (CrownHelper.has(p, Ability.DAMAGE_REFLECTION) && src.getEntity() instanceof LivingEntity attacker
                 && attacker != p && !src.is(DamageTypes.THORNS)) {
             attacker.hurt(p.damageSources().thorns(p),
-                    event.getAmount() * (float) HypercrownConfig.scaled(HypercrownConfig.REFLECT_FRACTION));
+                    event.getAmount() * (float) CrownHelper.scaled(p, HypercrownConfig.REFLECT_FRACTION));
         }
-        if (CrownHelper.has(p, Ability.DAMAGE_REDUCTION)) {
+        if (CrownHelper.has(p, Ability.DAMAGE_REDUCTION) && !src.is(com.hooman.hypercrown.ability.Reap.DAMAGE)) { // REAP takes its share whole
             float reduction = (float) (CrownHelper.isTacticalCrown(p)
                     ? HypercrownConfig.balancedGemStrength(HypercrownConfig.DAMAGE_REDUCTION, 0.10)
-                    : warded && CrownWard.exposed(p) ? HypercrownConfig.WARD_EXPOSED_REDUCTION.get()
-                    : Mth.clamp(HypercrownConfig.scaled(HypercrownConfig.DAMAGE_REDUCTION), 0.0, 1.0));
+                    : warded && CrownWard.exposed(p)
+                    ? Math.min(HypercrownConfig.WARD_EXPOSED_REDUCTION.get(), Mth.clamp(CrownHelper.scaled(p, HypercrownConfig.DAMAGE_REDUCTION), 0.0, 1.0))
+                    : Mth.clamp(CrownHelper.scaled(p, HypercrownConfig.DAMAGE_REDUCTION), 0.0, 1.0));
             event.setAmount(event.getAmount() * (1f - reduction));
         }
         now = CrownHelper.serverTime(p);

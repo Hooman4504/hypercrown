@@ -97,6 +97,19 @@ public final class ModRegistries {
             LOOT_MODIFIERS.register("structure_gem", () -> StructureGemLootModifier.CODEC);
     public static final DeferredHolder<MenuType<?>, MenuType<CrownForgeMenu>> CROWN_FORGE_MENU = MENUS.register(
             "crown_forge", () -> IMenuTypeExtension.create(CrownForgeMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.hooman.hypercrown.block.GemReliquaryBlock.Menu>> GEM_RELIQUARY_MENU = MENUS.register(
+            "gem_reliquary", () -> IMenuTypeExtension.create(com.hooman.hypercrown.block.GemReliquaryBlock.Menu::new));
+    /** Ender-chest hard, so a vault of gems isn't easily dug up; it drops itself, and the gems stay with their player. */
+    public static final DeferredHolder<Block, com.hooman.hypercrown.block.GemReliquaryBlock> GEM_RELIQUARY_BLOCK = BLOCKS.register("gem_reliquary",
+            () -> new com.hooman.hypercrown.block.GemReliquaryBlock(BlockBehaviour.Properties.of().strength(22.5F, 600F).requiresCorrectToolForDrops()
+                    .lightLevel(state -> 6).sound(net.minecraft.world.level.block.SoundType.AMETHYST)));
+    public static final DeferredItem<BlockItem> GEM_RELIQUARY = ITEMS.register("gem_reliquary",
+            () -> new BlockItem(GEM_RELIQUARY_BLOCK.get(), new Item.Properties().rarity(Rarity.RARE)) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+                    tooltip.add(Component.translatable("tooltip.hypercrown.gem_reliquary").withStyle(ChatFormatting.GRAY));
+                }
+            });
     public static final DeferredHolder<MenuType<?>, MenuType<CelestialFocusingTableBlock.FocusingCraftingMenu>> CELESTIAL_FOCUSING_MENU = MENUS.register(
             "celestial_focusing", () -> IMenuTypeExtension.create(CelestialFocusingTableBlock.FocusingCraftingMenu::new));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SOCKETED_GEMS = COMPONENTS.register("socketed_gems",
@@ -105,6 +118,54 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> SOCKETED_CATASTROPHE_GEM = COMPONENTS.register("socketed_catastrophe_gem",
             () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8).build());
+    /** The catastrophe gems set in a Hypercrown, in order (see CrownGems): a gem's id, with a trailing + if it was enhanced. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> CROWN_GEMS = COMPONENTS.register("crown_gems",
+            () -> DataComponentType.<List<String>>builder().persistent(com.mojang.serialization.Codec.STRING.listOf(0, 16))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list(16))).build());
+    /** How a Hypercrown looks (see CrownStyle). Cosmetic only. */
+    /** The gem a Hypercrown is switched to (its id): its moves are on the crown's keys, and its aura about the wearer. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> CROWN_ACTIVE_GEM = COMPONENTS.register("crown_active_gem",
+            () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8).build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.crown.CrownStyle>> CROWN_STYLE = COMPONENTS.register("crown_style",
+            () -> DataComponentType.<com.hooman.hypercrown.crown.CrownStyle>builder().persistent(com.hooman.hypercrown.crown.CrownStyle.CODEC)
+                    .networkSynchronized(com.hooman.hypercrown.crown.CrownStyle.STREAM_CODEC).build());
+    /** Who first crafted this piece of gear, and when (see CraftedBy). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.item.CraftedBy>> CRAFTED_BY = COMPONENTS.register("crafted_by",
+            () -> DataComponentType.<com.hooman.hypercrown.item.CraftedBy>builder().persistent(com.hooman.hypercrown.item.CraftedBy.CODEC)
+                    .networkSynchronized(com.hooman.hypercrown.item.CraftedBy.STREAM_CODEC).build());
+    /** Whose soul shard this is (see SoulShards). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.item.CrownOwner>> SOUL_OWNER = COMPONENTS.register("soul_owner",
+            () -> DataComponentType.<com.hooman.hypercrown.item.CrownOwner>builder().persistent(com.hooman.hypercrown.item.CrownOwner.CODEC)
+                    .networkSynchronized(com.hooman.hypercrown.item.CrownOwner.STREAM_CODEC).build());
+    /** How many more times a soul shard can be used to track its owner. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SOUL_WHISPERS = COMPONENTS.register("soul_whispers",
+            () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.intRange(0, 1000))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** Marks an item lying in the world as a fallen star (see Omens), by the star's id. Taken off when it is picked up. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> STARFALL_CACHE = COMPONENTS.register("starfall_cache",
+            () -> DataComponentType.<java.util.UUID>builder().persistent(net.minecraft.core.UUIDUtil.CODEC)
+                    .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC).build());
+    /** A piece of the Old King's Regalia that still has to be mended before it can be worn. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> RELIC_BROKEN = COMPONENTS.register("relic_broken",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
+    /** A catastrophe gem's quality tier (see GemQuality): 3 Pristine down to 0 Dormant. Absent means Pristine. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> GEM_QUALITY = COMPONENTS.register("gem_quality",
+            () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.intRange(0, 3))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** Which bound gem this is, and which copy of it is genuine (see GemIdentity and GemLedger). Synced, so creative edits keep it. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.gem.GemIdentity>> GEM_IDENTITY =
+            COMPONENTS.register("gem_identity", () -> DataComponentType.<com.hooman.hypercrown.gem.GemIdentity>builder()
+                    .persistent(com.hooman.hypercrown.gem.GemIdentity.CODEC).networkSynchronized(com.hooman.hypercrown.gem.GemIdentity.STREAM_CODEC).build());
+    /** A bound single-use gem (Time Quartz) whose ultimate has been spent; it stays its owner's, without its ultimate. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> GEM_SPENT = COMPONENTS.register("gem_spent",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
+    /** Who the gem socketed into this tool belonged to: only they get its procs. Absent on sockets made before ownership. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.item.CrownOwner>> SOCKETED_GEM_OWNER =
+            COMPONENTS.register("socketed_gem_owner", () -> DataComponentType.<com.hooman.hypercrown.item.CrownOwner>builder()
+                    .persistent(com.hooman.hypercrown.item.CrownOwner.CODEC).networkSynchronized(com.hooman.hypercrown.item.CrownOwner.STREAM_CODEC).build());
     /** Present (true) when the socketed gem was an enhanced gem: 1.25x proc strength, 0.8x proc cooldown. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> SOCKETED_GEM_ENHANCED = COMPONENTS.register("socketed_gem_enhanced",
             () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
@@ -113,6 +174,17 @@ public final class ModRegistries {
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
     public static final Map<CatastropheGem, DeferredItem<CatastropheGemItem>> ENHANCED_CATASTROPHE_GEMS = new EnumMap<>(CatastropheGem.class);
     public static final Map<CrownWeaponKind, DeferredItem<Item>> CROWN_FORGED_WEAPONS = new EnumMap<>(CrownWeaponKind.class);
+    public static final Map<com.hooman.hypercrown.relic.Artifact, DeferredItem<com.hooman.hypercrown.relic.ArtifactItem>> ARTIFACTS =
+            new EnumMap<>(com.hooman.hypercrown.relic.Artifact.class);
+    public static final Map<com.hooman.hypercrown.relic.RegaliaItem.Piece, DeferredItem<com.hooman.hypercrown.relic.RegaliaItem>> REGALIA =
+            new EnumMap<>(com.hooman.hypercrown.relic.RegaliaItem.Piece.class);
+    /** The Old King's Regalia: netherite's protection, drawn as netherite. */
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> REGALIA_MATERIAL = ARMOR_MATERIALS.register("old_kings_regalia",
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 3, ArmorItem.Type.CHESTPLATE, 8, ArmorItem.Type.LEGGINGS, 6, ArmorItem.Type.BOOTS, 3), 0,
+                    SoundEvents.ARMOR_EQUIP_NETHERITE, () -> Ingredient.EMPTY,
+                    List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.withDefaultNamespace("netherite"))), 3.0F, 0.1F));
+    public static final DeferredItem<com.hooman.hypercrown.soul.SoulShardItem> SOUL_SHARD = ITEMS.register("soul_shard",
+            () -> new com.hooman.hypercrown.soul.SoulShardItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant()));
     /** The ice of Frostmaw's tombs and shard waves; melts by itself. */
     public static final DeferredHolder<Block, com.hooman.hypercrown.block.FlashIceBlock> FLASH_ICE = BLOCKS.register("flash_ice",
             com.hooman.hypercrown.block.FlashIceBlock::new);
@@ -173,20 +245,30 @@ public final class ModRegistries {
         for (CrownWeaponKind weapon : CrownWeaponKind.values()) {
             CROWN_FORGED_WEAPONS.put(weapon, ITEMS.register(weapon.id(), weapon::createItem));
         }
+        for (com.hooman.hypercrown.relic.Artifact artifact : com.hooman.hypercrown.relic.Artifact.values())
+            ARTIFACTS.put(artifact, ITEMS.register(artifact.id(), () -> new com.hooman.hypercrown.relic.ArtifactItem(
+                    new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), artifact)));
+        for (com.hooman.hypercrown.relic.RegaliaItem.Piece piece : com.hooman.hypercrown.relic.RegaliaItem.Piece.values())
+            REGALIA.put(piece, ITEMS.register(piece.id(), () -> new com.hooman.hypercrown.relic.RegaliaItem(REGALIA_MATERIAL, piece,
+                    new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant())));
         // Weapons renamed when they stopped being swords: copies in existing worlds become the new weapons.
         ITEMS.addAlias(HypercrownMod.id("celestial_edge"), HypercrownMod.id("starcaster"));
         ITEMS.addAlias(HypercrownMod.id("thunder_fang"), HypercrownMod.id("diamondback"));
         ITEMS.addAlias(HypercrownMod.id("solar_brand"), HypercrownMod.id("helioscope"));
         ITEMS.addAlias(HypercrownMod.id("shadow_scythe"), HypercrownMod.id("event_horizon"));
         ITEMS.addAlias(HypercrownMod.id("chrono_blade"), HypercrownMod.id("last_hour"));
+        // The crown is crafted directly now: an old Unawakened Crown is a crafted Hypercrown, an old fragment an Apex Core.
+        ITEMS.addAlias(HypercrownMod.id("unawakened_crown"), HypercrownMod.id("hypercrown"));
+        ITEMS.addAlias(HypercrownMod.id("crown_fragment"), HypercrownMod.id("apex_core"));
     }
 
     /**
-     * Original Hypercrown material; enchantability 0, no repair ingredient.
+     * The Hypercrown's material: a netherite helmet's protection, no more. What else the crown gives comes from its gems.
+     * Enchantability 0, no repair ingredient.
      */
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> CROWN_MATERIAL = ARMOR_MATERIALS.register("hypercrown",
-            () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 10), 0, SoundEvents.ARMOR_EQUIP_NETHERITE,
-                    () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(HypercrownMod.id("hypercrown"))), 5.0F, 1.0F));
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 3), 0, SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(HypercrownMod.id("hypercrown"))), 3.0F, 0.1F));
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> TACTICAL_MATERIAL = ARMOR_MATERIALS.register("tactical",
             () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 2), 12, SoundEvents.ARMOR_EQUIP_GOLD,
                     () -> Ingredient.of(Items.GOLD_INGOT), List.of(new ArmorMaterial.Layer(HypercrownMod.id("hypercrown"))), 0.0F, 0.0F));
@@ -200,10 +282,21 @@ public final class ModRegistries {
             () -> DataComponentType.<java.util.UUID>builder().persistent(net.minecraft.core.UUIDUtil.CODEC)
                     .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC).build());
 
-    public static final DeferredItem<Item> CROWN_FRAGMENT = ITEMS.register("crown_fragment",
-            () -> loreItem(new Item.Properties().rarity(Rarity.RARE).fireResistant(), "tooltip.hypercrown.fragment"));
-    public static final DeferredItem<Item> UNAWAKENED_CROWN = ITEMS.register("unawakened_crown",
-            () -> loreItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), "tooltip.hypercrown.unawakened"));
+    /** What the Elder Guardian leaves behind: one of the three boss drops an Apex Core is fused from. */
+    public static final DeferredItem<Item> ABYSSAL_EYE = ITEMS.register("abyssal_eye",
+            () -> loreItem(new Item.Properties().rarity(Rarity.RARE).fireResistant(), "tooltip.hypercrown.abyssal_eye"));
+    /** What the Warden leaves behind. */
+    public static final DeferredItem<Item> SCULK_HEART = ITEMS.register("sculk_heart",
+            () -> loreItem(new Item.Properties().rarity(Rarity.RARE).fireResistant(), "tooltip.hypercrown.sculk_heart"));
+    /** A Nether Star, an Abyssal Eye and a Sculk Heart fused: the heart of endgame crafting, the Hypercrown first of all. */
+    public static final DeferredItem<Item> APEX_CORE = ITEMS.register("apex_core",
+            () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()) {
+                @Override public boolean isFoil(ItemStack stack) { return true; }
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("tooltip.hypercrown.apex_core").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
+                }
+            });
     public static final DeferredItem<CrownManualItem> CROWN_MANUAL = ITEMS.register("crown_manual",
             () -> new CrownManualItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
     // No .durability(...) => max damage 0 => cannot break and cannot be enchanted at a table.
@@ -226,8 +319,9 @@ public final class ModRegistries {
                     .title(Component.translatable("itemGroup.hypercrown.legendary_items"))
                     .icon(() -> new ItemStack(HYPERCROWN.get()))
                     .displayItems((params, out) -> {
-                        out.accept(CROWN_FRAGMENT.get());
-                        out.accept(UNAWAKENED_CROWN.get());
+                        out.accept(ABYSSAL_EYE.get());
+                        out.accept(SCULK_HEART.get());
+                        out.accept(APEX_CORE.get());
                         out.accept(CROWN_MANUAL.get());
                         out.accept(HYPERCROWN.get());
                         out.accept(TACTICAL_CROWN.get());
@@ -237,9 +331,14 @@ public final class ModRegistries {
                         out.accept(GRAVITY_GEM.get());
                         out.accept(CELESTIAL_FOCUSING_TABLE.get());
                         out.accept(CROWN_PEDESTAL.get());
+                        out.accept(GEM_RELIQUARY.get());
                         CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         CROWN_FORGED_WEAPONS.values().forEach(weapon -> out.accept(weapon.get()));
+                        out.accept(SOUL_SHARD.get());
+                        ARTIFACTS.values().forEach(artifact -> out.accept(artifact.get()));
+                        for (var piece : com.hooman.hypercrown.relic.RegaliaItem.Piece.values())
+                            out.accept(com.hooman.hypercrown.relic.RegaliaItem.create(piece, params.holders(), true));
                     }).build());
 
     /**

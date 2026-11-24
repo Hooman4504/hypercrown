@@ -178,8 +178,13 @@ public final class CrownHold {
         int others = holder == null ? online.size() : online.size() - 1;
         CrownPedestalBlockEntity pedestal = holder == null ? pedestal(server) : null;
         if (pedestal != null) others = othersThan(online, pedestal);
-        if (holder != null) advance(holder, others, UPDATE_TICKS);
-        else if (pedestal != null) tickPedestal(server, pedestal, others);
+        long rate = com.hooman.hypercrown.omen.Omens.holdRate(server); // the Coronation omen
+        if (holder != null) advance(holder, others, UPDATE_TICKS * rate);
+        else if (pedestal != null && pedestalTicks() > 0) {
+            CrownOwner owner = pedestal.crown().get(ModRegistries.OWNER.get());
+            if (owner != null && CrownPedestalBlock.openSky(pedestal.getLevel(), pedestal.getBlockPos()))
+                advance(server, owner.id(), owner.name(), Component.literal(owner.name()), others, pedestalTicks() * rate);
+        }
         if (HypercrownConfig.CONTEST_BARS.get()) updateBars(server, holder, pedestal, others);
         else hide();
     }
@@ -221,7 +226,8 @@ public final class CrownHold {
         }
         if (holder != null) {
             double progress = (double) world.holdTicks() / target();
-            Object[] place = where(holder.level().dimension(), holder.position(), revealGrid(progress));
+            Object[] place = where(holder.level().dimension(), holder.position(),
+                    com.hooman.hypercrown.omen.Omens.preciseCrown(server) ? HypercrownConfig.REVEAL_END_BLOCKS.get() : revealGrid(progress));
             int missing = HypercrownConfig.MIN_OTHER_PLAYERS.get() - others;
             return missing > 0
                     ? Component.translatable("bar.hypercrown.crown.paused", join(new Object[]{holder.getDisplayName(), missing}, place))

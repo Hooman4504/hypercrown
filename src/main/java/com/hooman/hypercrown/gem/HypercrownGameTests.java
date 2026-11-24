@@ -48,16 +48,20 @@ public final class HypercrownGameTests {
     private static volatile Integer claimedChunkX;
     private static boolean claimListenerRegistered;
 
+    /** A stand-in for a claim mod: while {@link #claimedChunkX} is set, every chunk with that X is protected from everyone. */
+    private static void registerClaimListener() {
+        if (claimListenerRegistered) return;
+        NeoForge.EVENT_BUS.addListener((GemProtectionCheckEvent event) -> {
+            Integer claimed = claimedChunkX;
+            if (claimed != null && event.chunks().stream().anyMatch(chunk -> chunk.x == claimed)) event.setCanceled(true);
+        });
+        claimListenerRegistered = true;
+    }
+
     /** Line effects stop at the first claimed chunk instead of passing through it. */
     @GameTest(template = "test_floor")
     public static void lineEffectStopsAtClaimedChunk(GameTestHelper helper) {
-        if (!claimListenerRegistered) {
-            NeoForge.EVENT_BUS.addListener((GemProtectionCheckEvent event) -> {
-                Integer claimed = claimedChunkX;
-                if (claimed != null && event.center().getX() >> 4 == claimed) event.setCanceled(true);
-            });
-            claimListenerRegistered = true;
-        }
+        registerClaimListener();
         BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
         int blocked = (origin.getX() >> 4) + 1;
         boolean previous = HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.get();
@@ -99,17 +103,13 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
-    /** Both powers on a Hypercrown key slot share a cooldown, so neither can be chained after the other. */
+    /** Each crown ability has its own cooldown: using one leaves the others ready. */
     @GameTest(template = "test_floor")
-    public static void slotPartnersShareCooldown(GameTestHelper helper) {
+    public static void abilityCooldownsAreSeparate(GameTestHelper helper) {
         CrownPlayerData data = new CrownPlayerData();
-        ActiveAbilities.startSlotCooldown(data, Ability.BLINK, 100, 200);
-        helper.assertTrue(data.remaining(Ability.PHASE_DASH, 100) == 200, "partner was not locked");
-
-        data.startCooldown(Ability.TIME_SNARE, 100, 600);
-        ActiveAbilities.startSlotCooldown(data, Ability.ANCHOR, 100, 50);
-        helper.assertTrue(data.remaining(Ability.TIME_SNARE, 100) == 600, "longer partner cooldown was shortened");
-        helper.assertTrue(data.remaining(Ability.HYPERSTEP, 100) == 0, "unrelated ability was locked");
+        data.startCooldown(Ability.BLINK, 100, 200);
+        helper.assertTrue(data.remaining(Ability.BLINK, 100) == 200, "the cooldown did not start");
+        helper.assertTrue(data.remaining(Ability.PHASE_DASH, 100) == 0 && data.remaining(Ability.HYPERSTEP, 100) == 0, "another ability was locked");
         helper.succeed();
     }
 
@@ -1048,10 +1048,15 @@ public final class HypercrownGameTests {
             ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
             crown.set(ModRegistries.OWNER.get(), new CrownOwner(wearer.getUUID(), "ward_wearer"));
             crown.set(ModRegistries.CROWN_ID.get(), crownId);
+            // The defenses the ward is about come from these gems.
+            com.hooman.hypercrown.crown.CrownGems.add(crown, CatastropheGem.TECTONIC_JADE, false);
+            com.hooman.hypercrown.crown.CrownGems.add(crown, CatastropheGem.TIME_QUARTZ, false);
             world.recordUncountedForge(wearer.getUUID(), crownId);
             wearer.setItemSlot(EquipmentSlot.HEAD, crown);
             wearer.setHealth(20);
             com.hooman.hypercrown.event.CrownWard.reset(wearer);
+            helper.assertTrue(CrownHelper.has(wearer, com.hooman.hypercrown.ability.Ability.INVINCIBILITY_FRAMES)
+                    && CrownHelper.has(wearer, com.hooman.hypercrown.ability.Ability.KNOCKBACK_IMMUNITY), "the crown's gems gave no defenses");
             helper.assertTrue(com.hooman.hypercrown.event.CrownWard.applies(wearer), "ward does not apply to the Hypercrown");
 
             double solo = com.hooman.hypercrown.config.HypercrownConfig.WARD_SOLO_FACTOR.get();
@@ -1140,6 +1145,346 @@ public final class HypercrownGameTests {
             winner.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
             world.clearEgg();
             world.reset();
+        }
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ queued terrain edits
+
+    private static net.minecraft.world.level.block.state.BlockState stone() { return net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(); }
+
+    /** A queued edit is dropped if the block was replaced, or changed state on its own, before the edit was applied. */
+    @GameTest(template = "test_floor", batch = "terrain_safety")
+    public static void staleTerrainEditsAreSkipped(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos replaced = helper.absolutePos(new BlockPos(1, 2, 1)), reshaped = helper.absolutePos(new BlockPos(3, 2, 3)), untouched = helper.absolutePos(new BlockPos(1, 2, 3));
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.FULL);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            GemTerrain.clear();
+            var fence = net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState();
+            level.setBlock(replaced, stone(), 3);
+            level.setBlock(reshaped, fence, 3);
+            level.setBlock(untouched, stone(), 3);
+            GemTerrain.Session terrain = GemTerrain.begin(level, null);
+            helper.assertTrue(terrain.remove(replaced, 50, false) && terrain.remove(reshaped, 50, false) && terrain.remove(untouched, 50, false), "edits were not queued");
+
+            // Before the queue runs: a player swaps one block for another, and another block changes state where it stands.
+            var cobble = net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState();
+            level.setBlock(replaced, cobble, 3);
+            var turned = fence.setValue(net.minecraft.world.level.block.FenceBlock.NORTH, true);
+            level.setBlock(reshaped, turned, 2 | 16);
+            GemTerrain.tick(level);
+
+            helper.assertTrue(level.getBlockState(replaced) == cobble, "an edit overwrote a block placed after it was queued");
+            helper.assertTrue(level.getBlockState(reshaped) == turned, "an edit removed a block whose state had changed since it was queued");
+            helper.assertTrue(level.getBlockState(untouched).isAir(), "an edit whose block had not changed was not applied");
+            helper.assertTrue(GemTerrain.queued(level) == 0, "skipped edits were left in the queue");
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            for (BlockPos pos : new BlockPos[]{replaced, reshaped, untouched}) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            GemTerrain.clear();
+        }
+        helper.succeed();
+    }
+
+    /** A block reshaped by the queue's own neighbouring edit (a fence losing the block it was joined to) is still removed. */
+    @GameTest(template = "test_floor", batch = "terrain_safety")
+    public static void terrainEditsFollowTheirOwnKnockOnChanges(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos block = helper.absolutePos(new BlockPos(2, 2, 2)), post = block.east();
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get();
+        try {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.FULL);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            GemTerrain.clear();
+            level.setBlock(block, stone(), 3);
+            level.setBlock(post, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(
+                    net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(), level, post), 3);
+            helper.assertTrue(level.getBlockState(post).getValue(net.minecraft.world.level.block.FenceBlock.WEST), "the fence did not join the block beside it");
+            GemTerrain.Session terrain = GemTerrain.begin(level, null);
+            helper.assertTrue(terrain.remove(block, 50, false) && terrain.remove(post, 50, false), "edits were not queued");
+            GemTerrain.tick(level);
+            helper.assertTrue(level.getBlockState(block).isAir(), "the block was not removed");
+            helper.assertTrue(level.getBlockState(post).isAir(), "the fence was left behind after the edit beside it reshaped it");
+        } finally {
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            level.setBlock(block, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(post, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            GemTerrain.clear();
+        }
+        helper.succeed();
+    }
+
+    /** Protection and the terrain rules are asked again when an edit is applied, and an edit they now refuse is dropped. */
+    @GameTest(template = "test_floor", batch = "terrain_safety")
+    public static void terrainEditsRecheckProtectionAndRules(GameTestHelper helper) {
+        registerClaimListener();
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos claimed = helper.absolutePos(new BlockPos(1, 2, 1)), ruled = helper.absolutePos(new BlockPos(3, 2, 1));
+        var previousMode = HypercrownConfig.TERRAIN_DAMAGE_MODE.get();
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get(), previousClaims = HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.get();
+        try {
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(false);
+            GemTerrain.clear();
+            level.setBlock(claimed, stone(), 3);
+            level.setBlock(ruled, stone(), 3);
+
+            // The land is claimed after the edit is queued.
+            helper.assertTrue(GemTerrain.begin(level, null).remove(claimed, 50, false), "edit was not queued in unclaimed land");
+            claimedChunkX = claimed.getX() >> 4;
+            GemTerrain.tick(level);
+            claimedChunkX = null;
+            helper.assertTrue(level.getBlockState(claimed) == stone(), "an edit was applied in land claimed after it was queued");
+
+            // Terrain damage is switched off after the edit is queued.
+            helper.assertTrue(GemTerrain.begin(level, null).remove(ruled, 50, false), "edit was not queued");
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(HypercrownConfig.TerrainDamageMode.OFF);
+            GemTerrain.tick(level);
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            helper.assertTrue(level.getBlockState(ruled) == stone(), "an edit was applied after terrain damage was switched off");
+
+            // And with nothing in the way, the same edit goes through.
+            helper.assertTrue(GemTerrain.begin(level, null).remove(ruled, 50, false), "edit was not queued");
+            GemTerrain.tick(level);
+            helper.assertTrue(level.getBlockState(ruled).isAir(), "an allowed edit was not applied");
+
+            // Nothing is planned for, or loads, a chunk that is not loaded.
+            BlockPos far = claimed.offset(160_000, 0, 0);
+            helper.assertFalse(GemTerrain.begin(level, null).remove(far, 50, false), "an edit was queued in an unloaded chunk");
+            helper.assertTrue(level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null, "planning an edit loaded a chunk");
+        } finally {
+            claimedChunkX = null;
+            HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(previousClaims);
+            level.setBlock(claimed, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(ruled, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            GemTerrain.clear();
+        }
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ protected places
+
+    /** A blast breaks blocks only if every chunk it reaches allows it; entities in a protected place are shielded only when the server asks for that. */
+    @GameTest(template = "test_floor", batch = "terrain_safety")
+    public static void protectedPlacesCoverBlastsAndOptionallyEntities(GameTestHelper helper) {
+        registerClaimListener();
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer caster = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "shield_caster"));
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(1, 2, 1));
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get(), previousClaims = HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.get(),
+                previousShield = HypercrownConfig.SHIELD_ENTITIES.get();
+        try {
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(false);
+
+            // The next chunk east is claimed. A blast that stays in this chunk is fine; one that reaches across is not.
+            int here = origin.getX() >> 4;
+            claimedChunkX = here + 1;
+            Vec3 nearEdge = new Vec3((here + 1) * 16 - 3, origin.getY(), origin.getZ() + 0.5);
+            helper.assertTrue(new GemProtection(level, caster).allowsArea(nearEdge, 2), "a blast that stays out of the claim was refused");
+            helper.assertFalse(new GemProtection(level, caster).allowsArea(nearEdge, 6), "a blast reaching into the claim was allowed to break blocks");
+            helper.assertTrue(GemProtection.startVerdict(caster, level, nearEdge, 2) == GemProtection.Verdict.ALLOWED, "a gem that stays out of the claim was refused");
+            helper.assertTrue(GemProtection.startVerdict(caster, level, nearEdge, 6) == GemProtection.Verdict.CLAIM, "a gem reaching into the claim was allowed");
+
+            // The zombie's own chunk is claimed. By default that protects blocks, not the zombie.
+            claimedChunkX = zombie.blockPosition().getX() >> 4;
+            HypercrownConfig.SHIELD_ENTITIES.set(false);
+            helper.assertTrue(GemTargeting.canAffect(caster, zombie, false), "an entity was shielded with shielding off");
+            HypercrownConfig.SHIELD_ENTITIES.set(true);
+            helper.assertFalse(GemTargeting.canAffect(caster, zombie, false), "an entity in a protected place was not shielded");
+            helper.assertTrue(GemTargeting.canAffect(caster, caster, true), "a player was shielded from their own gem");
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(true);
+            helper.assertTrue(GemTargeting.canAffect(caster, zombie, false), "claims shielded an entity although claimed land is allowed");
+        } finally {
+            claimedChunkX = null;
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(previousClaims);
+            HypercrownConfig.SHIELD_ENTITIES.set(previousShield);
+            zombie.discard();
+        }
+        helper.succeed();
+    }
+
+    /** With FTB Chunks or Open Parties and Claims loaded (gradlew runGameTestServer -PclaimMods=ftb or opac), their real claims protect land. */
+    @GameTest(template = "test_floor", batch = "terrain_safety")
+    public static void claimModIntegrationsRespectRealClaims(GameTestHelper helper) {
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get(), previousClaims = HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.get();
+        try {
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(false);
+            // Each helper class is only touched when its mod is loaded, so this test passes (as a no-op) without them.
+            if (net.neoforged.fml.ModList.get().isLoaded("ftbchunks")) com.hooman.hypercrown.protection.FtbChunksClaimsTest.run(helper);
+            if (net.neoforged.fml.ModList.get().isLoaded("openpartiesandclaims")) com.hooman.hypercrown.protection.OpenPartiesAndClaimsTest.run(helper);
+            // Said in the log as well: run by command on a dedicated server, a test's result is otherwise only told to players.
+            var tested = com.hooman.hypercrown.protection.ProtectionIntegrations.active();
+            if (tested.isEmpty()) HypercrownMod.LOGGER.info("Hypercrown claim-mod GameTest skipped: no claim mod is loaded (use -PclaimMods=ftb or opac).");
+            else HypercrownMod.LOGGER.info("Hypercrown claim-mod GameTest passed against: {}", tested);
+        } catch (RuntimeException | Error e) {
+            HypercrownMod.LOGGER.error("Hypercrown claim-mod GameTest FAILED: {}", e.getMessage());
+            throw e;
+        } finally {
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(previousClaims);
+        }
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ gem binding
+
+    /** A refused or interrupted activation leaves the gem unbound and unspent; only one that fires binds it. */
+    @GameTest(template = "test_floor", batch = "gem_binding")
+    public static void gemBindsOnlyWhenActivationFires(GameTestHelper helper) {
+        registerClaimListener();
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "bind_user"));
+        player.moveTo(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+        CatastropheGem gem = CatastropheGem.WIND_SAPPHIRE;
+        ItemStack stack = new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(gem).get());
+        player.setItemSlot(EquipmentSlot.MAINHAND, stack);
+        var data = CrownHelper.data(player);
+        var request = new com.hooman.hypercrown.network.GemActivationPayload(gem.ordinal(), false, false, false);
+        boolean previousSpawn = HypercrownConfig.ALLOW_GEMS_IN_SPAWN.get(), previousClaims = HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.get(),
+                previousBinding = HypercrownConfig.GEM_OWNER_BINDING.get();
+        long now = level.getServer().overworld().getGameTime();
+        try {
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(true);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(false);
+            HypercrownConfig.GEM_OWNER_BINDING.set(true);
+            data.resetGemCooldowns();
+
+            // Refused: the land is claimed.
+            claimedChunkX = player.blockPosition().getX() >> 4;
+            GemActivationHandler.activate(player, request);
+            claimedChunkX = null;
+            helper.assertFalse(stack.has(ModRegistries.OWNER.get()), "a refused activation bound the gem");
+            helper.assertTrue(data.gemRemaining(gem.id(), now) == 0, "a refused activation started the cooldown");
+            helper.assertTrue(stack.getCount() == 1 && stack.getDamageValue() == 0, "a refused activation spent the gem");
+
+            // Interrupted: the channel starts, and a heavy hit ends it before it fires.
+            GemActivationHandler.activate(player, request);
+            helper.assertTrue(data.gemRemaining(gem.id(), now) > 0, "the channel did not start");
+            helper.assertFalse(stack.has(ModRegistries.OWNER.get()), "the gem was bound when the channel started");
+            GemActivationHandler.onDamaged(player, 1000);
+            helper.assertFalse(stack.has(ModRegistries.OWNER.get()), "an interrupted channel bound the gem");
+            helper.assertTrue(stack.getDamageValue() == 0, "an interrupted channel spent a charge");
+            data.resetGemCooldowns();
+
+            // Fired: the channel runs to its end.
+            GemActivationHandler.activate(player, request);
+            for (int i = 0; i < gem.channelTicks(); i++) GemActivationHandler.tick(player);
+            CrownOwner owner = stack.get(ModRegistries.OWNER.get());
+            helper.assertTrue(owner != null && owner.id().equals(player.getUUID()), "a gem that fired was not bound to its user");
+            helper.assertTrue(stack.getDamageValue() == 1, "a gem that fired did not spend a charge");
+        } finally {
+            claimedChunkX = null;
+            GemActivationHandler.cancel(player);
+            GemEffects.releaseAll();
+            data.resetGemCooldowns();
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            HypercrownConfig.ALLOW_GEMS_IN_SPAWN.set(previousSpawn);
+            HypercrownConfig.ALLOW_GEMS_IN_CLAIMED_LAND.set(previousClaims);
+            HypercrownConfig.GEM_OWNER_BINDING.set(previousBinding);
+        }
+        helper.succeed();
+    }
+
+    /** A refused socketing changes neither the gem nor the tool; a successful one sockets, binds and consumes together. */
+    @GameTest(template = "test_floor", batch = "gem_binding")
+    public static void gemBindsOnlyWhenSocketingSucceeds(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "socket_user"));
+        CatastropheGem gem = CatastropheGem.FROST_TOPAZ;
+        var request = new com.hooman.hypercrown.network.GemActivationPayload(gem.ordinal(), false, false, true);
+        boolean previousBinding = HypercrownConfig.GEM_OWNER_BINDING.get();
+        try {
+            HypercrownConfig.GEM_OWNER_BINDING.set(true);
+
+            // Refused: the tool has no socket.
+            ItemStack stack = new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(gem).get());
+            ItemStack sword = new ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+            player.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            player.setItemSlot(EquipmentSlot.OFFHAND, sword);
+            GemActivationHandler.activate(player, request);
+            helper.assertFalse(stack.has(ModRegistries.OWNER.get()), "a refused socketing bound the gem");
+            helper.assertTrue(stack.getCount() == 1, "a refused socketing consumed the gem");
+            helper.assertFalse(sword.has(ModRegistries.SOCKETED_CATASTROPHE_GEM.get()), "a refused socketing changed the tool");
+
+            // Refused: the gem belongs to someone else, even though the crown could take it.
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            CrownOwner other = new CrownOwner(UUID.randomUUID(), "someone_else");
+            stack.set(ModRegistries.OWNER.get(), other);
+            player.setItemSlot(EquipmentSlot.OFFHAND, crown);
+            GemActivationHandler.activate(player, request);
+            helper.assertTrue(other.equals(stack.get(ModRegistries.OWNER.get())) && stack.getCount() == 1, "socketing changed a gem bound to another player");
+            helper.assertTrue(com.hooman.hypercrown.crown.CrownGems.count(crown) == 0, "another player's gem was socketed");
+
+            // Succeeds, without consuming (as in creative): the gem that is left is bound to its user.
+            stack.remove(ModRegistries.OWNER.get());
+            player.getAbilities().instabuild = true;
+            GemActivationHandler.activate(player, request);
+            player.getAbilities().instabuild = false;
+            helper.assertTrue(com.hooman.hypercrown.crown.CrownGems.has(crown, gem), "the gem was not socketed");
+            CrownOwner owner = stack.get(ModRegistries.OWNER.get());
+            helper.assertTrue(owner != null && owner.id().equals(player.getUUID()), "a socketed gem was not bound to its user");
+
+            // Succeeds in survival: socketed and consumed together.
+            ItemStack second = new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(gem).get());
+            ItemStack secondCrown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            player.setItemSlot(EquipmentSlot.MAINHAND, second);
+            player.setItemSlot(EquipmentSlot.OFFHAND, secondCrown);
+            GemActivationHandler.activate(player, request);
+            helper.assertTrue(com.hooman.hypercrown.crown.CrownGems.has(secondCrown, gem) && second.isEmpty(), "socketing did not consume the gem it socketed");
+        } finally {
+            player.getAbilities().instabuild = false;
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            HypercrownConfig.GEM_OWNER_BINDING.set(previousBinding);
+        }
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ ritual policy
+
+    /** Boss credit goes to everyone within the configured radius, and an announced ritual makes its player wait. */
+    @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void ritualPolicyIsConfigurable(GameTestHelper helper) {
+        int previousRadius = HypercrownConfig.BOSS_CREDIT_RADIUS.get(), previousAnnounce = HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.get();
+        try {
+            HypercrownConfig.BOSS_CREDIT_RADIUS.set(10);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.earnsBossCredit(new Vec3(9, 0, 0), Vec3.ZERO), "a player inside the radius got no boss credit");
+            helper.assertFalse(com.hooman.hypercrown.event.CrownLifecycleEvents.earnsBossCredit(new Vec3(11, 0, 0), Vec3.ZERO), "a player outside the radius got boss credit");
+
+            UUID player = UUID.randomUUID();
+            var open = com.hooman.hypercrown.event.CrownLifecycleEvents.RitualGate.OPEN;
+            var announced = com.hooman.hypercrown.event.CrownLifecycleEvents.RitualGate.ANNOUNCED;
+            var waiting = com.hooman.hypercrown.event.CrownLifecycleEvents.RitualGate.WAITING;
+            HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.set(0);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, 1000) == open, "an unannounced ritual was delayed");
+
+            HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.set(30);
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, 1000) == announced, "the first use did not announce the ritual");
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, 1010) == waiting, "the ritual could be finished during the wait");
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualWait(player, 1010) == 590, "wrong wait remaining");
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, 1600) == open, "the ritual could not be finished after the wait");
+            // Announced again, then left too long: the chance lapses and the next use announces afresh.
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, 2000) == announced, "a second ritual was not announced");
+            long lapsed = 2000 + 600 + com.hooman.hypercrown.event.CrownLifecycleEvents.RITUAL_CLAIM_TICKS + 1;
+            helper.assertTrue(com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, lapsed) == announced, "a lapsed ritual could still be finished");
+            HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.set(0);
+            com.hooman.hypercrown.event.CrownLifecycleEvents.ritualGate(player, lapsed);
+        } finally {
+            HypercrownConfig.BOSS_CREDIT_RADIUS.set(previousRadius);
+            HypercrownConfig.RITUAL_ANNOUNCE_SECONDS.set(previousAnnounce);
         }
         helper.succeed();
     }

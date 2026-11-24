@@ -1,0 +1,7 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "base": { "parent": "hypercrown:item/hypercrown_3d_netherite" },
+  "perspectives": {
+    "gui": { "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/hypercrown_netherite" } }
+  }
+}

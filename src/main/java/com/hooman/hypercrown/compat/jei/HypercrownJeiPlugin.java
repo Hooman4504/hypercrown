@@ -27,6 +27,29 @@ public final class HypercrownJeiPlugin implements IModPlugin {
         return HypercrownMod.id("jei_plugin");
     }
 
+    /** JEI's runtime, while it is available: the manual key asks it which item is under the mouse. */
+    private static mezz.jei.api.runtime.IJeiRuntime runtime;
+
+    @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        runtime = null;
+    }
+
+    /** The item under the mouse in JEI's item list, bookmarks or recipe screen; empty if none, or JEI isn't running. */
+    public static net.minecraft.world.item.ItemStack itemUnderMouse() {
+        if (runtime == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        var type = mezz.jei.api.constants.VanillaTypes.ITEM_STACK;
+        net.minecraft.world.item.ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(type);
+        if (stack == null) stack = runtime.getBookmarkOverlay().getIngredientUnderMouse(type);
+        if (stack == null) stack = runtime.getRecipesGui().getIngredientUnderMouse(type).orElse(null);
+        return stack == null ? net.minecraft.world.item.ItemStack.EMPTY : stack;
+    }
+
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new FinalAssemblyCategory(registration.getJeiHelpers().getGuiHelper()),
