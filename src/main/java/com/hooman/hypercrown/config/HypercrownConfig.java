@@ -49,7 +49,7 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue MAX_CROWNS, RITUAL_XP_LEVELS, BLINK_RANGE, BEAM_RANGE, IFRAME_TICKS;
     public static final ModConfigSpec.IntValue SHADOWSTALK_SECONDS, SHADOWSTALK_COOLDOWN_MAX, SHADOWSTALK_WATCH_RADIUS, ESCAPE_LOCK_SECONDS;
     public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE;
-    public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH;
+    public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS;
     /** Shadowstalk's shortest cooldown, in seconds (the same setting as cooldowns.shadowstalk). */
     public static ModConfigSpec.IntValue COOLDOWN_SHADOWSTALK_FALLBACK;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
@@ -207,6 +207,8 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.BLACK_HOLE, b.comment("Counted from when the black hole opens.").defineInRange("black_hole", 30, 0, 3600));
         COOLDOWN.put(Ability.SHADOW_SUMMON, b.comment("After storing or summoning something (marking a build's corner is free).")
                 .defineInRange("shadow_summon", 60, 0, 3600));
+        COOLDOWN.put(Ability.POCKET_DIMENSION, b.comment("Counted from when the gateway opens.").defineInRange("pocket_dimension", 120, 0, 3600));
+        COOLDOWN.put(Ability.SHOOTING_STAR, b.comment("Counted from when the flight starts.").defineInRange("shooting_star", 900, 0, 7200));
         COOLDOWN.put(Ability.REAP, b.comment("Spent when the chains take hold, even if Time Quartz's invincibility breaks them.").defineInRange("reap", 900, 0, 7200));
         b.pop();
 
@@ -242,6 +244,12 @@ public final class HypercrownConfig {
         SHADOW_SUMMON_MAX_SIZE = b.comment("The largest build it can take, in blocks along each side.").defineInRange("maxSize", 30, 1, 64);
         SHADOW_SUMMON_REACH = b.comment("How far it reaches: the blocks marked for a build, where things are summoned, and (half this) a creature.")
                 .defineInRange("reach", 32, 4, 128);
+        b.pop();
+        b.comment("Pocket Dimension (the Void Emerald's third move): a gateway to the wearer's own pocket dimension, 256 blocks square.").push("pocketDimension");
+        POCKET_GATEWAY_SECONDS = b.comment("How long a gateway stays open, in seconds (its owner can close it sooner).").defineInRange("gatewaySeconds", 30, 3, 600);
+        b.pop();
+        b.comment("Shooting Star (the Celestial Sapphire's third move): fast elytra-like flight, with or without an elytra.").push("shootingStar");
+        SHOOTING_STAR_SECONDS = b.comment("How long the flight lasts, in seconds (its wearer can end it sooner).").defineInRange("seconds", 300, 10, 1800);
         b.pop();
         ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, and Anchor's return) can't be used within",
                 "this many seconds of hitting, or being hit by, another player. Every hit, either way, starts it again, and logging out doesn't",

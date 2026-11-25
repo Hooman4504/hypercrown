@@ -93,6 +93,28 @@ public final class ActiveAbilities {
             }
             return;
         }
+        // Shooting Star's key starts the flight, or ends it; only starting it starts the cooldown.
+        if (ability == Ability.SHOOTING_STAR) {
+            if (released) return;
+            if (ShootingStar.use(p, data.remaining(ability, now))) {
+                data.startCooldown(ability, now, cooldown(p, ability));
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+                ModNetwork.syncTo(p);
+            }
+            return;
+        }
+        // Pocket Dimension's key opens a gateway, or closes the one that is open; only opening one starts the cooldown.
+        if (ability == Ability.POCKET_DIMENSION) {
+            if (released) return;
+            if (com.hooman.hypercrown.pocket.PocketGateways.use(p, data.remaining(ability, now))) {
+                data.startCooldown(ability, now, cooldown(p, ability));
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+                ModNetwork.syncTo(p);
+            }
+            return;
+        }
         // Black Hole is held: letting go of its key closes the hole, quietly, whatever the cooldown. A press while one is
         // open (a key's own repeat) does nothing.
         if (ability == Ability.BLACK_HOLE && released) {
@@ -463,6 +485,11 @@ public final class ActiveAbilities {
     // ---------- Anchor (Tectonic Jade; sneak = set, normal = recall) ----------
     private static boolean anchor(ServerPlayer p, CrownPlayerData d, boolean sneaking) {
         if (sneaking) {
+            // An anchor in a pocket would be a way into it without its gateway: only its owner may set one there.
+            if (com.hooman.hypercrown.pocket.PocketDimension.is(p.level()) && !com.hooman.hypercrown.pocket.PocketGateways.inOwnPocket(p)) {
+                p.displayClientMessage(Component.translatable("message.hypercrown.pocket.no_anchor_set"), true);
+                return false;
+            }
             d.anchorDim = p.level().dimension();
             d.anchorPos = p.blockPosition();
             p.displayClientMessage(Component.translatable("message.hypercrown.anchor_set", d.anchorPos.toShortString()), true);

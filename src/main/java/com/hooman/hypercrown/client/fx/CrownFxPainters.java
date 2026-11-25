@@ -59,6 +59,10 @@ final class CrownFxPainters {
             case CrownVisuals.MODE_REAP -> reap(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_REAP_SNAP -> reapSnap(d, e, pos, age, t, k, view, accents);
             case CrownVisuals.MODE_SHADOW_BOX -> shadowBox(d, e, pos, age, t, a, b, k);
+            case CrownVisuals.MODE_POCKET_GATE -> PocketFxPainters.gate(d, e, pos, age, a, b, k, view, accents);
+            case CrownVisuals.MODE_STAR -> StarFxPainters.envelope(d, e, a, b, k);
+            case CrownVisuals.MODE_STAR_BOOM -> StarFxPainters.boom(d, e, pos, age, t, a, k, view, accents);
+            case CrownVisuals.MODE_STAR_CRASH -> StarFxPainters.crash(d, e, pos, age, t, a, k, view, accents);
             default -> { }
         }
     }

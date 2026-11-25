@@ -34,6 +34,12 @@ public final class ModNetwork {
         }));
         r.playToClient(ShadowstalkPayload.TYPE, ShadowstalkPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.ability.Shadowstalk.receive(ctx.player(), p)));
+        r.playToClient(ShootingStarPayload.TYPE, ShootingStarPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.ability.ShootingStar.receive(ctx.player(), p)));
+        r.playToServer(StarThrustPayload.TYPE, StarThrustPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player)
+                com.hooman.hypercrown.ability.CrownHelper.data(player).starThrust = p.held() && com.hooman.hypercrown.ability.ShootingStar.active(player);
+        }));
         r.playToClient(CrownIntroPayload.TYPE, CrownIntroPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.CrownIntro.play()));
         r.playToServer(GemAbilityPayload.TYPE, GemAbilityPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {

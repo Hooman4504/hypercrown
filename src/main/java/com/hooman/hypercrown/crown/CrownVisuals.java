@@ -52,6 +52,17 @@ public final class CrownVisuals {
      *  arriving]}. Marking: a corner's outline (its owner also sees the box to where they look); else ink wrapping
      *  something taken (or, arriving, summoned). */
     public static final int MODE_SHADOW_BOX = 14;
+    /** A Pocket Dimension gateway standing at the position, facing aux, half its height the radius: {@code [closing,
+     *  ticks it stays open]}. Not closing: space cracks and tears open into it, it stays, and it closes at the end;
+     *  closing: an open one shutting (closed early). */
+    public static final int MODE_POCKET_GATE = 15;
+    /** Shooting Star's glow about a flier, drawn while they fly fast: {@code [entity id]}. */
+    public static final int MODE_STAR = 16;
+    /** A shooting star breaking the sound barrier at the position, flying along aux: {@code [entity id]}. */
+    public static final int MODE_STAR_BOOM = 17;
+    /** A shooting star's crash into a surface at the position, aux its normal, the radius its shockwave's; the tail is
+     *  the blocks the crater took (x, y, z from the position, block state id, each). */
+    public static final int MODE_STAR_CRASH = 18;
 
     public static int send(ServerPlayer caster, Ability ability, int mode, Vec3 pos, @Nullable Vec3 aux, float radius, int duration, float... tail) {
         return send(caster.serverLevel(), caster, CrownGems.source(ability), mode, pos, aux, radius, duration, tail);

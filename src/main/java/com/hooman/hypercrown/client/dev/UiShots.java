@@ -795,6 +795,182 @@ public final class UiShots {
     }
 
     /**
+     * Shooting Star, flown for real by the harness's own player: launched from the ground, gliding, then with the sprint
+     * key held up to the top speed and past the sound barrier (from behind, and from in front), then put a little way
+     * short of a stone wall at that speed (keeping it) to crash into it; the crater; and ended with a second press.
+     * Speeds are logged at each stop.
+     */
+    private static void starShots() {
+        var S = com.hooman.hypercrown.crown.CrownStyle.DEFAULT;
+        var STAR = com.hooman.hypercrown.ability.Ability.SHOOTING_STAR;
+        int[] wallZ = new int[1];
+        java.util.function.Consumer<String> where = label -> {
+            Minecraft mc = Minecraft.getInstance();
+            HypercrownMod.LOGGER.info("[star shots] {}: client {} speed {} flying {}", label, mc.player.position(),
+                    String.format("%.2f", mc.player.getDeltaMovement().length()), mc.player.isFallFlying());
+            server(mc, player -> HypercrownMod.LOGGER.info("[star shots] {}: server speed {} active {} boomed {} health {}", label,
+                    String.format("%.2f", com.hooman.hypercrown.ability.CrownHelper.data(player).starSpeed),
+                    com.hooman.hypercrown.ability.ShootingStar.active(player), com.hooman.hypercrown.ability.CrownHelper.data(player).starBoomed,
+                    player.getHealth()));
+        };
+        Runnable press = () -> server(Minecraft.getInstance(), player -> {
+            com.hooman.hypercrown.ability.CrownHelper.data(player).startCooldown(STAR, 0, 0);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, STAR, false, false);
+        });
+        act(mc -> {
+            mc.player.closeContainer();
+            scale(mc, 2);
+            com.hooman.hypercrown.config.HypercrownClientConfig.setGemLook(true, false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            crownWith(mc, List.of(CatastropheGem.values()), S.withGemAura(false).withBlades(0));
+            server(mc, player -> {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                player.serverLevel().setDayTime(6000);
+                player.connection.teleport(player.getX() - 300, player.getY(), player.getZ() + 200, 0, 0);
+            });
+        }, 30);
+        act(mc -> {
+            com.hooman.hypercrown.client.CrownBar.select(mc.player, CatastropheGem.CELESTIAL_SAPPHIRE);
+            server(mc, player -> {
+                // A thick stone wall far down the line of flight, for the crash.
+                var level = player.serverLevel();
+                net.minecraft.core.BlockPos o = player.blockPosition().offset(-12, -1, 700);
+                wallZ[0] = o.getZ();
+                for (int x = 0; x < 25; x++)
+                    for (int y = 0; y < 40; y++)
+                        for (int z = 0; z < 12; z++)
+                            level.setBlock(o.offset(x, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+            });
+        }, 15);
+        // Launched, then gliding.
+        step("star_launch", mc -> press.run(), 4);
+        step("star_gliding", mc -> where.accept("gliding"), 16);
+        // The throttle held.
+        act(mc -> mc.options.keySprint.setDown(true), 20);
+        step("star_speeding", mc -> where.accept("speeding"), 25);
+        step("star_fast", mc -> where.accept("fast"), 15);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 3);
+        step("star_fast_front", mc -> where.accept("from in front"), 3);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 3);
+        step("star_fast_own", mc -> {}, 3);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), 2);
+        // Put a little way short of the wall, at the same speed, and into it.
+        act(mc -> server(mc, player -> {
+            // Absolute place, sent as a relative move so the client keeps its speed.
+            player.connection.teleport(player.getX(), player.getY(), wallZ[0] - 36, player.getYRot(), player.getXRot(),
+                    java.util.EnumSet.allOf(net.minecraft.world.entity.RelativeMovement.class));
+        }), 3);
+        step("star_closing_in", mc -> where.accept("closing in"), 3);
+        act(mc -> {}, 3);
+        step("star_crash", mc -> where.accept("crash"), 3);
+        act(mc -> mc.options.keySprint.setDown(false), 1);
+        step("star_crash_after", mc -> where.accept("after the crash"), 10);
+        // Back from the wall a little, looking at what the crash left.
+        act(mc -> server(mc, player -> {
+            player.connection.teleport(player.getX() + 5, player.getY() + 2, player.getZ() - 9, 29, 10);
+        }), 25);
+        step("star_crater", mc -> where.accept("the crater"), 3);
+        step("star_ended", mc -> press.run(), 10);
+        step("star_floating", mc -> where.accept("ended"), 3);
+    }
+
+    /**
+     * Pocket Dimension, played for real: the gateway breaking open in front of the wearer and seen from beside it; the
+     * wearer walked into it; inside, looking out over the floor to its glowing edge, up at the tears in the sky, back at
+     * the way out, and along an edge; a little stone hut set on the invisible floor; back out through the way out (to just
+     * in front of the gateway, still open); and the gateway closed with a second press. Each stop is logged.
+     */
+    private static void pocketShots() {
+        var S = com.hooman.hypercrown.crown.CrownStyle.DEFAULT;
+        var POCKET = com.hooman.hypercrown.ability.Ability.POCKET_DIMENSION;
+        Vec3[] gate = new Vec3[1];
+        java.util.function.Consumer<String> where = label -> server(Minecraft.getInstance(), player -> HypercrownMod.LOGGER.info(
+                "[pocket shots] {}: {} {} gateway {}", label, player.level().dimension().location(), player.position(),
+                com.hooman.hypercrown.pocket.PocketGateways.openFor(player.getUUID()) != null));
+        Runnable press = () -> server(Minecraft.getInstance(), player -> {
+            com.hooman.hypercrown.ability.CrownHelper.data(player).startCooldown(POCKET, 0, 0);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, POCKET, false, false);
+            var open = com.hooman.hypercrown.pocket.PocketGateways.openFor(player.getUUID());
+            if (open != null) gate[0] = open.middle();
+        });
+        act(mc -> {
+            mc.player.closeContainer();
+            scale(mc, 2);
+            com.hooman.hypercrown.config.HypercrownClientConfig.setGemLook(true, false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(CatastropheGem.values()), S.withGemAura(false).withBlades(0));
+            server(mc, player -> {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                player.serverLevel().setDayTime(6000);
+                player.connection.teleport(player.getX() + 260, player.getY(), player.getZ() - 180, 0, 5);
+            });
+        }, 30);
+        act(mc -> com.hooman.hypercrown.client.CrownBar.select(mc.player, CatastropheGem.VOID_EMERALD), 15);
+        // Torn open in front of the wearer: cracks, the tear opening, open.
+        step("pocket_cracking", mc -> press.run(), 3);
+        step("pocket_opening", mc -> {}, 9);
+        step("pocket_open", mc -> where.accept("opened"), 25);
+        // Seen from beside it.
+        act(mc -> server(mc, player -> {
+            player.connection.teleport(gate[0].x + 3.2, player.getY(), gate[0].z - 2.6, 0, 0);
+            lookAt(player, gate[0]);
+        }), 6);
+        step("pocket_open_side", mc -> {}, 3);
+        // Walked into it.
+        act(mc -> server(mc, player -> player.connection.teleport(gate[0].x, gate[0].y - com.hooman.hypercrown.pocket.PocketDimension.GATE_HALF_HEIGHT,
+                gate[0].z - 0.1, 0, 0)), 40);
+        step("pocket_inside", mc -> where.accept("inside"), 3);
+        act(mc -> server(mc, player -> player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, -35)), 6);
+        step("pocket_sky", mc -> {}, 3);
+        act(mc -> server(mc, player -> player.connection.teleport(player.getX(), player.getY(), player.getZ(), 180, 5)), 6);
+        step("pocket_way_out", mc -> {}, 3);
+        // A little hut on the invisible floor, a few blocks off, and a torch.
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            net.minecraft.core.BlockPos o = net.minecraft.core.BlockPos.containing(player.getX() + 4, 1, player.getZ() + 3);
+            for (int x = 0; x < 4; x++)
+                for (int y = 0; y < 3; y++)
+                    for (int z = 0; z < 4; z++)
+                        if (x == 0 || x == 3 || z == 0 || z == 3 || y == 2)
+                            level.setBlock(o.offset(x, y, z), (y == 2 ? net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS
+                                    : net.minecraft.world.level.block.Blocks.STONE_BRICKS).defaultBlockState(), 2);
+            level.setBlock(o.offset(1, 0, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(o.offset(1, 1, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(o.offset(-1, 0, 1), net.minecraft.world.level.block.Blocks.TORCH.defaultBlockState(), 2);
+            level.setBlock(o.offset(5, 0, 2), net.minecraft.world.level.block.Blocks.LANTERN.defaultBlockState(), 2);
+            player.connection.teleport(player.getX() - 3, player.getY(), player.getZ() - 4, -30, 15);
+        }), 20);
+        step("pocket_built", mc -> {}, 3);
+        // Along one of its edges.
+        act(mc -> server(mc, player -> {
+            double edge = com.hooman.hypercrown.pocket.PocketDimension.middleX(com.hooman.hypercrown.pocket.PocketDimension.cellAt(player.getX()))
+                    + com.hooman.hypercrown.pocket.PocketDimension.HALF;
+            player.connection.teleport(edge - 6, 1, 30, -150, 12);
+        }), 30);
+        step("pocket_edge", mc -> where.accept("at the edge"), 3);
+        // Run at the wall (east): it stops them at the edge.
+        act(mc -> server(mc, player -> player.connection.teleport(player.getX(), player.getY(), player.getZ(), -90, 20)), 5);
+        for (int i = 0; i < 8; i++) act(mc -> mc.player.setDeltaMovement(1.0, mc.player.getDeltaMovement().y, 0), 2);
+        step("pocket_edge_held", mc -> {
+            where.accept("ran at the wall");
+            HypercrownMod.LOGGER.info("[pocket shots] client after the wall: {}", mc.player.position());
+        }, 3);
+        // Out through the way out: back in front of the gateway, which is still open.
+        act(mc -> server(mc, player -> {
+            Vec3 exit = com.hooman.hypercrown.pocket.PocketDimension.exit(com.hooman.hypercrown.pocket.PocketDimension.cellAt(player.getX()));
+            player.connection.teleport(exit.x, 1, exit.z + 0.1, 180, 0);
+        }), 40);
+        step("pocket_back_out", mc -> where.accept("back out"), 3);
+        act(mc -> server(mc, player -> player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 0)), 4);
+        step("pocket_back_gateway", mc -> {}, 3);
+        // Closed with a second press.
+        step("pocket_closing", mc -> press.run(), 5);
+        step("pocket_closed", mc -> where.accept("closed"), 20);
+    }
+
+    /**
      * Shadowstalk, played for real by the harness's own (ticking) player: into the shadows, forward through a stone room's
      * wall and into it, on until an obsidian wall stops them, down through the ground until bedrock does, and out again
      * inside the ground (brought up to the nearest open place). Where the player ends up at each stop is logged.
@@ -1042,6 +1218,18 @@ public final class UiShots {
         // -Dhypercrown.uiShotsOnly=summon: Shadow Summon played for real: a build marked, taken and set down; a pig taken and let out.
         if (only.equals("summon")) {
             shadowSummonShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=star: Shooting Star flown for real: the launch, gliding, the throttle (the sprint key held)
+        // up past the sound barrier, seen from behind and in front, a crash into a stone wall and its crater, and the end.
+        if (only.equals("star")) {
+            starShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=pocket: Pocket Dimension played for real: a gateway torn open, gone through, the pocket
+        // inside (its glowing edge, the tears in its sky, its way out, something built on its floor), back out, and closed.
+        if (only.equals("pocket")) {
+            pocketShots();
             return;
         }
         // -Dhypercrown.uiShotsOnly=blackhole: Black Hole cast for real (growing, pulling, eating, collapsing; and closed early).

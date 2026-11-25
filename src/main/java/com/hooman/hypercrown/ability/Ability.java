@@ -20,7 +20,7 @@ public enum Ability {
     PHASE_DASH(true), TIME_SNARE(true), CHAIN_LIGHTNING(true), CROWN_NOVA(true),
     PERMAFROST(true), CORONA(true),
     // Hypercrown moves beyond each gem's first (see CrownMoves)
-    SHADOWSTALK(true), BLACK_HOLE(true), REAP(true), SHADOW_SUMMON(true);
+    SHADOWSTALK(true), BLACK_HOLE(true), REAP(true), SHADOW_SUMMON(true), POCKET_DIMENSION(true), SHOOTING_STAR(true);
     // NOTE: CrownPlayerData.usedMask keeps a bit per ability in a long: past 64 abilities it needs more.
 
     public final boolean active;

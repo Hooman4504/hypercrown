@@ -197,6 +197,7 @@ public final class GemFxRenderer {
             }
             heldGemAuras(draw, level, camera, partial);
             CrownFxPainters.auras(draw, level, camera, partial);
+            PocketFxPainters.scenery(draw, level, camera, accents);
             RelicFxPainters.fallenStars(draw, level, camera, partial);
             WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
             WeaponFxPainters.missileThrust(draw, camera, partial);

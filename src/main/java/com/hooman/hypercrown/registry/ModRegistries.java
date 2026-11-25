@@ -185,6 +185,9 @@ public final class ModRegistries {
                     List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.withDefaultNamespace("netherite"))), 3.0F, 0.1F));
     public static final DeferredItem<com.hooman.hypercrown.soul.SoulShardItem> SOUL_SHARD = ITEMS.register("soul_shard",
             () -> new com.hooman.hypercrown.soul.SoulShardItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant()));
+    /** The pocket dimension's floor (its only terrain): solid, unbreakable and drawn as nothing; no item. */
+    public static final DeferredHolder<Block, com.hooman.hypercrown.pocket.PocketFloorBlock> POCKET_FLOOR = BLOCKS.register("pocket_floor",
+            com.hooman.hypercrown.pocket.PocketFloorBlock::new);
     /** The ice of Frostmaw's tombs and shard waves; melts by itself. */
     public static final DeferredHolder<Block, com.hooman.hypercrown.block.FlashIceBlock> FLASH_ICE = BLOCKS.register("flash_ice",
             com.hooman.hypercrown.block.FlashIceBlock::new);

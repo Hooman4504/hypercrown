@@ -193,6 +193,12 @@ public final class ClientSetup {
     }
 
     /** The Void Reaper's model switches to its void form while it is sharpened, and the Hypercrown's follows its skin. */
+    /** The pocket dimension's black sky (its dimension type names these effects). */
+    @SubscribeEvent
+    public static void onDimensionEffects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
+        event.register(HypercrownMod.id("pocket"), new PocketSky());
+    }
+
     @SubscribeEvent
     public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {

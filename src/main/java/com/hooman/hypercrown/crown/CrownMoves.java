@@ -23,7 +23,8 @@ public final class CrownMoves {
 
     static {
         later(CatastropheGem.SHADOW_AMETHYST, Ability.SHADOWSTALK, Ability.SHADOW_SUMMON, Ability.REAP);
-        later(CatastropheGem.VOID_EMERALD, Ability.BLACK_HOLE, null, null);
+        later(CatastropheGem.VOID_EMERALD, Ability.BLACK_HOLE, Ability.POCKET_DIMENSION, null);
+        later(CatastropheGem.CELESTIAL_SAPPHIRE, null, Ability.SHOOTING_STAR, null);
     }
 
     private static void later(CatastropheGem gem, @Nullable Ability second, @Nullable Ability third, @Nullable Ability fourth) {

@@ -84,6 +84,15 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
     public ResourceKey<Level> shadowCornerDim;
     public long shadowCornerUntil;
     public int shadowCornerFx;
+    /** Shooting Star: the game time it lasts until (saved, so a relog keeps it), -1 when not flying. */
+    public long starUntil = -1;
+    // Shooting Star, transient: its visual, a launch waiting to turn into flight, how fast the wearer moved last tick (from
+    // where the client put them), whether the sound barrier is broken, whether the throttle is held, a landing to float to.
+    public int starVisual, starLaunch;
+    public net.minecraft.world.phys.Vec3 starLast, starLast2, starStep;
+    public double starSpeed, starSpeedAvg;
+    public boolean starBoomed, starThrust, starFloat, starWarned;
+    public long starCrashReady;
 
     public long remaining(Ability a, long now) { return Math.max(0, readyAt[a.ordinal()] - now); }
     public void startCooldown(Ability a, long now, int ticks) { readyAt[a.ordinal()] = now + ticks; }
@@ -116,6 +125,7 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
         t.putInt("momentum", momentum);
         t.putLong("lastCombatTick", lastCombatTick);
         t.putLong("lastPvpTick", lastPvpTick);
+        t.putLong("starUntil", starUntil);
         t.putLong("lastMomentumGainTick", lastMomentumGainTick);
         t.putLong("guardUntil", guardUntil);
         t.putFloat("guardRemaining", guardRemaining);
@@ -168,6 +178,7 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
         momentum = Math.max(0, Math.min(3, t.getInt("momentum")));
         lastCombatTick = t.getLong("lastCombatTick");
         lastPvpTick = t.contains("lastPvpTick") ? t.getLong("lastPvpTick") : -10_000;
+        starUntil = t.contains("starUntil") ? t.getLong("starUntil") : -1;
         lastMomentumGainTick = t.getLong("lastMomentumGainTick");
         guardUntil = t.getLong("guardUntil");
         guardRemaining = Math.max(0, Math.min(6, t.getFloat("guardRemaining")));

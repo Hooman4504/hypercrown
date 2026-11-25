@@ -148,6 +148,7 @@ public final class CrownHold {
 
     static Component dimension(ResourceKey<Level> dim) {
         ResourceLocation id = dim.location();
+        if (dim == com.hooman.hypercrown.pocket.PocketDimension.LEVEL) return Component.translatable("contest.hypercrown.dim.pocket");
         return id.getNamespace().equals("minecraft") && List.of("overworld", "the_nether", "the_end").contains(id.getPath())
                 ? Component.translatable("contest.hypercrown.dim." + id.getPath()) : Component.literal(id.toString());
     }

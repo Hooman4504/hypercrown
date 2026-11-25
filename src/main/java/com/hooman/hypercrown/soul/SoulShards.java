@@ -223,6 +223,7 @@ public final class SoulShards {
 
     private static Component dimension(Player player) {
         ResourceLocation id = player.level().dimension().location();
+        if (com.hooman.hypercrown.pocket.PocketDimension.is(player.level())) return Component.translatable("contest.hypercrown.dim.pocket");
         return id.getNamespace().equals("minecraft") && List.of("overworld", "the_nether", "the_end").contains(id.getPath())
                 ? Component.translatable("contest.hypercrown.dim." + id.getPath()) : Component.literal(id.toString());
     }

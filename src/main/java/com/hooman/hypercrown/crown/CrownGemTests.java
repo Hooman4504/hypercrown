@@ -279,7 +279,9 @@ public final class CrownGemTests {
                     Ability expected = gem == CatastropheGem.SHADOW_AMETHYST && i == 1 ? Ability.SHADOWSTALK
                             : gem == CatastropheGem.SHADOW_AMETHYST && i == 2 ? Ability.SHADOW_SUMMON
                             : gem == CatastropheGem.SHADOW_AMETHYST && i == 3 ? Ability.REAP
-                            : gem == CatastropheGem.VOID_EMERALD && i == 1 ? Ability.BLACK_HOLE : null;
+                            : gem == CatastropheGem.VOID_EMERALD && i == 1 ? Ability.BLACK_HOLE
+                            : gem == CatastropheGem.VOID_EMERALD && i == 2 ? Ability.POCKET_DIMENSION
+                            : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 2 ? Ability.SHOOTING_STAR : null;
                     helper.assertTrue(CrownMoves.move(gem, i) == expected, gem + "'s move " + (i + 1) + " is " + CrownMoves.move(gem, i));
                 }
                 helper.assertTrue(CrownMoves.slotOf(CrownGems.grant(gem).active()) == 0, gem + "'s ability is not on the first move key");

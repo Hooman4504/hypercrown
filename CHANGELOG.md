@@ -10,6 +10,15 @@ Versions 0.2.0 to 0.8.0 were filled in afterwards by comparing the builds saved 
 (`hypercrown-2.0-SNAPSHOT.jar` to `hypercrown-8.0-SNAPSHOT.jar`, plus `hypercrown-v6.7.jar`); inside, every one of
 them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
+## Unreleased
+
+- **Pocket Dimension** (Void Emerald, move 3): G opens a 30-second gateway to your own pocket dimension, a 256 × 256
+  floor with a black sky, glowing edges and tears in space. Anyone can follow you in; a way out near the middle takes
+  each back to where they came in.
+- **Shooting Star** (Celestial Sapphire, move 3): 5 minutes of elytra-like flight without an elytra. Sprint is the
+  throttle, up to 3.5× elytra speed; breaking the sound barrier booms; crashing at speed leaves a crater and a shockwave.
+- The crown contest and Soul Shards name the pocket dimension properly.
+
 ## 0.9.0 (2026-11-24)
 
 The first build to carry its own version number.

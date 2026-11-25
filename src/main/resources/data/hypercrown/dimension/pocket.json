@@ -1,0 +1,15 @@
+{
+  "type": "hypercrown:pocket",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "hypercrown:pocket",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        { "block": "hypercrown:pocket_floor", "height": 1 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

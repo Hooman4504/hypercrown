@@ -322,6 +322,9 @@ public final class ManualBook {
                     trim(CrownTuning.HOLE_DAMAGE * 20.0 / CrownTuning.HOLE_DAMAGE_INTERVAL), trim(CrownTuning.HOLE_BLAST_DAMAGE),
                     trim(CrownTuning.HOLE_BLAST_RADIUS), trim(CrownTuning.HOLE_BLOCKS_FROM * 100)};
             case REAP -> new Object[]{config(HypercrownConfig.REAP_RANGE, 20), percent(HypercrownConfig.REAP_HEALTH_SHARE, 0.8)};
+            case POCKET_DIMENSION -> new Object[]{com.hooman.hypercrown.pocket.PocketDimension.SIZE, config(HypercrownConfig.POCKET_GATEWAY_SECONDS, 30)};
+            case SHOOTING_STAR -> new Object[]{minutes(HypercrownConfig.SHOOTING_STAR_SECONDS),
+                    trim(com.hooman.hypercrown.ability.ShootingStar.TOP / com.hooman.hypercrown.ability.ShootingStar.CRUISE)};
             case SHADOW_SUMMON -> new Object[]{config(HypercrownConfig.SHADOW_SUMMON_MAX_SIZE, 30),
                     trim(Double.parseDouble(config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)) / 2), config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)};
             case SHADOWSTALK -> new Object[]{config(HypercrownConfig.SHADOWSTALK_SECONDS, 180), minutes(HypercrownConfig.COOLDOWN_SHADOWSTALK_FALLBACK),
