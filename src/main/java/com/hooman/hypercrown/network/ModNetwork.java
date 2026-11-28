@@ -20,7 +20,17 @@ import java.util.List;
 public final class ModNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("9");
+        PayloadRegistrar r = event.registrar("13");
+        // Screens the server opens stay shut in a replay (see ReplayGuard): nobody is there to answer them.
+        r.playToClient(CrownMapPayload.TYPE, CrownMapPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (!com.hooman.hypercrown.client.ReplayGuard.inReplay()) com.hooman.hypercrown.client.map.CrownMapScreen.open(p);
+        }));
+        r.playToServer(CrownMapTargetPayload.TYPE, CrownMapTargetPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player && p.ability() >= 0 && p.ability() < Ability.values().length)
+                ActiveAbilities.target(player, Ability.values()[p.ability()], p.x(), p.z(), p.hasY() ? Integer.valueOf(p.y()) : null);
+        }));
+        r.playToClient(HyperwarpPayload.TYPE, HyperwarpPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.HyperwarpClient.receive(p)));
         r.playToClient(com.hooman.hypercrown.ban.BanState.TYPE, com.hooman.hypercrown.ban.BanState.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.BanClient.receive(p)));
         r.playToServer(com.hooman.hypercrown.ban.BanAction.TYPE, com.hooman.hypercrown.ban.BanAction.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
@@ -34,26 +44,41 @@ public final class ModNetwork {
         }));
         r.playToClient(ShadowstalkPayload.TYPE, ShadowstalkPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.ability.Shadowstalk.receive(ctx.player(), p)));
+        r.playToClient(ShadowsPayload.TYPE, ShadowsPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                ClientCrownState.shadows(p.names())));
         r.playToClient(ShootingStarPayload.TYPE, ShootingStarPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.ability.ShootingStar.receive(ctx.player(), p)));
+        r.playToClient(ZeroHookPayload.TYPE, ZeroHookPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.ability.ZeroHook.receive(p)));
+        r.playToClient(GuidingLightPayload.TYPE, GuidingLightPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.ability.GuidingLight.receive(ctx.player(), p)));
+        r.playToServer(CrownPowersPayload.TYPE, CrownPowersPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.crown.CrownPowers.handle(player, p);
+        }));
+        r.playToClient(CrownNoticePayload.TYPE, CrownNoticePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.CrownPowersScreen.notice(p.message())));
         r.playToServer(StarThrustPayload.TYPE, StarThrustPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player)
                 com.hooman.hypercrown.ability.CrownHelper.data(player).starThrust = p.held() && com.hooman.hypercrown.ability.ShootingStar.active(player);
         }));
-        r.playToClient(CrownIntroPayload.TYPE, CrownIntroPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
-                com.hooman.hypercrown.client.CrownIntro.play()));
+        r.playToClient(CrownIntroPayload.TYPE, CrownIntroPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (!com.hooman.hypercrown.client.ReplayGuard.inReplay()) com.hooman.hypercrown.client.CrownIntro.play();
+        }));
         r.playToServer(GemAbilityPayload.TYPE, GemAbilityPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.gem.GemPowers.useAbility(player);
         }));
         r.playToServer(StarterGemChoicePayload.TYPE, StarterGemChoicePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
-            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.gem.StarterGems.choose(player, p.gem());
+            if (!(ctx.player() instanceof ServerPlayer player)) return;
+            if (p.gem() == StarterGemChoicePayload.CLOSED) com.hooman.hypercrown.gem.StarterGems.closed(player);
+            else com.hooman.hypercrown.gem.StarterGems.choose(player, p.gem());
         }));
         r.playToClient(StandActionPayload.TYPE, StandActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.stand.GemStands.act(p.entity(), p.action(), p.ticks())));
         r.playToClient(GemStatePayload.TYPE, GemStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.GemHud.receive(p)));
-        r.playToClient(StarterGemOfferPayload.TYPE, StarterGemOfferPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
-                com.hooman.hypercrown.client.StarterGemScreen.open(p.gems(), p.pick())));
+        r.playToClient(StarterGemOfferPayload.TYPE, StarterGemOfferPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (!com.hooman.hypercrown.client.ReplayGuard.inReplay()) com.hooman.hypercrown.client.StarterGemScreen.open(p.gems(), p.pick());
+        }));
         r.playToClient(StarterGemResultPayload.TYPE, StarterGemResultPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.StarterGemScreen.result(p.gem())));
         r.playToServer(ActivateAbilityPayload.TYPE, ActivateAbilityPayload.STREAM_CODEC, ModNetwork::handleActivate);
@@ -94,10 +119,17 @@ public final class ModNetwork {
     }
 
     public static void syncTo(ServerPlayer sp) {
+        // Not to a client without the mod (nor a test's stand-in player, whose connection goes nowhere).
+        if (!(sp instanceof net.neoforged.neoforge.common.util.FakePlayer) && !sp.connection.hasChannel(SyncCooldownsPayload.TYPE)) return;
         CrownPlayerData d = CrownHelper.data(sp);
         long now = sp.getServer().overworld().getGameTime();
         List<Integer> list = new ArrayList<>();
-        for (Ability a : Ability.values()) list.add((int) Math.min(Integer.MAX_VALUE, d.remaining(a, now)));
+        for (Ability a : Ability.values())
+            list.add((int) Math.min(Integer.MAX_VALUE, a == Ability.ZERO_HOOK ? com.hooman.hypercrown.ability.ZeroHook.nextThrow(d, now) : d.remaining(a, now)));
+        // After the moves: Zero Hook's two throws, each's own ticks left (ClientCrownState.hookThrows).
+        list.add((int) Math.min(Integer.MAX_VALUE, d.remaining(Ability.ZERO_HOOK, now)));
+        list.add((int) Math.min(Integer.MAX_VALUE, com.hooman.hypercrown.ability.ZeroHook.spareLeft(d, now)));
         PacketDistributor.sendToPlayer(sp, new SyncCooldownsPayload(list, CrownHelper.isCanonicalHypercrown(sp)));
+        PacketDistributor.sendToPlayer(sp, new ShadowsPayload(com.hooman.hypercrown.ability.ShadowSummon.names(sp)));
     }
 }

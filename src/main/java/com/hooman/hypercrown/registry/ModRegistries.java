@@ -63,6 +63,21 @@ public final class ModRegistries {
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> STAR_IMPACT = SOUND_EVENTS.register("star.impact",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> STAR_FLIGHT = SOUND_EVENTS.register("star.flight",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** Ice forcing its way up, and ice breaking (the Frost Topaz's ice, client.fx.IceFx). */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ICE_GROW = SOUND_EVENTS.register("ice.grow",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ICE_SHATTER = SOUND_EVENTS.register("ice.shatter",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** Whiteout: the storm gathering, and its howl (heard inside it, client.fx.WhiteoutClient). */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> WHITEOUT_RISE = SOUND_EVENTS.register("whiteout.rise",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> WHITEOUT_WIND = SOUND_EVENTS.register("whiteout.wind",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** Zero Hook's chain of ice, rattling out and back. */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HOOK_CHAIN = SOUND_EVENTS.register("hook.chain",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> REAPER_SWING = SOUND_EVENTS.register("reaper.swing",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> REAPER_RIFT = SOUND_EVENTS.register("reaper.rift",
@@ -112,6 +127,14 @@ public final class ModRegistries {
             });
     public static final DeferredHolder<MenuType<?>, MenuType<CelestialFocusingTableBlock.FocusingCraftingMenu>> CELESTIAL_FOCUSING_MENU = MENUS.register(
             "celestial_focusing", () -> IMenuTypeExtension.create(CelestialFocusingTableBlock.FocusingCraftingMenu::new));
+    /** Which making of Glaciate's ice this is: only the one its maker has out is real; any other melts away. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> GLACIATE_ID = COMPONENTS.register("glaciate_id",
+            () -> DataComponentType.<Long>builder().persistent(com.mojang.serialization.Codec.LONG)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
+    /** Arrows left in a Permafrost Bow (see ability.PermafrostBow), shown as its bar. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> BOW_ARROWS = COMPONENTS.register("bow_arrows",
+            () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.INT)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SOCKETED_GEMS = COMPONENTS.register("socketed_gems",
             () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.INT)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
@@ -122,7 +145,16 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> CROWN_GEMS = COMPONENTS.register("crown_gems",
             () -> DataComponentType.<List<String>>builder().persistent(com.mojang.serialization.Codec.STRING.listOf(0, 16))
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list(16))).build());
-    /** How a Hypercrown looks (see CrownStyle). Cosmetic only. */
+    /** How many of each gem's later moves are unlocked in a Hypercrown (see CrownMoves.unlocked), by gem id: 0 to 3. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Map<String, Integer>>> CROWN_UNLOCKS = COMPONENTS.register("crown_unlocks",
+            () -> DataComponentType.<Map<String, Integer>>builder()
+                    .persistent(com.mojang.serialization.Codec.unboundedMap(com.mojang.serialization.Codec.STRING, com.mojang.serialization.Codec.intRange(0, 3)))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.map(java.util.HashMap::new,
+                            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, net.minecraft.network.codec.ByteBufCodecs.VAR_INT, 16)).build());
+    /** The passives its wearer chose to have on in a Hypercrown (see CrownGems.passivesOn), by ability key. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> CROWN_PASSIVES = COMPONENTS.register("crown_passives",
+            () -> DataComponentType.<List<String>>builder().persistent(com.mojang.serialization.Codec.STRING.listOf(0, 32))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list(32))).build());
     /** The gem a Hypercrown is switched to (its id): its moves are on the crown's keys, and its aura about the wearer. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> CROWN_ACTIVE_GEM = COMPONENTS.register("crown_active_gem",
             () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
@@ -207,11 +239,25 @@ public final class ModRegistries {
             () -> DataComponentType.<Long>builder().persistent(com.mojang.serialization.Codec.LONG)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build());
     /** Drawn as an Event Horizon missile in flight; not obtainable. */
+    /** Glaciate's ice weapons and shield (made by the move, never found or crafted; see ability.Glaciate). */
+    public static final DeferredItem<com.hooman.hypercrown.item.GlaciateItem> ICE_HAMMER = ITEMS.register("ice_hammer",
+            () -> com.hooman.hypercrown.item.GlaciateItem.create(com.hooman.hypercrown.ability.Glaciate.Form.HAMMER));
+    public static final DeferredItem<com.hooman.hypercrown.item.GlaciateItem> ICE_SPEAR = ITEMS.register("ice_spear",
+            () -> com.hooman.hypercrown.item.GlaciateItem.create(com.hooman.hypercrown.ability.Glaciate.Form.SPEAR));
+    public static final DeferredItem<com.hooman.hypercrown.item.GlaciateItem> ICE_SHIELD = ITEMS.register("ice_shield",
+            () -> com.hooman.hypercrown.item.GlaciateItem.create(com.hooman.hypercrown.ability.Glaciate.Form.SHIELD));
+    /** The Permafrost Bow (made by the move, never found or crafted; see ability.PermafrostBow). */
+    public static final DeferredItem<com.hooman.hypercrown.item.PermafrostBowItem> PERMAFROST_BOW = ITEMS.register("permafrost_bow",
+            com.hooman.hypercrown.item.PermafrostBowItem::new);
     public static final DeferredItem<Item> SINGULARITY_MISSILE = ITEMS.register("singularity_missile", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.ThrownFrostmaw>> THROWN_FROSTMAW =
             ENTITY_TYPES.register("thrown_frostmaw", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.ThrownFrostmaw>of(com.hooman.hypercrown.entity.ThrownFrostmaw::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(0.5f, 0.5f).clientTrackingRange(4).updateInterval(20).build("thrown_frostmaw"));
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.FrostArrow>> FROST_ARROW =
+            ENTITY_TYPES.register("frost_arrow", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<com.hooman.hypercrown.entity.FrostArrow>of(com.hooman.hypercrown.entity.FrostArrow::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(1).build("frost_arrow"));
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.SingularityMissile>> MISSILE =
             ENTITY_TYPES.register("singularity_missile", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.SingularityMissile>of(com.hooman.hypercrown.entity.SingularityMissile::new, net.minecraft.world.entity.MobCategory.MISC)
@@ -300,6 +346,20 @@ public final class ModRegistries {
                     tooltip.add(Component.translatable("tooltip.hypercrown.apex_core").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
                 }
             });
+    /** Crown Upgraders I, II and III: each unlocks a crown gem's next move (its second, third and fourth). */
+    public static final List<DeferredItem<com.hooman.hypercrown.item.CrownUpgraderItem>> CROWN_UPGRADERS = List.of(
+            ITEMS.register("crown_upgrader_1", () -> new com.hooman.hypercrown.item.CrownUpgraderItem(1,
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE))),
+            ITEMS.register("crown_upgrader_2", () -> new com.hooman.hypercrown.item.CrownUpgraderItem(2,
+                    new Item.Properties().stacksTo(16).rarity(Rarity.EPIC).fireResistant())),
+            ITEMS.register("crown_upgrader_3", () -> new com.hooman.hypercrown.item.CrownUpgraderItem(3,
+                    new Item.Properties().stacksTo(16).rarity(Rarity.EPIC).fireResistant())));
+
+    /** The Crown Upgrader of a tier (1 to 3). */
+    public static Item upgrader(int tier) {
+        return CROWN_UPGRADERS.get(Math.max(1, Math.min(3, tier)) - 1).get();
+    }
+
     public static final DeferredItem<CrownManualItem> CROWN_MANUAL = ITEMS.register("crown_manual",
             () -> new CrownManualItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
     // No .durability(...) => max damage 0 => cannot break and cannot be enchanted at a table.
@@ -327,6 +387,7 @@ public final class ModRegistries {
                         out.accept(APEX_CORE.get());
                         out.accept(CROWN_MANUAL.get());
                         out.accept(HYPERCROWN.get());
+                        CROWN_UPGRADERS.forEach(upgrader -> out.accept(upgrader.get()));
                         out.accept(TACTICAL_CROWN.get());
                         out.accept(STRIDER_GEM.get());
                         out.accept(BULWARK_GEM.get());

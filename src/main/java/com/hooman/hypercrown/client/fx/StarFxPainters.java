@@ -10,8 +10,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -64,18 +66,16 @@ final class StarFxPainters {
         if (fast <= 0.01f || speed < 1e-3) return;
         Vec3 dir = step.scale(1 / speed);
         boolean own = flier == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
-        // The envelope: a sheath of light swept back from just ahead of them (faint from inside it).
         FxDraw.Frame f = FxDraw.Frame.tiltedTo(dir);
         // Faint from inside it (first person), and dimmer the closer the camera sits behind them.
         float close = Fx.clamp01((d.camera().distanceTo(mid) - 1.5) / 8);
-        float sheath = (own ? 0.12f : 0.25f + 0.65f * close) * fast * k;
-        double length = 1.4 + 3.2 * fast;
-        d.wall(FxLayer.BAND, f, mid, 1.0 + 0.3 * fast, 0.22, -length, 1.1, a, sheath, d.time * 0.35f, 0.4f, 26);
-        d.wall(FxLayer.BAND, f, mid, 0.6 + 0.2 * fast, 0.12, -length * 0.7, 1.0, Fx.mix(a, Fx.WHITE, 0.6), sheath * 0.8f, -d.time * 0.5f, -0.3f, 20);
-        // A glowing skin about them, its rim lit from every side.
-        if (!own) d.sphere(FxLayer.BAND, mid, 0.95 + 0.25 * fast, false, Fx.mix(a, Fx.WHITE, 0.3), 0.55f * fast * k, d.time * 0.04f, 20);
+        float glow = (own ? 0.12f : 0.3f + 0.6f * close) * fast * k;
+        // The envelope: a comet's head about them, rounded in front and drawn out behind, longer the faster they go.
+        double tail = 1.8 + 3.4 * fast;
+        d.teardrop(FxLayer.BAND, f, mid.add(dir.scale(0.25)), 0.85, 0.9, tail, a, glow, d.time * 0.3f, 26);
+        d.teardrop(FxLayer.BAND, f, mid.add(dir.scale(0.3)), 0.55, 0.65, tail * 0.7, Fx.mix(a, Fx.WHITE, 0.6), glow * 0.8f, -d.time * 0.45f, 20);
         // A bright point at the nose, seen from ahead.
-        Vec3 nose = mid.add(dir.scale(0.9));
+        Vec3 nose = mid.add(dir.scale(1.1));
         float ahead = (float) Math.max(0, d.camera().subtract(nose).normalize().dot(dir));
         if (!own) d.billboard(FxLayer.DISC, nose, 0.6 + 0.8 * fast, Fx.mix(a, Fx.WHITE, 0.7), 0.7f * fast * ahead * ahead * k, d.time * 0.05f);
         // Rings shed off the envelope just behind them, widening as they fall back (seen from behind, too).
@@ -89,25 +89,25 @@ final class StarFxPainters {
                         fast * Fx.window(phase, 0.15, 0.6) * clear * k, d.time * 0.1f + r, 30);
             }
         }
-        // Rings left behind along the path, widening as they fall back, and a streak of light down it.
-        Vec3 previous = null;
-        int i = 0;
-        for (Iterator<Vec3> it = trail.points.iterator(); it.hasNext(); i++) {
-            Vec3 point = it.next();
-            if (previous != null) {
-                float fade = 1 - i / (float) TRAIL;
-                float near = Fx.clamp01((d.camera().distanceTo(point) - 1) / 6); // not a blinding band under the camera
-                d.beam(FxLayer.BAND, previous, point, (0.25 + 0.6 * fast) * fade, a, 0.55f * fast * fade * near * k, i * 0.3f, i * 0.3f + 0.3f);
-                if (i % 3 == 0) {
-                    Vec3 along = previous.subtract(point);
-                    if (along.lengthSqr() > 1e-4) {
-                        FxDraw.Frame ring = FxDraw.Frame.tiltedTo(along.normalize());
-                        double r = 0.7 + 0.14 * i;
-                        d.hoop(FxLayer.BAND, point, ring.x(), ring.z(), r * 0.78, r, i % 2 == 0 ? b : a, 0.7f * fast * fade * k, d.time * 0.1f + i, 30);
-                    }
+        // Rings left behind along the path, widening as they fall back, and a streak of light down it. The path starts
+        // where they are drawn now (the last tick's place is already a little ahead of that), then goes back.
+        List<Vec3> path = new ArrayList<>();
+        path.add(mid);
+        int skip = 0;
+        for (Vec3 point : trail.points) if (skip++ > 0) path.add(point);
+        for (int i = 1; i < path.size(); i++) {
+            Vec3 previous = path.get(i - 1), point = path.get(i);
+            float fade = 1 - i / (float) TRAIL;
+            float near = Fx.clamp01((d.camera().distanceTo(point) - 1) / 6); // not a blinding band under the camera
+            d.beam(FxLayer.BAND, previous, point, (0.25 + 0.6 * fast) * fade, a, 0.55f * fast * fade * near * k, i * 0.3f, i * 0.3f + 0.3f);
+            if (i % 3 == 0) {
+                Vec3 along = previous.subtract(point);
+                if (along.lengthSqr() > 1e-4) {
+                    FxDraw.Frame ring = FxDraw.Frame.tiltedTo(along.normalize());
+                    double r = 0.7 + 0.14 * i;
+                    d.hoop(FxLayer.BAND, point, ring.x(), ring.z(), r * 0.78, r, i % 2 == 0 ? b : a, 0.7f * fast * fade * k, d.time * 0.1f + i, 30);
                 }
             }
-            previous = point;
         }
     }
 

@@ -70,5 +70,55 @@
         "name": "hypercrown:reaper_blink"
       }
     ]
+  },
+  "star.flight": {
+    "subtitle": "subtitles.hypercrown.star_flight",
+    "sounds": [
+      {
+        "name": "hypercrown:star_flight",
+        "stream": false
+      }
+    ]
+  },
+  "ice.grow": {
+    "subtitle": "subtitles.hypercrown.ice_grow",
+    "sounds": [
+      {
+        "name": "hypercrown:ice_grow"
+      }
+    ]
+  },
+  "ice.shatter": {
+    "subtitle": "subtitles.hypercrown.ice_shatter",
+    "sounds": [
+      {
+        "name": "hypercrown:ice_shatter"
+      }
+    ]
+  },
+  "hook.chain": {
+    "subtitle": "subtitles.hypercrown.hook_chain",
+    "sounds": [
+      {
+        "name": "hypercrown:hook_chain"
+      }
+    ]
+  },
+  "whiteout.rise": {
+    "subtitle": "subtitles.hypercrown.whiteout_rise",
+    "sounds": [
+      {
+        "name": "hypercrown:whiteout_rise"
+      }
+    ]
+  },
+  "whiteout.wind": {
+    "subtitle": "subtitles.hypercrown.whiteout_wind",
+    "sounds": [
+      {
+        "name": "hypercrown:whiteout_wind",
+        "stream": true
+      }
+    ]
   }
 }

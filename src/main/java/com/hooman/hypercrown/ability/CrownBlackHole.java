@@ -5,9 +5,7 @@ import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.GemActivationHandler;
 import com.hooman.hypercrown.gem.GemEffects;
 import com.hooman.hypercrown.gem.GemTargeting;
-import com.hooman.hypercrown.gem.GemTerrain;
 import com.hooman.hypercrown.gem.GemVisuals;
-import com.hooman.hypercrown.network.GemVisualPayload;
 import com.hooman.hypercrown.weapon.WeaponTasks;
 import com.hooman.hypercrown.weapon.WeaponTuning;
 import net.minecraft.core.BlockPos;
@@ -25,56 +23,39 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Black Hole, the Void Emerald's second move (H while the crown is switched to it). A black hole opens a few blocks in
- * front of the wearer and stays in front of them, following where they go and look, and slowly grows. From the start it
- * drags in creatures, dropped items, experience and shots, and tears at whatever crosses its horizon; once it is grown
- * enough it begins tearing blocks out of the world as well, wherever it is, wider and wider. Full grown, it shudders and
- * collapses in a blast where it is, and spits out what it swallowed.
+ * Black Hole, the Void Emerald's second move (H while the crown is switched to it), for keeping someone from getting
+ * away: a black hole opens a few blocks in front of the wearer and stays in front of them, following where they go and
+ * look, and drags things in, players half again as hard as anything else. It opens at once at about half a player's
+ * height across ({@link CrownTuning#HOLE_CORE_START}) and grows, while it is held, to a player's height; its pull reaches
+ * a little way at first ({@link CrownTuning#HOLE_REACH_START}) and further and further the longer it is held, out to
+ * {@link CrownTuning#HOLE_REACH_FULL}. It eats no blocks.
  *
- * <p>It is held: it stays open while its key is down, and letting go closes it quietly, at once: no blast, and what it
- * took drops where it was. Held to the end, it collapses whether or not the key is still down.
- * The wearer is never pulled; the gem rules decide who else is (teams, pets, villagers, protected places), and blocks
- * follow the mod's terrain rules (mobGriefing, terrainDamageMode, never in a protected place, nothing harder than
- * {@code HOLE_MAX_HARDNESS} or holding a block entity). If its wearer leaves (logs out, dies, changes dimension) it
- * stops where it is and runs on.
+ * <p>When a player falls into its singularity, it collapses: everything about it is hurt by
+ * {@link CrownTuning#HOLE_DAMAGE_PER_SECOND} for each second it was held (at full resonance), never the wearer. Anything
+ * else that reaches the singularity is torn at instead, and it holds on. It is held: letting go of its key closes it
+ * quietly, and so does running out of time ({@link CrownTuning#HOLE_GROW_TICKS}). The wearer is never pulled; the gem
+ * rules decide who else is (teams, pets, villagers, protected places). If its wearer leaves (logs out, dies, changes
+ * dimension) it stops where it is and runs on.</p>
  */
 public final class CrownBlackHole implements WeaponTasks.Task {
     /** Each wearer's open hole (at most one: its cooldown outlasts it). */
     private static final Map<UUID, CrownBlackHole> OPEN = new HashMap<>();
-    private static final int DEBRIS_PER_TICK = GemVisualPayload.MAX_EXTRA / 4, SETTLE_TICKS = 60;
     /** How much of the way to its place in front of the wearer the hole goes each tick: quick, with a little weight. */
     private static final double FOLLOW = 0.3;
-    /** Block offsets within reach of the hole's middle, nearest first (shared: the same for every hole). */
-    private static final List<BlockPos> OFFSETS = new ArrayList<>();
-
-    static {
-        int r = (int) Math.ceil(CrownTuning.HOLE_SWALLOW_FULL) + 1;
-        Map<BlockPos, Double> order = new HashMap<>();
-        for (BlockPos pos : BlockPos.betweenClosed(-r, -r, -r, r, r, r)) {
-            double distance = Math.sqrt(pos.distToCenterSqr(0.5, 0.5, 0.5));
-            if (distance <= CrownTuning.HOLE_SWALLOW_FULL + 1) order.put(pos.immutable(), distance);
-        }
-        OFFSETS.addAll(order.keySet());
-        OFFSETS.sort(Comparator.comparingDouble(order::get));
-    }
+    /** How far its look reaches, for the matter falling in and the bending of the screen (its pull reaches much further). */
+    private static final float VISUAL_REACH = 7f;
 
     private final ServerLevel level;
     private final UUID owner;
@@ -83,11 +64,10 @@ public final class CrownBlackHole implements WeaponTasks.Task {
     private Vec3 center;
     /** The wearer's crown strength when it opened (it keeps it if they leave). */
     private final double power;
-    private final GemTerrain.Session terrain;
-    private final GemTerrain.Swallowed swallowed = new GemTerrain.Swallowed();
     private final GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
     private final int visual;
-    private int age, taken, settling = -1;
+    private int age;
+    private boolean closed;
 
     private CrownBlackHole(ServerPlayer wearer, Vec3 center) {
         this.level = wearer.serverLevel();
@@ -95,21 +75,19 @@ public final class CrownBlackHole implements WeaponTasks.Task {
         this.holder = wearer;
         this.center = center;
         this.power = CrownHelper.power(wearer);
-        this.terrain = GemTerrain.begin(level, wearer);
         this.visual = GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.VOID_EMERALD, center,
                 new Vec3(CrownTuning.HOLE_CORE_START, CrownTuning.HOLE_CORE_FULL, CrownTuning.HOLE_GROW_TICKS),
-                (float) CrownTuning.HOLE_REACH_FULL, WeaponTuning.MODE_CROWN_HOLE,
-                CrownTuning.HOLE_GROW_TICKS + CrownTuning.HOLE_HOLD_TICKS + 10, level.getRandom().nextLong(), 0, null);
+                VISUAL_REACH, WeaponTuning.MODE_CROWN_HOLE, CrownTuning.HOLE_GROW_TICKS + 10, level.getRandom().nextLong(), 0, null);
         level.playSound(null, BlockPos.containing(center), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 2f, 0.5f);
         level.playSound(null, BlockPos.containing(center), SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1f, 0.6f);
     }
 
     // ------------------------------------------------------------------ the move key
 
-    /** The wearer's hole while it is open (not once it is closing), or null. */
+    /** The wearer's hole while it is open, or null. */
     public static @Nullable CrownBlackHole openFor(UUID wearer) {
         CrownBlackHole hole = OPEN.get(wearer);
-        return hole == null || hole.settling >= 0 ? null : hole;
+        return hole == null || hole.closed ? null : hole;
     }
 
     /** Where a hole belongs for this wearer: a few blocks ahead of their eyes (nearer, short of anything in the way). */
@@ -130,18 +108,18 @@ public final class CrownBlackHole implements WeaponTasks.Task {
         return true;
     }
 
-    /** Closes the wearer's open hole quietly (no blast). Returns true if there was one. */
+    /** Closes the wearer's open hole quietly. Returns true if there was one. */
     public static boolean cancel(ServerPlayer wearer) {
         CrownBlackHole hole = openFor(wearer.getUUID());
         if (hole == null) return false;
-        hole.close(false);
+        hole.close();
         wearer.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.hypercrown.black_hole.closed"), true);
         return true;
     }
 
     // ------------------------------------------------------------------ how big it is
 
-    /** How far it has grown, 0 to 1. */
+    /** How long it has been held, 0 to 1 of the longest it can be. */
     public double growth() {
         return Mth.clamp(age / (double) CrownTuning.HOLE_GROW_TICKS, 0, 1);
     }
@@ -151,26 +129,22 @@ public final class CrownBlackHole implements WeaponTasks.Task {
         return g * g * (3 - 2 * g);
     }
 
-    /** How far it pulls from. */
+    /** How far it pulls from: a little way at first, then further and further. */
     public double pullRadius() {
         return Mth.lerp(eased(), CrownTuning.HOLE_REACH_START, CrownTuning.HOLE_REACH_FULL);
     }
 
-    /** Its horizon: what is inside is torn at. */
+    /** Its singularity's radius: what reaches it falls in. */
     public double horizon() {
         return Mth.lerp(eased(), CrownTuning.HOLE_CORE_START, CrownTuning.HOLE_CORE_FULL);
     }
 
-    /** How far it tears out blocks (0 until it is grown enough). */
-    public double swallowRadius() {
-        double g = growth();
-        return g < CrownTuning.HOLE_BLOCKS_FROM ? 0 : CrownTuning.HOLE_SWALLOW_FULL * (g - CrownTuning.HOLE_BLOCKS_FROM) / (1 - CrownTuning.HOLE_BLOCKS_FROM);
+    /** How much its collapse would hurt now: so much for each second it has been held. */
+    public double collapseDamage() {
+        return CrownTuning.HOLE_DAMAGE_PER_SECOND * age / 20.0 * power;
     }
 
     public Vec3 center() { return center; }
-
-    /** Blocks it has torn out so far. */
-    public int taken() { return taken; }
 
     // ------------------------------------------------------------------ each tick
 
@@ -178,23 +152,20 @@ public final class CrownBlackHole implements WeaponTasks.Task {
 
     @Override
     public boolean tick() {
-        if (settling >= 0) {
-            // Closed: waits for the last blocks it tore out to land in it, then lets everything go.
-            if (swallowed.settled() || ++settling > SETTLE_TICKS) {
-                release();
-                return true;
-            }
-            return false;
-        }
+        if (closed) return true;
         age++;
         follow();
-        pull();
-        swallowBlocks();
+        LivingEntity fell = pull();
+        if (fell != null) {
+            collapse(fell);
+            return true;
+        }
         if (age % 30 == 0) level.playSound(null, BlockPos.containing(center), SoundEvents.PORTAL_AMBIENT, SoundSource.PLAYERS,
                 1.5f + 2f * (float) growth(), 0.7f - 0.25f * (float) growth());
-        if (age == CrownTuning.HOLE_GROW_TICKS) // full grown: it holds a moment, rumbling, before it gives
-            level.playSound(null, BlockPos.containing(center), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 4f, 0.5f);
-        if (age >= CrownTuning.HOLE_GROW_TICKS + CrownTuning.HOLE_HOLD_TICKS) close(true);
+        if (age >= CrownTuning.HOLE_GROW_TICKS) {
+            close();
+            return true;
+        }
         return false;
     }
 
@@ -221,10 +192,11 @@ public final class CrownBlackHole implements WeaponTasks.Task {
         return wearer != null ? wearer.damageSources().indirectMagic(wearer, wearer) : level.damageSources().magic();
     }
 
-    private void pull() {
+    /** Drags things in; tears at what reaches the singularity. Returns a player who fell into it, if one did. */
+    private @Nullable LivingEntity pull() {
         double radius = pullRadius(), horizon = horizon();
-        // Small, it barely tugs; full grown, it drags as the Event Horizon's does.
-        double strength = 0.45 + 0.55 * eased();
+        // Small, it tugs; held long, it drags hard.
+        double strength = 0.55 + 0.45 * eased();
         AABB box = new AABB(center, center).inflate(radius);
         DamageSource source = null;
         for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e.isAlive() && !e.isSpectator())) {
@@ -240,20 +212,25 @@ public final class CrownBlackHole implements WeaponTasks.Task {
             Vec3 to = center.subtract(entity.position().add(0, entity.getBbHeight() / 2, 0));
             double distance = to.length();
             if (distance > radius) continue;
+            if (entity instanceof LivingEntity target && distance <= horizon + target.getBbWidth() / 2) {
+                // Into the singularity: a player makes it collapse; anything else is torn at, and it holds on.
+                if (target instanceof Player) return target;
+                if (age % CrownTuning.HOLE_DAMAGE_INTERVAL == 0) {
+                    if (source == null) source = source();
+                    GemTargeting.hurt(target, source, CrownTuning.HOLE_DAMAGE * power, wearer(), budget);
+                }
+            }
             if (distance > 0.3) {
                 double pull = (CrownTuning.HOLE_PULL_EDGE + (CrownTuning.HOLE_PULL_CENTER - CrownTuning.HOLE_PULL_EDGE) * (1 - distance / radius)) * strength;
+                if (entity instanceof Player) pull *= CrownTuning.HOLE_PLAYER_PULL;
                 Vec3 motion = to.normalize().scale(pull);
                 entity.push(motion.x, motion.y, motion.z);
                 if (entity instanceof LivingEntity target) holdBack(target, to, distance, radius);
                 entity.hurtMarked = true;
                 entity.resetFallDistance();
             }
-            if (entity instanceof LivingEntity target && distance <= horizon + target.getBbWidth() / 2
-                    && age % CrownTuning.HOLE_DAMAGE_INTERVAL == 0) {
-                if (source == null) source = source();
-                GemTargeting.hurt(target, source, CrownTuning.HOLE_DAMAGE * power, wearer(), budget);
-            }
         }
+        return null;
     }
 
     /** Whatever carries a creature away from the hole is taken from it (gliding ends): only the pull is left to move it. */
@@ -265,86 +242,49 @@ public final class CrownBlackHole implements WeaponTasks.Task {
         target.setDeltaMovement(motion.subtract(away.scale(speed * (1 - 0.5 * distance / radius))));
     }
 
-    private void swallowBlocks() {
-        double radius = swallowRadius();
-        if (radius <= 0 || taken >= CrownTuning.HOLE_MAX_BLOCKS || !terrain.enabled()) return;
-        List<Float> debris = new ArrayList<>();
-        int bitten = 0;
-        // Around wherever the hole is now, nearest first, out to its present reach (a little ragged): a few dozen a tick.
-        BlockPos middle = BlockPos.containing(center);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        // The ground its wearer stands on is left alone: it reaches past them, and shouldn't drop them into its own pit.
-        Vec3 wearerAt = following() ? holder.position().add(0, 0.9, 0) : null;
-        double spare = CrownTuning.HOLE_SPARE_WEARER * CrownTuning.HOLE_SPARE_WEARER;
-        for (BlockPos offset : OFFSETS) {
-            if (bitten >= CrownTuning.HOLE_BLOCKS_PER_TICK || taken >= CrownTuning.HOLE_MAX_BLOCKS) break;
-            pos.setWithOffset(middle, offset);
-            double distance = Math.sqrt(pos.distToCenterSqr(center));
-            if (distance > radius + 1) break;
-            if (distance > radius + Mth.frac(pos.asLong() * 0x9E3779B97F4A7C15L / 1e9)) continue;
-            if (wearerAt != null && pos.distToCenterSqr(wearerAt) <= spare) continue;
-            BlockState state = level.getBlockState(pos);
-            if (state.isAir() || !terrain.swallow(pos.immutable(), CrownTuning.HOLE_MAX_HARDNESS, swallowed)) continue;
-            taken++;
-            bitten++;
-            if (debris.size() >= DEBRIS_PER_TICK * 4) continue;
-            Vec3 fromHole = Vec3.atCenterOf(pos).subtract(center);
-            debris.add((float) fromHole.x); debris.add((float) fromHole.y); debris.add((float) fromHole.z); debris.add((float) Block.getId(state));
-        }
-        if (debris.isEmpty()) return;
-        float[] extra = new float[debris.size()];
-        for (int i = 0; i < extra.length; i++) extra[i] = debris.get(i);
-        GemVisuals.send(level, GemVisuals.Kind.SWALLOW, CatastropheGem.VOID_EMERALD, center, Vec3.ZERO, 1, 0, 18, level.getRandom().nextLong(), 0, extra);
-    }
-
     // ------------------------------------------------------------------ the end
 
-    /** Ends the hole: in a blast if it collapsed, quietly if its wearer closed it. What it took comes out once it settles. */
-    private void close(boolean collapse) {
-        if (settling >= 0) return;
-        settling = 0;
+    /** Closes quietly: it shrinks to nothing. */
+    private void close() {
+        if (closed) return;
+        closed = true;
         OPEN.remove(owner, this);
         GemVisuals.end(level, visual);
-        if (!collapse) {
-            GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.VOID_EMERALD, center, new Vec3(pullRadius(), 0, 0),
-                    (float) horizon(), WeaponTuning.MODE_CROWN_HOLE_CLOSE, 14, level.getRandom().nextLong(), 0, null);
-            level.playSound(null, BlockPos.containing(center), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.5f, 0.6f);
-            return;
-        }
+        GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.VOID_EMERALD, center, new Vec3(VISUAL_REACH * (0.3 + 0.7 * eased()), 0, 0),
+                (float) horizon(), WeaponTuning.MODE_CROWN_HOLE_CLOSE, 14, level.getRandom().nextLong(), 0, null);
+        level.playSound(null, BlockPos.containing(center), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.5f, 0.6f);
+    }
+
+    /** A player fell in: it collapses, hurting everything about it for as long as it was held. */
+    private void collapse(LivingEntity fell) {
+        closed = true;
+        OPEN.remove(owner, this);
+        GemVisuals.end(level, visual);
         ServerPlayer wearer = wearer();
         DamageSource source = source();
-        for (LivingEntity entity : GemEffects.living(level, center, CrownTuning.HOLE_BLAST_RADIUS, 64)) {
+        double damage = collapseDamage();
+        for (LivingEntity entity : GemEffects.living(level, center, CrownTuning.HOLE_COLLAPSE_RADIUS, 64)) {
             if (!GemTargeting.canAffect(level, owner, entity, false) || entity instanceof Player player && Shadowstalk.phased(player)) continue;
-            GemTargeting.hurt(entity, source, CrownTuning.HOLE_BLAST_DAMAGE * power, wearer, budget);
+            entity.invulnerableTime = 0;
+            GemTargeting.hurt(entity, source, damage, wearer, budget);
             Vec3 away = entity.position().subtract(center);
             away = away.lengthSqr() < 0.01 ? new Vec3(0, 1, 0) : away.normalize();
-            entity.push(away.x * 1.6, away.y * 0.8 + 0.5, away.z * 1.6);
+            entity.push(away.x * 0.9, away.y * 0.5 + 0.4, away.z * 0.9);
             entity.hurtMarked = true;
         }
         for (ServerPlayer player : level.players())
-            if (player.position().distanceToSqr(center) <= 1024) GemActivationHandler.requestShake(player, 18, 0.7f);
-        GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.VOID_EMERALD, center, null, (float) CrownTuning.HOLE_BLAST_RADIUS,
+            if (player.position().distanceToSqr(center) <= 400) GemActivationHandler.requestShake(player, 14, 0.6f);
+        GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.VOID_EMERALD, center, null, (float) CrownTuning.HOLE_COLLAPSE_RADIUS,
                 WeaponTuning.MODE_CROWN_HOLE_BLAST, 30, level.getRandom().nextLong(), GemVisuals.FLAG_IMPACT, null);
-        level.playSound(null, BlockPos.containing(center), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 5f, 0.6f);
-        level.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 5f, 0.8f);
+        level.playSound(null, BlockPos.containing(center), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 4f, 0.6f);
+        level.playSound(null, BlockPos.containing(center), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 3f, 0.8f);
+        if (wearer != null)
+            wearer.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.hypercrown.black_hole.collapsed",
+                    fell.getDisplayName(), Math.round(damage)), true);
     }
 
-    /** Spits out everything it swallowed, where it was. */
-    @Override
-    public void release() {
-        OPEN.remove(owner, this);
-        for (ItemStack stack : swallowed.take()) {
-            while (!stack.isEmpty()) {
-                ItemEntity item = new ItemEntity(level, center.x, center.y, center.z, stack.split(stack.getMaxStackSize()),
-                        (level.getRandom().nextDouble() - 0.5) * 0.8, 0.4, (level.getRandom().nextDouble() - 0.5) * 0.8);
-                item.setDefaultPickUpDelay();
-                level.addFreshEntity(item);
-            }
-        }
-    }
-
-    /** Whether this hole has closed (collapsed or been closed) and is only waiting to let go of what it took. */
+    /** Whether this hole has closed (collapsed or been closed). */
     public boolean closed() {
-        return settling >= 0;
+        return closed;
     }
 }

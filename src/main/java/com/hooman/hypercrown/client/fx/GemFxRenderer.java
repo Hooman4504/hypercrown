@@ -41,17 +41,31 @@ public final class GemFxRenderer {
     /** The view of the frame's world, kept for the pass after the hand and for HUD marks on things in the world. */
     private static final Matrix4f FRAME_PROJECTION = new Matrix4f(), FRAME_MODEL_VIEW = new Matrix4f();
     private static float framePartial;
+    /** For the screenshot tool only ({@code -PuiShotsOnly=bowpack}): everything drawn as it is under a shader pack, without one. */
+    public static boolean pretendShaderPack;
+    /** Whether this frame's world has started (so the solid blocks' stage doesn't start it twice). */
+    private static boolean worldStarted;
 
     private GemFxRenderer() {}
 
     @SubscribeEvent
     public static void onRenderStage(RenderLevelStageEvent event) {
+        // The world's turn to be drawn starts (the sky's stage, or the solid blocks' if a shader pack's pipeline skips that).
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            IceWeapons.worldStarts();
+            worldStarted = true;
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS && !worldStarted) {
+            IceWeapons.worldStarts();
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) worldStarted = false;
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            IceWeapons.worldDone();
             FRAME_PROJECTION.set(event.getProjectionMatrix());
             FRAME_MODEL_VIEW.set(event.getModelViewMatrix());
             framePartial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             if (shaderPackInUse()) paintOverFinishedImage(event);
             GemFxPost.render(event.getPartialTick().getGameTimeDeltaTicks());
+            if (!shaderPackInUse()) WhiteoutClient.repaintPlayers(event);
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !shaderPackInUse()) paint(event);
@@ -64,6 +78,7 @@ public final class GemFxRenderer {
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        if (!disabledByError) IceWeapons.paintHand(event.getGuiGraphics());
         if (mc.level == null || mc.player == null || disabledByError || !GemFxShaders.ready() || !mc.options.getCameraType().isFirstPerson()
                 || !HypercrownClientConfig.get(HypercrownClientConfig.SHADER_EFFECTS, true)) return;
         if (!WeaponFxPainters.drawsOverHand(mc.player, framePartial)) return;
@@ -104,6 +119,27 @@ public final class GemFxRenderer {
         return new float[]{clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
     }
 
+    /**
+     * The effect pass's own buffers: one for each of its kinds of geometry, so each kind is drawn once, in the order the pass
+     * ends them (smoke, ice, then the glows), however the effects interleave them. With the game's shared buffer, every
+     * change of kind drew what came before at once: many small draws, ice drawn before the world behind it was copied (so
+     * without it), and each part of the ice sorted on its own.
+     */
+    private static MultiBufferSource.BufferSource fxBuffers;
+
+    private static MultiBufferSource.BufferSource fxBuffers() {
+        if (fxBuffers == null) {
+            java.util.SequencedMap<net.minecraft.client.renderer.RenderType, com.mojang.blaze3d.vertex.ByteBufferBuilder> own =
+                    new it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap<>();
+            for (net.minecraft.client.renderer.RenderType type : java.util.List.of(GemFxRenderTypes.ICE_DEPTH, GemFxRenderTypes.SMOKE,
+                    GemFxRenderTypes.ICE, GemFxRenderTypes.RIFT, GemFxRenderTypes.DISC, GemFxRenderTypes.BAND, GemFxRenderTypes.ARC,
+                    GemFxRenderTypes.AURA_SHADE, GemFxRenderTypes.AURA_LIGHT))
+                own.put(type, new com.mojang.blaze3d.vertex.ByteBufferBuilder(type.bufferSize()));
+            fxBuffers = MultiBufferSource.immediateWithBuffers(own, new com.mojang.blaze3d.vertex.ByteBufferBuilder(1 << 18));
+        }
+        return fxBuffers;
+    }
+
     private static FxDraw draw(MultiBufferSource buffers, Camera camera, float time, Matrix4f projection, Matrix4f modelView) {
         float detail = switch (HypercrownClientConfig.quality()) {
             case LOW -> 0.45f;
@@ -139,6 +175,7 @@ public final class GemFxRenderer {
 
     /** Whether a shader pack is drawing the world (Iris is optional and has no compile dependency here, so its API is looked up once by name). */
     public static boolean shaderPackInUse() {
+        if (pretendShaderPack) return true;
         reachIris();
         if (irisPackInUse == null) return false;
         try {
@@ -175,7 +212,44 @@ public final class GemFxRenderer {
         }
     }
 
+    /**
+     * Numbers for the screenshot tool's runs only (-Dhypercrown.uiShots): every 20 frames with ice in them, the effect
+     * pass's CPU time (building and handing over its geometry) and how many ice facets it drew, written to the log.
+     */
+    private static final boolean STATS = System.getProperty("hypercrown.uiShots") != null;
+    static int iceFacets;
+    static long keptNanos, statKept;
+    private static long built, iceDraw, statBuild, statIce, statSort;
+    private static long statNanos, statFacets;
+    private static int statFrames, statMaxFacets;
+
+    private static void stats(long nanos) {
+        statNanos += nanos;
+        statBuild += built - (System.nanoTime() - nanos);
+        statIce += iceDraw;
+        statSort += IceBatch.sortNanos;
+        statKept += keptNanos;
+        keptNanos = 0;
+        IceBatch.sortNanos = 0;
+        statFacets += iceFacets;
+        statMaxFacets = Math.max(statMaxFacets, iceFacets);
+        if (++statFrames < 20) return;
+        if (statFacets > 0)
+            HypercrownMod.LOGGER.info("[fx stats] effect pass {} ms a frame (building {}, drawing the ice {}, of which sorting {}; kept ice copied {}), ice facets {} a frame (most {}), {} fps",
+                    String.format(java.util.Locale.ROOT, "%.3f", statNanos / 1e6 / statFrames), String.format(java.util.Locale.ROOT, "%.3f", statBuild / 1e6 / statFrames),
+                    String.format(java.util.Locale.ROOT, "%.3f", statIce / 1e6 / statFrames),
+                    String.format(java.util.Locale.ROOT, "%.3f", statSort / 1e6 / statFrames),
+                    String.format(java.util.Locale.ROOT, "%.3f", statKept / 1e6 / statFrames), statFacets / statFrames, statMaxFacets, Minecraft.getInstance().getFps());
+        statNanos = statFacets = statBuild = statIce = statSort = statKept = 0;
+        statFrames = statMaxFacets = 0;
+    }
+
     private static void paint(RenderLevelStageEvent event) {
+        long started = System.nanoTime();
+        iceFacets = 0;
+        IceBatch.discard();
+        built = started;
+        iceDraw = 0;
         GemFxPainters.Accents accents = new GemFxPainters.Accents();
         GemFxPost.accents(accents);
         Minecraft mc = Minecraft.getInstance();
@@ -185,10 +259,15 @@ public final class GemFxRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         long now = level.getGameTime();
         Camera camera = event.getCamera();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = fxBuffers();
         FxDraw draw = draw(buffers, camera, now + partial, event.getProjectionMatrix(), event.getModelViewMatrix());
+        net.minecraft.client.renderer.culling.Frustum frustum = new net.minecraft.client.renderer.culling.Frustum(event.getModelViewMatrix(), event.getProjectionMatrix());
+        frustum.prepare(camera.getPosition().x, camera.getPosition().y, camera.getPosition().z);
+        draw.cull(frustum);
         Vec3 eye = camera.getPosition();
+        IceFx.frame(level, camera, partial);
         try {
+            IceWeapons.paintHeldDepth(buffers);
             for (FxEffect effect : GemFxClient.effects()) {
                 Vec3 pos = effect.position(now, partial);
                 double reach = Math.max(effect.radius, effect.aux.length()) + 220;
@@ -196,14 +275,27 @@ public final class GemFxRenderer {
                 GemFxPainters.paint(draw, effect, now, partial, accents);
             }
             heldGemAuras(draw, level, camera, partial);
+            GuideFxPainters.mark(draw, partial);
             CrownFxPainters.auras(draw, level, camera, partial);
             PocketFxPainters.scenery(draw, level, camera, accents);
             RelicFxPainters.fallenStars(draw, level, camera, partial);
             WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
             WeaponFxPainters.missileThrust(draw, camera, partial);
             GemFxPost.aimImpact(draw);
-            // Smoke first so additive glow reads on top of it.
+            IceFx.paintDemo(draw);
+            IceWeapons.paintHeld(buffers, draw);
+            built = System.nanoTime();
+            // Holes into the End first, then smoke, so additive glow reads on top of both.
+            buffers.endBatch(net.minecraft.client.renderer.RenderType.endPortal());
             buffers.endBatch(GemFxRenderTypes.SMOKE);
+            // Ice after smoke and before the glows (so frost light reads on top of it), with the world behind it copied first.
+            if (IceFx.used()) {
+                IceFx.copyScene();
+                long t = System.nanoTime();
+                IceBatch.draw();
+                buffers.endBatch(GemFxRenderTypes.ICE);
+                iceDraw = System.nanoTime() - t;
+            }
             buffers.endBatch(GemFxRenderTypes.RIFT);
             buffers.endBatch(GemFxRenderTypes.DISC);
             buffers.endBatch(GemFxRenderTypes.BAND);
@@ -217,6 +309,7 @@ public final class GemFxRenderer {
             try { buffers.endBatch(); } catch (RuntimeException ignored) { }
         }
         GemFxPost.accents(accents);
+        if (STATS) stats(System.nanoTime() - started);
     }
 
     private static void heldGemAuras(FxDraw draw, ClientLevel level, Camera camera, float partial) {

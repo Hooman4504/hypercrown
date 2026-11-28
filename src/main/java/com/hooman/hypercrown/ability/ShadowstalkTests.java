@@ -62,6 +62,7 @@ public final class ShadowstalkTests {
     private static ItemStack crown(CatastropheGem... gems) {
         ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
         for (CatastropheGem gem : gems) CrownGems.add(crown, gem, false);
+        com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown); // every move unlocked: what is tested here is the move itself
         return crown;
     }
 

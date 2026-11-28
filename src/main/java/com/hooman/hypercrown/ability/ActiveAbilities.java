@@ -53,6 +53,11 @@ public final class ActiveAbilities {
 
     public static void handle(ServerPlayer p, Ability ability, boolean sneaking, boolean released) {
         if (!released && ability.active && tellBanned(p, ability)) return;
+        // A move still locked in this crown says what unlocks it.
+        if (CrownHelper.locked(p, ability)) {
+            if (!released && CrownHelper.isCrownActive(p) && CrownHelper.onActiveGem(p, ability)) tellLocked(p, ability);
+            return;
+        }
         if (!ability.active || !CrownHelper.has(p, ability)) return;
         CrownPlayerData data = CrownHelper.data(p);
         // Only the moves of the gem the crown is switched to are on its keys.
@@ -82,11 +87,23 @@ public final class ActiveAbilities {
             handleBeam(p, data, now, released);
             return;
         }
-        // Shadow Summon keeps its own count: marking a build's corner is free, storing and summoning start the cooldown.
+        // Shadow Summon keeps its own count: only summoning starts the cooldown (storing and marking a corner are free).
         if (ability == Ability.SHADOW_SUMMON) {
             if (released) return;
-            if (ShadowSummon.use(p, sneaking, data.remaining(ability, now))) {
-                data.startCooldown(ability, now, cooldown(p, ability));
+            ShadowSummon.Result result = ShadowSummon.use(p, sneaking, data.remaining(ability, now));
+            if (result == ShadowSummon.Result.SUMMONED) data.startCooldown(ability, now, cooldown(p, ability));
+            if (result != ShadowSummon.Result.NONE) {
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+                ModNetwork.syncTo(p);
+            }
+            return;
+        }
+        // Zero Hook: the press throws the hook; letting go of the key ends a swing. A miss shortens the hook's cooldown when
+        // the hook comes back empty, and a dive that ends in the wave spends the wave's cooldown instead (ZeroHook).
+        if (ability == Ability.ZERO_HOOK) {
+            ZeroHook.Result result = ZeroHook.use(p, sneaking, released, data, now);
+            if (result != ZeroHook.Result.NONE) {
                 markUsed(p, data, ability);
                 flareAura(p, ability);
                 ModNetwork.syncTo(p);
@@ -97,6 +114,39 @@ public final class ActiveAbilities {
         if (ability == Ability.SHOOTING_STAR) {
             if (released) return;
             if (ShootingStar.use(p, data.remaining(ability, now))) {
+                data.startCooldown(ability, now, cooldown(p, ability));
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+                ModNetwork.syncTo(p);
+            }
+            return;
+        }
+        // The Permafrost Bow's key makes the bow; its cooldown starts when the bow is gone (PermafrostBow).
+        if (ability == Ability.PERMAFROST) {
+            if (released) return;
+            if (PermafrostBow.use(p, data, now) == PermafrostBow.Result.MADE) {
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+                ModNetwork.syncTo(p);
+            }
+            return;
+        }
+        // Glaciate's key makes an ice weapon or shield, or changes the one out to the next form; its cooldown starts when
+        // the ice breaks (Glaciate).
+        if (ability == Ability.GLACIATE) {
+            if (released) return;
+            Glaciate.Result result = Glaciate.use(p, data, now);
+            if (result == Glaciate.Result.MADE) {
+                markUsed(p, data, ability);
+                flareAura(p, ability);
+            }
+            if (result != Glaciate.Result.NONE) ModNetwork.syncTo(p);
+            return;
+        }
+        // Guiding Light's key starts it; while it lasts, the key only says how long is left.
+        if (ability == Ability.GUIDING_LIGHT) {
+            if (released) return;
+            if (GuidingLight.use(p, data.remaining(ability, now))) {
                 data.startCooldown(ability, now, cooldown(p, ability));
                 markUsed(p, data, ability);
                 flareAura(p, ability);
@@ -115,6 +165,34 @@ public final class ActiveAbilities {
             }
             return;
         }
+        // The ultimates pick their target on the crown's map: the key opens it, once the server has checked they can be
+        // used now; the target comes back in target(). Hyperwarp's key again, while space cracks, calls it off.
+        if (ability.ultimate()) {
+            if (released) return;
+            if (ability == Ability.HYPERWARP && Hyperwarp.cancel(p)) return;
+            if (ability == Ability.TRUE_ORBITAL && TrueOrbital.pending(p)) {
+                p.displayClientMessage(Component.translatable("message.hypercrown.true_orbital.coming"), true);
+                return;
+            }
+            long left = data.remaining(ability, now);
+            if (left > 0) {
+                p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
+                        Component.translatable(ability.langKey()), CrownHelper.timeLeft(left)), true);
+                return;
+            }
+            // Whiteout needs no map: it rages about the wearer, from the moment the key is pressed.
+            if (ability == Ability.WHITEOUT) {
+                if (Whiteout.use(p)) {
+                    data.startCooldown(ability, now, cooldown(p, ability));
+                    markUsed(p, data, ability);
+                    flareAura(p, ability);
+                    ModNetwork.syncTo(p);
+                }
+                return;
+            }
+            if (ability == Ability.HYPERWARP ? Hyperwarp.canStart(p) : TrueOrbital.canStart(p)) openMap(p, ability);
+            return;
+        }
         // Black Hole is held: letting go of its key closes the hole, quietly, whatever the cooldown. A press while one is
         // open (a key's own repeat) does nothing.
         if (ability == Ability.BLACK_HOLE && released) {
@@ -127,7 +205,7 @@ public final class ActiveAbilities {
         long left = data.remaining(ability, now);
         if (left > 0) {
             p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
-                    Component.translatable(ability.langKey()), (left + 19) / 20), true);
+                    Component.translatable(ability.langKey()), CrownHelper.timeLeft(left)), true);
             return;
         }
         boolean consumed = switch (ability) {
@@ -142,10 +220,9 @@ public final class ActiveAbilities {
             case CHAIN_LIGHTNING -> chainLightning(p);
             case WEATHER_CONTROL -> weather(p);
             case CROWN_NOVA -> crownNova(p);
-            case PERMAFROST -> permafrost(p);
             case CORONA -> corona(p, data, now);
             case BLACK_HOLE -> CrownBlackHole.cast(p);
-            case REAP -> Reap.cast(p);
+            case REAP -> reap(p, data, now);
             default -> false;
         };
         if (consumed) {
@@ -157,10 +234,63 @@ public final class ActiveAbilities {
         }
     }
 
+    /** Opens the crown's map on the wearer's screen, to pick an ultimate's target. */
+    private static void openMap(ServerPlayer p, Ability ability) {
+        // Their own respawn point, or (with none set) the world's spawn, if it is in this dimension.
+        BlockPos respawn = p.getRespawnPosition();
+        boolean here = respawn != null && p.getRespawnDimension() == p.level().dimension();
+        if (respawn == null && p.level().dimension() == Level.OVERWORLD) {
+            respawn = p.serverLevel().getSharedSpawnPos();
+            here = true;
+        }
+        CrownHelper.send(p, new com.hooman.hypercrown.network.CrownMapPayload(ability.ordinal(),
+                ability == Ability.HYPERWARP ? Hyperwarp.limit() : 0, here, here ? respawn.getX() : 0, here ? respawn.getZ() : 0));
+    }
+
+    /**
+     * The target picked on the crown's map for an ultimate: everything is checked again (the map may have been open a
+     * while), then the move begins. Its own code starts the cooldown, when it is spent ({@link #spend}).
+     */
+    public static void target(ServerPlayer p, Ability ability, int x, int z, @org.jetbrains.annotations.Nullable Integer y) {
+        if (!ability.ultimate() || !CrownHelper.has(p, ability) || !CrownHelper.onActiveGem(p, ability) || tellBanned(p, ability)) return;
+        if (Shadowstalk.phased(p)) {
+            p.displayClientMessage(Component.translatable("message.hypercrown.shadowstalk.busy"), true);
+            return;
+        }
+        CrownPlayerData data = CrownHelper.data(p);
+        long left = data.remaining(ability, CrownHelper.serverTime(p));
+        if (left > 0) {
+            p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
+                    Component.translatable(ability.langKey()), CrownHelper.timeLeft(left)), true);
+            return;
+        }
+        boolean started = ability == Ability.HYPERWARP ? Hyperwarp.start(p, x, z, y) : TrueOrbital.start(p, x, z);
+        if (started) flareAura(p, ability);
+    }
+
+    /** A move that keeps its own time spends its cooldown now: started, marked as used, and the client told. */
+    public static void spend(ServerPlayer p, Ability ability) {
+        CrownPlayerData data = CrownHelper.data(p);
+        data.startCooldown(ability, CrownHelper.serverTime(p), cooldown(p, ability));
+        markUsed(p, data, ability);
+        ModNetwork.syncTo(p);
+    }
+
     /**
      * An ability's cooldown for this player: the configured one, shortened by an enhanced gem in its socket (x0.8), an
      * offhand Time Quartz and an ascended wearer.
      */
+    /** Tells the wearer that this move is still locked in their crown, and which Crown Upgrader unlocks it. */
+    private static void tellLocked(ServerPlayer p, Ability ability) {
+        int tier = com.hooman.hypercrown.crown.CrownMoves.tier(com.hooman.hypercrown.crown.CrownMoves.slotOf(ability));
+        p.displayClientMessage(Component.translatable("message.hypercrown.move_locked", Component.translatable(ability.langKey()),
+                upgraderName(tier)).withStyle(net.minecraft.ChatFormatting.GRAY), true);
+    }
+
+    private static Component upgraderName(int tier) {
+        return com.hooman.hypercrown.registry.ModRegistries.upgrader(tier).getDescription();
+    }
+
     /** Tells the wearer that this move is banned (the crown, or the gem it comes from). Returns whether it is. */
     private static boolean tellBanned(ServerPlayer p, Ability ability) {
         net.minecraft.world.item.ItemStack crown = CrownHelper.wornCrown(p);
@@ -277,6 +407,17 @@ public final class ActiveAbilities {
         p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.4, p.getZ(), 12, 0.35, 0.35, 0.35, 0.02);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.5f);
         return true;
+    }
+
+    // ---------- REAP (Shadow Amethyst) ----------
+    /** REAP: the full cooldown if the chains took hold; a miss spends a shorter one, and a refusal nothing. */
+    private static boolean reap(ServerPlayer p, CrownPlayerData d, long now) {
+        Reap.Cast cast = Reap.cast(p);
+        if (cast == Reap.Cast.MISSED) {
+            d.startCooldown(Ability.REAP, now, cooldown(p, Ability.REAP, HypercrownConfig.REAP_MISS_COOLDOWN.get() * 20));
+            ModNetwork.syncTo(p);
+        }
+        return cast == Reap.Cast.HELD;
     }
 
     // ---------- Blink (Void Emerald) ----------
@@ -443,23 +584,6 @@ public final class ActiveAbilities {
         return true;
     }
 
-    // ---------- Permafrost (Frost Topaz) ----------
-    private static boolean permafrost(ServerPlayer p) {
-        ServerLevel level = p.serverLevel();
-        Vec3 center = middle(p);
-        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-        for (LivingEntity target : foes(p, center, CrownTuning.FROST_RADIUS)) {
-            hurt(p, target, CrownTuning.FROST_DAMAGE, budget);
-            target.clearFire();
-            target.setTicksFrozen(target.getTicksRequiredToFreeze() + 100);
-            ControlRules.slow(target, ControlRules.MAX_SLOW_AMPLIFIER, CrownTuning.FROST_SLOW_TICKS);
-        }
-        p.clearFire();
-        CrownVisuals.send(p, Ability.PERMAFROST, CrownVisuals.MODE_PERMAFROST, p.position(), null, (float) CrownTuning.FROST_RADIUS, 44);
-        level.playSound(null, p.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.2f, 0.7f);
-        return true;
-    }
-
     // ---------- Corona (Solar Opal) ----------
     private static boolean corona(ServerPlayer p, CrownPlayerData data, long now) {
         data.coronaUntil = now + CrownTuning.CORONA_TICKS;
@@ -577,7 +701,7 @@ public final class ActiveAbilities {
             long left = d.remaining(Ability.ENERGY_BEAM, now);
             if (left > 0) {
                 p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
-                        Component.translatable(Ability.ENERGY_BEAM.langKey()), (left + 19) / 20), true);
+                        Component.translatable(Ability.ENERGY_BEAM.langKey()), CrownHelper.timeLeft(left)), true);
                 d.beamChargeStart = -1;
                 return;
             }

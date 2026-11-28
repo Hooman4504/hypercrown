@@ -272,9 +272,9 @@ public final class StarterGemScreen extends FittedScreen {
                 new Object[]{Component.translatable("screen.hypercrown.starter.passive", Component.translatable("passive.hypercrown.gem." + gem.id())), 0xFF9BE7C2,
                         CatastropheGemItem.passiveDescription(gem)},
                 new Object[]{Component.translatable("screen.hypercrown.starter.ability", Component.translatable("ability.hypercrown.gem." + gem.id()),
-                        ClientSetup.GEM_ABILITY.getTranslatedKeyMessage()), 0xFFF0A765, CatastropheGemItem.abilityDescription(gem)},
+                        ClientSetup.MOVE_KEYS.get(ClientSetup.GEM_ABILITY_SLOT).getTranslatedKeyMessage()), 0xFFF0A765, CatastropheGemItem.abilityDescription(gem)},
                 new Object[]{Component.translatable("screen.hypercrown.starter.ultimate_named", Component.translatable("ultimate.hypercrown.gem." + gem.id()),
-                        ClientSetup.GEM_ULTIMATE.getTranslatedKeyMessage()), 0xFFC9A5FF, CatastropheGemItem.description(gem)});
+                        ClientSetup.MOVE_KEYS.get(ClientSetup.GEM_ULTIMATE_SLOT).getTranslatedKeyMessage()), 0xFFC9A5FF, CatastropheGemItem.description(gem)});
         int y = top - (int) scroll;
         contentHeight = 0;
         scissor(g, infoX - 2, top, infoX + infoW + 2, bottom);
@@ -458,8 +458,10 @@ public final class StarterGemScreen extends FittedScreen {
     @Override
     public void onClose() {
         super.onClose();
-        if (phase == Phase.BROWSE && minecraft != null && minecraft.player != null)
+        if (phase == Phase.BROWSE && minecraft != null && minecraft.player != null) {
             minecraft.player.displayClientMessage(com.hooman.hypercrown.gem.StarterGems.reminder(), false);
+            if (minecraft.getConnection() != null) PacketDistributor.sendToServer(new StarterGemChoicePayload(StarterGemChoicePayload.CLOSED));
+        }
     }
 
     @Override

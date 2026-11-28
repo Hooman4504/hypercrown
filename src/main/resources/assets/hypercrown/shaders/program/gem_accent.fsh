@@ -40,6 +40,8 @@ uniform float ImpactY;
 uniform float ImpactR;
 uniform float ImpactG;
 uniform float ImpactB;
+uniform float Whiteout;
+uniform float WhiteoutTime;
 
 out vec4 fragColor;
 
@@ -84,6 +86,41 @@ float lumaAt(vec2 coord) {
     return dot(texture(DiffuseSampler, coord).rgb, vec3(0.299, 0.587, 0.114));
 }
 
+float snowHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Whiteout's blizzard on the eyes of those caught in it: the picture washed out nearly to white, its colour gone, only the
+// edges of things left (faint grey lines where the light changes), so they can still make out the blocks at their feet
+// but can barely tell where they are; and snow driving across the view in three layers, near flakes big and fast.
+vec3 whiteout(vec2 coord, vec3 color, float strength) {
+    vec2 texel = oneTexel * 1.5;
+    float edge = abs(lumaAt(coord + vec2(texel.x, 0.0)) - lumaAt(coord - vec2(texel.x, 0.0)))
+            + abs(lumaAt(coord + vec2(0.0, texel.y)) - lumaAt(coord - vec2(0.0, texel.y)));
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    vec3 white = vec3(0.92, 0.95, 0.98);
+    // What is left of the world: its light, faint, and its edges.
+    vec3 washed = mix(white, vec3(luma) * vec3(0.93, 0.96, 1.0), 0.22) - vec3(0.55, 0.52, 0.48) * clamp(edge * 2.2, 0.0, 0.45);
+    float aspect = oneTexel.y / oneTexel.x;
+    float snow = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float layer = float(i);
+        float scale = 26.0 + layer * 34.0;
+        vec2 drift = vec2(-0.55 - 0.25 * layer, -0.35) * WhiteoutTime * (1.6 - layer * 0.35);
+        vec2 p = (coord * vec2(aspect, 1.0) + drift) * scale;
+        p.x += sin(p.y * 0.21 + WhiteoutTime * 2.0 + layer) * 0.6;
+        vec2 cell = floor(p), f = fract(p) - 0.5;
+        float seed = snowHash(cell + layer * 17.0);
+        float size = 0.07 + 0.09 * (2.0 - layer) * 0.5;
+        // A flake streaked along the wind.
+        vec2 q = vec2(f.x * 0.55 + f.y * 0.3, f.y - f.x * 0.2);
+        float flake = step(0.82, seed) * (1.0 - smoothstep(size * 0.5, size, length(q - vec2(seed - 0.5, fract(seed * 7.0) - 0.5) * 0.5)));
+        snow += flake * (0.55 + 0.25 * (2.0 - layer));
+    }
+    vec3 result = mix(color, washed, strength) + vec3(1.0) * min(snow, 1.0) * 0.6 * strength;
+    return result;
+}
+
 // An impact frame: the picture reduced to hard ink, outlines kept, speed lines radiating from the blow.
 vec3 impactFrame(vec2 coord, float luma) {
     float aspect = oneTexel.y / oneTexel.x;
@@ -123,6 +160,7 @@ void main() {
     }
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(color, vec3(luma) * vec3(0.92, 0.95, 1.08), Desaturate);
+    if (Whiteout > 0.0) color = whiteout(coord, color, Whiteout);
     color += vec3(FlashR, FlashG, FlashB) * Flash;
     if (Impact > 0.5) color = impactFrame(coord, luma);
     fragColor = vec4(min(color, vec3(1.0)), 1.0);

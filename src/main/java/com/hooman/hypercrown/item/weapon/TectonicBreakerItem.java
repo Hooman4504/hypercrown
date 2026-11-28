@@ -50,7 +50,7 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         // Read before the mace's own smash handling, which resets the fall.
         if (attacker instanceof ServerPlayer player && MaceItem.canSmashAttack(player))
-            TectonicSlam.smash(player.serverLevel(), player, target, player.fallDistance);
+            TectonicSlam.smash(player.serverLevel(), player, target, com.hooman.hypercrown.ability.ShootingStar.maceFall(player, player.fallDistance));
         return super.hurtEnemy(stack, target, attacker);
     }
 

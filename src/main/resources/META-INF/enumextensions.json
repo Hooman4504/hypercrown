@@ -8,6 +8,15 @@
         "class": "com/hooman/hypercrown/client/weapon/ReaperAnimation",
         "field": "REAP_POSE"
       }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "HYPERCROWN_SPEAR_BRACE",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/hooman/hypercrown/client/weapon/IceSpearPose",
+        "field": "BRACE"
+      }
     }
   ]
 }

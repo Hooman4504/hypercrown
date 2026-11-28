@@ -44,18 +44,22 @@ import java.util.List;
 
 /**
  * Shooting Star, the Celestial Sapphire's third move (G while the crown is switched to it). For
- * {@code tuning.shootingStar.seconds} (5 minutes) its wearer flies as with an elytra, wearing one or not, but faster
+ * {@code tuning.shootingStar.flightSeconds} (a minute) its wearer flies as with an elytra, wearing one or not, but faster
  * and on their own power: G launches them into the air and into flight, and until it runs out they can land and take
  * off again by jumping in the air. Holding the sprint key is the throttle: it drives them up to {@link #TOP}, 3.5 times a
  * rocket-boosted elytra's top speed, in about three seconds; let go and they coast back down to an elytra's. As long as
  * they keep moving they aren't pulled down: they go where they look (diving gathers speed, climbing without the
  * throttle spends it). Only when they have slowed almost to a stop do they glide down as an elytra would.
  *
- * <p>Fast enough, they break the sound barrier ({@link #BARRIER}): a boom heard far around. Flying into a wall or the
- * ground hard makes a small crater where they hit, and a shockwave runs out from it that hurts and throws what is near
+ * <p>Fast enough, they break the sound barrier ({@link #BARRIER}): a boom heard far around, with an impact frame. Flying
+ * into a wall or diving into the ground hard (what counts is the speed lost into it) makes a small crater where they hit,
+ * and a shockwave runs out from it, with an impact frame, that hurts and throws what is near
  * (the gem rules decide who); the wearer is hurt only as much as an elytra crash at an elytra's top speed. G again ends
  * it early. Not while the escape lock is on (it is a very good way out of a fight); once flying, a new fight doesn't end
  * it. When it ends in the air, they float down (Slow Falling until they land). The cooldown counts from when it starts.</p>
+ *
+ * <p>A mace (or the Tectonic Breaker) smashes on a dive: what they have dropped since they last climbed or flew level
+ * counts as a fall, with no cap, and the smash stops the drop as it stops a fall ({@code mixin.MaceItemMixin}).</p>
  *
  * <p>The flight itself runs where the game moves the wearer, on their own client and on the server alike
  * ({@code mixin.LivingEntityMixin}: in place of an elytra's physics); the server is told when the throttle is held
@@ -73,6 +77,8 @@ public final class ShootingStar {
     public static final double LIFT_MIN = 0.45;
     /** How hard (blocks a tick, straight into the surface) a hit has to be to make a crater. */
     public static final double CRASH_SPEED = 2.0;
+    /** Dropping less than this a tick (blocks) is flying level: it ends a dive. */
+    private static final double DIVE_MIN = 0.02;
     /** The throttle's pull toward the top speed each tick, and the coast back down toward an elytra's without it. */
     private static final double ACCEL = 0.05, COAST = 0.015;
 
@@ -99,6 +105,27 @@ public final class ShootingStar {
         return entity instanceof Player player && active(player);
     }
 
+    // ------------------------------------------------------------------ the mace
+
+    /**
+     * Whether a mace swung by this entity smashes because of a dive: a mace only smashes while its wielder falls, and not
+     * while gliding (vanilla), so a shooting star (who glides, and whose fall is kept at nothing) would never smash. Their
+     * dive counts as the fall instead ({@code mixin.MaceItemMixin}): a 1.5-block drop, as for a fall. Server only.
+     */
+    public static boolean diveSmash(LivingEntity entity) {
+        return entity instanceof ServerPlayer p && p.isFallFlying() && active(p) && CrownHelper.data(p).starDive > 1.5;
+    }
+
+    /** The fall a mace counts for this entity: its dive while it is a shooting star, else its own fall. */
+    public static float maceFall(LivingEntity entity, float fall) {
+        return entity instanceof ServerPlayer p && p.isFallFlying() && active(p) ? (float) CrownHelper.data(p).starDive : fall;
+    }
+
+    /** After a smash the dive starts over (the mace has already stopped the drop, as it stops a fall). */
+    public static void smashed(LivingEntity entity) {
+        if (entity instanceof ServerPlayer p && active(p)) CrownHelper.data(p).starDive = 0;
+    }
+
     public static int ticks() {
         return HypercrownConfig.SHOOTING_STAR_SECONDS.get() * 20;
     }
@@ -117,7 +144,7 @@ public final class ShootingStar {
         }
         if (cooldownLeft > 0) {
             p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
-                    Component.translatable(Ability.SHOOTING_STAR.langKey()), (cooldownLeft + 19) / 20), true);
+                    Component.translatable(Ability.SHOOTING_STAR.langKey()), CrownHelper.timeLeft(cooldownLeft)), true);
             return false;
         }
         if (CrownHelper.escapeLocked(p, Ability.SHOOTING_STAR)) return false;
@@ -135,7 +162,7 @@ public final class ShootingStar {
         d.starUntil = CrownHelper.serverTime(p) + ticks;
         d.starLast = d.starLast2 = p.position();
         d.starStep = null;
-        d.starSpeed = d.starSpeedAvg = 0;
+        d.starSpeed = d.starSpeedAvg = d.starDive = 0;
         d.starBoomed = d.starThrust = d.starWarned = false;
         if (d.starFloat) {
             p.removeEffect(MobEffects.SLOW_FALLING);
@@ -165,7 +192,7 @@ public final class ShootingStar {
         level.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1f, 1.6f);
         level.sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getY() + 0.2, p.getZ(), 30, 0.4, 0.1, 0.4, 0.15);
         level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.2, p.getZ(), 16, 0.3, 0.1, 0.3, 0.08);
-        tell(p, "started", Math.max(1, ticks / 1200), Component.keybind("key.sprint"));
+        tell(p, "started", ticks / 20, Component.keybind("key.sprint"));
     }
 
     /** The glow everyone sees around the wearer while it lasts, in this world (sent again if they change worlds). */
@@ -185,6 +212,7 @@ public final class ShootingStar {
         d.starUntil = -1;
         d.starThrust = false;
         d.starLaunch = 0;
+        d.starDive = 0;
         if (d.starVisual > 0) {
             ResourceKey<Level> dim = visualDim.remove(p.getUUID());
             ServerLevel level = dim == null ? null : p.getServer().getLevel(dim);
@@ -279,7 +307,9 @@ public final class ShootingStar {
         d.starLast2 = d.starLast;
         d.starLast = pos;
         double speed = step.length();
-        if (d.starStep != null && d.starSpeed >= CRASH_SPEED && speed < d.starSpeed * 0.55 && now >= d.starCrashReady)
+        // A crash is speed lost against something: into a wall head on, or into the ground on a dive (where they still
+        // slide on along it, so the speed lost is what went into the ground, not their speed overall).
+        if (d.starStep != null && now >= d.starCrashReady && d.starStep.subtract(step).length() >= CRASH_SPEED * 0.8)
             checkCrash(p, d, d.starStep, now);
         // The sound barrier, judged on a steadier reading still: once going past it, again only after falling well below it.
         d.starSpeedAvg += (speed - d.starSpeedAvg) * 0.3;
@@ -291,6 +321,8 @@ public final class ShootingStar {
         }
         d.starSpeed = speed;
         d.starStep = step;
+        // The dive a mace counts as a fall: what they have dropped since they last climbed or flew level.
+        d.starDive = p.isFallFlying() && step.y < -DIVE_MIN ? d.starDive - step.y : 0;
         if (p.isFallFlying()) p.resetFallDistance();
     }
 
@@ -300,7 +332,7 @@ public final class ShootingStar {
         if (lastSpeed < 1e-3) return;
         Vec3 dir = lastStep.scale(1 / lastSpeed);
         Vec3 from = p.position().add(0, p.getBbHeight() / 2, 0);
-        double reach = p.getBbWidth() / 2 + p.getBbHeight() / 2 + 1.2;
+        double reach = p.getBbWidth() / 2 + p.getBbHeight() / 2 + 1.2 + lastSpeed * 0.5;
         BlockHitResult hit = p.level().clip(new ClipContext(from, from.add(dir.scale(reach)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         if (hit.getType() != HitResult.Type.BLOCK) return;
         Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
@@ -346,7 +378,7 @@ public final class ShootingStar {
         CrownVisuals.send(p, Ability.SHOOTING_STAR, CrownVisuals.MODE_STAR_CRASH, at, normal, (float) shock, 32, tail);
         // The shockwave: the Starcaster's front, hurting and throwing what it reaches (never the wearer).
         StarShockwave.start(level, p.getUUID(), p, p.damageSources().indirectMagic(p, p), at.add(normal.scale(0.3)), shock,
-                Mth.lerp(t, 6.0, 18.0) * power, Mth.lerp(t, 0.8, 1.8), new HashSet<>(), new GemTargeting.BossBudget(), false, 0, 0);
+                Mth.lerp(t, 6.0, 18.0) * power, Mth.lerp(t, 0.8, 1.8), new HashSet<>(), new GemTargeting.BossBudget(), false, 0, GemVisuals.FLAG_IMPACT);
         for (ServerPlayer near : level.players())
             if (near.position().distanceToSqr(at) <= shock * shock * 6) GemActivationHandler.requestShake(near, (int) (10 + 12 * t), 0.4f + 0.5f * (float) t);
         level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2f + 2f * (float) t, 1.2f);
@@ -360,7 +392,7 @@ public final class ShootingStar {
     private static void boom(ServerPlayer p, Vec3 step) {
         ServerLevel level = p.serverLevel();
         Vec3 at = p.position().add(0, p.getBbHeight() / 2, 0);
-        CrownVisuals.send(p, Ability.SHOOTING_STAR, CrownVisuals.MODE_STAR_BOOM, at, step.normalize(), 6f, 24, (float) p.getId());
+        CrownVisuals.sendImpact(p, Ability.SHOOTING_STAR, CrownVisuals.MODE_STAR_BOOM, at, step.normalize(), 6f, 24, (float) p.getId());
         level.playSound(null, BlockPos.containing(at), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 5f, 1.5f);
         level.playSound(null, BlockPos.containing(at), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 4f, 1.7f);
     }

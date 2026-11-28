@@ -33,6 +33,8 @@ public final class ClientEvents {
     private static int beamChargeTicks;
     /** The slot whose key is held to keep a Black Hole open, or -1 (letting go tells the server to close it). */
     private static int holeSlot = -1;
+    /** The move key Zero Hook was thrown with, while it is held, or -1. */
+    private static int hookSlot = -1;
     private static final boolean[] SLOT_DOWN = new boolean[com.hooman.hypercrown.crown.CrownMoves.COUNT];
 
     public static boolean isBeamCharging() {
@@ -54,9 +56,16 @@ public final class ClientEvents {
         return Ability.ACTIVES.stream().filter(ability -> CrownHelper.has(player, ability)).toList();
     }
 
-    /** The key an ability is on right now, or null: the Crown of Tactics' own keys, or a Hypercrown move's. */
+    /**
+     * The move key an ability is on right now, or null: a Crown of Tactics move's (none for the two an offhand gem has
+     * taken over), or a Hypercrown move's.
+     */
     public static KeyMapping keyFor(LocalPlayer player, Ability ability) {
-        if (ability.tactical()) return ClientSetup.KEYS.get(ability);
+        if (ability.tactical()) {
+            int slot = ClientSetup.TACTICAL.indexOf(ability);
+            if (slot < 0 || offhandGem(player) != null && gemSlot(slot)) return null;
+            return ClientSetup.MOVE_KEYS.get(slot);
+        }
         int slot = com.hooman.hypercrown.crown.CrownMoves.slotOf(ability);
         return slot < 0 ? null : ClientSetup.MOVE_KEYS.get(slot);
     }
@@ -78,30 +87,24 @@ public final class ClientEvents {
         spawnTrails(mc);
     }
 
+    /** The catastrophe gem in the offhand, or null. */
+    private static com.hooman.hypercrown.item.CatastropheGemItem offhandGem(LocalPlayer p) {
+        return p.getOffhandItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem item ? item : null;
+    }
+
+    /** Whether a move key is one an offhand gem uses (its ability's or its ultimate's). */
+    private static boolean gemSlot(int slot) {
+        return slot == ClientSetup.GEM_ABILITY_SLOT || slot == ClientSetup.GEM_ULTIMATE_SLOT;
+    }
+
     /**
-     * The offhand gem's keys. The ability goes to the server, which reads the offhand itself. The ultimate takes the
+     * An offhand gem's move key. The ability goes to the server, which reads the offhand itself. The ultimate takes the
      * same path as right-clicking the gem in the main hand, confirmation screen included.
      */
-    private static void handleGemKeys(LocalPlayer p) {
-        net.minecraft.world.item.ItemStack offhand = p.getOffhandItem();
-        com.hooman.hypercrown.item.CatastropheGemItem gem = offhand.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem item ? item : null;
-        if (CrownHelper.sealsGems(p)) {
-            // A worn Hypercrown holds the gems' power: their keys only say so.
-            boolean pressed = false;
-            while (ClientSetup.GEM_ABILITY.consumeClick()) pressed = true;
-            while (ClientSetup.GEM_ULTIMATE.consumeClick()) pressed = true;
-            if (pressed) p.displayClientMessage(Component.translatable("message.hypercrown.gem.crowned"), true);
-            return;
-        }
-        while (ClientSetup.GEM_ABILITY.consumeClick()) {
-            if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
-            else PacketDistributor.sendToServer(com.hooman.hypercrown.network.GemAbilityPayload.INSTANCE);
-        }
-        while (ClientSetup.GEM_ULTIMATE.consumeClick()) {
-            if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
-            else if (gem.gem().requiresConfirmation()) GemConfirmationScreen.open(gem.gem(), true, gem.isEnhanced());
-            else PacketDistributor.sendToServer(new com.hooman.hypercrown.network.GemActivationPayload(gem.gem().ordinal(), true, gem.isEnhanced(), false));
-        }
+    private static void gemKey(com.hooman.hypercrown.item.CatastropheGemItem gem, boolean ultimate) {
+        if (!ultimate) PacketDistributor.sendToServer(com.hooman.hypercrown.network.GemAbilityPayload.INSTANCE);
+        else if (gem.gem().requiresConfirmation()) GemConfirmationScreen.open(gem.gem(), true, gem.isEnhanced());
+        else PacketDistributor.sendToServer(new com.hooman.hypercrown.network.GemActivationPayload(gem.gem().ordinal(), true, gem.isEnhanced(), false));
     }
 
     /** The gem look key: what an enhanced gem in the offhand calls up, in turn: its aura, its stand, both, neither. */
@@ -121,8 +124,12 @@ public final class ClientEvents {
         }
     }
 
+    /**
+     * The keys. The four move keys go to whatever has moves: a worn Hypercrown (it seals offhand gems, so it has all
+     * four); otherwise an offhand gem on move 1 (its ability) and move 4 (its ultimate), and a worn Crown of Tactics on
+     * the rest (all four without a gem in the offhand).
+     */
     private static void handleKeys(LocalPlayer p) {
-        handleGemKeys(p);
         handleGemLookKey(p);
         boolean hypercrown = CrownHelper.isHypercrown(p) && CrownHelper.isCrownActive(p);
         while (ClientSetup.FORGE.consumeClick()) {
@@ -134,8 +141,13 @@ public final class ClientEvents {
             if (hypercrown) CrownAtelierScreen.open();
             else p.displayClientMessage(Component.translatable("message.hypercrown.atelier.needs_crown"), true);
         }
+        while (ClientSetup.CROWN_POWERS.consumeClick()) {
+            if (hypercrown) CrownPowersScreen.open();
+            else p.displayClientMessage(Component.translatable("message.hypercrown.atelier.needs_crown"), true);
+        }
         com.hooman.hypercrown.gem.CatastropheGem gem = hypercrown ? activeGem(p) : null;
         while (ClientSetup.BLADES.consumeClick()) if (hypercrown) CrownBar.toggleBlades(p);
+        com.hooman.hypercrown.item.CatastropheGemItem offhand = hypercrown ? null : offhandGem(p);
         for (int i = 0; i < com.hooman.hypercrown.crown.CrownMoves.COUNT; i++) {
             KeyMapping key = ClientSetup.MOVE_KEYS.get(i);
             boolean pressed = false;
@@ -144,6 +156,12 @@ public final class ClientEvents {
             // A held key repeats its click (the keyboard's own repeat): only a key that wasn't already down counts as a
             // press, or holding one would fire a move again and again (and close a held Black Hole).
             if (SLOT_DOWN[i] && down) pressed = false;
+            if (pressed && !hypercrown) {
+                Ability tactical = ClientSetup.TACTICAL.get(i);
+                if (offhand != null && gemSlot(i)) gemKey(offhand, i == ClientSetup.GEM_ULTIMATE_SLOT);
+                else if (CrownHelper.has(p, tactical)) send(tactical, p.isShiftKeyDown(), false);
+                else if (gemSlot(i)) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
+            }
             if (pressed && hypercrown) {
                 Ability move = gem == null ? null : com.hooman.hypercrown.crown.CrownMoves.move(gem, i);
                 CrownBar.pressed(i);
@@ -159,12 +177,20 @@ public final class ClientEvents {
                         beamChargeTicks = 0;
                         send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), false);
                     }
+                } else if (move == Ability.ZERO_HOOK) { // held: letting go ends a swing (or makes the hook pull, not swing)
+                    hookSlot = i;
+                    send(move, p.isShiftKeyDown(), false);
                 } else if (move == Ability.BLACK_HOLE) { // held: the press opens it, letting go closes it
                     holeSlot = i;
                     send(move, p.isShiftKeyDown(), false);
                 } else send(move, p.isShiftKeyDown(), false);
             }
             SLOT_DOWN[i] = down;
+        }
+        if (hookSlot >= 0 && !(hypercrown && SLOT_DOWN[hookSlot])) {
+            send(Ability.ZERO_HOOK, p.isShiftKeyDown(), true);
+            com.hooman.hypercrown.ability.ZeroHook.letGoLocally();
+            hookSlot = -1;
         }
         if (holeSlot >= 0) {
             boolean held = hypercrown && SLOT_DOWN[holeSlot] && gem != null && com.hooman.hypercrown.crown.CrownMoves.move(gem, holeSlot) == Ability.BLACK_HOLE;
@@ -182,10 +208,6 @@ public final class ClientEvents {
                 beamSlot = -1;
                 beamChargeTicks = 0;
             }
-        }
-        for (Ability ability : ClientSetup.KEYS.keySet()) {
-            while (ClientSetup.KEYS.get(ability).consumeClick())
-                if (CrownHelper.has(p, ability)) send(ability, p.isShiftKeyDown(), false);
         }
     }
 
@@ -224,5 +246,14 @@ public final class ClientEvents {
         double spread = layer == null ? 1 : layer.spread;
         for (int i = 0; i < Math.min(4, copies); i++)
             mc.level.addParticle(output, x, y, z, vx * spread, vy * spread, vz * spread);
+    }
+
+    /** Drawing the Permafrost Bow narrows the view as a bow's draw does, at its own quicker pace. */
+    @SubscribeEvent
+    public static void onFov(net.neoforged.neoforge.client.event.ComputeFovModifierEvent event) {
+        var player = event.getPlayer();
+        if (!player.isUsingItem() || !(player.getUseItem().getItem() instanceof com.hooman.hypercrown.item.PermafrostBowItem)) return;
+        float f = Math.min(1, player.getTicksUsingItem() / (float) com.hooman.hypercrown.crown.CrownTuning.BOW_DRAW_TICKS);
+        event.setNewFovModifier(event.getNewFovModifier() * (1 - f * f * 0.15f));
     }
 }

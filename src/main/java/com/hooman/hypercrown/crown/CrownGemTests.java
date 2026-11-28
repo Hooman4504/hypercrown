@@ -187,19 +187,25 @@ public final class CrownGemTests {
             helper.assertTrue(data.remaining(Ability.CROWN_NOVA, CrownHelper.serverTime(player)) > 0, "Crown Nova started no cooldown");
             near.discard();
 
-            // Permafrost: only once the crown is switched to its gem. Then it hurts, freezes and slows, capped at Slowness III.
+            // The Permafrost Bow: only once the crown is switched to its gem. A heavy shot's arrow hurts by the crown's
+            // strength, freezes and slows, capped at Slowness III.
             Husk cold = husk(helper, player, 3);
             husks.add(cold);
             before = cold.getHealth();
             ActiveAbilities.handle(player, Ability.PERMAFROST, false, false);
-            helper.assertTrue(cold.getHealth() == before && data.remaining(Ability.PERMAFROST, CrownHelper.serverTime(player)) == 0,
-                    "Permafrost worked while the crown was switched to another gem");
+            helper.assertTrue(!com.hooman.hypercrown.ability.PermafrostBow.out(player) && data.remaining(Ability.PERMAFROST, CrownHelper.serverTime(player)) == 0,
+                    "the Permafrost Bow was made while the crown was switched to another gem");
             CrownGems.select(crown, CatastropheGem.FROST_TOPAZ);
             ActiveAbilities.handle(player, Ability.PERMAFROST, false, false);
-            helper.assertTrue(cold.getHealth() < before, "Permafrost did not hurt");
+            helper.assertTrue(com.hooman.hypercrown.ability.PermafrostBow.out(player), "the Permafrost Bow was not made");
+            var heavy = com.hooman.hypercrown.ability.PermafrostBow.Shot.HEAVY;
+            com.hooman.hypercrown.ability.PermafrostBow.hit(new com.hooman.hypercrown.entity.FrostArrow(level, player, heavy, 1), player, cold, heavy, 1);
+            float chilled = before - cold.getHealth();
+            helper.assertTrue(chilled > 0 && chilled <= CrownTuning.BOW_DAMAGE[1] * power + 0.01, "the Permafrost Bow's heavy shot took " + chilled);
             var slow = cold.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-            helper.assertTrue(slow != null && slow.getAmplifier() == 2, "Permafrost did not slow to Slowness III");
-            helper.assertTrue(cold.getTicksFrozen() >= cold.getTicksRequiredToFreeze(), "Permafrost did not freeze");
+            helper.assertTrue(slow != null && slow.getAmplifier() == 2, "the Permafrost Bow's heavy shot did not slow to Slowness III");
+            helper.assertTrue(cold.getTicksFrozen() >= cold.getTicksRequiredToFreeze(), "the Permafrost Bow's arrow did not freeze");
+            com.hooman.hypercrown.ability.PermafrostBow.end(player, com.hooman.hypercrown.ability.PermafrostBow.End.LET_GO);
             cold.discard();
 
             // Chain Lightning: needs a target in sight, and hits it.
@@ -272,7 +278,7 @@ public final class CrownGemTests {
             helper.assertTrue(CrownGems.step(crown, 1).gem() == CatastropheGem.TIME_QUARTZ && CrownGems.step(crown, 2).gem() == CatastropheGem.CELESTIAL_SAPPHIRE,
                     "stepping through the gems does not follow the crown's order round");
 
-            // Four moves a gem: the first is its ability; of the rest, only those made so far (Shadowstalk, Black Hole).
+            // Four moves a gem: the first is its ability; of the rest, only those made so far.
             for (CatastropheGem gem : CatastropheGem.values()) {
                 helper.assertTrue(CrownMoves.move(gem, 0) == CrownGems.grant(gem).active(), gem + "'s first move is not its crown ability");
                 for (int i = 1; i < CrownMoves.COUNT; i++) {
@@ -281,7 +287,13 @@ public final class CrownGemTests {
                             : gem == CatastropheGem.SHADOW_AMETHYST && i == 3 ? Ability.REAP
                             : gem == CatastropheGem.VOID_EMERALD && i == 1 ? Ability.BLACK_HOLE
                             : gem == CatastropheGem.VOID_EMERALD && i == 2 ? Ability.POCKET_DIMENSION
-                            : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 2 ? Ability.SHOOTING_STAR : null;
+                            : gem == CatastropheGem.VOID_EMERALD && i == 3 ? Ability.HYPERWARP
+                            : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 1 ? Ability.GUIDING_LIGHT
+                            : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 2 ? Ability.SHOOTING_STAR
+                            : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 3 ? Ability.TRUE_ORBITAL
+                            : gem == CatastropheGem.FROST_TOPAZ && i == 1 ? Ability.ZERO_HOOK
+                            : gem == CatastropheGem.FROST_TOPAZ && i == 2 ? Ability.GLACIATE
+                            : gem == CatastropheGem.FROST_TOPAZ && i == 3 ? Ability.WHITEOUT : null;
                     helper.assertTrue(CrownMoves.move(gem, i) == expected, gem + "'s move " + (i + 1) + " is " + CrownMoves.move(gem, i));
                 }
                 helper.assertTrue(CrownMoves.slotOf(CrownGems.grant(gem).active()) == 0, gem + "'s ability is not on the first move key");

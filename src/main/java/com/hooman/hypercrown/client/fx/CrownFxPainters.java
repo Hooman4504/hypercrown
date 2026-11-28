@@ -56,13 +56,31 @@ final class CrownFxPainters {
             case CrownVisuals.MODE_SIGIL -> sigil(d, e, pos, t, a, b, k);
             case CrownVisuals.MODE_TEMPEST -> tempest(d, e, pos, age, t, a, b, k, view, accents);
             case CrownVisuals.MODE_SOCKET -> socket(d, e, pos, t, Fx.color(e.gem), k);
-            case CrownVisuals.MODE_REAP -> reap(d, e, pos, age, t, a, k, view, accents);
+            case CrownVisuals.MODE_REAP -> ReapFxPainters.reap(d, e, pos, age, k);
+            case CrownVisuals.MODE_REAP_MISS -> ReapFxPainters.miss(d, e, pos, age, k);
             case CrownVisuals.MODE_REAP_SNAP -> reapSnap(d, e, pos, age, t, k, view, accents);
             case CrownVisuals.MODE_SHADOW_BOX -> shadowBox(d, e, pos, age, t, a, b, k);
             case CrownVisuals.MODE_POCKET_GATE -> PocketFxPainters.gate(d, e, pos, age, a, b, k, view, accents);
             case CrownVisuals.MODE_STAR -> StarFxPainters.envelope(d, e, a, b, k);
+            case CrownVisuals.MODE_HOOK -> HookFxPainters.hook(d, e, pos, age, k);
+            case CrownVisuals.MODE_HOOK_BACK -> HookFxPainters.back(d, e, pos, age, k);
+            case CrownVisuals.MODE_HOOK_WAVE -> HookFxPainters.wave(d, e, pos, age, k);
+            case CrownVisuals.MODE_ICE_BREAK -> HookFxPainters.iceBreak(d, e, pos, age, k);
+            case CrownVisuals.MODE_ICE_FORM -> HookFxPainters.iceForm(d, e, pos, age, k);
+            case CrownVisuals.MODE_BOW_LAUNCH -> HookFxPainters.bowLaunch(d, e, pos, age, k);
+            case CrownVisuals.MODE_BOW_IMPACT -> HookFxPainters.bowImpact(d, e, pos, age, k);
+            case CrownVisuals.MODE_WHITEOUT -> WhiteoutFx.storm(d, e, pos, age, k);
+            case CrownVisuals.MODE_ICEFALL -> WhiteoutFx.icefall(d, e, pos, age, k);
             case CrownVisuals.MODE_STAR_BOOM -> StarFxPainters.boom(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_STAR_CRASH -> StarFxPainters.crash(d, e, pos, age, t, a, k, view, accents);
+            case CrownVisuals.MODE_WARP_CRACK -> UltimateFxPainters.crack(d, e, pos, age, a, b, k, view, accents);
+            case CrownVisuals.MODE_WARP_SHATTER -> UltimateFxPainters.shatter(d, e, pos, age, a, b, k, view, accents);
+            case CrownVisuals.MODE_ORBITAL_CALL -> UltimateFxPainters.call(d, e, pos, age, a, b, k);
+            case CrownVisuals.MODE_WARP_RIFT -> UltimateFxPainters.rift(d, e, pos, age, a, b, k, view, accents);
+            case CrownVisuals.MODE_WARP_HOLE -> UltimateFxPainters.hole(d, e, pos, age, a, b, k, view, accents);
+            case CrownVisuals.MODE_ORBITAL_STRIKE -> UltimateFxPainters.strike(d, e, pos, age, t, a, b, k, view, accents);
+            case CrownVisuals.MODE_GUIDE -> GuideFxPainters.aura(d, e, age, a, b, k);
+            case CrownVisuals.MODE_GUIDE_HIT -> GuideFxPainters.hit(d, e, pos, age, a, b, k);
             default -> { }
         }
     }
@@ -280,103 +298,6 @@ final class CrownFxPainters {
         if (screen != null) accents.ripple(0.7f * Fx.fade(t) * view, screen[0], screen[1], screen[2], 0.02f + screen[2] * 0.15f, 0);
     }
 
-    /** Lightning leaping from the wearer through each target in turn, re-forking every other tick. */
-    /**
-     * REAP (see Reap): a dark portal and a chain for each hold, in the order they come: the legs' from under the feet at
-     * once, the arms' and head's from about the target a moment later (or one, for anything that isn't a player). Each
-     * chain shoots out to its hold and wraps it; loose chain spools out of the portals and floats as if there were no
-     * gravity, its swaying dying away; then the chains are reeled back hard and snap: pieces fly off and fade, and what
-     * is left goes back into the portals, which close.
-     */
-    private static void reap(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] a, float k, float view, GemFxPainters.Accents accents) {
-        int chains = Math.round((float) e.aux.z);
-        if (e.extra == null || chains <= 0) return;
-        float[] ink = Fx.rgb(0.03, 0.0, 0.05);
-        boolean limbs = chains > 1;
-        for (int i = 0; i < chains; i++) {
-            int at = CrownVisuals.HEADER + i * 6;
-            if (e.extra.length < at + 6) break;
-            Vec3 portal = pos.add(e.extra[at], e.extra[at + 1], e.extra[at + 2]);
-            Vec3 hold = pos.add(e.extra[at + 3], e.extra[at + 4], e.extra[at + 5]);
-            float since = age - (limbs && i >= 2 ? com.hooman.hypercrown.crown.CrownTuning.REAP_ARMS_AT : 0);
-            if (since < 0) continue;
-            boolean underFoot = !limbs || i < 2;
-            Vec3 facing = underFoot ? new Vec3(0, 1, 0) : hold.subtract(portal).normalize();
-            float open = Fx.easeOut(since / 4) * Fx.fade((age - com.hooman.hypercrown.crown.CrownTuning.REAP_SNAP_AT - 8) / 8);
-            reapPortal(d, portal, facing, (underFoot ? 0.3 : 0.42) * open, ink, a, k);
-            reapChain(d, portal, hold, since, age, e.seed + i * 7919L, ink, k);
-        }
-    }
-
-    /** A small dark portal: a black disc facing {@code facing}, rimmed in the crown's colour. */
-    private static void reapPortal(FxDraw d, Vec3 c, Vec3 facing, double r, float[] ink, float[] rim, float k) {
-        if (r <= 0.01) return;
-        FxDraw.Frame f = FxDraw.Frame.tiltedTo(facing);
-        d.hoop(FxLayer.SMOKE, c, f.x(), f.z(), 0, r, ink, 0.95f * k, 0, 24);
-        d.hoop(FxLayer.BAND, c, f.x(), f.z(), r * 0.82, r * 1.12, rim, 0.85f * k, d.time * 0.2f, 24);
-    }
-
-    /** One of REAP's chains, from its portal to what it holds, {@code since} ticks after its portal opened (see {@link #reap}). */
-    private static void reapChain(FxDraw d, Vec3 portal, Vec3 hold, float since, float age, long seed, float[] ink, float k) {
-        int snap = com.hooman.hypercrown.crown.CrownTuning.REAP_SNAP_AT, reel = com.hooman.hypercrown.crown.CrownTuning.REAP_REEL_AT;
-        Vec3 span = hold.subtract(portal);
-        double length = span.length();
-        if (length < 0.05) return;
-        Vec3 dir = span.scale(1 / length);
-        Vec3 side = dir.cross(Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), lift = side.cross(dir).normalize();
-        double phase = Fx.unit(seed, 0, 51) * Math.PI * 2;
-        // Slack: chain spooling out from six ticks on, swaying less and less, and gone again as it is reeled in hard.
-        double spool = Fx.clamp01((since - 6) / 30.0), sway = Math.exp(-0.06 * Math.max(0, since - 6));
-        double reeled = Fx.clamp01((age - reel) / (double) (snap - reel)), slack = spool * (1 - reeled * reeled);
-        double drift = d.time * 0.18;
-        if (age < snap) {
-            double reach = Fx.easeOut(since / 4);
-            int links = Math.max(4, (int) (length * (1 + slack * 0.8) / 0.2));
-            Vec3 prev = null;
-            for (int j = 0; j <= links; j++) {
-                double s = j / (double) links * reach;
-                double bulge = Math.sin(Math.PI * s) * slack * (0.55 + 0.25 * sway * Math.sin(drift + phase));
-                double wave = Math.sin(Math.PI * 2 * s + drift * 0.7 + phase) * 0.18 * slack * sway;
-                Vec3 p = portal.add(span.scale(s)).add(lift.scale(bulge)).add(side.scale(wave));
-                d.solidDisc(p, j % 2 == 0 ? 0.075 : 0.055, ink, k);
-                if (prev != null) d.beam(FxLayer.SMOKE, prev, p, 0.12, ink, 0.7f * k, 0, 1);
-                prev = p;
-            }
-            if (reach >= 0.99) { // wrapped round what it holds
-                FxDraw.Frame f = FxDraw.Frame.tiltedTo(dir);
-                for (int j = 0; j < 8; j++) {
-                    double angle = Math.PI * 2 * j / 8 + d.time * 0.05;
-                    d.solidDisc(f.at(hold, Math.cos(angle) * 0.2, 0, Math.sin(angle) * 0.2), 0.06, ink, k);
-                }
-            }
-            if (slack > 0.02) { // loose chain floating out of the portal
-                Vec3 out = dir.scale(-1).add(lift.scale(0.6)).normalize();
-                double loose = 1.5 * slack;
-                int n = Math.max(1, (int) (loose / 0.2));
-                for (int j = 1; j <= n; j++) {
-                    double s = j / (double) n;
-                    Vec3 p = portal.add(out.scale(s * loose))
-                            .add(side.scale(Math.sin(s * 4 + drift + phase) * 0.35 * s * (0.3 + sway)))
-                            .add(lift.scale(Math.cos(s * 3 + drift * 0.8 + phase) * 0.25 * s * (0.3 + sway)));
-                    d.solidDisc(p, j % 2 == 0 ? 0.06 : 0.045, ink, k * (float) (1 - 0.3 * s));
-                }
-            }
-            return;
-        }
-        // Snapped: the half at the portal goes back in; the rest breaks into pieces that fly off and fade.
-        float after = age - snap;
-        Vec3 stub = portal.add(span.scale(0.5)).lerp(portal, Fx.clamp01(after / 6.0));
-        int links = Math.max(2, (int) (portal.distanceTo(stub) / 0.2));
-        for (int j = 0; j <= links; j++) d.solidDisc(portal.lerp(stub, j / (double) links), 0.065, ink, k);
-        float fade = Fx.fade(after / 12f);
-        if (fade <= 0) return;
-        for (int j = 0; j < 6; j++) {
-            Vec3 from = portal.add(span.scale(0.5 + 0.5 * j / 6.0));
-            Vec3 fly = new Vec3(Fx.unit(seed, j, 52) - 0.5, Fx.unit(seed, j, 53) * 0.6, Fx.unit(seed, j, 54) - 0.5).normalize().add(dir.scale(0.6));
-            d.solidDisc(from.add(fly.scale(after * 0.12)).add(0, -0.01 * after * after, 0), 0.07, ink, fade * k);
-        }
-    }
-
     /**
      * Shadow Summon's box (see ShadowSummon), in the crown's colours. A marked corner glows where it is, and its wearer
      * also sees the box run from it to the block they are looking at: red while that would be too big. Anything taken
@@ -457,6 +378,7 @@ final class CrownFxPainters {
         if (age < 4) accents.flash(0.12f * view * Fx.fade(age / 4f), color);
     }
 
+    /** Lightning leaping from the wearer through each target in turn, re-forking every other tick. */
     private static void chain(FxDraw d, FxEffect e, Vec3 origin, float age, float t, float[] a, float k) {
         int count = (e.extra == null ? 0 : e.extra.length - CrownVisuals.HEADER) / 3;
         if (count < 2) return;

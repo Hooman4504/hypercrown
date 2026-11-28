@@ -42,6 +42,13 @@ def _toward(h, target, amount):
     return h + d * amount
 
 
+# Which step of a material's ramp its outline is drawn in: 1, its deep shadow, so an item's edge is a deep shade of its
+# own colour, as vanilla's gems are (0, near black, read as a heavy dark rim at 16x16).
+OUTLINE = 1
+
+# How many pixels across an item icon is drawn (its layout is in 32 units): 16, as Minecraft's own items.
+ICON_PIXELS = 16
+
 # Shared materials, used by every item so metals read the same everywhere.
 GOLD = hexramp("#3b1f0a", "#7a4512", "#b8741d", "#e3a92f", "#f8d25a", "#fff4b0")
 DARKGOLD = hexramp("#2a1708", "#5a3510", "#83561b", "#a8782a", "#c99a3c", "#e6c46a")
@@ -54,15 +61,23 @@ WHITE = hexramp("#5a6a88", "#9aaecc", "#c8d6ea", "#e6eef8", "#f6fbff", "#ffffff"
 
 
 class Canvas:
-    def __init__(self, size=32):
-        self.n = size
-        self.mat = np.full((size, size), -1, dtype=int)
-        self.lvl = np.zeros((size, size), dtype=int)
+    """A texture drawn in a coordinate space of `size` units across, rendered at `pixels` pixels across.
+
+    Item icons are laid out in 32 units (the coordinates every item function uses) and rendered at 16 pixels, Minecraft's
+    own item size: every mask is tested at the pixel centres, given in units, so shapes keep their proportions.
+    """
+
+    def __init__(self, size=32, pixels=None):
+        n = pixels if pixels is not None else (ICON_PIXELS if size == 32 else size)
+        self.n = n
+        self.k = n / size  # pixels per unit
+        self.mat = np.full((n, n), -1, dtype=int)
+        self.lvl = np.zeros((n, n), dtype=int)
         self.mats = []
-        self.no_outline = np.zeros((size, size), dtype=bool)
-        ys, xs = np.mgrid[0:size, 0:size]
-        self.cx = xs + 0.5
-        self.cy = ys + 0.5
+        self.no_outline = np.zeros((n, n), dtype=bool)
+        ys, xs = np.mgrid[0:n, 0:n]
+        self.cx = (xs + 0.5) / self.k
+        self.cy = (ys + 0.5) / self.k
 
     def material(self, r):
         for i, m in enumerate(self.mats):
@@ -73,7 +88,13 @@ class Canvas:
 
     # ------------------------------------------------------------------ masks
     def poly_mask(self, pts):
-        x, y = self.cx, self.cy
+        """The pixels whose centres are inside the polygon. A centre exactly on an edge counts as inside whichever side
+        the edge is on (tested a hair to each side), so a shape mirrored about the canvas's middle stays mirrored."""
+        e = 1e-4
+        return (self._poly(pts, -e, -e) | self._poly(pts, e, -e) | self._poly(pts, -e, e) | self._poly(pts, e, e))
+
+    def _poly(self, pts, dx, dy):
+        x, y = self.cx + dx, self.cy + dy
         inside = np.zeros_like(x, dtype=bool)
         n = len(pts)
         for i in range(n):
@@ -84,6 +105,15 @@ class Canvas:
                 xin = (x2 - x1) * (y - y1) / ((y2 - y1) if y2 != y1 else 1e-9) + x1
             inside ^= cond & (x < xin)
         return inside
+
+    def grid(self, rows, legend):
+        """Draws pixel by pixel from rows of characters, one per pixel: each character's (material, level) from the legend;
+        anything not in it is left as it is."""
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in legend:
+                    mat, level = legend[ch]
+                    self.pixel(x, y, mat, level)
 
     def ellipse_mask(self, cx, cy, rx, ry):
         return ((self.cx - cx) / rx) ** 2 + ((self.cy - cy) / ry) ** 2 <= 1.0
@@ -97,6 +127,11 @@ class Canvas:
             self.lvl[mask] = level
 
     def px(self, x, y, mat, level):
+        """One pixel, at a point given in units."""
+        self.pixel(int(math.floor(x * self.k)), int(math.floor(y * self.k)), mat, level)
+
+    def pixel(self, x, y, mat, level):
+        """One pixel, at a point given in pixels."""
         if 0 <= x < self.n and 0 <= y < self.n:
             self.mat[y, x] = self.material(mat)
             self.lvl[y, x] = level
@@ -164,14 +199,16 @@ class Canvas:
                 for x in range(n):
                     if filled[y, x]:
                         continue
+                    # The darkest outline of the materials beside it, so a highlight at the edge never pales it.
                     best = None
                     for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                         xx, yy = x + dx, y + dy
                         if 0 <= xx < n and 0 <= yy < n and filled[yy, xx] and not self.no_outline[yy, xx]:
-                            best = self.mat[yy, xx]
-                            break
+                            m = self.mat[yy, xx]
+                            if best is None or sum(self.mats[m][OUTLINE][:3]) < sum(self.mats[best][OUTLINE][:3]):
+                                best = m
                     if best is not None:
-                        out[y, x] = self.mats[best][0]
+                        out[y, x] = self.mats[best][OUTLINE]
             img = out
         return Image.fromarray(img, "RGBA").copy()
 
@@ -188,13 +225,19 @@ class Canvas:
 
 
 def sparkle(c, x, y, size=2, mat=WHITE):
-    """Four-point star used as the shared 'glint' across gems and enhanced items."""
-    c.px(x, y, mat, 5)
-    for i in range(1, size + 1):
+    """Four-point star used as the shared 'glint' across gems and enhanced items (its arms halve with the pixels)."""
+    X, Y = int(math.floor(x * c.k)), int(math.floor(y * c.k))
+    arms = size if c.k >= 1 else 1  # a five-pixel star: a lone pixel would read as a stray one
+    # On the item, it stays inside its outline; off it (a glint floating beside it), it is drawn whole.
+    on_item = 0 <= X < c.n and 0 <= Y < c.n and c.mat[Y, X] >= 0
+    c.pixel(X, Y, mat, 5)
+    for i in range(1, arms + 1):
         lv = 4 if i == 1 else 3
         for dx, dy in ((i, 0), (-i, 0), (0, i), (0, -i)):
-            if c.mat[y + dy if 0 <= y + dy < c.n else y, x + dx if 0 <= x + dx < c.n else x] >= 0 or True:
-                c.px(x + dx, y + dy, mat, lv)
+            x, y = X + dx, Y + dy
+            if on_item and not (0 <= x < c.n and 0 <= y < c.n and c.mat[y, x] >= 0):
+                continue
+            c.pixel(x, y, mat, lv)
 
 
 def scale_pts(pts, s, cx=16, cy=16, ox=0, oy=0):

@@ -53,7 +53,7 @@ public final class GemHud {
             case GemStatePayload.ULTIMATE_SPENT -> Component.translatable("hud.hypercrown.gem.spent").withStyle(ChatFormatting.RED);
             default -> time(state.ultimateTicks() - since);
         };
-        Component bottom = key("key.hypercrown.gem_ability").append(" ").append(ability).append("  ").append(key("key.hypercrown.gem_ultimate")).append(" ").append(ultimate);
+        Component bottom = key("key.hypercrown.move_1").append(" ").append(ability).append("  ").append(key("key.hypercrown.move_4")).append(" ").append(ultimate);
 
         int width = Math.max(font.width(top), font.width(bottom)) + 6, height = 21;
         boolean left = mc.player.getMainArm() == HumanoidArm.RIGHT; // the offhand slot is left of the hotbar

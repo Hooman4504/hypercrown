@@ -6,12 +6,16 @@
   "mixins": [
     "EntityMixin",
     "LivingEntityMixin",
+    "MaceItemMixin",
     "PlayerMixin",
     "ServerPlayerMixin"
   ],
   "client": [
+    "GuiMixin",
+    "IrisDimensionMixin",
     "LevelRendererMixin",
-    "LocalPlayerMixin"
+    "LocalPlayerMixin",
+    "MinecraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1

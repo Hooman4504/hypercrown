@@ -31,7 +31,7 @@ import java.util.UUID;
  * and level flight doesn't sink, while without it they coast back down to an elytra's speed; a hard stop against a wall
  * is a crash (a crater in the wall, and a shockwave that hurts a husk nearby), a glancing one isn't; the sound barrier
  * booms once; it ends when pressed again (floating down from the air), when its time is up, and when the crown comes
- * off; it is kept through saving. The wearer is a FakePlayer; its flight is stepped by hand.
+ * off; it is kept through saving. A mace smashes on its dives. The wearer is a FakePlayer; its flight is stepped by hand.
  */
 @GameTestHolder(HypercrownMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -47,6 +47,7 @@ public final class ShootingStarTests {
         wearer.setOnGround(true);
         ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
         CrownGems.add(crown, CatastropheGem.CELESTIAL_SAPPHIRE, false);
+        com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown); // every move unlocked: what is tested here is the move itself
         CrownGems.select(crown, CatastropheGem.CELESTIAL_SAPPHIRE);
         wearer.setItemSlot(EquipmentSlot.HEAD, crown);
         CrownPlayerData data = CrownHelper.data(wearer);
@@ -126,6 +127,17 @@ public final class ShootingStarTests {
             ShootingStar.tick(wearer);
             helper.assertTrue(data.starCrashReady == 0, "a glancing blow along the wall was a crash");
 
+            // A hard dive into the ground (sliding on along it) is a crash too: what counts is the speed lost into it.
+            Vec3 floor = Vec3.atBottomCenterOf(BlockPos.containing(ground).offset(-1, 0, -1));
+            wearer.moveTo(floor.x, floor.y, floor.z, 90, 50);
+            data.starLast = wearer.position().subtract(2.5, 0, 0);
+            data.starLast2 = wearer.position().subtract(5, 0, 0);
+            data.starStep = new Vec3(2.5, -3, 0);
+            data.starSpeed = data.starStep.length();
+            data.starCrashReady = 0;
+            ShootingStar.tick(wearer);
+            helper.assertTrue(data.starCrashReady > 0, "diving hard into the ground wasn't a crash");
+
             // The sound barrier booms once going past it, and again only after slowing well below it.
             data.starLast = wearer.position().subtract(0, 0, 5.4);
             data.starLast2 = wearer.position().subtract(0, 0, 10.8);
@@ -181,5 +193,88 @@ public final class ShootingStarTests {
                 level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             helper.succeed();
         });
+    }
+
+    /**
+     * A mace during Shooting Star: flying level it doesn't smash; a dive counts as a fall (as far as it has dropped, with
+     * no cap), so it smashes and hits as hard as that fall would; the smash stops the drop and the dive starts over; and
+     * climbing ends a dive. Gliding without Shooting Star doesn't smash, as in vanilla.
+     */
+    @GameTest(template = "test_floor", batch = "shooting_star", timeoutTicks = 100)
+    public static void maceSmashesOnAShootingStarsDive(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer wearer = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "starmace"));
+        Vec3 air = helper.absoluteVec(new Vec3(1.5, 40, 1.5));
+        wearer.moveTo(air.x, air.y, air.z, 0, 30);
+        wearer.setOnGround(false);
+        ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+        CrownGems.add(crown, CatastropheGem.CELESTIAL_SAPPHIRE, false);
+        CrownMoves.unlockAll(crown);
+        CrownGems.select(crown, CatastropheGem.CELESTIAL_SAPPHIRE);
+        wearer.setItemSlot(EquipmentSlot.HEAD, crown);
+        CrownPlayerData data = CrownHelper.data(wearer);
+        ItemStack mace = new ItemStack(net.minecraft.world.item.Items.MACE);
+        wearer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mace);
+        var item = (net.minecraft.world.item.MaceItem) mace.getItem();
+        Husk husk = EntityType.HUSK.create(level);
+        husk.moveTo(air.x, air.y - 1, air.z + 1, 0, 0);
+        level.addFreshEntity(husk);
+        try {
+            ShootingStar.start(wearer);
+            wearer.startFallFlying();
+            helper.assertTrue(wearer.isFallFlying() && ShootingStar.active(wearer), "the wearer isn't flying");
+            var hit = wearer.damageSources().playerAttack(wearer);
+
+            // Flying level: no smash.
+            Vec3 at = wearer.position();
+            for (int i = 0; i < 4; i++) {
+                at = at.add(0, 0, 1.5);
+                wearer.setPos(at);
+                ShootingStar.tick(wearer);
+            }
+            helper.assertTrue(data.starDive == 0, "flying level counted as a dive: " + data.starDive);
+            helper.assertFalse(net.minecraft.world.item.MaceItem.canSmashAttack(wearer), "a mace smashed in level flight");
+
+            // A dive, dropping a block a tick for twelve ticks: it counts as a fall of about that much.
+            for (int i = 0; i < 12; i++) {
+                at = at.add(0, -1, 1);
+                wearer.setPos(at);
+                ShootingStar.tick(wearer);
+            }
+            helper.assertTrue(data.starDive > 9 && data.starDive < 13, "a twelve-block dive counted as " + data.starDive);
+            helper.assertTrue(net.minecraft.world.item.MaceItem.canSmashAttack(wearer), "a mace didn't smash on a dive");
+            data.starDive = 60; // no cap: a 60-block dive hits as a 60-block fall (22 + 52)
+            float bonus = item.getAttackDamageBonus(husk, 6, hit);
+            helper.assertTrue(Math.abs(bonus - 74) < 0.01, "a 60-block dive's smash added " + bonus + ", not 74");
+
+            // The smash stops the drop, as it stops a fall, and the dive starts over.
+            wearer.setDeltaMovement(0, -2, 1);
+            item.hurtEnemy(mace, husk, wearer);
+            item.postHurtEnemy(mace, husk, wearer);
+            helper.assertTrue(Math.abs(wearer.getDeltaMovement().y - 0.01) < 1e-6, "the smash didn't stop the drop: " + wearer.getDeltaMovement());
+            helper.assertTrue(data.starDive == 0, "the dive didn't start over after the smash");
+
+            // Climbing ends a dive.
+            data.starDive = 8;
+            at = at.add(0, 1, 1);
+            wearer.setPos(at);
+            ShootingStar.tick(wearer);
+            ShootingStar.tick(wearer);
+            helper.assertTrue(data.starDive == 0, "climbing didn't end the dive");
+
+            // Gliding without Shooting Star doesn't smash, however far the dive was.
+            data.starDive = 20;
+            ShootingStar.end(wearer, true);
+            wearer.startFallFlying();
+            helper.assertFalse(net.minecraft.world.item.MaceItem.canSmashAttack(wearer), "a mace smashed while gliding without Shooting Star");
+        } finally {
+            ShootingStar.end(wearer, true);
+            wearer.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            wearer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            wearer.removeEffect(MobEffects.SLOW_FALLING);
+            data.startCooldown(Ability.SHOOTING_STAR, 0, 0);
+            husk.discard();
+        }
+        helper.succeed();
     }
 }

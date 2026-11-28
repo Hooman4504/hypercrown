@@ -34,6 +34,10 @@ import java.util.List;
  * it can reveal it. With PICK the player chooses (only an offered gem is accepted); with RANDOM the server gives one on
  * join; with OFF there are none. A starter gem is bound to its player and Pristine. Gems found in deepslate and
  * structures are still found exactly as before, so a gem the dice didn't give can still be found.
+ *
+ * <p>While the choice is open the player can't be hurt (nor knocked back) and mobs leave them be: it opens on joining,
+ * wherever they are. That ends when they take their gem, close the screen, move off where they stood, attack or log out;
+ * reopening it ({@code /startergem}) in the middle of a fight with another player gives none.</p>
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID)
 public final class StarterGems {
@@ -68,6 +72,71 @@ public final class StarterGems {
             return;
         }
         PacketDistributor.sendToPlayer(player, new StarterGemOfferPayload(pool().stream().map(Enum::ordinal).toList(), mode() == StarterMode.PICK));
+        protect(player);
+    }
+
+    /** Keeps a player safe while the choice is open, unless they are in the middle of a fight with another player. */
+    public static void protect(ServerPlayer player) {
+        if (com.hooman.hypercrown.ability.CrownHelper.escapeLockLeft(player) <= 0) {
+            CHOOSING.put(player.getUUID(), player.position());
+            // Mobs already after them give up (and LivingChangeTargetEvent below keeps new ones off).
+            for (var mob : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(64),
+                    m -> m.getTarget() == player))
+                mob.setTarget(null);
+        }
+    }
+
+    // ------------------------------------------------------------------ safe while choosing
+
+    /** Who has the choice open, and where they stood when it opened. */
+    private static final java.util.Map<java.util.UUID, net.minecraft.world.phys.Vec3> CHOOSING = new java.util.concurrent.ConcurrentHashMap<>();
+    /** How far (blocks, sideways) a player may be moved while choosing before it stops keeping them safe. */
+    private static final double STAY = 1.0;
+
+    /** Whether this player has the choice open, and so can't be hurt. */
+    public static boolean choosing(net.minecraft.world.entity.player.Player player) {
+        return CHOOSING.containsKey(player.getUUID());
+    }
+
+    /** The choice was closed (picked from, or put away): no longer kept safe. */
+    public static void closed(ServerPlayer player) {
+        CHOOSING.remove(player.getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onHurt(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && choosing(player)
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY))
+            event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onTargeted(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && choosing(player)) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) closed(player);
+    }
+
+    @SubscribeEvent
+    public static void onTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player) tick(player);
+    }
+
+    /** Each tick while choosing: still where they stood? */
+    public static void tick(ServerPlayer player) {
+        net.minecraft.world.phys.Vec3 at = CHOOSING.get(player.getUUID());
+        if (at == null) return;
+        // Only falling is allowed (they may join in the air): walking off, or being moved, ends it.
+        double dx = player.getX() - at.x, dz = player.getZ() - at.z;
+        if (dx * dx + dz * dz > STAY * STAY || !player.isAlive()) closed(player);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) closed(player);
     }
 
     /**
@@ -83,6 +152,7 @@ public final class StarterGems {
         else if (mode() == StarterMode.PICK && ordinal >= 0 && ordinal < CatastropheGem.values().length && pool.contains(CatastropheGem.values()[ordinal]))
             gem = CatastropheGem.values()[ordinal];
         CatastropheGem given = gem != null && grant(player, gem) ? gem : null;
+        closed(player);
         if (!(player instanceof FakePlayer))
             PacketDistributor.sendToPlayer(player, new com.hooman.hypercrown.network.StarterGemResultPayload(given == null ? -1 : given.ordinal()));
         return given;
@@ -95,6 +165,7 @@ public final class StarterGems {
     public static boolean grant(ServerPlayer player, CatastropheGem gem) {
         if (mode() == StarterMode.OFF) return false;
         if (!CrownWorldData.get(player.getServer()).recordStarter(player.getUUID())) return false; // recorded first: one per player
+        closed(player); // chosen: no longer kept safe
         ItemStack stack = gem.stack();
         if (GemBinding.enabled()) {
             stack.set(ModRegistries.OWNER.get(), new CrownOwner(player.getUUID(), player.getGameProfile().getName()));
@@ -106,7 +177,7 @@ public final class StarterGems {
             else player.drop(stack, false);
         }
         player.displayClientMessage(Component.translatable("message.hypercrown.starter.granted", gem.stack().getHoverName(),
-                Component.keybind("key.hypercrown.gem_ability"), Component.keybind("key.hypercrown.gem_ultimate")).withStyle(ChatFormatting.GOLD), false);
+                Component.keybind("key.hypercrown.move_1"), Component.keybind("key.hypercrown.move_4")).withStyle(ChatFormatting.GOLD), false);
         return true;
     }
 

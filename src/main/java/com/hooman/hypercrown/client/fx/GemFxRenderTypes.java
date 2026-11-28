@@ -16,6 +16,57 @@ public final class GemFxRenderTypes extends RenderType {
     public static final RenderType ARC = additive("hypercrown_gem_arc", () -> GemFxShaders.arc);
     public static final RenderType DISC = additive("hypercrown_gem_disc", () -> GemFxShaders.disc);
     public static final RenderType SMOKE = translucent("hypercrown_gem_smoke", () -> GemFxShaders.smoke);
+    /**
+     * Ice: faceted shards with a normal per facet, alpha-blended and sorted back to front, reading the world behind them
+     * (copied just before they are drawn) to bend it ({@link IceFx}).
+     */
+    public static final RenderType ICE = create("hypercrown_gem_ice", DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, BUFFER, false, true,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.ice))
+                    .setTexturingState(new TexturingStateShard("hypercrown_ice_scene", IceFx::setupShader, () -> {}))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOutputState(PARTICLES_TARGET)
+                    .createCompositeState(false));
+    /**
+     * Ice held in first person ({@link IceWeapons}): the same, but drawn with the hand, after the world is finished (the
+     * world copied just before it), straight into the main picture.
+     */
+    public static final RenderType ICE_HAND = create("hypercrown_gem_ice_hand", DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1 << 16, false, true,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> GemFxShaders.ice))
+                    .setTexturingState(new TexturingStateShard("hypercrown_ice_hand_scene", IceFx::setupHandShader, () -> {}))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+    /**
+     * A held weapon's ice, its depth only, drawn before its ice ({@link IceWeapons}): so of its own facets only the nearest
+     * shows (a shard through the head goes into it instead of showing over it), and effects behind it are hidden by it.
+     */
+    public static final RenderType ICE_DEPTH = iceDepth("hypercrown_gem_ice_depth", PARTICLES_TARGET);
+    public static final RenderType ICE_HAND_DEPTH = iceDepth("hypercrown_gem_ice_hand_depth", MAIN_TARGET);
+
+    private static RenderType iceDepth(String name, OutputStateShard target) {
+        return create(name, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1 << 16, false, false,
+                CompositeState.builder()
+                        .setShaderState(new ShaderStateShard(() -> GemFxShaders.ice))
+                        .setTexturingState(new TexturingStateShard(name + "_setup", IceFx::setupShader, () -> {}))
+                        .setTransparencyState(NO_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(DEPTH_WRITE)
+                        .setLightmapState(NO_LIGHTMAP)
+                        .setOutputState(target)
+                        .createCompositeState(false));
+    }
+
     public static final RenderType RIFT = translucent("hypercrown_gem_rift", () -> GemFxShaders.rift);
     /** Gem auras' light, and their smoke, shadow and snow (one shader; which a quad is, it says itself). */
     public static final RenderType AURA_LIGHT = additive("hypercrown_gem_aura_light", () -> GemFxShaders.aura);

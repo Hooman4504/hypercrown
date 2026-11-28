@@ -60,15 +60,23 @@ public class HypercrownItem extends ArmorItem {
         tooltip.add(row.append(Component.literal("  ")).append(Component.translatable("tooltip.hypercrown.resonance",
                 Math.round(CrownGems.resonance(gems.size()) * 100)).withStyle(ChatFormatting.GOLD)));
         CrownGems.Socketed active = CrownGems.active(stack);
+        List<com.hooman.hypercrown.ability.Ability> passivesOn = CrownGems.passivesOn(stack);
+        boolean progression = com.hooman.hypercrown.crown.CrownMoves.progression();
         for (CrownGems.Socketed socketed : gems) {
             CrownGems.Grant grant = CrownGems.grant(socketed.gem());
-            // The gem the crown is switched to is marked.
+            // The gem the crown is switched to is marked; how many of its moves are unlocked follows its first.
             MutableComponent line = Component.literal(active != null && socketed.gem() == active.gem() ? "▸ " : "  ").withStyle(ChatFormatting.GOLD)
                     .append(Component.translatable(grant.active().langKey()).withStyle(Style.EMPTY.withColor(CrownGems.tint(socketed.gem()))));
+            if (progression) line.append(Component.literal(" " + com.hooman.hypercrown.crown.CrownMoves.unlocked(stack, socketed.gem()) + "/"
+                    + com.hooman.hypercrown.crown.CrownMoves.COUNT).withStyle(ChatFormatting.DARK_AQUA));
+            // Passives that are off are struck through.
             for (var passive : grant.passives()) line.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.translatable(passive.langKey()).withStyle(ChatFormatting.GRAY));
+                    .append(passivesOn.contains(passive) ? Component.translatable(passive.langKey()).withStyle(ChatFormatting.GRAY)
+                            : Component.translatable(passive.langKey()).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH));
             tooltip.add(line);
         }
+        if (!gems.isEmpty()) tooltip.add(Component.translatable("tooltip.hypercrown.passives_on", passivesOn.size(), CrownGems.passiveLimit())
+                .withStyle(ChatFormatting.DARK_GRAY));
         if (gems.size() < capacity) tooltip.add(Component.translatable("tooltip.hypercrown.socket_hint").withStyle(ChatFormatting.AQUA));
         else if (!awakened) tooltip.add(Component.translatable("tooltip.hypercrown.awaken_hint").withStyle(ChatFormatting.AQUA));
     }

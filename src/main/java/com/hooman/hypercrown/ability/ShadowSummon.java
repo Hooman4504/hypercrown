@@ -100,36 +100,81 @@ public final class ShadowSummon {
      * The move key. Returns true if something was stored or summoned (the cooldown is spent); false for a corner marked
      * or dropped, a refusal or a cooldown still running.
      */
-    public static boolean use(ServerPlayer p, boolean sneaking, long cooldownLeft) {
+    /** What a press of the move key came to: only summoning spends the cooldown. */
+    public enum Result { NONE, STORED, SUMMONED }
+
+    public static Result use(ServerPlayer p, boolean sneaking, long cooldownLeft) {
         CrownPlayerData d = CrownHelper.data(p);
         BlockPos corner = corner(p, d);
         if (!sneaking && corner != null) {
             dropCorner(p, d);
             tell(p, "corner_dropped");
-            return false;
+            return Result.NONE;
         }
-        if (cooldownLeft > 0) {
-            p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
-                    Component.translatable(Ability.SHADOW_SUMMON.langKey()), (cooldownLeft + 19) / 20), true);
-            return false;
+        if (!sneaking) {
+            if (cooldownLeft > 0) {
+                p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
+                        Component.translatable(Ability.SHADOW_SUMMON.langKey()), CrownHelper.timeLeft(cooldownLeft)), true);
+                return Result.NONE;
+            }
+            return summon(p, d) ? Result.SUMMONED : Result.NONE;
         }
-        if (!sneaking) return summon(p, d);
-        if (corner != null) return storeBuild(p, d, corner);
+        // Storing is free, whatever the cooldown.
+        if (corner != null) return storeBuild(p, d, corner) ? Result.STORED : Result.NONE;
         Entity creature = aimedCreature(p);
-        if (creature != null) return storeCreature(p, d, creature);
+        if (creature != null) return storeCreature(p, d, creature) ? Result.STORED : Result.NONE;
         ItemStack held = p.getMainHandItem();
-        if (!held.isEmpty()) return storeItem(p, d, held);
+        if (!held.isEmpty()) return storeItem(p, d, held) ? Result.STORED : Result.NONE;
         BlockHitResult block = aimedBlock(p, ClipContext.Block.OUTLINE);
         if (block == null) {
             tell(p, "nothing");
-            return false;
+            return Result.NONE;
         }
         if (d.shadowBuild != null) {
             tell(p, "build_full");
-            return false;
+            return Result.NONE;
         }
         markCorner(p, d, block.getBlockPos());
-        return false;
+        return Result.NONE;
+    }
+
+    /** What the shadows keep for a player, named, in the order it comes out (first is next). */
+    public static List<Component> names(Player p) {
+        CrownPlayerData d = CrownHelper.data(p);
+        List<Component> out = new java.util.ArrayList<>();
+        for (Kind kind : queue(p)) {
+            switch (kind) {
+                case ITEM -> {
+                    if (d.shadowItem.isEmpty()) continue;
+                    out.add(d.shadowItem.getCount() > 1
+                            ? Component.translatable(MSG + "item_count", d.shadowItem.getHoverName(), d.shadowItem.getCount())
+                            : d.shadowItem.getHoverName());
+                }
+                case CREATURE -> {
+                    if (d.shadowCreature == null) continue;
+                    out.add(EntityType.by(d.shadowCreature).<Component>map(EntityType::getDescription)
+                            .orElse(Component.translatable(MSG + "something")));
+                }
+                case BUILD -> {
+                    if (d.shadowBuild == null) continue;
+                    ListTag size = d.shadowBuild.getList("size", Tag.TAG_INT);
+                    out.add(Component.translatable(MSG + "build_named", size.getInt(0), size.getInt(1), size.getInt(2)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** "Next out: a sheep, then a sword." (or that the shadows are empty). */
+    public static Component contents(Player p) {
+        List<Component> names = names(p);
+        if (names.isEmpty()) return Component.translatable(MSG + "now_empty");
+        net.minecraft.network.chat.MutableComponent list = Component.empty();
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) list.append(Component.translatable("hud.hypercrown.shadows.then"));
+            list.append(names.get(i));
+        }
+        return Component.translatable(MSG + "next", list);
     }
 
     /** What the shadows keep for a player, in the order it comes out (first is next). */
@@ -194,8 +239,8 @@ public final class ShadowSummon {
         p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         push(d, Kind.ITEM);
         wrap(p, around(handPosition(p), 0.3), false);
-        if (d.shadowItem.getCount() > 1) tell(p, "stored_items", d.shadowItem.getHoverName(), d.shadowItem.getCount());
-        else tell(p, "stored_item", d.shadowItem.getHoverName());
+        if (d.shadowItem.getCount() > 1) tellAll(p, "stored_items", d.shadowItem.getHoverName(), d.shadowItem.getCount());
+        else tellAll(p, "stored_item", d.shadowItem.getHoverName());
         return true;
     }
 
@@ -212,7 +257,7 @@ public final class ShadowSummon {
             p.serverLevel().addFreshEntity(dropped);
         }
         wrap(p, around(handPosition(p), 0.3), true);
-        tell(p, "summoned_item", name);
+        tellAll(p, "summoned_item", name);
         return true;
     }
 
@@ -253,7 +298,7 @@ public final class ShadowSummon {
         d.shadowCreature = tag;
         push(d, Kind.CREATURE);
         wrap(p, outline.inflate(0.1), false);
-        tell(p, "stored_creature", name);
+        tellAll(p, "stored_creature", name);
         return true;
     }
 
@@ -310,7 +355,7 @@ public final class ShadowSummon {
         AABB outline = entity.getBoundingBox();
         for (Entity rider : entity.getPassengers()) outline = outline.minmax(rider.getBoundingBox());
         wrap(p, outline.inflate(0.1), true);
-        tell(p, "summoned_creature", entity.getDisplayName());
+        tellAll(p, "summoned_creature", entity.getDisplayName());
         return true;
     }
 
@@ -380,7 +425,7 @@ public final class ShadowSummon {
         push(d, Kind.BUILD);
         dropCorner(p, d);
         wrap(p, blocks(min, size), false);
-        tell(p, "stored_build", size.getX(), size.getY(), size.getZ());
+        tellAll(p, "stored_build", size.getX(), size.getY(), size.getZ());
         return true;
     }
 
@@ -479,7 +524,7 @@ public final class ShadowSummon {
         d.shadowBuild = null;
         pop(d, Kind.BUILD);
         wrap(p, blocks(min, size), true);
-        tell(p, "summoned_build");
+        tellAll(p, "summoned_build");
         return true;
     }
 
@@ -621,5 +666,11 @@ public final class ShadowSummon {
 
     private static void tell(ServerPlayer p, String key, Object... args) {
         p.displayClientMessage(Component.translatable(MSG + key, args), true);
+    }
+
+    /** A message after something went in or came out, with what the shadows now hold; and the wearer's HUD is told. */
+    private static void tellAll(ServerPlayer p, String key, Object... args) {
+        p.displayClientMessage(Component.translatable(MSG + key, args).append(" ").append(contents(p)), true);
+        com.hooman.hypercrown.network.ModNetwork.syncTo(p);
     }
 }

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class HypercrownClientConfig {
     public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES;
+    public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES, ICE_WEAPONS_WITH_SHADER_PACKS;
     public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS;
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
     public static final ModConfigSpec.BooleanValue CROWN_AURA_FIRST_PERSON, CROWN_GEM_BAR, GEM_STANDS, GEM_AURAS;
@@ -31,6 +31,10 @@ public final class HypercrownClientConfig {
         EFFECT_BRIGHTNESS = b.comment("Overall brightness of gem effects.").defineInRange("effectBrightness", 1.0, 0.25, 1.5);
         QUALITY = b.comment("Geometry detail of gem effects. LOW uses fewer segments, ember streaks and arcs.")
                 .defineEnum("quality", Quality.HIGH);
+        ICE_WEAPONS_WITH_SHADER_PACKS = b.comment("Draw the Frost Topaz's ice weapons (Glaciate's hammer, spear and shield, the Permafrost Bow) as 3D ice",
+                "while a shader pack is on, as the rest of its ice is: drawn over the pack's finished picture (held in first person, just",
+                "before the HUD). If false, they show their flat icons under a shader pack. Without a shader pack they are always 3D.")
+                .define("iceWeaponsWithShaderPacks", true);
         b.pop();
         b.comment("The Hypercrown on this client.").push("crown");
         CROWN_AURA_FIRST_PERSON = b.comment("Draw your own crown's aura around you in first person. Off by default, so it never gets in the way of your view;",

@@ -149,7 +149,7 @@ public final class PocketGateways {
         }
         if (cooldownLeft > 0) {
             p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
-                    Component.translatable(Ability.POCKET_DIMENSION.langKey()), (cooldownLeft + 19) / 20), true);
+                    Component.translatable(Ability.POCKET_DIMENSION.langKey()), com.hooman.hypercrown.ability.CrownHelper.timeLeft(cooldownLeft)), true);
             return false;
         }
         if (CrownHelper.escapeLocked(p, Ability.POCKET_DIMENSION)) return false;

@@ -14,9 +14,11 @@ import java.util.Map;
 /**
  * The catastrophe gems set in a Hypercrown, in the crown's order (the order they were set, until its wearer changes
  * it). The crown has no powers of its own: each gem brings its moves ({@link CrownMoves}) and one or two passives, and
- * every gem makes all of them stronger ({@link #resonance}). The passives of every gem set in it work at once; its
- * moves are those of the one gem it is switched to ({@link #active}). A crafted crown has a few sockets; awakening it
- * opens all ten. Gems set in a crown belong to the crown, and work for whoever wears it.
+ * every gem makes all of them stronger ({@link #resonance}). Up to {@link #passiveLimit} of its gems' passives work at
+ * once, those its wearer chose ({@link #passivesOn}); its moves are those of the one gem it is switched to
+ * ({@link #active}), as far as they are unlocked ({@link CrownMoves#unlocked}). A crafted crown has a few sockets;
+ * awakening it opens all ten. Gems set in a crown belong to the crown, and work for whoever wears it, and so do the
+ * passives chosen and the moves unlocked.
  */
 public final class CrownGems {
     private CrownGems() {}
@@ -170,6 +172,48 @@ public final class CrownGems {
         if (count(crown) >= capacity(crown))
             return awakened(crown) ? "message.hypercrown.crown.sockets_full" : "message.hypercrown.crown.sockets_full_unawakened";
         return null;
+    }
+
+    // ------------------------------------------------------------------ passives
+
+    /** How many of the crown's passives can be on at once ({@code crownPassiveLimit}). */
+    public static int passiveLimit() {
+        return HypercrownConfig.SPEC.isLoaded() ? HypercrownConfig.CROWN_PASSIVE_LIMIT.get() : 4;
+    }
+
+    /** Every passive the crown's gems bring, in the crown's order (each gem's in its own order). */
+    public static List<Ability> passives(ItemStack crown) {
+        List<Ability> all = new ArrayList<>();
+        for (Socketed socketed : of(crown)) all.addAll(grant(socketed.gem()).passives());
+        return all;
+    }
+
+    /**
+     * The crown's passives that are on: those its wearer chose ({@code crown_passives}), or until they choose, the first
+     * {@link #passiveLimit} in the crown's order. Never more than the limit, and only passives of gems set in it.
+     */
+    public static List<Ability> passivesOn(ItemStack crown) {
+        int limit = passiveLimit();
+        List<Ability> all = passives(crown);
+        List<String> chosen = crown.get(ModRegistries.CROWN_PASSIVES.get());
+        if (chosen == null) return List.copyOf(all.subList(0, Math.min(limit, all.size())));
+        List<Ability> on = new ArrayList<>();
+        for (Ability passive : all) if (on.size() < limit && chosen.contains(passive.key())) on.add(passive);
+        return on;
+    }
+
+    public static boolean passiveOn(ItemStack crown, Ability passive) {
+        return passivesOn(crown).contains(passive);
+    }
+
+    /** Whether the wearer has chosen this crown's passives (otherwise the first few in its order are on). */
+    public static boolean passivesChosen(ItemStack crown) {
+        return crown.has(ModRegistries.CROWN_PASSIVES.get());
+    }
+
+    /** Sets which of the crown's passives are on. The caller has already checked they are its own and within the limit. */
+    public static void choosePassives(ItemStack crown, List<Ability> on) {
+        crown.set(ModRegistries.CROWN_PASSIVES.get(), on.stream().map(Ability::key).toList());
     }
 
     /**

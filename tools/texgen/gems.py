@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from core import Canvas, ramp, hexramp, GOLD, WHITE, sparkle, scale_pts, regular
+from core import Canvas, ramp, hexramp, GOLD, DARKGOLD, WHITE, sparkle, scale_pts, regular
 
 # Gem ramps (hues match the in-world shader colours in client/fx/Fx.java).
 R = {
@@ -57,9 +57,8 @@ def void_emerald(c, s=1.0, ox=0, oy=0):
     c.paint(core, VOIDCORE, 2)
     c.shade(core & c.ellipse_mask(16 + ox, 16 + oy, 2.6 * s, 4.5 * s), 1)
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
-    c.px(*p(16, 15), VOIDCORE, 4)
-    c.px(*p(16, 16), VOIDCORE, 5)
-    c.px(*p(15, 16), VOIDCORE, 4)
+    for x, y, lv in ((15, 15, 4), (17, 15, 4), (15, 17, 5), (17, 17, 5)):
+        c.px(*p(x, y), VOIDCORE, lv)
     sparkle(c, *p(10, 8), size=1)
 
 
@@ -75,7 +74,7 @@ def thunder_diamond(c, s=1.0, ox=0, oy=0):
         c.paint(c.poly_mask(pts), m, lv)
     # lightning glint across the pavilion
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
-    for x, y in ((17, 13), (16, 14), (15, 15), (16, 16), (17, 16), (16, 17), (15, 18), (15, 19), (14, 20)):
+    for x, y in ((18, 13), (16, 15), (18, 17), (16, 19), (14, 21)):
         c.px(*p(x, y), WHITE, 5)
     sparkle(c, *p(11, 8), size=1)
 
@@ -90,11 +89,10 @@ def frost_topaz(c, s=1.0, ox=0, oy=0):
     c.facets(pts, inner, m, table_level=4)
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
     # frost fern: white branching line
-    for x, y in ((16, 7), (16, 8), (16, 9), (15, 10), (17, 10), (16, 11), (16, 12), (14, 12), (18, 12), (16, 13),
-                 (16, 14), (15, 15), (17, 15), (16, 16), (16, 17), (13, 16), (19, 16), (16, 18), (16, 19), (15, 20),
-                 (17, 20), (16, 21), (16, 22)):
+    for x, y in ((16, 9), (16, 11), (16, 13), (16, 15), (16, 17), (16, 19), (16, 21), (14, 12), (18, 12), (14, 18),
+                 (18, 18)):
         c.px(*p(x, y), WHITE, 4)
-    sparkle(c, *p(11, 11), size=1)
+    sparkle(c, *p(11, 10), size=1)
 
 
 def solar_opal(c, s=1.0, ox=0, oy=0):
@@ -105,11 +103,11 @@ def solar_opal(c, s=1.0, ox=0, oy=0):
     # opal fire: fixed flecks of other hues
     fire = [ramp(0.0, 0.9, 0.62), ramp(0.33, 0.8, 0.6), ramp(0.55, 0.8, 0.65), ramp(0.14, 1.0, 0.7)]
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
-    flecks = [(12, 12, 0), (13, 12, 0), (19, 10, 1), (20, 11, 1), (11, 18, 2), (12, 19, 2), (18, 17, 3), (19, 17, 3),
-              (15, 22, 0), (16, 22, 0), (21, 20, 2), (14, 15, 3), (17, 13, 2), (9, 15, 1), (22, 15, 0), (17, 24, 1)]
+    flecks = [(13, 13, 0), (20, 11, 1), (11, 19, 2), (19, 17, 3), (15, 23, 0), (21, 21, 2), (16, 15, 1)]
     for x, y, f in flecks:
         xx, yy = p(x, y)
-        if 0 <= xx < 32 and 0 <= yy < 32 and mask[yy, xx]:
+        X, Y = int(xx * c.k), int(yy * c.k)
+        if 0 <= X < c.n and 0 <= Y < c.n and mask[Y, X]:
             c.px(xx, yy, fire[f], 4)
     sparkle(c, *p(11, 9), size=1)
 
@@ -135,7 +133,7 @@ def shadow_amethyst(c, s=1.0, ox=0, oy=0):
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
     for x, y in ((15, 8), (14, 12), (15, 13)):
         c.px(*p(x, y), m, 5)
-    sparkle(c, *p(13, 6), size=1)
+    sparkle(c, *p(14, 14), size=1)
 
 
 def tectonic_jade(c, s=1.0, ox=0, oy=0):
@@ -145,12 +143,11 @@ def tectonic_jade(c, s=1.0, ox=0, oy=0):
     inner = o([(12, 9), (19, 9.5), (22, 14), (21.5, 19), (17, 23), (12, 22.5), (9.5, 18), (10, 12.5)])
     c.facets(outer, inner, m)
     # tectonic fault: dark crack with a glowing seam
-    crack = [(9, 6), (11, 9), (13, 11), (14, 14), (16, 15), (17, 18), (19, 20), (21, 23), (22, 26)]
+    crack = [(12, 11), (14, 13), (16, 15), (18, 17), (20, 19)]
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
     for x, y in crack:
         c.px(*p(x, y), m, 1)
-    for x, y in ((12, 11), (15, 15), (18, 19)):
-        c.px(*p(x + 1, y), EMBER, 4)
+    c.px(*p(16, 16), EMBER, 4)
     sparkle(c, *p(11, 7), size=1)
 
 
@@ -164,8 +161,7 @@ def wind_sapphire(c, s=1.0, ox=0, oy=0):
     c.facets(pts, inner, m, table_level=4)
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
     # swirl streak
-    for x, y in ((11, 22), (12, 23), (13, 24), (14, 24), (15, 24), (16, 23), (17, 22), (18, 20), (18, 19), (17, 18),
-                 (16, 18), (15, 19)):
+    for x, y in ((11, 22), (13, 24), (15, 24), (17, 22), (19, 20), (17, 18)):
         c.px(*p(x, y), WHITE, 5 if y > 21 else 4)
     sparkle(c, *p(13, 11), size=1)
 
@@ -184,10 +180,9 @@ def time_quartz(c, s=1.0, ox=0, oy=0):
     c.paint(c.poly_mask(o([(5, 28.5), (27, 28.5), (27, 30.5), (5, 30.5)])), GOLD, 2)
     p = lambda x, y: (round((x - 16) * s + 16 + ox), round((y - 16) * s + 16 + oy))
     # falling sand of light
-    for x, y in ((16, 15), (16, 16), (16, 17), (16, 19), (15, 25), (16, 25), (17, 25), (14, 26), (15, 26), (16, 26),
-                 (17, 26), (18, 26)):
+    for x, y in ((16, 15), (16, 17), (16, 19), (16, 25), (14, 27), (16, 27), (18, 27)):
         c.px(*p(x, y), GOLD, 5 if y < 20 else 4)
-    sparkle(c, *p(10, 6), size=1)
+    sparkle(c, *p(13, 8), size=1)
 
 
 GEMS = {
@@ -219,15 +214,32 @@ def enhanced(name):
         c.dome(c.ellipse_mask(x, y, 1.9, 1.9), GOLD, x, y, 1.9, 1.9, lo=2, hi=5)
     crest = c.poly_mask([(11, 4.5), (12.5, 0.5), (14, 3), (16, -0.5), (18, 3), (19.5, 0.5), (21, 4.5)])
     c.paint(crest, GOLD, 4)
-    gem_mask_before = c.filled().copy()
+    # The setting: the inside of the ring is a gold bed, so no gap shows between ring and gem.
+    bed = c.ellipse_mask(16, 17, 12.7, 12.7) & ~ring
+    c.dome(bed, DARKGOLD, 16, 17, 12.7, 12.7, lo=2, hi=4)
+    setting = c.mat.copy()
     GEMS[name](c, s=0.74, ox=0, oy=1)
+    gem = (c.mat != setting) & (c.mat >= 0)
+    # The gem's own rim, in its deep shade, where it sits on the bed.
+    import numpy as np
+    near = np.zeros_like(gem)
+    near[1:, :] |= gem[:-1, :]
+    near[:-1, :] |= gem[1:, :]
+    near[:, 1:] |= gem[:, :-1]
+    near[:, :-1] |= gem[:, 1:]
+    rim = near & ~gem & bed
+    c.paint(rim, R[name], 1)
     img = c.render()
     # enhanced glints in the gem's own highlight colour at the corners
     px = img.load()
     hi = R[name][5]
+    k = img.width / 32
     for (x, y) in ((3, 4), (28, 5), (4, 28), (27, 29)):
-        px[x, y] = hi
+        if k < 1:
+            break  # at 16x16 a corner glint is a lone pixel: the gold setting says enhanced on its own
+        X, Y = int(x * k), int(y * k)
+        px[X, Y] = hi
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             r, g, b, a = hi
-            px[x + dx, y + dy] = (r, g, b, 150)
+            px[X + dx, Y + dy] = (r, g, b, 150)
     return img

@@ -123,8 +123,21 @@ public final class CrownHelper {
         CatastropheGem gem = CrownGems.source(a);
         if (gem == null || !CrownGems.has(crown, gem) || !crownWorks(p, crown)) return false;
         if (com.hooman.hypercrown.ban.BanEnforcer.gem(p, gem) != null) return false;
+        // Only the passives chosen (up to the limit) work, and only the moves unlocked.
+        if (a.active ? !com.hooman.hypercrown.crown.CrownMoves.unlocked(crown, a) : !CrownGems.passiveOn(crown, a)) return false;
         // With its ward broken, the crown's wearer loses the defenses that would otherwise make them unkillable.
         return !(com.hooman.hypercrown.event.CrownWard.suppresses(a) && com.hooman.hypercrown.event.CrownWard.exposed(p));
+    }
+
+    /**
+     * Whether this is one of the worn Hypercrown's moves still to be unlocked: its gem is set in the crown, but not enough
+     * Crown Upgraders have been used on it yet ({@link com.hooman.hypercrown.crown.CrownMoves#unlocked}).
+     */
+    public static boolean locked(Player p, Ability a) {
+        if (!a.active || !isHypercrown(p)) return false;
+        ItemStack crown = wornCrown(p);
+        CatastropheGem gem = CrownGems.source(a);
+        return gem != null && CrownGems.has(crown, gem) && !com.hooman.hypercrown.crown.CrownMoves.unlocked(crown, a);
     }
 
     private static boolean hasTactical(ItemStack crown, Ability a) {
@@ -158,6 +171,7 @@ public final class CrownHelper {
      * escape lock runs {@code escapeLockSeconds} from their last hit on, or by, another player. 0 if it isn't on.
      */
     public static long escapeLockLeft(ServerPlayer p) {
+        if (data(p).noCooldowns) return 0;
         long until = data(p).lastPvpTick + HypercrownConfig.ESCAPE_LOCK_SECONDS.get() * 20L;
         return Math.max(0, until - serverTime(p));
     }
@@ -170,6 +184,23 @@ public final class CrownHelper {
                 net.minecraft.network.chat.Component.translatable(move.langKey()), Shadowstalk.clock(left))
                 .withStyle(net.minecraft.ChatFormatting.RED), true);
         return true;
+    }
+
+    /**
+     * Sends one of the mod's payloads to a player, if their game can take it: not to a fake player, nor to a client
+     * without the mod (or a test's stand-in, whose connection goes nowhere).
+     */
+    public static void send(ServerPlayer p, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        if (p instanceof net.neoforged.neoforge.common.util.FakePlayer || !p.connection.hasChannel(payload.type())) return;
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, payload);
+    }
+
+    /** How long a cooldown has left, for a message: "12s", "4:05", or "5:59:59". */
+    public static String timeLeft(long ticks) {
+        long seconds = (ticks + 19) / 20;
+        if (seconds < 60) return seconds + "s";
+        if (seconds < 3600) return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+        return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
     }
 
     public static long serverTime(Player p) {

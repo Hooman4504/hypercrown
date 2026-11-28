@@ -206,7 +206,9 @@ public final class HypercrownGameTests {
         } finally {
             HypercrownConfig.TERRAIN_DAMAGE_MODE.set(previousMode);
             HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.set(previousBudget);
-            GemTerrain.clear();
+            // Its edits are applied now rather than cleared: the queue is the level's, and tests running beside this one
+            // (a black hole eating a cube) have edits waiting in it too.
+            GemTerrain.tick(level);
         }
         helper.succeed();
     }
@@ -516,7 +518,7 @@ public final class HypercrownGameTests {
     }
 
     /** A black hole eats through solid ground in bulk, not a scattering of blocks. */
-    @GameTest(template = "test_floor", timeoutTicks = 200)
+    @GameTest(template = "test_floor", timeoutTicks = 400)
     public static void blackHoleEatsTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos middle = helper.absolutePos(new BlockPos(1, 190, 1)); // tests run side by side: above the others' blocks
@@ -530,17 +532,22 @@ public final class HypercrownGameTests {
             }
         for (BlockPos pos : cube) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
         com.hooman.hypercrown.weapon.BlackHole.open(level, null, net.minecraft.world.phys.Vec3.atCenterOf(middle));
-        // Terrain edits share a per-tick queue with any other hole in the level, so allow for them to drain.
-        helper.runAfterDelay(WeaponTuning.HOLE_TICKS + 40, () -> {
+        // Terrain edits share a per-tick queue with every other terrain edit in the level (other tests' too, still
+        // draining), so the hole gets its time and then as long as the queue needs: the whole cube must go.
+        long opened = level.getGameTime();
+        helper.succeedWhen(() -> {
+            helper.assertTrue(level.getGameTime() - opened >= WeaponTuning.HOLE_TICKS, "the hole is still open");
             int left = 0;
+            StringBuilder where = new StringBuilder();
             for (BlockPos pos : cube) {
-                if (!level.getBlockState(pos).isAir()) left++;
-                level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                if (!level.getBlockState(pos).isAir()) {
+                    left++;
+                    if (left <= 40) where.append(' ').append(pos.subtract(middle).toShortString().replace(" ", ""));
+                }
             }
+            helper.assertTrue(left == 0, "the hole should have eaten all 1331 blocks of the cube, left " + left + ", at" + where);
             for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(middle).inflate(32))) item.discard();
             for (var chunk : chunks) level.setChunkForced(chunk.x, chunk.z, false);
-            helper.assertTrue(left == 0, "the hole should have eaten all 1331 blocks of the cube, left " + left);
-            helper.succeed();
         });
     }
 
@@ -599,9 +606,11 @@ public final class HypercrownGameTests {
         // It panics when hurt and could run back toward the blast, but with no speed of its own only the shove moves it.
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
         pig.moveTo(middle.getX() + 13.5, middle.getY(), middle.getZ() + 0.5, 0, 0);
-        // It stands outside the test's own area, and in an unticked chunk it would not move however hard it was thrown.
+        // It stands outside the test's own area, and in an unticked chunk it would not move however hard it was thrown:
+        // its chunk and the next along the way it is thrown are kept ticking.
         net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(pig.blockPosition());
-        level.setChunkForced(chunk.x, chunk.z, true);
+        net.minecraft.world.level.ChunkPos beyond = new net.minecraft.world.level.ChunkPos(BlockPos.containing(pig.getX() + 12, pig.getY(), pig.getZ()));
+        for (int cx = chunk.x; cx <= beyond.x; cx++) level.setChunkForced(cx, chunk.z, true);
         level.addFreshEntity(pig);
         double startX = pig.getX();
         com.hooman.hypercrown.weapon.StarStrike.call(level, player, net.minecraft.world.phys.Vec3.atBottomCenterOf(middle), null, com.hooman.hypercrown.weapon.StarStrike.Tier.STAR);
@@ -609,7 +618,7 @@ public final class HypercrownGameTests {
             float health = pig.getHealth();
             double moved = pig.getX() - startX;
             pig.discard();
-            level.setChunkForced(chunk.x, chunk.z, false);
+            for (int cx = chunk.x; cx <= beyond.x; cx++) level.setChunkForced(cx, chunk.z, false);
             for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-16, -1, -3), middle.offset(16, -1, 3))) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
             helper.assertTrue(health < 500, "the shockwave should hurt beyond the star's radius");
             helper.assertTrue(moved > 1, "the shockwave should throw it away from the impact, moved " + moved);

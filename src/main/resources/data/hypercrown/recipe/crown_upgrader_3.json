@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["BSB", "NUN", "BNB"],
+  "key": {
+    "B": { "item": "minecraft:diamond_block" },
+    "S": { "item": "minecraft:nether_star" },
+    "N": { "item": "minecraft:netherite_ingot" },
+    "U": { "item": "hypercrown:crown_upgrader_2" }
+  },
+  "result": { "id": "hypercrown:crown_upgrader_3", "count": 1 }
+}

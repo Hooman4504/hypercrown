@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["ENE", "BUB", "ENE"],
+  "key": {
+    "E": { "item": "minecraft:echo_shard" },
+    "N": { "item": "minecraft:netherite_ingot" },
+    "B": { "item": "minecraft:diamond_block" },
+    "U": { "item": "hypercrown:crown_upgrader_1" }
+  },
+  "result": { "id": "hypercrown:crown_upgrader_2", "count": 1 }
+}

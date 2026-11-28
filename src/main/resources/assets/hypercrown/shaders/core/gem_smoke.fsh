@@ -29,6 +29,20 @@ float fbm(vec2 p) {
 float distanceFade(float d) { return 1.0 - smoothstep(180.0, 260.0, d); }
 
 void main() {
+    // v from 4 selects a soft round puff of mist (cold air off ice): billows within a circle, fading to nothing at its
+    // edge; the whole part of u picks each puff's own pattern.
+    if (uv.y >= 4.0) {
+        vec2 p = vec2(fract(uv.x), uv.y - 4.0) * 2.0 - 1.0;
+        float r = length(p);
+        float tm = GameTime * 1200.0;
+        float seed = floor(uv.x);
+        vec2 m = p * 1.4 + vec2(seed * 3.7 + tm * 0.03, seed * 1.9 - tm * 0.02);
+        float puff = fbm(m + fbm(m * 1.5 + 2.0));
+        float mistAlpha = smoothstep(0.2, 0.7, puff) * (1.0 - smoothstep(0.25, 1.0, r)) * tint.a * distanceFade(viewDistance);
+        if (mistAlpha < 0.01) discard;
+        fragColor = vec4(tint.rgb * (0.85 + 0.25 * puff), min(mistAlpha, 0.85)) * ColorModulator;
+        return;
+    }
     // v from 2 selects a flat, hard-edged disc: the black of a black hole, which billows would let the world through.
     // It has to be v: u scrolls with the world's age and reaches any value you could pick.
     if (uv.y >= 2.0) {

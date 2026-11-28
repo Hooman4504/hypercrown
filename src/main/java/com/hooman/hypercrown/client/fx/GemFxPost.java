@@ -69,17 +69,21 @@ final class GemFxPost {
     }
 
     static void render(float deltaTicks) {
+        // Whiteout's blizzard on the eyes is the move itself, not decoration: drawn whatever the visual settings say.
+        float whiteout = WhiteoutClient.whiteness();
         GemFxPainters.Accents a = current;
-        if (a == null || failed || !HypercrownClientConfig.get(HypercrownClientConfig.SCREEN_EFFECTS, true)
-                || !HypercrownClientConfig.get(HypercrownClientConfig.SHADER_EFFECTS, true)) return;
+        boolean accents = a != null && HypercrownClientConfig.get(HypercrownClientConfig.SCREEN_EFFECTS, true)
+                && HypercrownClientConfig.get(HypercrownClientConfig.SHADER_EFFECTS, true);
+        if (!accents) a = new GemFxPainters.Accents();
+        if (failed || (!accents && whiteout < 0.003f)) return;
         float flash = Math.min(MAX_FLASH, a.flash) * (float) HypercrownClientConfig.get(HypercrownClientConfig.FLASH_INTENSITY, 1.0);
         float heat = Math.min(1f, a.heat);
         float desaturate = Math.min(0.8f, a.desaturate);
         float warp = Math.min(1f, a.warp);
         long sinceImpact = System.nanoTime() - impactStart;
-        boolean impact = sinceImpact < 2 * IMPACT_BEAT_NANOS;
+        boolean impact = accents && sinceImpact < 2 * IMPACT_BEAT_NANOS;
         boolean rippling = a.ripples[0][0] > 0.003f || a.ripples[1][0] > 0.003f;
-        if (!impact && !rippling && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f) return;
+        if (!impact && !rippling && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f && whiteout < 0.003f) return;
         Minecraft mc = Minecraft.getInstance();
         try {
             if (chain == null) {
@@ -113,6 +117,8 @@ final class GemFxPost {
                 chain.setUniform(name + "Width", ripple[4]);
                 chain.setUniform(name + "Pinch", ripple[5]);
             }
+            chain.setUniform("Whiteout", whiteout);
+            chain.setUniform("WhiteoutTime", (float) ((System.nanoTime() / 1e9) % 1000.0));
             chain.setUniform("Impact", impact ? 1f : 0f);
             chain.setUniform("ImpactInvert", sinceImpact < IMPACT_BEAT_NANOS ? 0f : 1f);
             chain.setUniform("ImpactX", impactX);

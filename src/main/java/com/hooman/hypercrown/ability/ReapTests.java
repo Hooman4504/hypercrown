@@ -69,6 +69,7 @@ public final class ReapTests {
         reaper.moveTo(at.x, at.y, at.z, 0, 0); // facing south, along +Z
         ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
         CrownGems.add(crown, CatastropheGem.SHADOW_AMETHYST, false);
+        com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown); // every move unlocked: what is tested here is the move itself
         reaper.setItemSlot(EquipmentSlot.HEAD, crown);
         ServerPlayer victim = target(level);
         BlockPos wall = BlockPos.containing(reaper.getEyePosition()).offset(0, 0, 4);
@@ -92,6 +93,28 @@ public final class ReapTests {
             level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             helper.assertTrue(Reap.aimedAt(reaper) == null, "REAP went through a block");
             level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
+
+            // A miss spends the shorter cooldown; a target the chains may not take (PvP off) spends nothing.
+            CrownGems.select(crown, CatastropheGem.SHADOW_AMETHYST);
+            CrownHelper.data(reaper).startCooldown(Ability.REAP, 0, 0);
+            long now = CrownHelper.serverTime(reaper);
+            victim.moveTo(ahead.x + 3, ahead.y, ahead.z, 180, 0);
+            ActiveAbilities.handle(reaper, Ability.REAP, false, false);
+            long missLeft = CrownHelper.data(reaper).remaining(Ability.REAP, now);
+            helper.assertTrue(missLeft > 0 && missLeft <= HypercrownConfig.REAP_MISS_COOLDOWN.get() * 20L,
+                    "a miss spent " + missLeft + " ticks of cooldown, not the miss's " + HypercrownConfig.REAP_MISS_COOLDOWN.get() * 20);
+            CrownHelper.data(reaper).startCooldown(Ability.REAP, 0, 0);
+            victim.moveTo(ahead.x, ahead.y, ahead.z, 180, 0);
+            server.setPvpAllowed(false);
+            ActiveAbilities.handle(reaper, Ability.REAP, false, false);
+            helper.assertTrue(CrownHelper.data(reaper).remaining(Ability.REAP, now) == 0 && !Reap.rooted(victim), "a refused cast spent the cooldown or bound them");
+            server.setPvpAllowed(true);
+            CrownHelper.data(reaper).startCooldown(Ability.REAP, 0, 0);
+
+            // The portals about a player open on the ground below them, where there is ground.
+            helper.assertTrue(Reap.groundBelow(level, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 1))), helper.absoluteVec(new Vec3(0, 1, 0)).y + 1) != null,
+                    "no ground found under a spot on the test floor");
+            helper.assertTrue(Reap.groundBelow(level, at, at.y) == null, "ground found under a spot high in the air");
 
             // Bound: held fast at once; three seconds on the chains snap, every totem goes, and 80% of the health they
             // have, armour or not.

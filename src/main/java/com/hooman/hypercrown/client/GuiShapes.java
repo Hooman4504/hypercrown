@@ -77,6 +77,30 @@ public final class GuiShapes {
         end(buffer);
     }
 
+    /** A filled triangle (ARGB), wound either way. */
+    public static void triangle(GuiGraphics g, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+        Matrix4f m = g.pose().last().pose();
+        BufferBuilder buffer = begin(g, VertexFormat.Mode.TRIANGLES);
+        buffer.addVertex(m, x1, y1, 0).setColor(color);
+        buffer.addVertex(m, x2, y2, 0).setColor(color);
+        buffer.addVertex(m, x3, y3, 0).setColor(color);
+        end(buffer);
+    }
+
+    /** A straight line {@code width} across between two points (ARGB). */
+    public static void line(GuiGraphics g, float x1, float y1, float x2, float y2, float width, int color) {
+        float dx = x2 - x1, dy = y2 - y1, len = (float) Math.hypot(dx, dy);
+        if (len < 1e-3f) return;
+        float nx = -dy / len * width / 2, ny = dx / len * width / 2;
+        Matrix4f m = g.pose().last().pose();
+        BufferBuilder buffer = begin(g, VertexFormat.Mode.QUADS);
+        buffer.addVertex(m, x1 - nx, y1 - ny, 0).setColor(color);
+        buffer.addVertex(m, x2 - nx, y2 - ny, 0).setColor(color);
+        buffer.addVertex(m, x2 + nx, y2 + ny, 0).setColor(color);
+        buffer.addVertex(m, x1 + nx, y1 + ny, 0).setColor(color);
+        end(buffer);
+    }
+
     /** A rectangle shading from {@code left} at its left edge to {@code right} at its right (ARGB). */
     public static void bar(GuiGraphics g, float x0, float y0, float x1, float y1, int left, int right) {
         if (x1 <= x0 || y1 <= y0) return;

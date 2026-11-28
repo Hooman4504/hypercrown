@@ -303,6 +303,11 @@ public final class GemActivationHandler {
         player.displayClientMessage(Component.translatable("message.hypercrown.crown.gem_set", gemName(gem),
                 Component.translatable(grant.active().langKey()), passives, count, com.hooman.hypercrown.crown.CrownGems.capacity(crown),
                 Math.round(com.hooman.hypercrown.crown.CrownGems.resonance(count) * 100)).withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        // Past the crown's passive limit, the new gem's passives are off until chosen in Crown Powers.
+        var on = com.hooman.hypercrown.crown.CrownGems.passivesOn(crown);
+        if (grant.passives().stream().anyMatch(passive -> !on.contains(passive)))
+            player.displayClientMessage(Component.translatable("message.hypercrown.crown.passives_off", com.hooman.hypercrown.crown.CrownGems.passiveLimit())
+                    .withStyle(net.minecraft.ChatFormatting.GRAY), false);
         player.serverLevel().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.2f, 0.7f + 0.08f * count);
         player.serverLevel().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE,
@@ -359,6 +364,8 @@ public final class GemActivationHandler {
     }
 
     public static void requestShake(ServerPlayer player, int ticks, float strength) {
+        // A client without the mod's channels can't take it (a fake player's connection goes nowhere either way).
+        if (!(player instanceof net.neoforged.neoforge.common.util.FakePlayer) && !player.connection.hasChannel(GemScreenShakePayload.TYPE)) return;
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new GemScreenShakePayload(ticks, strength));
     }
 

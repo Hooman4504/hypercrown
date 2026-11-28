@@ -1,0 +1,185 @@
+package com.hooman.hypercrown.client.fx;
+
+import com.hooman.hypercrown.HypercrownMod;
+import com.hooman.hypercrown.crown.CrownTuning;
+import com.hooman.hypercrown.crown.CrownVisuals;
+import com.hooman.hypercrown.gem.GemVisuals;
+import com.hooman.hypercrown.registry.ModRegistries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+/**
+ * Whiteout on the eyes of those caught in it (this client's view, worked out each frame from the storms it has been told
+ * of): how deep in a storm the camera is, and whether it is the wearer's (or their team's), who see through it.
+ *
+ * <ul>
+ * <li>The world washed out nearly to white, its edges left, snow driving across the view ({@code gem_accent}'s whiteout,
+ * {@link GemFxPost}).</li>
+ * <li>White fog closing in to {@value #FOG_NEAR} blocks or so, the sky white ({@link #onFog}, {@link #onFogColor}).</li>
+ * <li>Names over heads hidden past a few blocks ({@link #onNameTag}).</li>
+ * <li>The howl of the wind, louder the deeper in ({@link Wind}).</li>
+ * </ul>
+ *
+ * The wearer and their team get only a light haze and fog far off. None of it can be turned off in the settings: it is
+ * the move, not decoration.
+ */
+@EventBusSubscriber(modid = HypercrownMod.MODID, value = Dist.CLIENT)
+public final class WhiteoutClient {
+    private WhiteoutClient() {}
+
+    /** How far the fog lets those caught in it see, and the wearer, at full strength (blocks). */
+    private static final double FOG_NEAR = 16, FOG_WEARER = 64;
+    private static final float[] WHITE = {0.9f, 0.93f, 0.97f};
+
+    private static float whiteness, inside;
+    private static boolean seesThrough;
+    private static Wind wind;
+
+    /** How white this client's view is just now (0..1): the screen effect's strength. */
+    static float whiteness() {
+        return whiteness;
+    }
+
+    @SubscribeEvent
+    public static void onFrame(RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        whiteness = 0;
+        inside = 0;
+        seesThrough = false;
+        if (mc.level == null || mc.getCameraEntity() == null) return;
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        long now = mc.level.getGameTime();
+        Entity viewer = mc.getCameraEntity();
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        for (FxEffect e : GemFxClient.effects()) {
+            if (e.kind != GemVisuals.Kind.CROWN || Math.round(e.extra(0, -1)) != CrownVisuals.MODE_WHITEOUT) continue;
+            int casterId = Math.round(e.extra(CrownVisuals.HEADER, -1));
+            Entity caster = mc.level.getEntity(casterId);
+            Vec3 center = caster != null ? caster.getPosition(partial) : e.position(now, partial);
+            float age = e.age(now, partial);
+            float strength = storm(age);
+            double reach = CrownTuning.WHITEOUT_RADIUS * Math.min(1, (age + 10) / (CrownTuning.WHITEOUT_BUILD_TICKS + 10.0));
+            float in = (float) Mth.clamp((reach - center.distanceTo(eye)) / 6, 0, 1) * strength;
+            if (in <= inside) continue;
+            inside = in;
+            seesThrough = viewer.getId() == casterId || caster != null && (viewer.isAlliedTo(caster) || caster.isAlliedTo(viewer));
+            whiteness = seesThrough ? in * 0.16f : in;
+        }
+        if (inside > 0.01f && (wind == null || wind.isStopped())) {
+            wind = new Wind();
+            mc.getSoundManager().play(wind);
+        }
+    }
+
+    /**
+     * Players stay in colour in the white: once the picture has been washed out ({@link GemFxPost}), every other player in
+     * sight is drawn again over it, as they were (the world's depth is still there, so a wall still hides them; the fog
+     * still takes them far off). Their effects and ice are not drawn again.
+     */
+    static void repaintPlayers(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        if (whiteness < 0.05f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        net.minecraft.client.Camera camera = event.getCamera();
+        Vec3 eye = camera.getPosition();
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var dispatcher = mc.getEntityRenderDispatcher();
+        var buffers = mc.renderBuffers().bufferSource();
+        org.joml.Matrix4fStack view = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        view.pushMatrix();
+        view.mul(event.getModelViewMatrix());
+        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        com.mojang.blaze3d.systems.RenderSystem.backupProjectionMatrix();
+        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
+        IceWeapons.repainting = true;
+        try {
+            com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+            for (var player : mc.level.players()) {
+                if (player == camera.getEntity() && !camera.isDetached()) continue;
+                if (player.isInvisible() || player.distanceToSqr(eye) > 64 * 64) continue;
+                double x = net.minecraft.util.Mth.lerp(partial, player.xOld, player.getX()) - eye.x;
+                double y = net.minecraft.util.Mth.lerp(partial, player.yOld, player.getY()) - eye.y;
+                double z = net.minecraft.util.Mth.lerp(partial, player.zOld, player.getZ()) - eye.z;
+                dispatcher.render(player, x, y, z, net.minecraft.util.Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, buffers,
+                        dispatcher.getPackedLightCoords(player, partial));
+            }
+            buffers.endBatch();
+        } finally {
+            IceWeapons.repainting = false;
+            com.mojang.blaze3d.systems.RenderSystem.restoreProjectionMatrix();
+            view.popMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    /** A storm's strength {@code age} ticks in: gathering over its first ticks, full, then clearing after its end. */
+    static float storm(float age) {
+        float rise = Mth.clamp(age / CrownTuning.WHITEOUT_BUILD_TICKS, 0, 1);
+        float clear = 1 - Mth.clamp((age - CrownTuning.WHITEOUT_TICKS) / 30f, 0, 1);
+        return rise * rise * (3 - 2 * rise) * clear;
+    }
+
+    @SubscribeEvent
+    public static void onFog(ViewportEvent.RenderFog event) {
+        if (inside <= 0.001f) return;
+        double far = seesThrough ? FOG_WEARER : FOG_NEAR;
+        event.setFarPlaneDistance((float) Mth.lerp(inside, event.getFarPlaneDistance(), far));
+        event.setNearPlaneDistance((float) Mth.lerp(inside, event.getNearPlaneDistance(), seesThrough ? far * 0.3 : -4));
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onFogColor(ViewportEvent.ComputeFogColor event) {
+        if (inside <= 0.001f) return;
+        event.setRed(Mth.lerp(inside, event.getRed(), WHITE[0]));
+        event.setGreen(Mth.lerp(inside, event.getGreen(), WHITE[1]));
+        event.setBlue(Mth.lerp(inside, event.getBlue(), WHITE[2]));
+    }
+
+    /** In the white, names over heads show only close by. */
+    @SubscribeEvent
+    public static void onNameTag(RenderNameTagEvent event) {
+        if (whiteness < 0.4f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getCameraEntity() != null && event.getEntity().distanceToSqr(mc.getCameraEntity()) > 6 * 6) event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+    }
+
+    /** The blizzard's howl, all about the listener, as loud as they are deep in it; it stops once they are out. */
+    private static final class Wind extends AbstractTickableSoundInstance {
+        Wind() {
+            super(ModRegistries.WHITEOUT_WIND.get(), SoundSource.WEATHER, SoundInstance.createUnseededRandom());
+            looping = true;
+            delay = 0;
+            relative = true;
+            attenuation = Attenuation.NONE;
+            volume = 0.01f;
+        }
+
+        @Override
+        public void tick() {
+            if (inside <= 0.003f) {
+                volume = Math.max(0, volume - 0.05f);
+                if (volume <= 0.01f) stop();
+                return;
+            }
+            float want = (seesThrough ? 0.45f : 0.9f) * inside;
+            volume += (want - volume) * 0.15f;
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+    }
+}

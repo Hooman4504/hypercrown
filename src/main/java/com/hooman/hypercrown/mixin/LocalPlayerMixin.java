@@ -17,4 +17,11 @@ public abstract class LocalPlayerMixin {
     private boolean hypercrown$starTakesOff(ItemStack stack, LivingEntity entity, Operation<Boolean> original) {
         return ShootingStar.active(entity) || original.call(stack, entity);
     }
+
+    /** Glaciate's ice spear held out doesn't slow them as using an item does, nor stop them sprinting: it is for charging. */
+    @WrapOperation(method = {"aiStep", "canStartSprinting"}, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))
+    private boolean hypercrown$spearRuns(LocalPlayer player, Operation<Boolean> original) {
+        return original.call(player) && !(player.getUseItem().getItem() instanceof com.hooman.hypercrown.item.GlaciateItem);
+    }
 }

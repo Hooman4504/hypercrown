@@ -51,7 +51,7 @@ public final class BanClient {
         state = received;
         offset = received.serverNow() - System.currentTimeMillis();
         BanBook.setClient(new BanBook(received.bans()));
-        if (received.open()) BanBoardScreen.open();
+        if (received.open()) { if (!ReplayGuard.inReplay()) BanBoardScreen.open(); }
         else if (Minecraft.getInstance().screen instanceof BanBoardScreen board) board.refresh();
     }
 

@@ -292,6 +292,16 @@ public final class CrownBar {
             g.fill(x + TILE / 2 - 1, y + TILE / 2 - 1, x + TILE / 2 + 1, y + TILE / 2 + 1, 0xFF4A4460);
             return;
         }
+        if (CrownHelper.locked(p, ability)) {
+            // A move still to be unlocked: a small padlock, not a key.
+            int lx = x + 2, ly = y + 1, lock = 0xFF8E87A6;
+            g.fill(lx + 1, ly, lx + 5, ly + 1, lock);
+            g.fill(lx + 1, ly, lx + 2, ly + 3, lock);
+            g.fill(lx + 4, ly, lx + 5, ly + 3, lock);
+            g.fill(lx, ly + 3, lx + 6, ly + 8, lock);
+            g.fill(lx + 2, ly + 5, lx + 4, ly + 6, 0xFF0B0A12);
+            return;
+        }
         String key = keyName(ClientSetup.MOVE_KEYS.get(slot), 1);
         g.drawString(font, key, x + (TILE - font.width(key) + 1) / 2, y + 1, ready ? 0xFFFFFFFF : 0xFFB8B0CC, false);
     }
@@ -319,6 +329,13 @@ public final class CrownBar {
                     states[i] = Component.translatable("hud.hypercrown.stalking_short", com.hooman.hypercrown.ability.Shadowstalk.clock(
                             Math.max(0, com.hooman.hypercrown.ability.Shadowstalk.localEndsAt - p.level().getGameTime())));
                     stateColors[i] = 0xC9A7FF;
+                } else if (CrownHelper.locked(p, ability)) {
+                    states[i] = Component.translatable("hud.hypercrown.locked");
+                    stateColors[i] = MUTED & 0xFFFFFF;
+                } else if (ability == Ability.GUIDING_LIGHT && com.hooman.hypercrown.ability.GuidingLight.active(p)) {
+                    states[i] = Component.translatable("hud.hypercrown.guiding_short", com.hooman.hypercrown.ability.Shadowstalk.clock(
+                            Math.max(0, com.hooman.hypercrown.ability.GuidingLight.localUntil - p.level().getGameTime())));
+                    stateColors[i] = 0xA8D4FF;
                 } else if (remaining > 0) {
                     // A minute or more (Shadowstalk's run to half an hour) reads better as m:ss.
                     states[i] = remaining >= 1200 ? Component.literal(com.hooman.hypercrown.ability.Shadowstalk.clock(remaining))
@@ -327,6 +344,10 @@ public final class CrownBar {
                 } else if (!CrownHelper.has(p, ability)) {
                     states[i] = Component.translatable("hud.hypercrown.unavailable");
                     stateColors[i] = MUTED & 0xFFFFFF;
+                } else if (ability == Ability.ZERO_HOOK) {
+                    // Two throws: how many are ready.
+                    states[i] = Component.translatable("hud.hypercrown.ready_count", ClientCrownState.hookThrows());
+                    stateColors[i] = READY & 0xFFFFFF;
                 } else {
                     states[i] = Component.translatable("hud.hypercrown.ready");
                     stateColors[i] = READY & 0xFFFFFF;
@@ -334,7 +355,19 @@ public final class CrownBar {
             }
             width = Math.max(width, 14 + font.width(names[i]) + (states[i].getString().isEmpty() ? 0 : 6 + font.width(states[i])) + 4);
         }
-        int rows = 1 + CrownMoves.COUNT, height = 4 + rows * 11 + 10;
+        // The Shadow Amethyst's card also says what the shadows hold, next out first.
+        Component held = null;
+        if (gem == CatastropheGem.SHADOW_AMETHYST && !ClientCrownState.shadows().isEmpty()) {
+            net.minecraft.network.chat.MutableComponent list = Component.empty();
+            List<Component> shadows = ClientCrownState.shadows();
+            for (int i = 0; i < shadows.size(); i++) {
+                if (i > 0) list.append(Component.translatable("hud.hypercrown.shadows.then"));
+                list.append(shadows.get(i));
+            }
+            held = Component.translatable("hud.hypercrown.shadows.next", list);
+            width = Math.max(width, font.width(held) + 10);
+        }
+        int rows = 1 + CrownMoves.COUNT + (held == null ? 0 : 1), height = 4 + rows * 11 + 10;
         // Kept on screen, whichever slot it is beside.
         int minY = Math.round((2 - top) / scale), maxY = Math.round((g.guiHeight() - 2 - top) / scale) - height;
         int y = Mth.clamp(centerY - height / 2, minY, Math.max(minY, maxY));
@@ -352,6 +385,7 @@ public final class CrownBar {
             if (!states[i].getString().isEmpty())
                 g.drawString(font, states[i], x + width - 4 - font.width(states[i]), ry, (a << 24) | stateColors[i], false);
         }
+        if (held != null) g.drawString(font, held, x + 5, y + 4 + (CrownMoves.COUNT + 1) * 11, (a << 24) | 0xC9A7FF, false);
         g.drawString(font, hint, x + 5, y + height - 11, (Math.max(5, Math.round(170 * alpha)) << 24) | (MUTED & 0xFFFFFF), false);
     }
 

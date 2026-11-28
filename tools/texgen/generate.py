@@ -7,8 +7,15 @@ import gems, misc, relics  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "hypercrown", "textures")
 
+# Item icons touched up by hand after this drew them: their PNGs are the source now, so they are never overwritten here.
+# (The Chaos Dice is also animated: chaos_dice_anim.py builds its frames from the hand-drawn one.)
+HAND_DRAWN = {"abyssal_eye", "apocalyptic_ruby", "strider_gem", "bulwark_gem", "gravity_gem", "crown_upgrader_1",
+              "crown_upgrader_2", "crown_upgrader_3", "the_unfair_advantage", "chaos_dice"}
+
 
 def save(img, kind, name):
+    if kind == "item" and name in HAND_DRAWN:
+        return
     path = os.path.join(ROOT, kind, name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path, optimize=True)

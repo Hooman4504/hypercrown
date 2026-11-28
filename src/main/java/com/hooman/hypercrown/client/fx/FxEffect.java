@@ -21,6 +21,8 @@ final class FxEffect {
     private Vec3 position, previous;
     private long movedAt;
     private CraterProfile crater;
+    /** What its painter worked out once and keeps (the slam's ice: where each spray stands, see HookFxPainters). */
+    Object cache;
 
     FxEffect(GemVisualPayload p, GemVisuals.Kind kind, CatastropheGem gem) {
         this.id = p.id();

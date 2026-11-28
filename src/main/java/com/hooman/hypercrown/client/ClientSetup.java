@@ -22,17 +22,21 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.Map;
 import java.util.List;
 
 @EventBusSubscriber(modid = HypercrownMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
     private static final String CATEGORY = "key.categories.hypercrown";
-    /** The Hypercrown's four move keys: the moves of the gem the crown is switched to (see CrownMoves). */
-    public static final KeyMapping MOVE_1 = key("move_1", GLFW.GLFW_KEY_V);
-    public static final KeyMapping MOVE_2 = key("move_2", GLFW.GLFW_KEY_H);
-    public static final KeyMapping MOVE_3 = key("move_3", GLFW.GLFW_KEY_G);
-    public static final KeyMapping MOVE_4 = key("move_4", GLFW.GLFW_KEY_J);
+    /**
+     * The four move keys, shared by everything with moves (see ClientEvents.handleKeys): a worn Hypercrown's four (the
+     * moves of the gem it is switched to, see CrownMoves), the Crown of Tactics' four ({@link #TACTICAL}, in order), and
+     * an offhand gem's ability (move 1) and ultimate (move 4), which take those two from the Crown of Tactics while a gem
+     * is held there. A worn Hypercrown seals offhand gems, so it never shares.
+     */
+    public static final KeyMapping MOVE_1 = key("move_1", GLFW.GLFW_KEY_Z);
+    public static final KeyMapping MOVE_2 = key("move_2", GLFW.GLFW_KEY_X);
+    public static final KeyMapping MOVE_3 = key("move_3", GLFW.GLFW_KEY_C);
+    public static final KeyMapping MOVE_4 = key("move_4", GLFW.GLFW_KEY_V);
     /** Held, the scroll wheel switches the Hypercrown's gem (with the reorder key held too, it moves the gem in the crown's order). */
     public static final KeyMapping GEM_SWITCH = key("gem_switch", GLFW.GLFW_KEY_LEFT_ALT);
     /**
@@ -44,15 +48,8 @@ public final class ClientSetup {
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_CONTROL, CATEGORY);
     /** Turns the blades on the wearer's back between a ring and a pair of wings. */
     public static final KeyMapping BLADES = key("blades", GLFW.GLFW_KEY_UNKNOWN);
-    public static final KeyMapping HYPERSTEP = key("hyperstep", GLFW.GLFW_KEY_C);
-    public static final KeyMapping HYPERBREAK = key("hyperbreak", GLFW.GLFW_KEY_B);
-    public static final KeyMapping GUARD = key("crown_guard", GLFW.GLFW_KEY_N);
-    public static final KeyMapping AWARENESS = key("tactical_awareness", GLFW.GLFW_KEY_M);
     public static final KeyMapping FORGE = key("forge", GLFW.GLFW_KEY_K);
     public static final KeyMapping DEVELOPER = key("developer", GLFW.GLFW_KEY_F8);
-    /** The offhand gem's ability and ultimate. R and Y are free in vanilla and in this mod's other keys. */
-    public static final KeyMapping GEM_ABILITY = key("gem_ability", GLFW.GLFW_KEY_R);
-    public static final KeyMapping GEM_ULTIMATE = key("gem_ultimate", GLFW.GLFW_KEY_Y);
     /** Opens the manual at the page of the hovered item (in a screen) or the held item (in the world), like a "what is this" key. */
     public static final KeyMapping MANUAL_PAGE = new KeyMapping("key.hypercrown.manual_page", KeyConflictContext.UNIVERSAL,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY);
@@ -60,13 +57,16 @@ public final class ClientSetup {
     public static final KeyMapping GEM_LOOK = key("gem_look", GLFW.GLFW_KEY_U);
     /** Opens the Crown Atelier: how the worn Hypercrown and its abilities look. */
     public static final KeyMapping ATELIER = key("atelier", GLFW.GLFW_KEY_O);
+    /** Opens Crown Powers: the worn Hypercrown's passives (which are on) and its gems' moves (unlocking them). Unbound by
+     *  default, since the free keys are few: the Crown Atelier has a button for it, and so does using a Crown Upgrader. */
+    public static final KeyMapping CROWN_POWERS = key("crown_powers", GLFW.GLFW_KEY_UNKNOWN);
     /** Opens the ban board: what is banned, the votes open, and calling a vote. Unbound by default; /bans opens it too. */
     public static final KeyMapping BAN_BOARD = key("ban_board", GLFW.GLFW_KEY_UNKNOWN);
-    /** The Crown of Tactics' own keys. */
-    public static final Map<Ability, KeyMapping> KEYS = Map.ofEntries(
-            Map.entry(Ability.HYPERSTEP, HYPERSTEP), Map.entry(Ability.HYPERBREAK, HYPERBREAK),
-            Map.entry(Ability.CROWN_GUARD, GUARD), Map.entry(Ability.TACTICAL_AWARENESS, AWARENESS));
     public static final List<KeyMapping> MOVE_KEYS = List.of(MOVE_1, MOVE_2, MOVE_3, MOVE_4);
+    /** The Crown of Tactics' moves, on move keys 1 to 4 in this order. */
+    public static final List<Ability> TACTICAL = List.of(Ability.HYPERSTEP, Ability.HYPERBREAK, Ability.CROWN_GUARD, Ability.TACTICAL_AWARENESS);
+    /** Which move keys an offhand gem's ability and ultimate are on. */
+    public static final int GEM_ABILITY_SLOT = 0, GEM_ULTIMATE_SLOT = 3;
 
     /** In game only, and never in conflict with another key: it is only ever held alongside the gem switch key. */
     private static final class Modifier implements net.neoforged.neoforge.client.settings.IKeyConflictContext {
@@ -98,13 +98,11 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onKeys(RegisterKeyMappingsEvent event) {
-        List.of(MOVE_1, MOVE_2, MOVE_3, MOVE_4, GEM_SWITCH, GEM_REORDER, BLADES, HYPERSTEP, HYPERBREAK, GUARD, AWARENESS)
-                .forEach(event::register);
+        List.of(MOVE_1, MOVE_2, MOVE_3, MOVE_4, GEM_SWITCH, GEM_REORDER, BLADES).forEach(event::register);
         event.register(FORGE);
         event.register(ATELIER);
+        event.register(CROWN_POWERS);
         event.register(DEVELOPER);
-        event.register(GEM_ABILITY);
-        event.register(GEM_ULTIMATE);
         event.register(MANUAL_PAGE);
         event.register(GEM_LOOK);
         event.register(BAN_BOARD);
@@ -190,9 +188,36 @@ public final class ClientSetup {
                 return com.hooman.hypercrown.client.weapon.ReaperAnimation.transformHand(pose, player, arm, partial, equip);
             }
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get());
+        // Glaciate's ice spear, held out like a lance while right-click is held, and all three of its weapons drawn as ice.
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+                return com.hooman.hypercrown.client.weapon.IceSpearPose.braced(entity, stack)
+                        ? com.hooman.hypercrown.client.weapon.IceSpearPose.BRACE.getValue() : null;
+            }
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return com.hooman.hypercrown.client.weapon.IceWeaponRenderer.get();
+            }
+        }, ModRegistries.ICE_SPEAR.get());
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return com.hooman.hypercrown.client.weapon.IceWeaponRenderer.get();
+            }
+        }, ModRegistries.ICE_HAMMER.get(), ModRegistries.ICE_SHIELD.get(), ModRegistries.PERMAFROST_BOW.get());
     }
 
     /** The Void Reaper's model switches to its void form while it is sharpened, and the Hypercrown's follows its skin. */
+    /** Glaciate's flat icons, which its weapons' code-drawn models fall back to (see IceWeaponRenderer). */
+    @SubscribeEvent
+    public static void onAdditionalModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
+        for (com.hooman.hypercrown.ability.Glaciate.Form form : com.hooman.hypercrown.ability.Glaciate.Form.values())
+            event.register(com.hooman.hypercrown.client.weapon.IceWeaponRenderer.icon(form));
+        event.register(com.hooman.hypercrown.client.weapon.IceWeaponRenderer.BOW_ICON);
+    }
+
     /** The pocket dimension's black sky (its dimension type names these effects). */
     @SubscribeEvent
     public static void onDimensionEffects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
@@ -205,6 +230,8 @@ public final class ClientSetup {
             net.minecraft.client.renderer.item.ItemProperties.register(
                     ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get(), HypercrownMod.id("sharpened"),
                     (stack, level, entity, seed) -> com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(stack) ? 1 : 0);
+            net.minecraft.client.renderer.item.ItemProperties.register(ModRegistries.ICE_SPEAR.get(), HypercrownMod.id("braced"),
+                    (stack, level, entity, seed) -> com.hooman.hypercrown.client.weapon.IceSpearPose.braced(entity, stack) ? 1 : 0);
             // 0 is the model's own look (the 3D gold crown); see the overrides in models/item/hypercrown.json.
             net.minecraft.client.renderer.item.ItemProperties.register(ModRegistries.HYPERCROWN.get(), HypercrownMod.id("skin"),
                     (stack, level, entity, seed) -> switch (com.hooman.hypercrown.crown.CrownStyle.of(stack).skinKind()) {
@@ -279,6 +306,7 @@ public final class ClientSetup {
     public static void onGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HypercrownMod.id("ability_hud"), CrownHud::render);
         event.registerAboveAll(HypercrownMod.id("crown_intro"), CrownIntro::render);
+        event.registerAboveAll(HypercrownMod.id("hyperwarp"), HyperwarpClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, HypercrownMod.id("gem_hud"), GemHud::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CAMERA_OVERLAYS, HypercrownMod.id("shadowstalk"), ShadowstalkClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
@@ -292,5 +320,6 @@ public final class ClientSetup {
                 com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
         event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
                 () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get()), 24f));
+        event.registerEntityRenderer(ModRegistries.FROST_ARROW.get(), com.hooman.hypercrown.client.weapon.FrostArrowRenderer::new);
     }
 }

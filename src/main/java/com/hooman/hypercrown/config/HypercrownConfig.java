@@ -12,7 +12,10 @@ public final class HypercrownConfig {
     private static final Map<Ability, ModConfigSpec.IntValue> COOLDOWN = new EnumMap<>(Ability.class);
 
     public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.IntValue UNAWAKENED_SOCKETS, AWAKEN_GEMS;
+    public static final ModConfigSpec.IntValue UNAWAKENED_SOCKETS, AWAKEN_GEMS, CROWN_PASSIVE_LIMIT;
+    public static final ModConfigSpec.BooleanValue CROWN_PROGRESSION;
+    public static final ModConfigSpec.IntValue GUIDING_LIGHT_SECONDS, GUIDING_LIGHT_SHOT_RANGE;
+    public static final ModConfigSpec.DoubleValue GUIDING_LIGHT_REACH;
     public static final ModConfigSpec.BooleanValue SOUL_SHARDS, OMENS;
     public static final ModConfigSpec.IntValue SOUL_COOLDOWN_MINUTES, SOUL_WHISPERS, SOUL_REPAIR_LEVELS, SOUL_SIPHON_MINUTES, SOUL_SIPHON_MAX_HEARTS,
             OMEN_INTERVAL_MINUTES, OMEN_JITTER_MINUTES, OMEN_MIN_PLAYERS, REGALIA_REPAIR_NETHERITE, REGALIA_REPAIR_LEVELS;
@@ -49,7 +52,9 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue MAX_CROWNS, RITUAL_XP_LEVELS, BLINK_RANGE, BEAM_RANGE, IFRAME_TICKS;
     public static final ModConfigSpec.IntValue SHADOWSTALK_SECONDS, SHADOWSTALK_COOLDOWN_MAX, SHADOWSTALK_WATCH_RADIUS, ESCAPE_LOCK_SECONDS;
     public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE;
-    public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS;
+    public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS, REAP_MISS_COOLDOWN, ZERO_HOOK_MISS_COOLDOWN, ZERO_HOOK_WAVE_COOLDOWN, ZERO_HOOK_RANGE;
+    public static final ModConfigSpec.IntValue HYPERWARP_LIMIT;
+    public static final ModConfigSpec.DoubleValue TRUE_ORBITAL_DAMAGE;
     /** Shadowstalk's shortest cooldown, in seconds (the same setting as cooldowns.shadowstalk). */
     public static ModConfigSpec.IntValue COOLDOWN_SHADOWSTALK_FALLBACK;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
@@ -107,6 +112,12 @@ public final class HypercrownConfig {
                 .defineInRange("unawakenedSockets", 3, 0, 10);
         AWAKEN_GEMS = b.comment("How many gems a Hypercrown must hold before it can be awakened at the Dragon Egg.")
                 .defineInRange("gemsToAwaken", 3, 0, 10);
+        CROWN_PASSIVE_LIMIT = b.comment("How many of its gems' passives a Hypercrown can have on at once (all ten gems bring 15). Its wearer",
+                "chooses which in the Crown Powers screen; until they do, the first ones in the crown's order are on.")
+                .defineInRange("crownPassiveLimit", 4, 0, 20);
+        CROWN_PROGRESSION = b.comment("Each crown gem's second, third and fourth move must be unlocked in turn with a Crown Upgrader I, II and III",
+                "(in the Crown Powers screen). Unlocks belong to the crown. false: every move works as soon as its gem is set.")
+                .define("crownProgression", true);
         KEEP_ON_DEATH = b.comment("Hypercrown returns to its owner on respawn instead of dropping (it is then never transferred).",
                 "Crowns inside container items (e.g. shulker boxes) still drop.").define("keepOnDeath", true);
         CROWN_CONTEST = b.comment("Server contest rules: the Hypercrown must be worn, cannot be stored in containers, item frames or on mobs,",
@@ -199,7 +210,7 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.TIME_SNARE, b.defineInRange("time_snare", 30, 0, 3600));
         COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 20, 0, 3600));
         COOLDOWN.put(Ability.CROWN_NOVA, b.defineInRange("crown_nova", 30, 0, 3600));
-        COOLDOWN.put(Ability.PERMAFROST, b.defineInRange("permafrost", 28, 0, 3600));
+        COOLDOWN.put(Ability.PERMAFROST, b.comment("The Permafrost Bow, counted from when the bow is gone.").defineInRange("permafrost", 20, 0, 3600));
         COOLDOWN.put(Ability.CORONA, b.defineInRange("corona", 40, 0, 3600));
         COOLDOWN_SHADOWSTALK_FALLBACK = b.comment("Shadowstalk's shortest cooldown, after a moment in the shadows; it grows to",
                 "tuning.shadowstalk.cooldownMaxSeconds for a stay of the full length. Counted from when Shadowstalk ends.").defineInRange("shadowstalk", 600, 0, 7200);
@@ -209,7 +220,21 @@ public final class HypercrownConfig {
                 .defineInRange("shadow_summon", 60, 0, 3600));
         COOLDOWN.put(Ability.POCKET_DIMENSION, b.comment("Counted from when the gateway opens.").defineInRange("pocket_dimension", 120, 0, 3600));
         COOLDOWN.put(Ability.SHOOTING_STAR, b.comment("Counted from when the flight starts.").defineInRange("shooting_star", 900, 0, 7200));
+        COOLDOWN.put(Ability.GUIDING_LIGHT, b.comment("Counted from when it starts.").defineInRange("guiding_light", 600, 0, 7200));
+        COOLDOWN.put(Ability.ZERO_HOOK, b.comment("Zero Hook's hook (a creature or terrain caught), counted from when it is thrown.").defineInRange("zero_hook", 5, 0, 3600));
+        COOLDOWN.put(Ability.GLACIATE, b.comment("Glaciate: counted from when the ice weapon or shield breaks or melts (making one, or",
+                "changing its form, is free).").defineInRange("glaciate", 12, 0, 3600));
+        ZERO_HOOK_MISS_COOLDOWN = b.comment("Zero Hook's cooldown after a miss (the hook caught nothing), in seconds.").defineInRange("zero_hook_miss", 1, 0, 3600);
+        ZERO_HOOK_WAVE_COOLDOWN = b.comment("Zero Hook's wave of ice (sneak and dive onto the ground from up high): a cooldown of its own, in seconds.")
+                .defineInRange("zero_hook_wave", 5, 0, 3600);
+        REAP_MISS_COOLDOWN = b.comment("REAP's cooldown after a miss (the chains found nothing), in seconds.").defineInRange("reap_miss", 60, 0, 7200);
         COOLDOWN.put(Ability.REAP, b.comment("Spent when the chains take hold, even if Time Quartz's invincibility breaks them.").defineInRange("reap", 900, 0, 7200));
+        COOLDOWN.put(Ability.HYPERWARP, b.comment("Counted from the warp, in real time: time the server is off counts too.")
+                .defineInRange("hyperwarp", 3600, 0, 86400));
+        COOLDOWN.put(Ability.TRUE_ORBITAL, b.comment("Counted from the strike, in real time: time the server is off counts too.")
+                .defineInRange("true_orbital", 21600, 0, 86400));
+        COOLDOWN.put(Ability.WHITEOUT, b.comment("Counted from the storm's start, in real time: time the server is off counts too.")
+                .defineInRange("whiteout", 21600, 0, 86400));
         b.pop();
 
         b.comment("Ability tuning").push("tuning");
@@ -248,10 +273,30 @@ public final class HypercrownConfig {
         b.comment("Pocket Dimension (the Void Emerald's third move): a gateway to the wearer's own pocket dimension, 256 blocks square.").push("pocketDimension");
         POCKET_GATEWAY_SECONDS = b.comment("How long a gateway stays open, in seconds (its owner can close it sooner).").defineInRange("gatewaySeconds", 30, 3, 600);
         b.pop();
-        b.comment("Shooting Star (the Celestial Sapphire's third move): fast elytra-like flight, with or without an elytra.").push("shootingStar");
-        SHOOTING_STAR_SECONDS = b.comment("How long the flight lasts, in seconds (its wearer can end it sooner).").defineInRange("seconds", 300, 10, 1800);
+        b.comment("Zero Hook (the Frost Topaz's second move): an ice hook on an ice chain.").push("zeroHook");
+        ZERO_HOOK_RANGE = b.comment("How far the hook flies, in blocks.").defineInRange("range", 32, 4, 96);
         b.pop();
-        ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, and Anchor's return) can't be used within",
+        b.comment("Shooting Star (the Celestial Sapphire's third move): fast elytra-like flight, with or without an elytra.").push("shootingStar");
+        SHOOTING_STAR_SECONDS = b.comment("How long the flight lasts, in seconds (its wearer can end it sooner).").defineInRange("flightSeconds", 60, 5, 600);
+        b.pop();
+        b.comment("Guiding Light (the Celestial Sapphire's second move): every swing finds its mark, and shots curve onto it.").push("guidingLight");
+        GUIDING_LIGHT_SECONDS = b.comment("How long it lasts, in seconds.").defineInRange("seconds", 15, 1, 600);
+        GUIDING_LIGHT_REACH = b.comment("How far a guided swing reaches, in blocks (a player's normal reach is 3). The wearer's reach is this",
+                "while it lasts, aimed or not.").defineInRange("reach", 4.5, 3.0, 8.0);
+        GUIDING_LIGHT_SHOT_RANGE = b.comment("How far off a creature can be for a shot fired while it lasts to curve onto it, in blocks.")
+                .defineInRange("shotRange", 64, 4, 256);
+        b.pop();
+        b.comment("Hyperwarp (the Void Emerald's fourth move, an ultimate): a warp to anywhere picked on the crown's map.").push("hyperwarp");
+        HYPERWARP_LIMIT = b.comment("How far out from the middle of the world it reaches, in blocks along X and along Z: it can't take anyone",
+                "to a place with an X or a Z further out than this (beyond, they have to travel some other way).")
+                .defineInRange("limit", 10000, 16, 30_000_000);
+        b.pop();
+        b.comment("True Orbital (the Celestial Sapphire's fourth move, an ultimate): a laser from orbit on anywhere picked on the crown's map.").push("trueOrbital");
+        TRUE_ORBITAL_DAMAGE = b.comment("The damage to everything in the beam at full resonance, all at once, through armour like a blow: 72 is the least",
+                "that kills a player at full health in full Protection IV netherite. Not halved for players by playerDamageFromGems.")
+                .defineInRange("damage", 72.0, 0.0, 10000.0);
+        b.pop();
+        ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, Hyperwarp, Anchor's return) can't be used within",
                 "this many seconds of hitting, or being hit by, another player. Every hit, either way, starts it again, and logging out doesn't",
                 "clear it: a wearer can't slip away just by not being hit for a moment.").defineInRange("escapeLockSeconds", 180, 0, 1800);
         b.pop();

@@ -450,6 +450,81 @@ public final class PersonalGemTests {
         helper.succeed();
     }
 
+    /**
+     * While a new player has the starter choice open they can't be hurt and mobs leave them be (not the void); closing
+     * it, picking, or moving off where they stood ends that, and a choice reopened mid-fight gives none.
+     */
+    @GameTest(template = "test_floor", batch = "personal_gems")
+    public static void choosingAStarterGemIsSafe(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = com.hooman.hypercrown.ability.HyperwarpTests.standIn(level, "starter_safe");
+        Vec3 at = helper.absoluteVec(new Vec3(1.5, 1, 1.5));
+        player.moveTo(at.x, at.y, at.z, 0, 0);
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        world.clearStarter(player.getUUID());
+        var previous = HypercrownConfig.STARTER_GEM.get();
+        net.minecraft.world.entity.monster.Husk husk = net.minecraft.world.entity.EntityType.HUSK.create(level);
+        husk.moveTo(at.x + 1, at.y, at.z, 0, 0);
+        level.addFreshEntity(husk);
+        try {
+            HypercrownConfig.STARTER_GEM.set(HypercrownConfig.StarterMode.ROLL);
+            CrownHelper.data(player).lastPvpTick = -10_000;
+            husk.setTarget(player);
+            StarterGems.protect(player);
+            helper.assertTrue(StarterGems.choosing(player), "the choice didn't keep its player safe");
+            helper.assertTrue(husk.getTarget() == null, "a husk already after them kept after them");
+            husk.setTarget(player);
+            helper.assertTrue(husk.getTarget() == null, "a husk took them as its target while they chose");
+            float full = player.getHealth();
+            player.hurt(level.damageSources().mobAttack(husk), 6);
+            player.hurt(level.damageSources().playerAttack(com.hooman.hypercrown.ability.HyperwarpTests.standIn(level, "starter_bully")), 6);
+            helper.assertTrue(player.getHealth() == full, "they were hurt while choosing: " + player.getHealth());
+            player.hurt(level.damageSources().fellOutOfWorld(), 2);
+            helper.assertTrue(player.getHealth() < full, "the void didn't hurt them while choosing");
+            player.setHealth(full);
+            player.invulnerableTime = 0;
+
+            // Closing the choice ends it.
+            StarterGems.closed(player);
+            player.hurt(level.damageSources().mobAttack(husk), 2);
+            helper.assertTrue(player.getHealth() < full, "they were still safe after closing the choice");
+            player.setHealth(full);
+            player.invulnerableTime = 0;
+            CrownHelper.data(player).lastPvpTick = -10_000;
+
+            // Moving off where they stood ends it; falling straight down doesn't.
+            StarterGems.protect(player);
+            player.setPos(at.x, at.y - 0.5, at.z);
+            StarterGems.tick(player);
+            helper.assertTrue(StarterGems.choosing(player), "falling straight down ended it");
+            player.setPos(at.x + 2, at.y, at.z);
+            StarterGems.tick(player);
+            helper.assertFalse(StarterGems.choosing(player), "walking off didn't end it");
+            player.setPos(at.x, at.y, at.z);
+
+            // Reopened in the middle of a fight with another player: no safety.
+            CrownHelper.data(player).lastPvpTick = CrownHelper.serverTime(player);
+            StarterGems.protect(player);
+            helper.assertFalse(StarterGems.choosing(player), "a choice reopened mid-fight kept them safe");
+            CrownHelper.data(player).lastPvpTick = -10_000;
+
+            // Picking ends it.
+            StarterGems.protect(player);
+            helper.assertTrue(StarterGems.grant(player, CatastropheGem.FROST_TOPAZ), "the gem wasn't given");
+            helper.assertFalse(StarterGems.choosing(player), "they were still safe after taking their gem");
+        } finally {
+            HypercrownConfig.STARTER_GEM.set(previous);
+            StarterGems.closed(player);
+            world.clearStarter(player.getUUID());
+            player.getInventory().clearContent();
+            clearWaiting(player);
+            husk.discard();
+            for (ServerPlayer p : List.copyOf(level.players()))
+                if (p.getGameProfile().getName().startsWith("starter_")) level.removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ following the owner
 
     /** Through a death, a full inventory and an offline owner, the gem ends up with its owner, once. */

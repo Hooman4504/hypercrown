@@ -131,6 +131,9 @@ public final class CrownAtelierScreen extends FittedScreen {
             CrownIntro.play();
         }).bounds(stageX, buttonY, Math.min(96, width / 2 - 112 - stageX), 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 + 4, buttonY, 100, 20).build());
+        int powersW = Math.min(96, stageX + stageW - (width / 2 + 112));
+        addRenderableWidget(Button.builder(Component.translatable("screen.hypercrown.atelier.powers"), b -> CrownPowersScreen.open())
+                .bounds(stageX + stageW - powersW, buttonY, powersW, 20).build());
     }
 
     private static Component name(String group, Enum<?> value) {

@@ -108,14 +108,16 @@ def rubber_chicken_of_destiny():
 
 def deed_to_the_moon():
     c = Canvas()
-    c.paint(c.poly_mask([(6, 6), (26, 6), (26, 27), (6, 27)]), PAPER, 4)
-    c.dome(c.ellipse_mask(6, 16.5, 2.5, 11), PAPER, 6, 16.5, 2.5, 11, lo=2, hi=4)  # roll
-    c.dome(c.ellipse_mask(26, 16.5, 2.5, 11), PAPER, 26, 16.5, 2.5, 11, lo=2, hi=3)
-    moon = c.ellipse_mask(16, 14, 6, 6) & ~c.ellipse_mask(19, 12.5, 5, 5)
-    c.dome(moon, MOON, 16, 14, 6, 6, lo=2, hi=5)
-    for y in (22, 24):
-        _line(c, [(10, y), (22, y)], PAPER, 2)
-    c.dome(c.ellipse_mask(21, 24, 2, 2), RED, 21, 24, 2, 2, lo=2, hi=4)  # seal
+    c.paint(c.poly_mask([(6, 6), (26, 6), (26, 28), (6, 28)]), PAPER, 4)
+    c.paint(c.poly_mask([(4, 4), (8, 4), (8, 30), (4, 30)]), PAPER, 3)  # the rolls at either end of the scroll
+    c.paint(c.poly_mask([(24, 4), (28, 4), (28, 30), (24, 30)]), PAPER, 2)
+    moon = c.ellipse_mask(16, 13, 6, 6) & ~c.ellipse_mask(19, 11.5, 5, 5)
+    c.dome(moon, MOON, 16, 13, 6, 6, lo=2, hi=5)
+    for x in range(5, 11):  # two lines of writing
+        c.pixel(x, 10, PAPER, 2)
+    for x in range(5, 9):
+        c.pixel(x, 12, PAPER, 2)
+    c.pixel(10, 12, RED, 4)  # the seal
     return c.render()
 
 
@@ -159,7 +161,8 @@ def the_second_opinion():
         c.px(x, 8, NETHERITE, 0)
         c.px(x, 9, NETHERITE, 0)
     # a "2" stitched on its front
-    _line(c, [(14, 22), (17, 22), (17, 24), (14, 26), (17, 26)], GOLD, 5)
+    for x, y in ((7, 11), (8, 11), (8, 12), (7, 13), (8, 13)):
+        c.pixel(x, y, GOLD, 5)
     return c.render()
 
 
@@ -171,12 +174,12 @@ def chaos_dice():
     c.paint(c.poly_mask(top), WHITE, 5)
     c.paint(c.poly_mask(left), WHITE, 3)
     c.paint(c.poly_mask(right), WHITE, 2)
-    for x, y in ((16, 9),):
-        c.dome(c.ellipse_mask(x, y, 1.8, 1.2), PURPLE, x, y, 1.8, 1.2, lo=1, hi=3)
-    for x, y in ((8, 15), (12, 22)):
-        c.dome(c.ellipse_mask(x, y, 1.4, 1.6), PURPLE, x, y, 1.4, 1.6, lo=1, hi=2)
-    for x, y in ((20, 17), (24, 15), (20, 23), (24, 21), (22, 19)):
-        c.dome(c.ellipse_mask(x, y, 1.2, 1.4), PURPLE, x, y, 1.2, 1.4, lo=1, hi=2)
+    # One pip on top, two on the left face, five on the right (pixel positions).
+    c.pixel(8, 4, PURPLE, 2)
+    for x, y in ((4, 7), (6, 11)):
+        c.pixel(x, y, PURPLE, 1)
+    for x, y in ((10, 8), (12, 7), (11, 10), (10, 12), (12, 11)):
+        c.pixel(x, y, PURPLE, 1)
     return c.render()
 
 

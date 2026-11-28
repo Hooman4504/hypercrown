@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GemFxShaders {
-    static volatile ShaderInstance band, arc, disc, smoke, rift, aura, auraGui, ghost, intro;
+    static volatile ShaderInstance band, arc, disc, smoke, rift, ice, aura, auraGui, ghost, intro;
     private static volatile boolean failed;
 
     private GemFxShaders() {}
@@ -33,6 +33,7 @@ public final class GemFxShaders {
         smoke = load(event, "gem_smoke", s -> smoke = s, true);
         rift = load(event, "gem_rift", s -> rift = s, true);
         aura = load(event, "gem_aura", s -> aura = s, false);
+        ice = load(event, "gem_ice", s -> ice = s, false, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
         ghost = load(event, "gem_ghost", s -> ghost = s, false);
         auraGui = load(event, "gem_aura_gui", s -> auraGui = s, false);
         intro = load(event, "gem_intro", s -> intro = s, false);
@@ -42,9 +43,13 @@ public final class GemFxShaders {
     /** {@code essential}: whether every gem effect needs it (an aura's shader failing leaves only auras without light). */
     private static ShaderInstance load(RegisterShadersEvent event, String name,
                                        java.util.function.Consumer<ShaderInstance> onLoaded, boolean essential) {
+        return load(event, name, onLoaded, essential, DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+
+    private static ShaderInstance load(RegisterShadersEvent event, String name, java.util.function.Consumer<ShaderInstance> onLoaded,
+                                       boolean essential, com.mojang.blaze3d.vertex.VertexFormat format) {
         try {
-            ShaderInstance shader = new ShaderInstance(event.getResourceProvider(), HypercrownMod.id(name),
-                    DefaultVertexFormat.POSITION_TEX_COLOR);
+            ShaderInstance shader = new ShaderInstance(event.getResourceProvider(), HypercrownMod.id(name), format);
             event.registerShader(shader, onLoaded);
             return shader;
         } catch (Exception e) {
@@ -58,6 +63,11 @@ public final class GemFxShaders {
     /** True when every gem effect shader is loaded. */
     public static boolean ready() {
         return !failed && band != null && arc != null && disc != null && smoke != null && rift != null;
+    }
+
+    /** True when the ice shader is loaded (without it, ice is simply not drawn). */
+    static boolean iceReady() {
+        return ice != null;
     }
 
     /** True when the gem aura shader is loaded (auras then draw their light with it; their boxes need no shader). */

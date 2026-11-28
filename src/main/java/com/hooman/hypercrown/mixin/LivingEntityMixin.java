@@ -32,6 +32,13 @@ public abstract class LivingEntityMixin {
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
     private void hypercrown$starFlight(Vec3 travelVector, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (self.isControlledByLocalInstance() && ShootingStar.fly(self)) ci.cancel();
+        if (self.isControlledByLocalInstance() && (ShootingStar.fly(self) || com.hooman.hypercrown.ability.ZeroHook.pull(self))) ci.cancel();
+    }
+
+    /** Zero Hook's swing: after the tick's own movement, the chain keeps its wearer within its length of where it holds. */
+    @Inject(method = "travel", at = @At("TAIL"))
+    private void hypercrown$hookSwing(Vec3 travelVector, CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.isControlledByLocalInstance()) com.hooman.hypercrown.ability.ZeroHook.swing(self);
     }
 }

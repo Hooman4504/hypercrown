@@ -93,6 +93,7 @@ public final class PocketTests {
         wearer.moveTo(stand.x, stand.y, stand.z, 0, 0); // facing south
         ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
         CrownGems.add(crown, CatastropheGem.VOID_EMERALD, false);
+        com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown); // every move unlocked: what is tested here is the move itself
         CrownGems.select(crown, CatastropheGem.VOID_EMERALD);
         wearer.setItemSlot(EquipmentSlot.HEAD, crown);
         CrownPlayerData data = CrownHelper.data(wearer);

@@ -172,14 +172,14 @@ public final class CatastropheGemItem extends Item {
         tooltip.add(Component.translatable("tooltip.hypercrown.gem.passive_short", Component.translatable("passive.hypercrown.gem." + gem.id()))
                 .withStyle(quality.passive() ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         int abilityCooldown = enhanced ? Math.round(com.hooman.hypercrown.gem.GemPowers.abilitySeconds(gem) * 0.8f) : com.hooman.hypercrown.gem.GemPowers.abilitySeconds(gem);
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ability_short", Component.keybind("key.hypercrown.gem_ability"),
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ability_short", Component.keybind("key.hypercrown.move_1"),
                 Component.translatable("ability.hypercrown.gem." + gem.id()), abilityCooldown).withStyle(quality.ability() ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
         // Base cooldown (the server's cooldownMultiplier may lengthen it; it is not readable before joining a world).
         int cooldown = enhanced ? Math.round(gem.cooldownSeconds() * 0.8f) : gem.cooldownSeconds();
         Component uses = com.hooman.hypercrown.gem.GemActivationHandler.spent(stack) ? Component.translatable("tooltip.hypercrown.gem.uses_spent")
                 : gem.consumed() ? Component.translatable("tooltip.hypercrown.gem.uses_single")
                 : Component.translatable("tooltip.hypercrown.gem.uses", stack.getMaxDamage() - stack.getDamageValue(), gem.charges());
-        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ultimate_short", Component.keybind("key.hypercrown.gem_ultimate"),
+        tooltip.add(Component.translatable("tooltip.hypercrown.gem.ultimate_short", Component.keybind("key.hypercrown.move_4"),
                 Component.translatable("ultimate.hypercrown.gem." + gem.id()), cooldown, uses)
                 .withStyle(quality.ultimate() && !com.hooman.hypercrown.gem.GemActivationHandler.spent(stack) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.DARK_GRAY));
         if (enhanced) tooltip.add(Component.translatable(gem.zoneGem() ? "tooltip.hypercrown.gem.enhanced_zone"

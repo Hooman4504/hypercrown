@@ -1,6 +1,7 @@
 package com.hooman.hypercrown.client.fx;
 
 import com.hooman.hypercrown.HypercrownMod;
+import com.hooman.hypercrown.crown.CrownVisuals;
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.GemVisuals;
 import com.hooman.hypercrown.network.GemVisualPayload;
@@ -53,10 +54,15 @@ public final class GemFxClient {
             oldest.remove();
         }
         EFFECTS.put(effect.id, effect);
+        // Shooting Star's glow carries the sound of the flight with it.
+        if (effect.kind == GemVisuals.Kind.CROWN && Math.round(effect.extra(0, -1)) == CrownVisuals.MODE_STAR)
+            StarFlightSound.start(effect.id, Math.round(effect.extra(CrownVisuals.HEADER, -1)));
         if (effect.has(GemVisuals.FLAG_IMPACT)) GemFxPost.impactFrame(new Vec3(payload.x(), payload.y(), payload.z()), Fx.color(effect.gem));
     }
 
     static Collection<FxEffect> effects() { return EFFECTS.values(); }
+
+    static boolean has(int id) { return EFFECTS.containsKey(id); }
 
     public static void clear() { EFFECTS.clear(); }
 

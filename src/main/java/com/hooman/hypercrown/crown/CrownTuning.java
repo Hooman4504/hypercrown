@@ -23,9 +23,67 @@ public final class CrownTuning {
     public static final double CHAIN_DAMAGE = 30.0, CHAIN_FALLOFF = 0.85, CHAIN_RANGE = 28.0, CHAIN_JUMP = 10.0;
     public static final int CHAIN_TARGETS = 6;
 
-    // Permafrost (Frost Topaz)
-    public static final double FROST_RADIUS = 12.0, FROST_DAMAGE = 20.0;
-    public static final int FROST_SLOW_TICKS = 100;
+    // Whiteout (Frost Topaz, move 4, an ultimate; see ability.Whiteout): a blizzard about the wearer, moving with them,
+    // WHITEOUT_RADIUS out, for WHITEOUT_TICKS (gathering over the first WHITEOUT_BUILD_TICKS). It hurts no one: inside it,
+    // everyone but the wearer and their team sees next to nothing but white. It buries the ground in snow (up to
+    // WHITEOUT_SNOW_PER_TICK columns tried a tick) and freezes water; every ICEFALL_INTERVAL ticks ICEFALL_COUNT (or one
+    // more) great icicles fall, ICEFALL_FALL_TICKS from the clouds to the ground, mostly near foes, each blasting a crater
+    // ICEFALL_CRATER blocks about or standing as a spire of ice (forming first in the storm for ICEFALL_FORM_TICKS, and a
+    // spire building up a layer a tick), and throwing what is within ICEFALL_REACH out
+    // (ICEFALL_SHOVE), slowed for ICEFALL_SLOW_TICKS. As it ends, everyone still inside freezes in place for
+    // WHITEOUT_FREEZE_TICKS.
+    public static final double WHITEOUT_RADIUS = 48, ICEFALL_CRATER = 2.5, ICEFALL_REACH = 4, ICEFALL_SHOVE = 0.9;
+    public static final int WHITEOUT_TICKS = 600, WHITEOUT_BUILD_TICKS = 60, WHITEOUT_SNOW_PER_TICK = 40, ICEFALL_INTERVAL = 20,
+            ICEFALL_COUNT = 2, ICEFALL_FORM_TICKS = 8, ICEFALL_FALL_TICKS = 14, ICEFALL_SLOW_TICKS = 40, WHITEOUT_FREEZE_TICKS = 20;
+
+    // Permafrost Bow (Frost Topaz, move 1; see ability.PermafrostBow): a bow of ice in the hand they hold, BOW_ARROWS arrows,
+    // gone when they are spent or after BOW_TICKS (not while drawn). Let go, it shoots by how long it was held: a shot (one
+    // arrow), full in BOW_DRAW_TICKS (weaker and slower before); held BOW_HEAVY_TICKS, a heavy shot of two; held
+    // BOW_GREAT_TICKS with all four left, a great shot of all four. Each shot's speed (blocks a tick, at full draw), damage
+    // (times the crown's power) and Slowness (amplifier, ticks) below, in that order. An arrow flies at most BOW_FLIGHT_TICKS.
+    // Where one lands, fire goes out within BOW_QUENCH_RADIUS; what it hits gliding falls out of the glide and can't glide
+    // again for BOW_GROUND_TICKS.
+    public static final int BOW_ARROWS = 4, BOW_TICKS = 300, BOW_DRAW_TICKS = 10, BOW_HEAVY_TICKS = 30, BOW_GREAT_TICKS = 80,
+            BOW_GROUND_TICKS = 60, BOW_FLIGHT_TICKS = 100;
+    public static final double[] BOW_SPEED = {6, 8, 10}, BOW_DAMAGE = {9, 17, 32};
+    public static final int[] BOW_ARROWS_USED = {1, 2, 4}, BOW_SLOW_AMPLIFIER = {1, 2, 2}, BOW_SLOW_TICKS = {60, 80, 100};
+    public static final double BOW_QUENCH_RADIUS = 6;
+    // The great shot's launch and impact: the archer recoils GREAT_RECOIL; what stands within GREAT_LAUNCH_RADIUS ahead of
+    // the bow is shoved GREAT_LAUNCH_PUSH along the shot. Where it lands a frost blast: within GREAT_BLAST_RADIUS,
+    // GREAT_BLAST_DAMAGE (times the crown's power; not to what the arrow hit, which took the shot), thrown out
+    // GREAT_BLAST_PUSH (less toward the edge) and up, and Slowness II for GREAT_BLAST_SLOW_TICKS.
+    public static final double GREAT_RECOIL = 0.7, GREAT_LAUNCH_RADIUS = 4, GREAT_LAUNCH_PUSH = 1.1,
+            GREAT_BLAST_RADIUS = 5, GREAT_BLAST_DAMAGE = 6, GREAT_BLAST_PUSH = 1.5;
+    public static final int GREAT_BLAST_SLOW_TICKS = 60;
+
+    // Zero Hook (Frost Topaz, move 2): the hook flies HOOK_SPEED blocks a tick. A creature it catches takes HOOK_DAMAGE and is
+    // pulled over HOOK_PULL_TICKS to HOOK_STOP blocks in front of the wearer; terrain pulls the wearer in at up to
+    // HOOK_SELF_SPEED a tick, letting go HOOK_STOP blocks short (or holds them on a swing for up to HOOK_SWING_TICKS). Thrown
+    // at least WAVE_DOWN_DEGREES down at the ground WAVE_MIN_DROP or more blocks below, it dives them to the ground; sneaking,
+    // they slam: the wave runs out WAVE_RADIUS blocks in WAVE_TICKS: WAVE_DAMAGE, thrown up (WAVE_LIFT a tick), Slowness II
+    // for WAVE_SLOW_TICKS. The further the dive fell, the further it reaches (WAVE_RADIUS from WAVE_MIN_DROP up to
+    // WAVE_BIG_RADIUS from WAVE_BIG_DROP, always as fast, so a bigger one takes longer) and the bigger its ice grows toward
+    // the edge; it hurts most at the middle, WAVE_DAMAGE, down to WAVE_EDGE_DAMAGE at the edge.
+    public static final double HOOK_SPEED = 4.0, HOOK_DAMAGE = 8.0, HOOK_STOP = 2.0, HOOK_SELF_SPEED = 2.2;
+    public static final int HOOK_PULL_TICKS = 12, HOOK_SELF_TICKS = 60, HOOK_SWING_TICKS = 160;
+    // The chain's strain: from HOOK_STRAIN_AFTER ticks into a pull, a tick in which the wearer comes less than
+    // HOOK_STRAIN_PROGRESS blocks nearer the hook (caught on a block) adds one; a better tick takes two off. At
+    // HOOK_SNAP_STRAIN the chain snaps and lets them go.
+    public static final int HOOK_STRAIN_AFTER = 4, HOOK_SNAP_STRAIN = 6;
+    public static final double HOOK_STRAIN_PROGRESS = 0.2;
+    public static final double WAVE_RADIUS = 8.0, WAVE_BIG_RADIUS = 14.0, WAVE_DAMAGE = 12.0, WAVE_EDGE_DAMAGE = 5.0, WAVE_LIFT = 0.75, WAVE_DOWN_DEGREES = 65, WAVE_MIN_DROP = 2,
+            WAVE_BIG_DROP = 24;
+    public static final int WAVE_TICKS = 6, WAVE_SLOW_TICKS = 80, WAVE_SLOW_AMPLIFIER = 1;
+    // Glaciate (Frost Topaz, move 3): an ice hammer, spear or shield, gone after one use or ICE_MELT_TICKS. The hammer hits
+    // for HAMMER_DAMAGE plus a mace's bonus for falling onto the target (at most HAMMER_SMASH_MAX), and every hit (or a
+    // slam) sets off a shockwave, SHOCK_RADIUS blocks, SHOCK_DAMAGE, thrown up, Slowness II for SHOCK_SLOW_TICKS. The spear
+    // reaches SPEAR_REACH blocks and hits for SPEAR_DAMAGE plus SPEAR_SPEED_BONUS for each block a tick the wielder is
+    // moving toward the target, SPEAR_MAX at most; held out (right-click), it strikes the first thing ahead within its reach
+    // that the wielder is closing on at BRACE_MIN_SPEED blocks a tick or more. The shield takes the next hit.
+    public static final int ICE_MELT_TICKS = 600, SHOCK_SLOW_TICKS = 60;
+    public static final double HAMMER_DAMAGE = 6, HAMMER_SMASH_MAX = 24, SHOCK_RADIUS = 5, SHOCK_DAMAGE = 6,
+            SPEAR_REACH = 5, SPEAR_DAMAGE = 7, SPEAR_SPEED_BONUS = 5, SPEAR_MAX = 25,
+            BRACE_MIN_SPEED = 0.25;
 
     // Corona (Solar Opal)
     public static final double CORONA_RADIUS = 6.0, CORONA_DAMAGE = 5.0;
@@ -35,18 +93,49 @@ public final class CrownTuning {
     public static final double DASH_LENGTH = 14.0, DASH_WIDTH = 1.5, DASH_DAMAGE = 24.0;
     public static final int DASH_BLIND_TICKS = 40;
 
-    // Black Hole (Void Emerald, move 2): opened this far ahead, it grows for HOLE_GROW_TICKS, pulling from a reach that
-    // widens from HOLE_REACH_START to HOLE_REACH_FULL and tearing at what crosses its horizon; past HOLE_BLOCKS_FROM of its
-    // growth it tears out blocks too, out to HOLE_SWALLOW_FULL. Full grown, it shudders for HOLE_HOLD_TICKS and collapses.
-    public static final double HOLE_DISTANCE = 6.0, HOLE_REACH_START = 5.0, HOLE_REACH_FULL = 18.0, HOLE_CORE_START = 0.4, HOLE_CORE_FULL = 2.6;
-    public static final double HOLE_PULL_EDGE = 0.05, HOLE_PULL_CENTER = 0.24, HOLE_DAMAGE = 6.0, HOLE_BLOCKS_FROM = 0.4, HOLE_SWALLOW_FULL = 9.0;
-    public static final double HOLE_BLAST_RADIUS = 10.0, HOLE_BLAST_DAMAGE = 36.0, HOLE_SPARE_WEARER = 2.5;
-    public static final int HOLE_GROW_TICKS = 240, HOLE_HOLD_TICKS = 20, HOLE_DAMAGE_INTERVAL = 8, HOLE_MAX_BLOCKS = 2500, HOLE_BLOCKS_PER_TICK = 40;
-    public static final float HOLE_MAX_HARDNESS = 5f;
+    // Black Hole (Void Emerald, move 2): opened this far ahead, it can be held for HOLE_GROW_TICKS, growing all the while:
+    // its singularity from HOLE_CORE_START to HOLE_CORE_FULL across (radius: half a player's height, then a player's), its
+    // pull from HOLE_REACH_START to HOLE_REACH_FULL, players pulled HOLE_PLAYER_PULL times as hard. A player falling into it
+    // collapses it: HOLE_DAMAGE_PER_SECOND for each second it was held, within HOLE_COLLAPSE_RADIUS. Anything else at the
+    // singularity takes HOLE_DAMAGE every HOLE_DAMAGE_INTERVAL ticks.
+    public static final double HOLE_DISTANCE = 6.0, HOLE_REACH_START = 6.0, HOLE_REACH_FULL = 40.0, HOLE_CORE_START = 0.45, HOLE_CORE_FULL = 0.9;
+    public static final double HOLE_PULL_EDGE = 0.07, HOLE_PULL_CENTER = 0.3, HOLE_PLAYER_PULL = 1.5, HOLE_DAMAGE = 6.0;
+    public static final double HOLE_DAMAGE_PER_SECOND = 2.0, HOLE_COLLAPSE_RADIUS = 3.0;
+    public static final int HOLE_GROW_TICKS = 300, HOLE_DAMAGE_INTERVAL = 8;
 
     // REAP (Shadow Amethyst, move 4): when the chains on the arms and head come (after the legs, at once), when the reel
     // begins, when they snap (and the blow lands), and how long the whole is drawn for. Its range and share are config.
-    public static final int REAP_ARMS_AT = 10, REAP_REEL_AT = 52, REAP_SNAP_AT = 60, REAP_VISUAL_TICKS = 80;
+    public static final int REAP_ARMS_AT = 10, REAP_REEL_AT = 42, REAP_SNAP_AT = 60, REAP_VISUAL_TICKS = 80;
+
+    // Hyperwarp (Void Emerald, move 4, an ultimate): space cracks about its wearer for WARP_WINDUP_TICKS (held still) while
+    // the far end loads, waiting up to WARP_LOAD_TICKS more for it; it lands them on the nearest safe place within
+    // WARP_NUDGE blocks of where they chose. Arriving, it throws back what is within WARP_SHOVE_RADIUS and tells everyone
+    // within WARP_HEARD blocks who has arrived (the shatter is heard as far). How far out it reaches is config.
+    public static final int WARP_WINDUP_TICKS = 60, WARP_LOAD_TICKS = 200, WARP_NUDGE = 16, WARP_HEARD = 256;
+    public static final double WARP_SHOVE_RADIUS = 6.0, WARP_SHOVE = 1.6;
+    // A grand warp (one at least WARP_GRAND_DISTANCE blocks long, arriving at least WARP_GRAND_AIR blocks up in open air)
+    // cracks for WARP_GRAND_WINDUP_TICKS, space cracking at the far end too, heard WARP_RIFT_HEARD blocks off; it opens a
+    // hole WARP_HOLE_RADIUS blocks about its middle there, open for WARP_HOLE_TICKS.
+    public static final int WARP_GRAND_DISTANCE = 256, WARP_GRAND_AIR = 8, WARP_GRAND_WINDUP_TICKS = 100, WARP_RIFT_HEARD = 320, WARP_HOLE_TICKS = 70;
+    public static final double WARP_HOLE_RADIUS = 4.5;
+
+    // True Orbital (Celestial Sapphire, move 4, an ultimate): ORBITAL_CHARGE_TICKS after the target is picked (a column of
+    // light rising from the wearer), a beam ORBITAL_BEAM_RADIUS about its middle comes down from the sky and bores down to
+    // deepslate, hitting everything in it at once (its damage is config); a crater ORBITAL_CRATER_RADIUS about its middle
+    // at the top, up to ORBITAL_FLUNG of its blocks flung out; a shockwave out to ORBITAL_SHOCK_RADIUS, up to
+    // ORBITAL_SHOCK_DAMAGE, setting things alight for ORBITAL_BURN_SECONDS. Heard ORBITAL_HEARD blocks off. If the far end
+    // isn't loaded by then, it waits up to ORBITAL_LOAD_TICKS more.
+    public static final double ORBITAL_BEAM_RADIUS = 2.5, ORBITAL_CRATER_RADIUS = 8.0, ORBITAL_CRATER_DEPTH = 5.0;
+    public static final double ORBITAL_SHOCK_RADIUS = 12.0, ORBITAL_SHOCK_DAMAGE = 24.0, ORBITAL_SHOCK_SHOVE = 1.8;
+    public static final int ORBITAL_CHARGE_TICKS = 20, ORBITAL_LOAD_TICKS = 200, ORBITAL_FLUNG = 48, ORBITAL_BURN_SECONDS = 6;
+    public static final int ORBITAL_HEARD = 512, ORBITAL_VISUAL_TICKS = 160;
+
+    // Guiding Light (Celestial Sapphire, move 2): a swing that would miss hits the creature nearest the crosshair within
+    // GUIDE_CONE degrees of where the wearer looks and in sight (its reach is config); shots fired while it lasts curve
+    // onto the creature nearest the crosshair within GUIDE_SHOT_CONE degrees, turning GUIDE_TURN of the way each tick
+    // (all the way once within GUIDE_LOCK blocks), for at most GUIDE_SHOT_TICKS.
+    public static final double GUIDE_CONE = 70, GUIDE_SHOT_CONE = 35, GUIDE_TURN = 0.35, GUIDE_LOCK = 6;
+    public static final int GUIDE_SHOT_TICKS = 200;
 
     // Anchor (Tectonic Jade)
     public static final double ANCHOR_QUAKE_RADIUS = 5.0, ANCHOR_QUAKE_DAMAGE = 10.0;

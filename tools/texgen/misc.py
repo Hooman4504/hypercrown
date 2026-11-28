@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from core import (Canvas, ramp, hexramp, GOLD, DARKGOLD, STEEL, STONE, NETHERITE, CROWN_VIOLET, WHITE, sparkle,
+from core import (Canvas, ramp, hexramp, GOLD, DARKGOLD, STEEL, STONE, NETHERITE, CROWN_VIOLET, WHITE, sparkle, scale_pts,
                   regular)
 from gems import EMBER
 
@@ -45,19 +45,46 @@ def crown(c, metal, jewel, side_jewel=None, style="royal", dim=False):
             c.dome(m, side_jewel, x, 22, 1.8, 1.8, lo=1 if dim else 2, hi=3 if dim else 5)
 
 
-def hypercrown():
+# The Hypercrown's icon at 16x16, pixel by pixel: four pointed spikes over a band, each spike's tip on its outer side and
+# its long slope running in toward the middle (leaning outward, as the crown's own points do), a violet stone in the
+# middle of the band and a side stone each side. Digits are the metal's shade (5 lit, 1 deep); j/J a
+# side stone, v/V/w/W the middle one. Mirrored about the middle, lit from the left.
+CROWN_ROWS = [
+    "................",
+    "................",
+    "................",
+    "....5......4....",
+    ".5..54....43..3.",
+    ".54.544..443.43.",
+    ".54444443333332.",
+    ".54444443333332.",
+    ".54444443333332.",
+    ".55555555555555.",
+    ".444j44vV33j332.",
+    ".444J44wW33J332.",
+    ".11111111111111.",
+    "................",
+    "................",
+    "................",
+]
+
+
+def _crown_icon(metal, side):
     c = Canvas()
-    crown(c, GOLD, CROWN_VIOLET, side_jewel=ramp(0.60, 0.85, 0.5))
-    sparkle(c, 6, 4, size=1)
+    legend = {str(lv): (metal, lv) for lv in range(1, 6)}
+    legend.update({"j": (side, 5), "J": (side, 2), "v": (CROWN_VIOLET, 5), "V": (CROWN_VIOLET, 4),
+                   "w": (CROWN_VIOLET, 3), "W": (CROWN_VIOLET, 2)})
+    c.grid(CROWN_ROWS, legend)
     return c.render()
+
+
+def hypercrown():
+    return _crown_icon(GOLD, ramp(0.60, 0.85, 0.5))
 
 
 def hypercrown_netherite():
-    """The Hypercrown in its netherite skin: the same crown, dark, with gold trim for its side stones."""
-    c = Canvas()
-    crown(c, NETHERITE, CROWN_VIOLET, side_jewel=GOLD)
-    sparkle(c, 6, 4, size=1)
-    return c.render()
+    """The Hypercrown in its netherite skin: the same crown, dark, with gold side stones."""
+    return _crown_icon(NETHERITE, GOLD)
 
 
 def tactical_crown():
@@ -76,16 +103,16 @@ SCULK_GLOW = hexramp("#03303a", "#0a5c66", "#12939a", "#29d6d0", "#8af6ec", "#e6
 def abyssal_eye():
     """The Elder Guardian's eye: a prismarine orb with a slit pupil in an orange iris, and three broken spines."""
     c = Canvas()
-    for x0, y0, x1, y1 in ((16, 5, 16, 1), (6, 9, 2.5, 6), (26, 9, 29.5, 6)):
-        c.paint(c.poly_mask([(x0 - 1.6, y0), (x1, y1), (x0 + 1.6, y0)]), ABYSS_IRIS, 3)
+    # The three broken spines, a pixel or two each (pixel positions).
+    for x, y, lv in ((8, 0, 4), (8, 1, 3), (2, 3, 4), (3, 4, 3), (13, 3, 4), (12, 4, 3)):
+        c.pixel(x, y, ABYSS_IRIS, lv)
     orb = c.ellipse_mask(16, 17, 11.5, 11.5)
     c.dome(orb, ABYSS, 16, 17, 11.5, 11.5, lo=1, hi=5)
     iris = c.ellipse_mask(16, 17, 6.6, 6.6)
     c.dome(iris, ABYSS_IRIS, 16, 17, 6.6, 6.6, lo=2, hi=5)
-    c.paint(c.poly_mask([(16, 11.5), (18.2, 17), (16, 22.5), (13.8, 17)]), ABYSS, 0)
-    c.px(12, 12, WHITE, 5)
-    c.px(13, 12, WHITE, 4)
-    c.px(12, 13, WHITE, 4)
+    for y in range(7, 11):  # the slit pupil
+        c.pixel(8, y, ABYSS, 0)
+    c.pixel(6, 6, WHITE, 5)
     return c.render()
 
 
@@ -96,14 +123,11 @@ def sculk_heart():
              (28.5, 11), (27.5, 16.5)]
     heart = c.poly_mask(shape)
     c.dome(heart, SCULK, 15, 14, 14, 15, lo=1, hi=4)
-    for pts in ([(16, 10), (15, 13), (17, 16), (15, 20), (16, 26)], [(15, 13), (11, 12), (8, 14)], [(17, 16), (21, 15), (24, 12)],
-                [(15, 20), (12, 22)], [(21, 15), (22, 19)]):
-        for x, y in _line(pts):
-            if heart[y, x]:
-                c.px(x, y, SCULK_GLOW, 4)
-    c.dome(c.ellipse_mask(16, 15.5, 3.2, 3.2), SCULK_GLOW, 16, 15.5, 3.2, 3.2, lo=3, hi=5)
-    c.px(9, 8, SCULK_GLOW, 3)
-    c.px(23, 8, SCULK_GLOW, 3)
+    # One-pixel veins out of a bright core (pixel positions).
+    for x, y in ((6, 6), (5, 5), (10, 6), (11, 5), (8, 10), (8, 11), (7, 12)):
+        if heart[y, x]:
+            c.pixel(x, y, SCULK_GLOW, 4)
+    c.dome(c.ellipse_mask(16, 16, 2.6, 2.6), SCULK_GLOW, 16, 16, 2.6, 2.6, lo=3, hi=5)
     return c.render()
 
 
@@ -125,7 +149,7 @@ def apex_core():
 
 
 def crown_gem(hue, emblem, sat=0.75, light=0.48):
-    """Passive crown gems: a round cabochon in the shared gold hex bezel, with a light emblem."""
+    """Passive crown gems: a round cabochon in the shared gold hex bezel, with a light emblem (its pixels at 16x16)."""
     c = Canvas()
     bezel = regular(6, 16, 16, 14.5, 14.5, math.pi / 6)
     inner = regular(6, 16, 16, 11.5, 11.5, math.pi / 6)
@@ -134,10 +158,8 @@ def crown_gem(hue, emblem, sat=0.75, light=0.48):
     stone = c.ellipse_mask(16, 16, 10.2, 10.2)
     c.dome(stone, m, 16, 16, 10.2, 10.2, lo=1, hi=5)
     for x, y in emblem:
-        c.px(x, y, WHITE, 4)
-    c.px(11, 10, WHITE, 5)
-    c.px(12, 10, WHITE, 4)
-    c.px(11, 11, WHITE, 4)
+        c.pixel(x, y, WHITE, 4)
+    c.pixel(5, 4, WHITE, 5)
     return c.render()
 
 
@@ -151,47 +173,61 @@ def _line(pts):
 
 
 def strider_gem():
-    return crown_gem(0.40, _line([(11, 11), (15, 16), (11, 21)]) + _line([(16, 11), (20, 16), (16, 21)]))
+    # Two chevrons, pointing on.
+    return crown_gem(0.40, [(5, 6), (6, 7), (7, 8), (6, 9), (5, 10), (8, 6), (9, 7), (10, 8), (9, 9), (8, 10)])
 
 
 def bulwark_gem():
-    shield = _line([(11, 11), (16, 10), (21, 11), (21, 16), (19, 19), (16, 22), (13, 19), (11, 16), (11, 11)])
-    return crown_gem(0.58, shield + [(16, 13), (16, 14), (16, 15), (16, 16), (16, 17), (14, 15), (15, 15), (17, 15),
-                                      (18, 15)], sat=0.6)
+    # A shield, its middle marked.
+    return crown_gem(0.58, [(6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (6, 6), (10, 6), (6, 7), (10, 7), (7, 8), (9, 8),
+                            (8, 9), (8, 6), (8, 7)], sat=0.6)
 
 
 def edge_gem():
-    return crown_gem(0.995, _line([(11, 21), (20, 12)]) + _line([(12, 21), (21, 12)]) + _line([(11, 17), (15, 21)])
-                     + [(21, 11), (20, 11), (21, 12)], light=0.45)
+    # A blade on the slant, with its guard.
+    return crown_gem(0.995, [(10, 5), (9, 6), (8, 7), (7, 8), (6, 9), (5, 8), (7, 10), (5, 10)], light=0.45)
 
 
 def gravity_gem():
-    arrow = _line([(16, 9), (16, 19)]) + _line([(12, 15), (16, 19), (20, 15)]) + _line([(11, 22), (21, 22)])
-    return crown_gem(0.77, arrow)
+    # An arrow down onto the ground.
+    return crown_gem(0.77, [(8, 5), (8, 6), (8, 7), (8, 8), (8, 9), (6, 7), (7, 8), (9, 8), (10, 7), (6, 11), (7, 11),
+                            (8, 11), (9, 11), (10, 11)])
+
+
+def _edge_distance(c, a, b):
+    """Each pixel centre's distance (in units) from the line through a and b."""
+    ax, ay = a
+    bx, by = b
+    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+    return abs((c.cx - ax) * (by - ay) - (c.cy - ay) * (bx - ax)) / length
 
 
 def crown_manual():
+    """The Crown Field Manual: a book lying flat, seen from above at an angle as Minecraft's own books are: a diamond of
+    purple cover with a gold crown on it, the edges of its pages a pale V along its lower sides, its back board under."""
     c = Canvas()
-    cover = ramp(0.80, 0.55, 0.36)
+    cover = ramp(0.80, 0.55, 0.46)
     pages = hexramp("#3a2f28", "#8a7a66", "#b9a88e", "#dccbb0", "#efe2c9", "#fff8e8")
-    c.paint(c.poly_mask([(7, 4), (27, 4), (27, 29), (7, 29)]), pages, 3)
-    for y in range(6, 28, 2):
-        c.px(26, y, pages, 2)
-    c.paint(c.poly_mask([(4, 3), (25, 3), (25, 28), (4, 28)]), cover, 3)
-    c.shade(c.poly_mask([(4, 3), (7, 3), (7, 28), (4, 28)]), 2)  # spine
-    c.shade(c.poly_mask([(4, 3), (25, 3), (25, 4.5), (4, 4.5)]), 4)
-    c.shade(c.poly_mask([(4, 26.5), (25, 26.5), (25, 28), (4, 28)]), 1)
-    for y in (7, 23):
-        c.paint(c.poly_mask([(4, y), (7, y), (7, y + 1.5), (4, y + 1.5)]), GOLD, 4)
-    # gold corner fittings
-    for x, y in ((23, 3), (23, 26)):
-        c.paint(c.poly_mask([(x, y), (x + 2, y), (x + 2, y + 2), (x, y + 2)]), GOLD, 4)
-    # crown emblem
-    em = c.poly_mask([(10, 18), (10, 11), (12.5, 14), (15, 9.5), (17.5, 14), (20, 11), (20, 18)])
-    c.paint(em, GOLD, 4)
-    c.shade(c.poly_mask([(10, 16.5), (20, 16.5), (20, 18), (10, 18)]), 3)
-    c.px(15, 15, CROWN_VIOLET, 5)
-    c.paint(c.poly_mask([(10, 20), (20, 20), (20, 21), (10, 21)]), GOLD, 2)
+    left, top, right, bottom = (1, 10), (18, 2), (31, 11), (14, 20)  # the cover's corners
+    corners = [left, top, right, bottom]
+
+    def dropped(dy):
+        return [(x, y + dy) for x, y in corners]
+
+    c.paint(c.poly_mask(dropped(6)), cover, 1)  # the back board
+    c.paint(c.poly_mask(dropped(4)), pages, 4)  # the page edges
+    face = c.poly_mask(corners)
+    c.paint(face, cover, 3)
+    # Lit from the upper left: a bright rim along the upper-left edge, a shaded one along the lower-right.
+    c.shade(face & (_edge_distance(c, left, top) < 3), 4)
+    c.shade(face & (_edge_distance(c, right, bottom) < 3), 2)
+    # The crown on the cover (pixel positions).
+    for x in (6, 8, 10):
+        c.pixel(x, 5, GOLD, 5)
+    for x in range(6, 11):
+        c.pixel(x, 6, GOLD, 4)
+    for x in range(7, 10):
+        c.pixel(x, 7, GOLD, 2)
     return c.render()
 
 
@@ -255,6 +291,43 @@ def table_bottom():
     return c.render(outline=False, inner_edges=False)
 
 
+UPGRADE_AMETHYST = ramp(0.78, 0.62, 0.5)
+UPGRADE_ECHO = hexramp("#03222a", "#06404c", "#0b6470", "#139aa0", "#4fd8d0", "#c8fff6")
+UPGRADE_STAR = hexramp("#1c1630", "#2e2650", "#4a4380", "#7a72c0", "#b8b2ee", "#f4f2ff")
+
+
+def crown_upgrader(tier):
+    """Crown Upgraders I to III: a pointed plaque (gold for I, netherite trimmed with gold for II and III) holding a stone
+    of what it is made from (amethyst, echo, a nether star's light), a crown on it over rising chevrons, one per tier."""
+    c = Canvas()
+    frame = GOLD if tier == 1 else NETHERITE
+    field = {1: UPGRADE_AMETHYST, 2: UPGRADE_ECHO, 3: UPGRADE_STAR}[tier]
+    outer = [(16, 1.5), (28.5, 8), (28.5, 22.5), (16, 30.5), (3.5, 22.5), (3.5, 8)]
+    inner = [(16, 5), (25.5, 10), (25.5, 21), (16, 27.2), (6.5, 21), (6.5, 10)]
+    c.facets(outer, inner, frame)
+    stone = inner
+    if tier >= 2:
+        # a gold rim inside the netherite
+        c.paint(c.poly_mask(inner), GOLD, 4)
+        stone = scale_pts(inner, 0.86, cy=16.1)
+        c.shade(c.poly_mask(inner) & ~c.poly_mask(stone) & (c.cy > 17), 2)
+    c.dome(c.poly_mask(stone), field, 16, 15.5, 10, 12, lo=1, hi=4)
+    # the crown, three points over a band (pixel positions)
+    for x in (6, 8, 10):
+        c.pixel(x, 4, GOLD, 5)
+    for x in range(6, 11):
+        c.pixel(x, 5, GOLD, 4)
+        c.pixel(x, 6, GOLD, 2)
+    # the arches, one per tier, rising
+    for i in range(tier):
+        r = 12 - 2 * i
+        for x, y in ((6, r), (7, r - 1), (8, r - 1), (9, r - 1), (10, r)):
+            c.pixel(x, y, WHITE, 5 if i == tier - 1 else 4)
+    if tier == 3:
+        sparkle(c, 26, 5, size=1)
+    return c.render()
+
+
 ITEMS = {
     "hypercrown": hypercrown,
     "hypercrown_netherite": hypercrown_netherite,
@@ -267,6 +340,9 @@ ITEMS = {
     "edge_gem": edge_gem,
     "gravity_gem": gravity_gem,
     "crown_manual": crown_manual,
+    "crown_upgrader_1": lambda: crown_upgrader(1),
+    "crown_upgrader_2": lambda: crown_upgrader(2),
+    "crown_upgrader_3": lambda: crown_upgrader(3),
 }
 BLOCKS = {
     "celestial_focusing_table_top": table_top,

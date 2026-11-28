@@ -12,6 +12,8 @@ enum FxLayer {
     SMOKE,
     /** Over everything already drawn, the held weapon included. Only for {@link GemFxRenderer}'s pass after the hand. */
     ARC_OVER,
+    /** Alpha-blended faceted ice: real shard geometry, clear and reflective (see {@link IceFx}). */
+    ICE,
     /** Alpha-blended tear in space: the Void Emerald's opening (see {@link FxDraw#lens}). */
     RIFT
 }

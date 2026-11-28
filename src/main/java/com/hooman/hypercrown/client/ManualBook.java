@@ -137,8 +137,8 @@ public final class ManualBook {
 
     private static Facts keys() {
         List<Component[]> rows = new ArrayList<>();
-        for (KeyMapping mapping : List.of(ClientSetup.GEM_ABILITY, ClientSetup.GEM_ULTIMATE, ClientSetup.MANUAL_PAGE, ClientSetup.MOVE_1, ClientSetup.MOVE_2,
-                ClientSetup.MOVE_3, ClientSetup.MOVE_4, ClientSetup.GEM_SWITCH, ClientSetup.GEM_REORDER, ClientSetup.BLADES, ClientSetup.FORGE, ClientSetup.ATELIER, ClientSetup.BAN_BOARD, ClientSetup.HYPERSTEP, ClientSetup.HYPERBREAK, ClientSetup.GUARD, ClientSetup.AWARENESS))
+        for (KeyMapping mapping : List.of(ClientSetup.MOVE_1, ClientSetup.MOVE_2, ClientSetup.MOVE_3, ClientSetup.MOVE_4, ClientSetup.MANUAL_PAGE,
+                ClientSetup.GEM_SWITCH, ClientSetup.GEM_REORDER, ClientSetup.BLADES, ClientSetup.FORGE, ClientSetup.ATELIER, ClientSetup.BAN_BOARD))
             rows.add(new Component[]{tr(mapping.getName()), key(mapping)});
         return new Facts(rows);
     }
@@ -157,10 +157,10 @@ public final class ManualBook {
         List<Block> blocks = new ArrayList<>();
         blocks.add(heading("manual.gem.passive", GREEN, tr("passive.hypercrown.gem." + gem.id())));
         blocks.add(new Text(CatastropheGemItem.passiveDescription(gem)));
-        blocks.add(heading("manual.gem.ability", ORANGE, tr("ability.hypercrown.gem." + gem.id()), key(ClientSetup.GEM_ABILITY)));
+        blocks.add(heading("manual.gem.ability", ORANGE, tr("ability.hypercrown.gem." + gem.id()), key(ClientSetup.MOVE_KEYS.get(ClientSetup.GEM_ABILITY_SLOT))));
         blocks.add(new Text(CatastropheGemItem.abilityDescription(gem)));
         blocks.add(new Facts(List.<Component[]>of(new Component[]{tr("manual.gem.cooldown"), tr("manual.gem.seconds", GemPowers.abilitySeconds(gem))})));
-        blocks.add(heading("manual.gem.ultimate", VIOLET, tr("ultimate.hypercrown.gem." + gem.id()), key(ClientSetup.GEM_ULTIMATE)));
+        blocks.add(heading("manual.gem.ultimate", VIOLET, tr("ultimate.hypercrown.gem." + gem.id()), key(ClientSetup.MOVE_KEYS.get(ClientSetup.GEM_ULTIMATE_SLOT))));
         blocks.add(new Text(CatastropheGemItem.description(gem)));
         List<Component[]> facts = new ArrayList<>();
         facts.add(new Component[]{tr("manual.gem.cooldown"), tr("manual.gem.seconds", gem.cooldownSeconds())});
@@ -256,7 +256,14 @@ public final class ManualBook {
         blocks.add(new Facts(resonance));
         blocks.add(heading("manual.heading.setting_gems", GOLD));
         blocks.add(text("manual.hypercrown.setting_gems"));
-        return new Page("crown_gems", tr("manual.page.title.crown_gems"), stack(ModRegistries.HYPERCROWN.get()), blocks, List.of(ModRegistries.HYPERCROWN.get()));
+        blocks.add(heading("manual.heading.crown_powers", GOLD));
+        blocks.add(text("manual.hypercrown.crown_powers", config(HypercrownConfig.CROWN_PASSIVE_LIMIT, 4)));
+        blocks.add(new Facts(List.<Component[]>of(
+                new Component[]{tr("item.hypercrown.crown_upgrader_1"), tr("manual.crown.upgrader_unlocks", 2)},
+                new Component[]{tr("item.hypercrown.crown_upgrader_2"), tr("manual.crown.upgrader_unlocks", 3)},
+                new Component[]{tr("item.hypercrown.crown_upgrader_3"), tr("manual.crown.upgrader_unlocks", 4)})));
+        return new Page("crown_gems", tr("manual.page.title.crown_gems"), stack(ModRegistries.HYPERCROWN.get()), blocks,
+                List.of(ModRegistries.HYPERCROWN.get(), ModRegistries.upgrader(1), ModRegistries.upgrader(2), ModRegistries.upgrader(3)));
     }
 
     /** Soul shards, omens, fallen stars, artifacts and the Regalia. */
@@ -304,7 +311,7 @@ public final class ManualBook {
     }
 
     /** What an ability's text is filled in with: the same numbers the game uses. */
-    private static Object[] abilityNumbers(Ability ability) {
+    public static Object[] abilityNumbers(Ability ability) {
         return switch (ability) {
             case BLINK -> new Object[]{config(HypercrownConfig.BLINK_RANGE, 32), trim(CrownTuning.BLINK_BURST_DAMAGE), trim(CrownTuning.BLINK_BURST_RADIUS)};
             case PHASE_DASH -> new Object[]{trim(CrownTuning.DASH_LENGTH), trim(CrownTuning.DASH_DAMAGE), trim(CrownTuning.DASH_BLIND_TICKS / 20.0)};
@@ -316,15 +323,29 @@ public final class ManualBook {
                     trim(CrownTuning.CHAIN_RANGE), trim(CrownTuning.CHAIN_JUMP)};
             case WEATHER_CONTROL -> new Object[]{CrownTuning.TEMPEST_STRIKES, trim(CrownTuning.TEMPEST_RADIUS), trim(CrownTuning.TEMPEST_DAMAGE)};
             case CROWN_NOVA -> new Object[]{trim(CrownTuning.NOVA_DAMAGE), trim(CrownTuning.NOVA_RADIUS), trim(CrownTuning.NOVA_EDGE_SHARE * 100)};
-            case PERMAFROST -> new Object[]{trim(CrownTuning.FROST_RADIUS), trim(CrownTuning.FROST_DAMAGE), trim(CrownTuning.FROST_SLOW_TICKS / 20.0)};
+            case PERMAFROST -> new Object[]{CrownTuning.BOW_ARROWS, trim(CrownTuning.BOW_TICKS / 20.0), trim(CrownTuning.BOW_DAMAGE[0]),
+                    trim(CrownTuning.BOW_HEAVY_TICKS / 20.0), trim(CrownTuning.BOW_DAMAGE[1]), trim(CrownTuning.BOW_GREAT_TICKS / 20.0),
+                    trim(CrownTuning.BOW_DAMAGE[2]), trim(CrownTuning.BOW_GROUND_TICKS / 20.0), trim(CrownTuning.BOW_QUENCH_RADIUS)};
             case CORONA -> new Object[]{trim(CrownTuning.CORONA_TICKS / 20.0), trim(CrownTuning.CORONA_DAMAGE * 20.0 / CrownTuning.CORONA_INTERVAL), trim(CrownTuning.CORONA_RADIUS)};
-            case BLACK_HOLE -> new Object[]{trim(CrownTuning.HOLE_DISTANCE), trim(CrownTuning.HOLE_GROW_TICKS / 20.0), trim(CrownTuning.HOLE_REACH_FULL),
-                    trim(CrownTuning.HOLE_DAMAGE * 20.0 / CrownTuning.HOLE_DAMAGE_INTERVAL), trim(CrownTuning.HOLE_BLAST_DAMAGE),
-                    trim(CrownTuning.HOLE_BLAST_RADIUS), trim(CrownTuning.HOLE_BLOCKS_FROM * 100)};
+            case BLACK_HOLE -> new Object[]{trim(CrownTuning.HOLE_DISTANCE), trim(CrownTuning.HOLE_GROW_TICKS / 20.0), trim(CrownTuning.HOLE_REACH_START),
+                    trim(CrownTuning.HOLE_REACH_FULL), trim(CrownTuning.HOLE_DAMAGE_PER_SECOND), trim(CrownTuning.HOLE_COLLAPSE_RADIUS),
+                    trim(CrownTuning.HOLE_PLAYER_PULL)};
             case REAP -> new Object[]{config(HypercrownConfig.REAP_RANGE, 20), percent(HypercrownConfig.REAP_HEALTH_SHARE, 0.8)};
             case POCKET_DIMENSION -> new Object[]{com.hooman.hypercrown.pocket.PocketDimension.SIZE, config(HypercrownConfig.POCKET_GATEWAY_SECONDS, 30)};
-            case SHOOTING_STAR -> new Object[]{minutes(HypercrownConfig.SHOOTING_STAR_SECONDS),
+            case GUIDING_LIGHT -> new Object[]{config(HypercrownConfig.GUIDING_LIGHT_SECONDS, 15), config(HypercrownConfig.GUIDING_LIGHT_REACH, 4.5),
+                    config(HypercrownConfig.GUIDING_LIGHT_SHOT_RANGE, 64)};
+            case ZERO_HOOK -> new Object[]{config(HypercrownConfig.ZERO_HOOK_RANGE, 32), trim(CrownTuning.HOOK_DAMAGE), trim(CrownTuning.WAVE_RADIUS),
+                    trim(CrownTuning.WAVE_DAMAGE), trim(CrownTuning.WAVE_BIG_RADIUS), trim(CrownTuning.WAVE_EDGE_DAMAGE)};
+            case WHITEOUT -> new Object[]{trim(CrownTuning.WHITEOUT_RADIUS), trim(CrownTuning.WHITEOUT_TICKS / 20.0)};
+            case GLACIATE -> new Object[]{trim(CrownTuning.HAMMER_DAMAGE), trim(CrownTuning.HAMMER_SMASH_MAX), trim(CrownTuning.SHOCK_RADIUS),
+                    trim(CrownTuning.SHOCK_DAMAGE), trim(CrownTuning.SPEAR_REACH), trim(CrownTuning.SPEAR_DAMAGE), trim(CrownTuning.SPEAR_MAX),
+                    trim(CrownTuning.ICE_MELT_TICKS / 20.0)};
+            case SHOOTING_STAR -> new Object[]{config(HypercrownConfig.SHOOTING_STAR_SECONDS, 60),
                     trim(com.hooman.hypercrown.ability.ShootingStar.TOP / com.hooman.hypercrown.ability.ShootingStar.CRUISE)};
+            case HYPERWARP -> new Object[]{String.format(java.util.Locale.ROOT, "%,d", Integer.parseInt(config(HypercrownConfig.HYPERWARP_LIMIT, 10000))),
+                    trim(CrownTuning.WARP_WINDUP_TICKS / 20.0), CrownTuning.WARP_NUDGE, CrownTuning.WARP_HEARD};
+            case TRUE_ORBITAL -> new Object[]{config(HypercrownConfig.TRUE_ORBITAL_DAMAGE, 72), trim(CrownTuning.ORBITAL_CRATER_RADIUS * 2),
+                    trim(CrownTuning.ORBITAL_SHOCK_RADIUS), trim(CrownTuning.ORBITAL_SHOCK_DAMAGE)};
             case SHADOW_SUMMON -> new Object[]{config(HypercrownConfig.SHADOW_SUMMON_MAX_SIZE, 30),
                     trim(Double.parseDouble(config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)) / 2), config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)};
             case SHADOWSTALK -> new Object[]{config(HypercrownConfig.SHADOWSTALK_SECONDS, 180), minutes(HypercrownConfig.COOLDOWN_SHADOWSTALK_FALLBACK),

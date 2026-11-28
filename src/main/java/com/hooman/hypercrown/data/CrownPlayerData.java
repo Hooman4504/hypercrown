@@ -21,6 +21,8 @@ import java.util.Map;
 /** Per-player saved state (NeoForge data attachment, copied on death). */
 public class CrownPlayerData implements INBTSerializable<CompoundTag> {
     private final long[] readyAt = new long[Ability.values().length];
+    /** The ultimates' cooldowns ({@link Ability#ultimate}): when each is ready, in real time (milliseconds since the epoch). */
+    private final long[] realReadyAt = new long[Ability.values().length];
 
     public ResourceKey<Level> anchorDim;
     public BlockPos anchorPos;
@@ -91,26 +93,81 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
     public int starVisual, starLaunch;
     public net.minecraft.world.phys.Vec3 starLast, starLast2, starStep;
     public double starSpeed, starSpeedAvg;
+    /** How far the wearer has dropped in the dive they are in (since they last climbed or flew level): a mace's fall. */
+    public double starDive;
     public boolean starBoomed, starThrust, starFloat, starWarned;
     public long starCrashReady;
+    /** Guiding Light: the game time it lasts until (transient: a relog ends it), -1 when off; and its visual. */
+    public long guideUntil = -1;
+    public int guideVisual;
 
-    public long remaining(Ability a, long now) { return Math.max(0, readyAt[a.ordinal()] - now); }
-    public void startCooldown(Ability a, long now, int ticks) { readyAt[a.ordinal()] = now + ticks; }
-    public long gemRemaining(String gem, long now) { return Math.max(0, gemCooldowns.getOrDefault(gem, 0L) - now); }
-    public void startGemCooldown(String gem, long now, int ticks) { gemCooldowns.put(gem, now + ticks); }
+    /**
+     * Glaciate (see Glaciate): what was in the slot the ice weapon or shield took, given back when it breaks; that slot
+     * ({@code Inventory} index, -1 when none is out); and the form made last (made first next time). Saved, so nothing is
+     * lost to a relog or a crash.
+     */
+    public ItemStack glaciateStash = ItemStack.EMPTY;
+    public int glaciateSlot = -1, glaciateForm;
+
+    /** Zero Hook's wave has a cooldown of its own beside the hook's: the game time it is ready (transient). */
+    public long hookWaveReady;
+    /**
+     * Zero Hook has two throws, each with its own cooldown: the move's own (the first) and this, the game time the second is
+     * ready (transient).
+     */
+    public long hookSpareReady;
+
+    /**
+     * The Permafrost Bow (see PermafrostBow): what was in the slot it took, given back when it is gone, and that slot (-1 when
+     * none is out). Saved.
+     */
+    public ItemStack bowStash = ItemStack.EMPTY;
+    public int bowSlot = -1;
+
+    /** For testing: no cooldowns at all (crown moves, gems), and no escape lock ({@code /hypercrown cooldowns off}). Saved. */
+    public boolean noCooldowns;
+
+    /** Ticks until a move is ready. An ultimate's is counted in real time, as ticks of 50 ms. */
+    public long remaining(Ability a, long now) {
+        if (noCooldowns) return 0;
+        if (a.ultimate()) return Math.max(0, (realReadyAt[a.ordinal()] - System.currentTimeMillis() + 49) / 50);
+        return Math.max(0, readyAt[a.ordinal()] - now);
+    }
+
+    public void startCooldown(Ability a, long now, int ticks) {
+        if (a.ultimate()) realReadyAt[a.ordinal()] = noCooldowns ? 0 : System.currentTimeMillis() + ticks * 50L;
+        else readyAt[a.ordinal()] = noCooldowns ? now : now + ticks;
+    }
+    public long gemRemaining(String gem, long now) { return noCooldowns ? 0 : Math.max(0, gemCooldowns.getOrDefault(gem, 0L) - now); }
+    public void startGemCooldown(String gem, long now, int ticks) { gemCooldowns.put(gem, noCooldowns ? now : now + ticks); }
     public void resetGemCooldowns() { gemCooldowns.clear(); }
+
+    /** Every crown move and gem cooldown, over at once. */
+    public void clearCooldowns() {
+        java.util.Arrays.fill(readyAt, 0);
+        java.util.Arrays.fill(realReadyAt, 0);
+        gemCooldowns.clear();
+        hookWaveReady = 0;
+        hookSpareReady = 0;
+    }
 
     /** Shortens (or lengthens) every crown and gem cooldown still running by {@code factor} (the Quickening omen). */
     public void scaleCooldowns(long now, double factor) {
         for (int i = 0; i < readyAt.length; i++)
             if (readyAt[i] > now) readyAt[i] = now + Math.round((readyAt[i] - now) * factor);
+        long realNow = System.currentTimeMillis();
+        for (int i = 0; i < realReadyAt.length; i++)
+            if (realReadyAt[i] > realNow) realReadyAt[i] = realNow + Math.round((realReadyAt[i] - realNow) * factor);
         gemCooldowns.replaceAll((key, ready) -> ready > now ? now + Math.round((ready - now) * factor) : ready);
+        if (hookWaveReady > now) hookWaveReady = now + Math.round((hookWaveReady - now) * factor);
+        if (hookSpareReady > now) hookSpareReady = now + Math.round((hookSpareReady - now) * factor);
     }
 
     @Override
     public CompoundTag serializeNBT(HolderLookup.Provider provider) {
         CompoundTag t = new CompoundTag();
         t.putLongArray("cooldowns", readyAt);
+        t.putLongArray("realCooldowns", realReadyAt);
         if (anchorPos != null && anchorDim != null) {
             t.putString("anchorDim", anchorDim.location().toString());
             t.putLong("anchorPos", anchorPos.asLong());
@@ -126,6 +183,7 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
         t.putLong("lastCombatTick", lastCombatTick);
         t.putLong("lastPvpTick", lastPvpTick);
         t.putLong("starUntil", starUntil);
+        t.putBoolean("noCooldowns", noCooldowns);
         t.putLong("lastMomentumGainTick", lastMomentumGainTick);
         t.putLong("guardUntil", guardUntil);
         t.putFloat("guardRemaining", guardRemaining);
@@ -139,6 +197,11 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
             }
         }
         if (!shadowItem.isEmpty()) t.put("shadowItem", shadowItem.save(provider));
+        if (!glaciateStash.isEmpty()) t.put("glaciateStash", glaciateStash.save(provider));
+        t.putInt("glaciateSlot", glaciateSlot);
+        t.putInt("glaciateForm", glaciateForm);
+        if (!bowStash.isEmpty()) t.put("bowStash", bowStash.save(provider));
+        t.putInt("bowSlot", bowSlot);
         if (shadowCreature != null) t.put("shadowCreature", shadowCreature);
         if (shadowBuild != null) t.put("shadowBuild", shadowBuild);
         if (!shadowOrder.isEmpty()) t.putIntArray("shadowOrder", shadowOrder);
@@ -164,6 +227,9 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
     public void deserializeNBT(HolderLookup.Provider provider, CompoundTag t) {
         long[] cd = t.getLongArray("cooldowns");
         System.arraycopy(cd, 0, readyAt, 0, Math.min(cd.length, readyAt.length));
+        long[] real = t.getLongArray("realCooldowns");
+        java.util.Arrays.fill(realReadyAt, 0);
+        System.arraycopy(real, 0, realReadyAt, 0, Math.min(real.length, realReadyAt.length));
         if (t.contains("anchorPos")) {
             anchorDim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.getString("anchorDim")));
             anchorPos = BlockPos.of(t.getLong("anchorPos"));
@@ -179,6 +245,7 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
         lastCombatTick = t.getLong("lastCombatTick");
         lastPvpTick = t.contains("lastPvpTick") ? t.getLong("lastPvpTick") : -10_000;
         starUntil = t.contains("starUntil") ? t.getLong("starUntil") : -1;
+        noCooldowns = t.getBoolean("noCooldowns");
         lastMomentumGainTick = t.getLong("lastMomentumGainTick");
         guardUntil = t.getLong("guardUntil");
         guardRemaining = Math.max(0, Math.min(6, t.getFloat("guardRemaining")));
@@ -188,6 +255,13 @@ public class CrownPlayerData implements INBTSerializable<CompoundTag> {
                 ? new net.minecraft.world.phys.Vec3(t.getDouble("shadowstalkX"), t.getDouble("shadowstalkY"), t.getDouble("shadowstalkZ")) : null;
         shadowstalkStart = -1;
         shadowstalkUntil = -1;
+        glaciateStash = t.contains("glaciateStash", Tag.TAG_COMPOUND)
+                ? ItemStack.parse(provider, t.getCompound("glaciateStash")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+        glaciateSlot = t.contains("glaciateSlot") ? t.getInt("glaciateSlot") : -1;
+        glaciateForm = t.getInt("glaciateForm");
+        bowStash = t.contains("bowStash", Tag.TAG_COMPOUND)
+                ? ItemStack.parse(provider, t.getCompound("bowStash")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+        bowSlot = t.contains("bowSlot") ? t.getInt("bowSlot") : -1;
         shadowItem = t.contains("shadowItem", Tag.TAG_COMPOUND)
                 ? ItemStack.parse(provider, t.getCompound("shadowItem")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
         shadowCreature = t.contains("shadowCreature", Tag.TAG_COMPOUND) ? t.getCompound("shadowCreature") : null;

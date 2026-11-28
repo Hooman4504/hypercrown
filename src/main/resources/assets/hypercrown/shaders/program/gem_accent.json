@@ -6,45 +6,327 @@
     },
     "vertex": "sobel",
     "fragment": "hypercrown:gem_accent",
-    "attributes": [ "Position" ],
+    "attributes": [
+        "Position"
+    ],
     "samplers": [
-        { "name": "DiffuseSampler" }
+        {
+            "name": "DiffuseSampler"
+        }
     ],
     "uniforms": [
-        { "name": "ProjMat",    "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
-        { "name": "InSize",     "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
-        { "name": "OutSize",    "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
-        { "name": "Time",       "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Flash",      "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "FlashR",     "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "FlashG",     "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "FlashB",     "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "Heat",       "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Desaturate", "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Warp",       "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "WarpX",      "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "WarpY",      "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "WarpWidth",  "type": "float", "count": 1, "values": [ 0.1 ] },
-        { "name": "WarpHeight", "type": "float", "count": 1, "values": [ 0.1 ] },
-        { "name": "WarpRoll",   "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "RippleA",    "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "RippleAX",   "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "RippleAY",   "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "RippleARadius", "type": "float", "count": 1, "values": [ 0.1 ] },
-        { "name": "RippleAWidth",  "type": "float", "count": 1, "values": [ 0.02 ] },
-        { "name": "RippleAPinch",  "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "RippleB",    "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "RippleBX",   "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "RippleBY",   "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "RippleBRadius", "type": "float", "count": 1, "values": [ 0.1 ] },
-        { "name": "RippleBWidth",  "type": "float", "count": 1, "values": [ 0.02 ] },
-        { "name": "RippleBPinch",  "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Impact",     "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "ImpactInvert", "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "ImpactX",    "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "ImpactY",    "type": "float", "count": 1, "values": [ 0.5 ] },
-        { "name": "ImpactR",    "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "ImpactG",    "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "ImpactB",    "type": "float", "count": 1, "values": [ 1.0 ] }
+        {
+            "name": "ProjMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        },
+        {
+            "name": "InSize",
+            "type": "float",
+            "count": 2,
+            "values": [
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "OutSize",
+            "type": "float",
+            "count": 2,
+            "values": [
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Time",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Flash",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "FlashR",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "FlashG",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "FlashB",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "Heat",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Desaturate",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Warp",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "WarpX",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "WarpY",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "WarpWidth",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.1
+            ]
+        },
+        {
+            "name": "WarpHeight",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.1
+            ]
+        },
+        {
+            "name": "WarpRoll",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "RippleA",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "RippleAX",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "RippleAY",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "RippleARadius",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.1
+            ]
+        },
+        {
+            "name": "RippleAWidth",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.02
+            ]
+        },
+        {
+            "name": "RippleAPinch",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "RippleB",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "RippleBX",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "RippleBY",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "RippleBRadius",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.1
+            ]
+        },
+        {
+            "name": "RippleBWidth",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.02
+            ]
+        },
+        {
+            "name": "RippleBPinch",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Impact",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "ImpactInvert",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "ImpactX",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "ImpactY",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.5
+            ]
+        },
+        {
+            "name": "ImpactR",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "ImpactG",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "ImpactB",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        },
+        {
+            "name": "Whiteout",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "WhiteoutTime",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        }
     ]
 }

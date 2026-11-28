@@ -35,7 +35,7 @@ public final class GemReliquaryScreen extends AbstractContainerScreen<GemReliqua
             int sx = x + 8 + (i % 9) * 18, sy = y + 18 + (i / 9) * 18;
             graphics.setColor(1f, 1f, 1f, 0.09f);
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            graphics.blit(GHOST, sx, sy, 16, 16, 0, 0, 32, 32, 32, 32);
+            graphics.blit(GHOST, sx, sy, 16, 16, 0, 0, 16, 16, 16, 16);
             graphics.setColor(1f, 1f, 1f, 1f);
         }
     }
