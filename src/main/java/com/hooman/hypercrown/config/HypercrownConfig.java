@@ -16,16 +16,16 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.BooleanValue CROWN_PROGRESSION;
     public static final ModConfigSpec.IntValue GUIDING_LIGHT_SECONDS, GUIDING_LIGHT_SHOT_RANGE;
     public static final ModConfigSpec.DoubleValue GUIDING_LIGHT_REACH;
-    public static final ModConfigSpec.BooleanValue SOUL_SHARDS, OMENS;
+    public static final ModConfigSpec.BooleanValue SOUL_SHARDS, OMENS, BAD_OMENS;
     public static final ModConfigSpec.IntValue SOUL_COOLDOWN_MINUTES, SOUL_WHISPERS, SOUL_REPAIR_LEVELS, SOUL_SIPHON_MINUTES, SOUL_SIPHON_MAX_HEARTS,
-            OMEN_INTERVAL_MINUTES, OMEN_JITTER_MINUTES, OMEN_MIN_PLAYERS, REGALIA_REPAIR_NETHERITE, REGALIA_REPAIR_LEVELS;
+            OMEN_INTERVAL_MINUTES, OMEN_JITTER_MINUTES, OMEN_MIN_PLAYERS, BEQUEST_MIN_PLAYERS, REGALIA_REPAIR_NETHERITE, REGALIA_REPAIR_LEVELS;
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_OMENS;
     public static final ModConfigSpec.BooleanValue CROWN_ENABLED, ALLOW_TRANSFER, KEEP_ON_DEATH,
             CREATIVE_RITUAL_COUNTS, CROWN_CONTEST, RITUAL_NEEDS_DRAGON_KILL, GUARD_DRAGON_EGG;
     public static final ModConfigSpec.IntValue BOSS_CREDIT_RADIUS, RITUAL_ANNOUNCE_SECONDS;
     public static final ModConfigSpec.IntValue LOGOUT_GRACE_SECONDS, COMBAT_LOG_SECONDS, HOLD_MINUTES_TO_WIN, MIN_OTHER_PLAYERS,
             REVEAL_START_BLOCKS, REVEAL_END_BLOCKS, EGG_REVEAL_BLOCKS;
-    public static final ModConfigSpec.BooleanValue CONTEST_BARS;
+    public static final ModConfigSpec.BooleanValue CONTEST_BARS, CONTEST_BARS_FOR_EVERYONE;
     public static final ModConfigSpec.DoubleValue PEDESTAL_HOLD_RATE, ASCENSION_COOLDOWN_SCALE;
     public static final ModConfigSpec.IntValue ASCENSION_HOURS;
     public static final ModConfigSpec.BooleanValue NEW_EGG_EACH_SEASON, CHAMPION_TITLES;
@@ -142,8 +142,11 @@ public final class HypercrownConfig {
         NEW_EGG_EACH_SEASON = b.comment("When a season ends, set a new Dragon Egg on the End's exit portal for the next crown.")
                 .define("newEggEachSeason", true);
         CHAMPION_TITLES = b.comment("Past winners have a crown before their name in chat and the player list.").define("championTitles", true);
-        CONTEST_BARS = b.comment("With crownContest: show everyone a bar at the top of the screen with who holds the crown, their progress,",
-                "and roughly where the crown and the Dragon Egg are.").define("contestBars", true);
+        CONTEST_BARS = b.comment("With crownContest: show a bar at the top of the screen with who holds the crown, their progress,",
+                "and roughly where the crown and the Dragon Egg are, to players holding a Tracker Tablet (and to the crown's holder).")
+                .define("contestBars", true);
+        CONTEST_BARS_FOR_EVERYONE = b.comment("With contestBars: show the bars to everyone, tablet or not.")
+                .define("contestBarsForEveryone", false);
         REVEAL_START_BLOCKS = b.comment("How roughly the holder's position is given when they have just taken the crown, in blocks.")
                 .defineInRange("revealStartBlocks", 512, 1, 100_000);
         REVEAL_END_BLOCKS = b.comment("How precisely the holder's position is given near the end of their hold, and a dropped crown's always.")
@@ -424,8 +427,15 @@ public final class HypercrownConfig {
         OMEN_JITTER_MINUTES = b.comment("Each wait is the interval plus or minus up to this many minutes, so omens can't be timed.")
                 .defineInRange("jitterMinutes", 20, 0, 10_000);
         OMEN_MIN_PLAYERS = b.comment("Omens only come while at least this many players are online.").defineInRange("minPlayers", 2, 1, 1000);
+        BAD_OMENS = b.comment("Bad omens come too: glaring_sun (looking at the sun hurts, for a Minecraft day), powder_kegs (animals blow up),",
+                "beasts_turn (animals attack players), leaden_hour (double fall damage) and butterfingers (held items slip out).",
+                "With all five on, about 3 omens in 10 are bad. Operators can start any omen with /hypercrown omen start, on or off.")
+                .define("badOmens", false);
         DISABLED_OMENS = b.comment("Omens that never come, by id: deep_stirs, soul_harvest, the_marked, quickening, gravity_lapse, golden_hour,",
-                "coronation, starfall, kings_bequest.").defineListAllowEmpty("disabled", java.util.List.of(), () -> "", o -> o instanceof String);
+                "coronation, starfall, kings_bequest, and the bad ones: glaring_sun, powder_kegs, beasts_turn, leaden_hour, butterfingers.").defineListAllowEmpty("disabled", java.util.List.of(), () -> "", o -> o instanceof String);
+        BEQUEST_MIN_PLAYERS = b.comment("The King's Bequest only comes while at least this many players who could inherit a piece are online:",
+                "alive, in survival or adventure, carrying no piece, and never an heir before. Each player inherits one piece at most, ever;",
+                "pieces with no heir wait for a later Bequest.").defineInRange("bequestMinPlayers", 2, 1, 1000);
         REGALIA_REPAIR_NETHERITE = b.comment("Netherite ingots to mend one piece of the Old King's Regalia at an anvil.").defineInRange("regaliaRepairNetherite", 4, 1, 64);
         REGALIA_REPAIR_LEVELS = b.comment("Levels to mend one piece of the Old King's Regalia.").defineInRange("regaliaRepairLevels", 20, 0, 1000);
         b.pop();
@@ -477,6 +487,12 @@ public final class HypercrownConfig {
     public static boolean enabled(Ability a) {
         if (!CROWN_ENABLED.get()) return false;
         return ENABLED.get(a).get();
+    }
+
+    /** The cooldown this ability ships with, in seconds (its setting's default), or 0 for one with no cooldown setting. */
+    public static int defaultCooldownSeconds(Ability a) {
+        ModConfigSpec.IntValue v = COOLDOWN.get(a);
+        return v == null ? 0 : v.getDefault();
     }
 
     public static int cooldownTicks(Ability a) {

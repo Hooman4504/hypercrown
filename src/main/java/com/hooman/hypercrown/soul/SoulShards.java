@@ -45,7 +45,8 @@ import java.util.UUID;
  * {@code whispers} of these, then crumbles.</li>
  * <li><b>Siphon</b> (sneak-use): take one of its owner's hearts for {@code siphonMinutes} real minutes. Uses the shard.</li>
  * <li><b>Mend</b> (anvil): with a gem, restores one quality tier for {@code repairLevels} levels. Uses the shard.</li>
- * <li><b>Reclaim</b> (use your own): take yourself back: ends any siphon draining you and restores one tier of your
+ * <li><b>Reclaim</b> (use your own): take yourself back: ends any siphon draining you (the taker loses the hearts
+ * too) and restores one tier of your
  * most worn gem. Uses the shard.</li>
  * </ul>
  */
@@ -133,8 +134,9 @@ public final class SoulShards {
             return false;
         }
         long until = now + HypercrownConfig.SOUL_SIPHON_MINUTES.get() * 60_000L;
-        data.addSiphon(player.getUUID(), new OmenData.Siphon(2, until));
-        data.addSiphon(owner.id(), new OmenData.Siphon(-2, until));
+        // Tied together: when its owner takes their soul back, the heart goes back from the one who took it too.
+        data.addSiphon(player.getUUID(), new OmenData.Siphon(2, until, owner.id()));
+        data.addSiphon(owner.id(), new OmenData.Siphon(-2, until, player.getUUID()));
         stack.shrink(1);
         player.displayClientMessage(Component.translatable("message.hypercrown.soul.siphoned", owner.name(), HypercrownConfig.SOUL_SIPHON_MINUTES.get())
                 .withStyle(ChatFormatting.DARK_RED), false);
@@ -149,9 +151,19 @@ public final class SoulShards {
         return true;
     }
 
-    /** Your own shard: ends siphons draining you and restores one tier of your most worn bound gem. */
+    /**
+     * Your own shard: ends siphons draining you (and the hearts whoever took them got from you go too) and restores one
+     * tier of your most worn bound gem.
+     */
     private static boolean reclaim(ServerPlayer player, ItemStack stack) {
-        boolean freed = OmenData.get(player.getServer()).clearLosses(player.getUUID());
+        OmenData data = OmenData.get(player.getServer());
+        boolean freed = data.clearLosses(player.getUUID());
+        for (java.util.UUID taker : data.endGainsFrom(player.getUUID())) {
+            freed = true;
+            ServerPlayer online = player.getServer().getPlayerList().getPlayer(taker);
+            if (online == null && player.serverLevel().getPlayerByUUID(taker) instanceof ServerPlayer here) online = here;
+            if (online != null) applySiphon(online);
+        }
         ItemStack worst = null;
         for (var list : List.of(player.getInventory().items, player.getInventory().offhand))
             for (ItemStack gem : list)

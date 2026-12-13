@@ -31,6 +31,13 @@ public final class ArtifactItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        // Carried, not used: right-clicking it does nothing at all (no swing, no sound), on either side.
+        if (artifact == Artifact.THE_SECOND_OPINION) return InteractionResultHolder.pass(stack);
+        // The Hyper Enchanted Book opens its three offers; it becomes a book when one is picked.
+        if (artifact == Artifact.HYPER_ENCHANTED_BOOK) {
+            if (player instanceof ServerPlayer serverPlayer) HyperBook.open(serverPlayer, stack);
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResultHolder.success(stack);
         if (!Artifacts.use(serverPlayer, artifact, hand)) return InteractionResultHolder.fail(stack);
         if (!serverPlayer.getAbilities().instabuild) stack.shrink(1);

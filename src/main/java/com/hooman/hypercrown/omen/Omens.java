@@ -68,7 +68,7 @@ import java.util.UUID;
  * comes is saved, and its clock only runs while at least {@code minPlayers} are online, so omens don't pile up while the
  * server is empty and can't be timed to the minute.
  *
- * <p>Fallen stars (from Starfall, the King's Bequest, or a Bequest piece with no one to take it) are artifacts lying in
+ * <p>Fallen stars (from Starfall) are artifacts lying in
  * the world under a beam, until someone finds them. Each player sees a bar pointing to the nearest one in their
  * dimension.</p>
  */
@@ -148,9 +148,10 @@ public final class Omens {
     /** Whether this omen can come now. */
     public static boolean eligible(MinecraftServer server, Omen omen) {
         if (HypercrownConfig.DISABLED_OMENS.get().contains(omen.id())) return false;
+        if (omen.bad() && !HypercrownConfig.BAD_OMENS.get()) return false;
         return switch (omen) {
             case CORONATION -> CrownContest.active() && CrownWorldData.get(server).crownId() != null && CrownWorldData.get(server).winnerId() == null;
-            case KINGS_BEQUEST -> OmenData.get(server).regaliaGiven() != (1 << RegaliaItem.Piece.values().length) - 1;
+            case KINGS_BEQUEST -> bequestCanCome(OmenData.get(server), eligible(server));
             case THE_MARKED -> eligible(server).size() >= 2;
             case STARFALL -> eligible(server).stream().anyMatch(p -> p.level().dimension() == Level.OVERWORLD);
             default -> true;
@@ -190,11 +191,12 @@ public final class Omens {
                 }
             }
             case STARFALL -> starfall(server);
-            case KINGS_BEQUEST -> bequest(server);
+            case KINGS_BEQUEST -> bequest(server, eligible(server));
             default -> { }
         }
         if (omen.minutes() > 0) data.start(omen.id(), omen.minutes() * 60L);
         if (omen == Omen.THE_MARKED && data.marked().isEmpty()) end(server);
+        BadOmens.refresh(server);
     }
 
     private static void tell(MinecraftServer server, Omen omen) {
@@ -220,6 +222,7 @@ public final class Omens {
                 if (survivor != null) Artifacts.give(survivor, Artifacts.random(server, server.overworld().getRandom()), "marked_survived");
             }
         data.end();
+        BadOmens.refresh(server);
         server.getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.omen.ends", omen.title()).withStyle(ChatFormatting.GRAY), false);
     }
 
@@ -239,7 +242,9 @@ public final class Omens {
                 }
                 if (data.marked().isEmpty()) data.start(omen.id(), 0); // no one left to hunt
             }
-            default -> { }
+            default -> {
+                if (omen.bad()) BadOmens.during(server, omen);
+            }
         }
     }
 
@@ -262,28 +267,45 @@ public final class Omens {
         }
     }
 
-    private static void bequest(MinecraftServer server) {
+    /** The pieces of the Regalia not yet bequeathed. */
+    public static List<RegaliaItem.Piece> regaliaLeft(OmenData data) {
+        return java.util.Arrays.stream(RegaliaItem.Piece.values()).filter(p -> (data.regaliaGiven() & (1 << p.ordinal())) == 0).toList();
+    }
+
+    /** Of these players, those who could inherit a piece: never an heir before, and carrying no piece now. */
+    public static List<ServerPlayer> heirs(OmenData data, List<ServerPlayer> players) {
+        return players.stream().filter(p -> !data.regaliaHeir(p.getUUID())
+                && !p.getInventory().hasAnyMatching(stack -> stack.getItem() instanceof RegaliaItem)).toList();
+    }
+
+    /** Whether the Bequest can come: pieces are left, and at least {@code bequestMinPlayers} of these players could inherit. */
+    public static boolean bequestCanCome(OmenData data, List<ServerPlayer> players) {
+        return !regaliaLeft(data).isEmpty() && heirs(data, players).size() >= HypercrownConfig.BEQUEST_MIN_PLAYERS.get();
+    }
+
+    /**
+     * The King's Bequest among these players: each piece not yet given goes, broken, to a different player who could
+     * inherit, chosen at random. Each player inherits one piece at most, ever, so a small server can't gather the set this
+     * way. Pieces with no heir stay with the old king, for a later Bequest that finds new heirs.
+     */
+    public static void bequest(MinecraftServer server, List<ServerPlayer> players) {
         OmenData data = OmenData.get(server);
-        List<ServerPlayer> heirs = new ArrayList<>(eligible(server));
+        List<ServerPlayer> heirs = new ArrayList<>(heirs(data, players));
         Collections.shuffle(heirs, new java.util.Random(server.overworld().getRandom().nextLong()));
-        int next = 0;
-        for (RegaliaItem.Piece piece : RegaliaItem.Piece.values()) {
-            if ((data.regaliaGiven() & (1 << piece.ordinal())) != 0) continue;
+        int next = 0, waiting = 0;
+        for (RegaliaItem.Piece piece : regaliaLeft(data)) {
+            if (next >= heirs.size()) { waiting++; continue; }
             ItemStack stack = RegaliaItem.create(piece, server.registryAccess(), true);
             Component name = stack.getHoverName();
-            if (next < heirs.size()) {
-                ServerPlayer heir = heirs.get(next++);
-                if (!heir.getInventory().add(stack)) heir.drop(stack, false);
-                server.getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.omen.bequeathed", heir.getDisplayName(), name)
-                        .withStyle(ChatFormatting.DARK_PURPLE), false);
-            } else {
-                OmenData.Cache cache = fall(server, stack);
-                if (cache == null) continue; // nowhere to put it: it comes with the next Bequest
-                server.getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.omen.bequest_fell", name,
-                        CrownHold.rough(cache.x(), 50), CrownHold.rough(cache.z(), 50)).withStyle(ChatFormatting.DARK_PURPLE), false);
-            }
+            ServerPlayer heir = heirs.get(next++);
+            if (!heir.getInventory().add(stack)) heir.drop(stack, false);
+            data.addRegaliaHeir(heir.getUUID());
             data.giveRegalia(piece.ordinal());
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.omen.bequeathed", heir.getDisplayName(), name)
+                    .withStyle(ChatFormatting.DARK_PURPLE), false);
         }
+        if (waiting > 0) server.getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.omen.bequest_waits", waiting)
+                .withStyle(ChatFormatting.DARK_PURPLE), false);
     }
 
     /**
@@ -366,7 +388,9 @@ public final class Omens {
 
     @SubscribeEvent
     public static void onFall(LivingFallEvent event) {
-        if (event.getEntity() instanceof Player player && active(player.getServer(), Omen.GRAVITY_LAPSE)) event.setDamageMultiplier(0);
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (active(player.getServer(), Omen.GRAVITY_LAPSE)) event.setDamageMultiplier(0);
+        else if (active(player.getServer(), Omen.LEADEN_HOUR)) event.setDamageMultiplier(event.getDamageMultiplier() * 2);
     }
 
     /** Golden Hour: ores drop twice what they would. */
@@ -491,7 +515,7 @@ public final class Omens {
                         }))))
                 .then(Commands.literal("regalia").then(Commands.literal("reset").executes(ctx -> {
                     OmenData.get(ctx.getSource().getServer()).resetRegalia();
-                    ctx.getSource().sendSuccess(() -> Component.literal("The Old King's Regalia can be bequeathed again. Pieces already out stay where they are."), true);
+                    ctx.getSource().sendSuccess(() -> Component.literal("The Old King's Regalia can be bequeathed again, and its heirs are forgotten. Pieces already out stay where they are."), true);
                     return 1;
                 }))));
     }

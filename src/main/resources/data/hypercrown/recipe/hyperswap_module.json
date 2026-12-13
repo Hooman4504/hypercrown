@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["NEN", "DSD", "NEN"],
+  "key": {
+    "N": { "item": "minecraft:netherite_ingot" },
+    "E": { "item": "minecraft:echo_shard" },
+    "D": { "item": "minecraft:diamond_block" },
+    "S": { "item": "minecraft:nether_star" }
+  },
+  "result": { "id": "hypercrown:hyperswap_module", "count": 1 }
+}

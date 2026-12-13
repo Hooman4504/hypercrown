@@ -103,12 +103,13 @@ public final class CrownHelper {
     }
 
     /**
-     * Whether this Hypercrown ability is one of the moves of the gem the worn crown is switched to (only those are on its
-     * keys). Abilities that are not the Hypercrown's are always "on".
+     * Whether this Hypercrown ability is on the worn crown's keys right now: one of the moves of the gem it is switched to,
+     * or on the Hyperswap slot, one of the moves put on its keys. Abilities that are not the Hypercrown's are always "on".
      */
     public static boolean onActiveGem(Player p, Ability a) {
         CatastropheGem gem = CrownGems.source(a);
         if (gem == null || !isHypercrown(p)) return true;
+        if (com.hooman.hypercrown.crown.Hyperswap.on(wornCrown(p))) return com.hooman.hypercrown.crown.Hyperswap.keyOf(wornCrown(p), a) >= 0;
         CrownGems.Socketed active = CrownGems.active(wornCrown(p));
         return active != null && active.gem() == gem;
     }

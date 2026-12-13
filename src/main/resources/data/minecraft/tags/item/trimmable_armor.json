@@ -1,4 +1,10 @@
 {
   "replace": false,
-  "values": ["hypercrown:hypercrown"]
+  "values": [
+    "hypercrown:hypercrown",
+    "hypercrown:old_kings_visor",
+    "hypercrown:old_kings_breastplate",
+    "hypercrown:old_kings_greaves",
+    "hypercrown:old_kings_sabatons"
+  ]
 }

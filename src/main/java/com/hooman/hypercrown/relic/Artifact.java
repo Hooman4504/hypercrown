@@ -29,8 +29,13 @@ public enum Artifact {
     CHAOS_DICE,
     /** Makes the gem in your offhand whole: Pristine, every charge back. */
     GEM_GLUE,
-    /** For the crown's holder: ten more minutes held, and a full ward. */
-    CROWN_POLISH;
+    /** For the crown's holder: ten more minutes held, and a full ward. No longer handed out (see {@link #handedOut}). */
+    CROWN_POLISH,
+    /** One enchantment, one level past its usual maximum: three offered, one picked (see {@link HyperBook}). */
+    HYPER_ENCHANTED_BOOK;
+
+    /** Whether omens and Starfall hand it out. Crown Polish was replaced by the Hyper Enchanted Book; those out there still work. */
+    public boolean handedOut() { return this != CROWN_POLISH; }
 
     public String id() { return name().toLowerCase(Locale.ROOT); }
 

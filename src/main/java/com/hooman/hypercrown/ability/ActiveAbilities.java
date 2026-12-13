@@ -324,6 +324,7 @@ public final class ActiveAbilities {
 
     /** A Hypercrown move flares the aura of its gem about the wearer, as a gem's ability flares its own. */
     private static void flareAura(ServerPlayer player, Ability ability) {
+        if (CrownHelper.isHypercrown(player)) com.hooman.hypercrown.crown.Hyperswap.used(CrownHelper.wornCrown(player), ability);
         if (CrownGems.source(ability) != null && CrownHelper.isHypercrown(player))
             com.hooman.hypercrown.network.StandActionPayload.sendCrown(player, com.hooman.hypercrown.network.StandActionPayload.ABILITY, 24);
     }
@@ -787,6 +788,8 @@ public final class ActiveAbilities {
     // ---------- Advancements ----------
     private static void markUsed(ServerPlayer p, CrownPlayerData d, Ability a) {
         award(p, "use_" + a.key());
+        // On the Hyperswap slot, the aura worn is the gem's whose move was used last.
+        if (CrownHelper.isHypercrown(p)) com.hooman.hypercrown.crown.Hyperswap.used(CrownHelper.wornCrown(p), a);
         d.usedMask |= 1L << a.ordinal();
         long all = 0;
         for (CatastropheGem gem : CatastropheGem.values()) all |= 1L << CrownGems.grant(gem).active().ordinal();

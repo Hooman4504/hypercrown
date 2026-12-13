@@ -10,6 +10,96 @@ Versions 0.2.0 to 0.8.0 were filled in afterwards by comparing the builds saved 
 (`hypercrown-2.0-SNAPSHOT.jar` to `hypercrown-8.0-SNAPSHOT.jar`, plus `hypercrown-v6.7.jar`); inside, every one of
 them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
+## Unreleased
+
+- **Tracker Tablet**: the Hypercrown and Dragon Egg bars no longer show for everyone. Hold a Tracker Tablet (a compass
+  and a redstone dust in seven copper ingots) in either hand to see them; the crown's holder still sees their own. Use
+  it for a screen saying who holds the crown and where it and the egg roughly are. `contestBarsForEveryone` (off) puts
+  the bars back for everyone.
+- **Ender Bundle** (an ender pearl in eight leather): die carrying an empty one and everything you carry goes into it,
+  and it's all that drops (the crown, the egg, the Regalia, soul shards and bound gems are left out as before). It never
+  despawns or burns and floats above the void. Open it to take things out one by one, or press Take all: for its owner,
+  everything goes back where it was, armour worn and hotbar in order. Anyone can loot it; it can be used again once
+  empty. Without one, things drop as before.
+- **`/trade <player>`**: swap one gem for another with another player. They accept from chat within 60 seconds; both
+  pick a gem in a shared window and confirm. Both gems must be the same quality. Each is bound to its new owner.
+- **Hyper Enchanted Book**, a new artifact in place of Crown Polish: use it to see three enchantments, each one level
+  past its usual maximum, and pick one to turn it into that enchanted book. Don't like them? Draw three more for 5
+  levels, as often as you want. At an anvil it keeps its level and is never "Too Expensive!". Crown Polishes already
+  found still work, but no new ones are handed out.
+- **`/deaths`**: your last three deaths, where (click to copy), what killed you and how long ago. Respawning, a line
+  says where you died. Operators can use `/deaths <player>`.
+- **Tracker Tablet** screen: besides the crown and the egg, cards for the omen running now, fallen stars waiting to be
+  found, who has each piece of the Old King's Regalia, and which forged weapons exist, who forged them and who has them.
+  The cards scroll.
+- **Starter screen**: the gem now sways slowly from side to side and spins only when you switch gems; the orbiting
+  squares pass in front of it on the near side; the card outlines no longer overlap at the corners; and it has its own
+  ambient music (on the Music slider, the game's music paused while it's open).
+- **Starter screen** redone: the gem turns as a 3D model (once round every six seconds), over a backdrop in its colour
+  with a glow, slow rays and drifting sparks that shift with the mouse; the gems are cards that glow when hovered and
+  slide out when picked, and each gem's moves slide in one after another.
+- **Rift Cut** (Void Emerald's ultimate) no longer hits or pulls anyone behind you, and is smaller: 8 wide (was 12)
+  and 36 blocks long (was 50).
+- **Soul shards**: reclaiming your hearts now takes them back from whoever siphoned them, too.
+- **The Second Opinion**: right-clicking it now does nothing at all.
+- Scrolling lists (the manual, the starter screen) stop dead at their ends instead of going past and snapping back.
+- **Hyperswap Module**: set into the Hypercrown in Crown Powers, it adds a slot to the gem bar after your gems. Its four
+  keys hold whichever moves you choose in Crown Powers, from any of the crown's gems (each move once, unlocked moves
+  only, and not changeable mid-fight), so you can use moves of different gems without switching. A move keeps one
+  cooldown wherever you use it from, and on the slot you wear the aura of the gem whose move you used last. One per
+  crown, for good; it goes with the crown. Crafted from a Nether Star, 4 Netherite Ingots, 2 Diamond Blocks and 2 Echo
+  Shards. Looks like a USB drive with a gold crown and a rainbow.
+- **Zero Hook**:
+  - A tap at a close wall no longer sometimes swings you: a hold only counts once the key has been down a moment, and a
+    ring by the crosshair fills and flashes when it does.
+  - Slams need a fall of more than 5 blocks.
+  - Hook the ground well below you off to the side and it takes you all the way down; sneak and slam there, and the ice
+    runs on ahead of you in a cone the way you came, reaching further than the ring.
+  - In a fight, terrain hooks work again as long as they take you toward a player you're fighting, not away.
+  - A long pull along flat ground pulls you flat, then you slide on as on ice (sneak or jump to stop).
+  - Catch a creature in the air and the ring blinks: press the key again and hold it, and the hook freezes a moment,
+    then reels it in, slowly at first. Look around to swing it (the swing runs out along the chain like a whip, the
+    creature following later the further out it is, and thrown further out the faster you swing; too far and the chain snaps, the ring going red as it nears that), and look down to slam it into the
+    ground with a burst of ice that hurts more the further out it was (on the slam's cooldown). Let go to let it fly on.
+- **The Second Opinion** now does what it says: carried, it saves you from `/kill` and the void too (it used to let both
+  through). Saved from the void, you're put back on the last solid ground you stood on, or at your respawn point. It no
+  longer tells the whole server, and right-clicking it no longer says anything; the totem's sound stays, now with its
+  burst of particles.
+- **Bad omens**, off unless the server turns on `omens.badOmens` (each can still be turned off on its own). With all of
+  them on, about 3 omens in 10 are bad. Pets and named animals are always spared.
+  - *The Glaring Sun* (a Minecraft day): looking at the sun hurts a heart a second, through armour. Glass doesn't help;
+    a roof, leaves or rain do.
+  - *Powder Kegs* (5 min): animals near you hiss, swell and blow up a moment and a half later, a little weaker than a
+    creeper and breaking no blocks. Kill one and it blows up at once.
+  - *The Beasts Turn* (5 min): animals within 16 blocks chase the nearest player and hit them for a heart and a half.
+  - *Leaden Hour* (3 min): fall damage counts double.
+  - *Butterfingers* (3 min): about once a minute, whatever is in your main hand slips out in front of you.
+
+- **The King's Bequest** is harder for one player to gather up:
+  - Each player inherits one piece at most, ever (heirs are remembered), and no one carrying a piece inherits another.
+  - Pieces with no heir wait for a later Bequest instead of falling as stars near the players.
+  - It only comes while at least 2 players who could inherit are online (new setting `omens.bequestMinPlayers`).
+  - `/hypercrown regalia reset` also forgets the heirs.
+- **Developer Workshop fixes**:
+  - Saving no longer sets crown cooldowns to 0. Once a few config backups made the workspace too large for the
+    workshop to read, it silently used a built-in list with 0 for 15 abilities (and outdated cooldowns for Blink, Energy
+    Beam, Phase Dash, Chain Lightning and Crown Nova), and the next save wrote those into the config. It now reads large
+    workspaces, never saves a copy it couldn't read, and a save only changes the cooldowns and switches you edited.
+  - Opening a world no longer writes that world's saved workshop cooldowns over the config (which all worlds share).
+  - Saving no longer cuts True Orbital's and Whiteout's cooldowns to an hour; cooldowns go up to a day.
+  - The Config tab can change numbers and on/off settings again (it refused every one).
+  - The dev client's config (`run/config/hypercrown-server.toml`) had its crown cooldowns reset to the defaults.
+
+- **The Old King's Regalia can be trimmed** at a smithing table, broken or mended, like netherite armor (a netherite
+  trim is drawn darker, as on netherite). The trims show on the item icons too.
+
+- **Invisibility hides you properly**: no potion swirls rise from an invisible player or creature, and no nametag
+  shows over an invisible player, not even to teammates (spectators still see it). Armor and held items still show.
+- **The Dragon Egg can't fall into the void any more.** A placed egg falls like sand, so at an End island's edge, or
+  after hitting it sent it over the void, it could drop out of the world and be gone. Now it is caught just below the
+  world's floor and floats above the void as a dropped egg, like a thrown one does. The egg tracker also follows it
+  while it falls.
+
 ## 0.10.0 (2026-11-25)
 
 Three movesets finished (the Celestial Sapphire's, the Void Emerald's and the Shadow Amethyst's), and the crown's

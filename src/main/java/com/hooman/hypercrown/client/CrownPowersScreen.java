@@ -4,6 +4,7 @@ import com.hooman.hypercrown.ability.Ability;
 import com.hooman.hypercrown.ability.CrownHelper;
 import com.hooman.hypercrown.crown.CrownGems;
 import com.hooman.hypercrown.crown.CrownMoves;
+import com.hooman.hypercrown.crown.Hyperswap;
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.network.CrownPowersPayload;
 import com.hooman.hypercrown.registry.ModRegistries;
@@ -31,6 +32,10 @@ import java.util.Locale;
  * (click it, then again to confirm), and its passives turned on or off, up to the crown's limit across all its gems.
  * Hover anything to read what it does. The server checks every request ({@code crown.CrownPowers}) and its answer shows
  * at the bottom; what it changes is on the crown, so it shows here as soon as the crown is updated.
+ * <p>
+ * Under the gems, the Hyperswap slot ({@link Hyperswap}): without the module, what it does and a button that sets one from
+ * your inventory into the crown (click, then again to confirm); with it, its four keys (click one to pick it, the cross
+ * clears it) and every move of the crown's gems, a row a gem, to put on the key picked.
  */
 public final class CrownPowersScreen extends FittedScreen {
     private static final int GOLD = 0xFFE9B95E, TEXT = 0xFFE8E2F3, MUTED = 0xFF9C94B4, PANEL = 0xFF14131F, EDGE = 0xFF3A3550,
@@ -51,10 +56,16 @@ public final class CrownPowersScreen extends FittedScreen {
     private int stageX, stageY, stageW, stageH, top, bottom, listW;
     private int confirmSlot = -1;
     private long confirmAt;
+    /** Whether the Hyperswap slot is the one shown on the right, and which of its keys a move clicked goes on. */
+    private boolean hyperswapPage;
+    private int pickedKey;
+    /** {@link #confirmSlot} while the module's install button is waiting for its second click. */
+    private static final int INSTALL = 100;
 
-    private CrownPowersScreen(@Nullable CatastropheGem gem) {
+    private CrownPowersScreen(@Nullable CatastropheGem gem, boolean hyperswap) {
         super(Component.translatable("screen.hypercrown.powers.title"));
         this.selected = gem;
+        this.hyperswapPage = hyperswap;
     }
 
     /** Opens it for the Hypercrown the player is wearing, on the gem it is switched to. */
@@ -63,10 +74,20 @@ public final class CrownPowersScreen extends FittedScreen {
     }
 
     public static void open(@Nullable CatastropheGem gem) {
+        open(gem, false);
+    }
+
+    /** Opens it at the Hyperswap slot (from the module, used while wearing the crown). */
+    public static void openHyperswap() {
+        open(null, true);
+    }
+
+    private static void open(@Nullable CatastropheGem gem, boolean hyperswap) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !CrownHelper.isHypercrown(mc.player)) return;
         notice = null;
-        mc.setScreen(new CrownPowersScreen(gem));
+        // Switched to the Hyperswap slot, it opens there.
+        mc.setScreen(new CrownPowersScreen(gem, hyperswap || gem == null && Hyperswap.on(CrownHelper.wornCrown(mc.player))));
     }
 
     /** The server's answer to a request: shown here if this screen is open, on the action bar if not. */
@@ -135,7 +156,7 @@ public final class CrownPowersScreen extends FittedScreen {
                 selected = active == null ? gems.get(0).gem() : active.gem();
             }
             tooltip = drawList(g, crown, gems, mouseX, mouseY);
-            List<Component> panelTip = drawPanel(g, crown, mouseX, mouseY);
+            List<Component> panelTip = hyperswapPage ? drawHyperswap(g, crown, gems, mouseX, mouseY) : drawPanel(g, crown, mouseX, mouseY);
             if (panelTip != null) tooltip = panelTip;
         }
         drawFooter(g);
@@ -156,13 +177,13 @@ public final class CrownPowersScreen extends FittedScreen {
     /** The crown's gems, the chosen one framed, each with its moves' pips. Returns the tooltip of the one under the pointer. */
     private @Nullable List<Component> drawList(GuiGraphics g, ItemStack crown, List<CrownGems.Socketed> gems, int mouseX, int mouseY) {
         g.drawString(font, Component.translatable("screen.hypercrown.powers.gems"), stageX, top - 12, GOLD, false);
-        int row = Mth.clamp((bottom - top) / Math.max(1, gems.size()), 14, 22);
+        int row = Mth.clamp((bottom - top) / (gems.size() + 1), 14, 22);
         List<Component> tip = null;
         for (int i = 0; i < gems.size(); i++) {
             CrownGems.Socketed socketed = gems.get(i);
             CatastropheGem gem = socketed.gem();
             int y = top + i * row, h = row - 1;
-            boolean chosen = gem == selected, hover = mouseX >= stageX && mouseX < stageX + listW && mouseY >= y && mouseY < y + h;
+            boolean chosen = gem == selected && !hyperswapPage, hover = mouseX >= stageX && mouseX < stageX + listW && mouseY >= y && mouseY < y + h;
             int color = 0xFF000000 | CrownGems.tint(gem);
             g.fill(stageX, y, stageX + listW, y + h, chosen ? GuiShapes.fade(color, 0.28f) : hover ? 0xFF1E1B2E : PANEL);
             frame(g, stageX, y, listW, h, chosen ? GOLD : hover ? 0xFFB4A4D5 : EDGE);
@@ -187,11 +208,179 @@ public final class CrownPowersScreen extends FittedScreen {
             }
             hits.add(new Hit(stageX, y, listW, h, () -> {
                 selected = gem;
+                hyperswapPage = false;
                 confirmSlot = -1;
                 click(1.2f);
             }));
             if (hover) tip = List.of(Component.translatable("item.hypercrown." + gem.id()).withColor(CrownGems.tint(gem)),
                     Component.translatable("screen.hypercrown.powers.gem_hint", unlocked, CrownMoves.COUNT));
+        }
+        // The Hyperswap slot, after the gems (as on the gem bar), a little apart from them.
+        int y = top + gems.size() * row + 3, h = row - 1;
+        boolean installed = Hyperswap.installed(crown);
+        boolean hover = mouseX >= stageX && mouseX < stageX + listW && mouseY >= y && mouseY < y + h;
+        int color = rainbow(0);
+        g.fill(stageX, y, stageX + listW, y + h, hyperswapPage ? GuiShapes.fade(color, 0.22f) : hover ? 0xFF1E1B2E : PANEL);
+        frame(g, stageX, y, listW, h, hyperswapPage ? GOLD : hover ? 0xFFB4A4D5 : EDGE);
+        float iconScale = Math.min(1f, (h - 1) / 16f);
+        g.pose().pushPose();
+        g.pose().translate(stageX + 2, y + (h - 16 * iconScale) / 2f, 0);
+        g.pose().scale(iconScale, iconScale, 1);
+        g.renderFakeItem(new ItemStack(ModRegistries.HYPERSWAP_MODULE.get()), 0, 0);
+        g.pose().popPose();
+        int pipsW = CrownMoves.COUNT * 5 + 2;
+        fitted(g, Component.translatable("hud.hypercrown.hyperswap"), stageX + 20, y + (h - 8) / 2, listW - 24 - pipsW,
+                installed ? hyperswapPage ? 0xFFFFFFFF : TEXT : MUTED, false);
+        // A pip a key: lit in the colour of the gem whose move is on it.
+        Ability[] keys = Hyperswap.keys(crown);
+        for (int slot = 0; slot < CrownMoves.COUNT; slot++) {
+            int px = stageX + listW - pipsW + slot * 5, py = y + h / 2 - 2;
+            CatastropheGem source = keys[slot] == null ? null : CrownGems.source(keys[slot]);
+            g.fill(px, py, px + 4, py + 4, !installed ? 0xFF2C2838 : source == null ? 0xFF4A4460 : 0xFF000000 | CrownGems.tint(source));
+            if (installed && source == null) g.fill(px + 1, py + 1, px + 3, py + 3, 0xFF0B0A12);
+        }
+        hits.add(new Hit(stageX, y, listW, h, () -> {
+            hyperswapPage = true;
+            confirmSlot = -1;
+            click(1.35f);
+        }));
+        if (hover) tip = List.of(Component.translatable("hud.hypercrown.hyperswap").withColor(color & 0xFFFFFF),
+                Component.translatable(installed ? "screen.hypercrown.powers.hyperswap_hint" : "screen.hypercrown.powers.hyperswap_hint_missing"));
+        return tip;
+    }
+
+    /** A colour going slowly round the rainbow, {@code offset} of the way on: the Hyperswap slot's. */
+    private static int rainbow(float offset) {
+        return 0xFF000000 | Mth.hsvToRgb(((System.currentTimeMillis() % 6000L) / 6000f + offset) % 1f, 0.5f, 1f);
+    }
+
+    /**
+     * The Hyperswap slot: without the module, what it does and the button that sets one in; with it, its four keys and
+     * every move of the crown's gems to put on them. Returns the tooltip of whatever is under the pointer.
+     */
+    private @Nullable List<Component> drawHyperswap(GuiGraphics g, ItemStack crown, List<CrownGems.Socketed> gems, int mouseX, int mouseY) {
+        int x = stageX + listW + 12, w = stageX + stageW - x;
+        g.drawString(font, Component.translatable("hud.hypercrown.hyperswap"), x, top - 12, rainbow(0), false);
+        List<Component> tip = null;
+        if (!Hyperswap.installed(crown)) {
+            int y = top + 2;
+            for (FormattedCharSequence line : font.split(Component.translatable("screen.hypercrown.powers.hyperswap_about"), w - 4)) {
+                g.drawString(font, line, x, y, TEXT, false);
+                y += 10;
+            }
+            y += 8;
+            Item module = ModRegistries.HYPERSWAP_MODULE.get();
+            boolean carrying = minecraft.player.getAbilities().instabuild || count(module) > 0;
+            int bw = Math.min(w, 220), rowH = 20;
+            if (carrying) {
+                boolean confirming = confirmSlot == INSTALL && System.currentTimeMillis() - confirmAt < CONFIRM_MS;
+                boolean over = mouseX >= x && mouseX < x + bw && mouseY >= y && mouseY < y + rowH;
+                g.fill(x, y, x + bw, y + rowH, confirming ? 0xFF3A2E18 : over ? 0xFF2A2440 : 0xFF1E1B2E);
+                frame(g, x, y, bw, rowH, confirming || over ? GOLD : 0xFF8F7A4A);
+                g.renderFakeItem(new ItemStack(module), x + 2, y + 2);
+                Component label = confirming ? Component.translatable("screen.hypercrown.powers.confirm_install", module.getDescription())
+                        : Component.translatable("screen.hypercrown.powers.install", module.getDescription());
+                fitted(g, label, x + 21, y + 6, bw - 25, confirming ? 0xFFFFE9A5 : TEXT, false);
+                hits.add(new Hit(x, y, bw, rowH, this::install));
+            } else {
+                g.renderFakeItem(new ItemStack(module), x + 2, y + 2);
+                fitted(g, Component.translatable("screen.hypercrown.powers.needs", module.getDescription()), x + 21, y + 6, bw - 25, LOCKED, false);
+            }
+            return null;
+        }
+
+        // Its four keys: click one to pick it; the cross clears it.
+        g.drawString(font, Component.translatable("screen.hypercrown.powers.hyperswap_keys"), x, top + 2, GOLD, false);
+        Ability[] keys = Hyperswap.keys(crown);
+        int y = top + 14, rowH = 18;
+        pickedKey = Mth.clamp(pickedKey, 0, CrownMoves.COUNT - 1);
+        for (int slot = 0; slot < CrownMoves.COUNT; slot++) {
+            Ability move = keys[slot];
+            boolean picked = slot == pickedKey;
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + rowH - 1;
+            int color = move == null ? 0xFF4A4460 : 0xFF000000 | CrownGems.tint(CrownGems.source(move));
+            g.fill(x, y, x + w, y + rowH - 1, picked ? GuiShapes.fade(rainbow(slot * 0.25f), 0.2f) : move != null ? GuiShapes.fade(color, 0.12f) : PANEL);
+            frame(g, x, y, w, rowH - 1, picked ? GOLD : hover ? 0xFFB4A4D5 : EDGE);
+            String key = ClientSetup.MOVE_KEYS.get(slot).getTranslatedKeyMessage().getString();
+            key = key.length() <= 3 ? key.toUpperCase(Locale.ROOT) : key.substring(0, 3);
+            g.drawString(font, key, x + 5, y + 4, 0xFFFFE9A5, false);
+            int nameX = x + 5 + Math.max(12, font.width(key) + 6);
+            Component name = move == null ? Component.translatable("hud.hypercrown.hyperswap.empty") : Component.translatable(move.langKey());
+            fitted(g, name, nameX, y + 4, w - (nameX - x) - 60, move == null ? 0xFF6E6884 : color, false);
+            int keySlot = slot;
+            if (move != null) {
+                // The cross that clears it.
+                int cx = x + w - 14, cy = y + 2;
+                boolean overCross = mouseX >= cx && mouseX < cx + 12 && mouseY >= cy && mouseY < cy + 13;
+                g.drawString(font, "×", cx + 3, cy + 2, overCross ? 0xFFFF7A7A : 0xFF9C94B4, false);
+                hits.add(new Hit(cx, cy, 12, 13, () -> assign(keySlot, null)));
+                if (overCross && tip == null) tip = List.of(Component.translatable("screen.hypercrown.powers.clear_key", key));
+            }
+            hits.add(new Hit(x, y, w, rowH - 1, () -> {
+                pickedKey = keySlot;
+                click(1.25f);
+            }));
+            if (hover && tip == null && move != null) tip = List.of(name.copy().withColor(color & 0xFFFFFF),
+                    Component.translatable("manual.crown.active." + move.key(), ManualBook.abilityNumbers(move)));
+            y += rowH;
+        }
+
+        // Every move of the crown's gems, a row a gem: click one to put it on the key picked.
+        y += 5;
+        String picked = ClientSetup.MOVE_KEYS.get(pickedKey).getTranslatedKeyMessage().getString();
+        g.drawString(font, Component.translatable("screen.hypercrown.powers.hyperswap_pick", picked.length() <= 3 ? picked.toUpperCase(Locale.ROOT) : picked),
+                x, y, GOLD, false);
+        y += 11;
+        int cellH = Mth.clamp((bottom - y) / Math.max(1, gems.size()), 9, 14);
+        int iconW = cellH + 2, cellW = (w - iconW) / CrownMoves.COUNT;
+        for (CrownGems.Socketed socketed : gems) {
+            CatastropheGem gem = socketed.gem();
+            int color = 0xFF000000 | CrownGems.tint(gem);
+            var item = socketed.enhanced() ? ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(gem) : ModRegistries.CATASTROPHE_GEMS.get(gem);
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0);
+            g.pose().scale(cellH / 16f, cellH / 16f, 1);
+            g.renderItem(new ItemStack(item.get()), 0, 0);
+            g.pose().popPose();
+            for (int slot = 0; slot < CrownMoves.COUNT; slot++) {
+                Ability move = CrownMoves.move(gem, slot);
+                int cx = x + iconW + slot * cellW, cw = cellW - 2;
+                boolean open = move != null && Hyperswap.assignable(crown, move);
+                boolean hover = mouseX >= cx && mouseX < cx + cw && mouseY >= y && mouseY < y + cellH - 1;
+                int on = move == null ? -1 : Hyperswap.keyOf(crown, move);
+                g.fill(cx, y, cx + cw, y + cellH - 1, move == null ? 0xFF100F18 : open ? GuiShapes.fade(color, hover ? 0.4f : on >= 0 ? 0.3f : 0.14f) : PANEL);
+                if (hover && open) frame(g, cx, y, cw, cellH - 1, GOLD);
+                else if (on >= 0) frame(g, cx, y, cw, cellH - 1, color);
+                if (move == null) continue;
+                // The key it is on, if any, at its right.
+                int badge = 0;
+                if (on >= 0) {
+                    String k = ClientSetup.MOVE_KEYS.get(on).getTranslatedKeyMessage().getString();
+                    k = k.length() <= 1 ? k.toUpperCase(Locale.ROOT) : k.substring(0, 1);
+                    badge = font.width(k) + 3;
+                    g.drawString(font, k, cx + cw - badge, y + (cellH - 9) / 2 + 1, 0xFFFFE9A5, false);
+                }
+                float textScale = Math.min(1f, (cellH - 2) / 9f);
+                g.pose().pushPose();
+                g.pose().translate(cx + 2, y + (cellH - 1 - 8 * textScale) / 2f, 0);
+                g.pose().scale(textScale, textScale, 1);
+                Component name = Component.translatable(move.langKey());
+                int room = Math.round((cw - 4 - badge) / textScale);
+                fitted(g, name, 0, 0, room, open ? TEXT : LOCKED, false);
+                g.pose().popPose();
+                if (open) {
+                    Ability chosen = move;
+                    hits.add(new Hit(cx, y, cw, cellH - 1, () -> assign(pickedKey, chosen)));
+                }
+                if (hover && tip == null) {
+                    List<Component> lines = new ArrayList<>();
+                    lines.add(name.copy().withColor(color & 0xFFFFFF));
+                    lines.add(Component.translatable("manual.crown.active." + move.key(), ManualBook.abilityNumbers(move)));
+                    lines.add(Component.translatable(open ? "screen.hypercrown.powers.hyperswap_put" : "screen.hypercrown.powers.hyperswap_locked", picked));
+                    tip = lines;
+                }
+            }
+            y += cellH;
         }
         return tip;
     }
@@ -307,9 +496,36 @@ public final class CrownPowersScreen extends FittedScreen {
             g.drawString(font, count, x + 17, stageY + stageH - 15, count(upgrader) > 0 ? TEXT : 0xFF5E5872, false);
             x += 22 + font.width(count);
         }
+        if (!Hyperswap.installed(crown())) {
+            Item module = ModRegistries.HYPERSWAP_MODULE.get();
+            g.renderFakeItem(new ItemStack(module), x, stageY + stageH - 20);
+            String count = "×" + count(module);
+            g.drawString(font, count, x + 17, stageY + stageH - 15, count(module) > 0 ? TEXT : 0xFF5E5872, false);
+        }
     }
 
     // ------------------------------------------------------------------ actions
+
+    /** The module's install button: the first click asks, the second (within a few seconds) sets it in. */
+    private void install() {
+        long now = System.currentTimeMillis();
+        if (confirmSlot == INSTALL && now - confirmAt < CONFIRM_MS) {
+            confirmSlot = -1;
+            PacketDistributor.sendToServer(CrownPowersPayload.install());
+            click(0.8f);
+        } else {
+            confirmSlot = INSTALL;
+            confirmAt = now;
+            click(1.4f);
+        }
+    }
+
+    /** Puts a move on one of the Hyperswap slot's keys (null clears it); the next key is picked after. */
+    private void assign(int slot, @Nullable Ability move) {
+        PacketDistributor.sendToServer(CrownPowersPayload.assign(slot, move == null ? null : move.key()));
+        if (move != null) pickedKey = (slot + 1) % CrownMoves.COUNT;
+        click(move == null ? 0.9f : 1.5f);
+    }
 
     /** A locked move's button: the first click asks, the second (within a few seconds) spends the upgrader. */
     private void unlock(CatastropheGem gem, int slot) {

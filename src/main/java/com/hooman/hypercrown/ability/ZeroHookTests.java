@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -142,7 +143,7 @@ public final class ZeroHookTests {
                     wearer.moveTo(ground.x, ground.y, ground.z, 0, -25);
                     ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
                 })
-                .thenIdle(5)
+                .thenIdle(CrownTuning.HOOK_HOLD_TICKS + 2)
                 .thenExecute(() -> {
                     helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.SWING, "holding the key as it caught terrain above didn't swing");
                     ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true);
@@ -153,7 +154,7 @@ public final class ZeroHookTests {
                     data.lastPvpTick = CrownHelper.serverTime(wearer);
                     ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
                 })
-                .thenIdle(5)
+                .thenIdle(CrownTuning.HOOK_HOLD_TICKS + 2)
                 .thenExecute(() -> {
                     long now = CrownHelper.serverTime(wearer);
                     helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.LET_GO, "the escape lock let the hook pull the wearer");
@@ -209,18 +210,24 @@ public final class ZeroHookTests {
         Husk husk = husk(helper, ground.add(2, 0, 3));
         float before = husk.getHealth();
         double[] highest = {husk.getY()};
-        long thrown = CrownHelper.serverTime(wearer);
-        ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, true, false);
-        helper.assertTrue(ZeroHook.out(wearer), "sneaking and looking down from up high didn't throw the hook");
+        long[] thrown = new long[1];
         // Further from higher up; hurting most at the middle.
-        helper.assertTrue(ZeroHook.waveRadius(CrownTuning.WAVE_MIN_DROP) == CrownTuning.WAVE_RADIUS
+        helper.assertTrue(ZeroHook.waveRadius(CrownTuning.SLAM_MIN_DROP) == CrownTuning.WAVE_RADIUS
                 && ZeroHook.waveRadius(CrownTuning.WAVE_BIG_DROP + 20) == CrownTuning.WAVE_BIG_RADIUS
                 && ZeroHook.waveRadius(12) > ZeroHook.waveRadius(4), "the wave's reach doesn't grow with the drop");
         helper.assertTrue(ZeroHook.waveDamage(0, 10) == CrownTuning.WAVE_DAMAGE && ZeroHook.waveDamage(10, 10) == CrownTuning.WAVE_EDGE_DAMAGE
                 && ZeroHook.waveDamage(3, 10) > ZeroHook.waveDamage(7, 10), "the wave doesn't hurt most at the middle");
-        helper.assertTrue(data.hookWaveReady <= thrown, "the wave went off before they landed");
         helper.onEachTick(() -> highest[0] = Math.max(highest[0], husk.getY()));
         helper.startSequence()
+                .thenIdle(5) // the husk's chunk ticking first, or the wave can't move it
+                .thenExecute(() -> {
+                    wearer.moveTo(ground.x, ground.y + 8, ground.z, 0, 90);
+                    wearer.setOnGround(false);
+                    thrown[0] = CrownHelper.serverTime(wearer);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, true, false);
+                    helper.assertTrue(ZeroHook.out(wearer), "sneaking and looking down from up high didn't throw the hook");
+                    helper.assertTrue(data.hookWaveReady <= thrown[0], "the wave went off before they landed");
+                })
                 .thenIdle(4)
                 .thenExecute(() -> {
                     helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.DIVE, "hooking the ground far below didn't dive them: " + ZeroHook.holding(wearer));
@@ -357,5 +364,309 @@ public final class ZeroHookTests {
                     helper.assertTrue(ZeroHook.snapped(wearer), "the hook let go, but it didn't snap");
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_tap", timeoutTicks = 100)
+    public static void zeroHookTapPullsEvenAtACloseWall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 125, 0);
+        clear(helper, ground, -2, 8, -2, 6);
+        BlockPos wall = BlockPos.containing(ground).offset(0, 0, 4);
+        for (BlockPos pos : BlockPos.betweenClosed(wall.offset(-3, -2, 0), wall.offset(3, 7, 0)))
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        // The wall above them, close: the hook gets there in a tick, before a tap's key is up. It waits for the hold.
+        ServerPlayer wearer = wearer(helper, ground, -30);
+        ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.out(wearer) && ZeroHook.holding(wearer) == ZeroHook.LET_GO,
+                            "the hook decided before the hold could count: " + ZeroHook.holding(wearer));
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true); // the tap's key up
+                })
+                .thenIdle(2)
+                .thenExecute(() -> helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.PULL,
+                        "a tap at a close wall above didn't pull: " + ZeroHook.holding(wearer)))
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_low", timeoutTicks = 100)
+    public static void zeroHookSlamNeedsMoreThanFiveBlocks(GameTestHelper helper) {
+        Vec3 ground = floor(helper, 85);
+        ServerPlayer wearer = above(helper, ground, CrownTuning.SLAM_MIN_DROP - 1);
+        CrownPlayerData data = CrownHelper.data(wearer);
+        ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, true, false);
+        helper.startSequence()
+                .thenIdle(CrownTuning.HOOK_HOLD_TICKS + 2)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.DIVE, "a short dive didn't dive them: " + ZeroHook.holding(wearer));
+                    landed(wearer, ground);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    long now = CrownHelper.serverTime(wearer);
+                    helper.assertFalse(ZeroHook.out(wearer), "landing didn't end the short dive");
+                    helper.assertTrue(data.hookWaveReady <= now, "a slam went off from " + (CrownTuning.SLAM_MIN_DROP - 1) + " blocks up");
+                    helper.assertTrue(data.remaining(Ability.ZERO_HOOK, now) > 20, "a dive too low to slam didn't spend the hook's cooldown");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_cone", timeoutTicks = 120)
+    public static void zeroHookSlamsFromTheSideInACone(GameTestHelper helper) {
+        // A long floor: they hook the ground well ahead and below, land, and the wave runs on ahead of them.
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 105, 0);
+        clear(helper, ground, -1, 13, -13, 13);
+        for (int z = -12; z <= 12; z++)
+            for (int x = -3; x <= 3; x++)
+                helper.getLevel().setBlockAndUpdate(BlockPos.containing(ground).offset(x, -1, z), Blocks.STONE.defaultBlockState());
+        ServerPlayer wearer = wearer(helper, ground.add(0, 10, -10), 50);
+        wearer.setOnGround(false);
+        CrownPlayerData data = CrownHelper.data(wearer);
+        Husk ahead = husk(helper, ground.add(0, 0, 5)), behind = husk(helper, ground.add(0, 0, -4));
+        float aheadBefore = ahead.getHealth(), behindBefore = behind.getHealth();
+        helper.assertTrue(ZeroHook.inCone(new Vec3(0, 0, 5), new Vec3(0, 0, 1)) && !ZeroHook.inCone(new Vec3(0, 0, -4), new Vec3(0, 0, 1))
+                && !ZeroHook.inCone(new Vec3(5, 0, 2), new Vec3(0, 0, 1)), "the cone isn't " + CrownTuning.CONE_DEGREES + " degrees wide ahead");
+        helper.assertTrue(ZeroHook.coneRadius(10) > ZeroHook.waveRadius(10), "the cone doesn't reach further than the ring");
+        Vec3 way = ZeroHook.coneWay(new Vec3(0, 10, -10), new Vec3(0, 0, 0), new Vec3(1, 0, 0));
+        helper.assertTrue(way.z > 0.99, "the cone doesn't run on the way they came down: " + way);
+        double[] landAt = new double[3];
+        ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, true, false);
+        helper.startSequence()
+                .thenIdle(CrownTuning.HOOK_HOLD_TICKS + 3)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.holding(wearer) == ZeroHook.DIVE, "hooking the ground far below and ahead didn't take them down to it: "
+                            + ZeroHook.holding(wearer));
+                    Vec3 anchor = ZeroHook.anchor(wearer);
+                    landAt[0] = anchor.x;
+                    landAt[1] = anchor.y;
+                    landAt[2] = anchor.z;
+                    wearer.moveTo(anchor.x, anchor.y, anchor.z, 0, 50);
+                    wearer.setOnGround(true);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    long now = CrownHelper.serverTime(wearer);
+                    helper.assertFalse(ZeroHook.out(wearer), "landing didn't end the dive");
+                    helper.assertTrue(data.hookWaveReady > now, "a sneaking dive from the side didn't slam");
+                })
+                .thenIdle(Math.round(CrownTuning.WAVE_TICKS * 14.4f / 8) + 4)
+                .thenExecute(() -> {
+                    helper.assertTrue(ahead.getHealth() < aheadBefore, "the cone didn't hurt the husk ahead (landed at z " + (landAt[2] - ground.z) + ")");
+                    helper.assertTrue(behind.getHealth() == behindBefore, "the cone hurt the husk behind them");
+                    ahead.discard();
+                    behind.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A husk up in the air ahead (held there, as if knocked up), 6 up and 8 out, and the wearer on a floor looking at it. */
+    private static Husk airborneHusk(GameTestHelper helper, Vec3 ground, boolean floor) {
+        if (floor) {
+            clear(helper, ground, -1, 10, -2, 14);
+            for (int z = -1; z <= 13; z++)
+                for (int x = -3; x <= 3; x++)
+                    helper.getLevel().setBlockAndUpdate(BlockPos.containing(ground).offset(x, -1, z), Blocks.STONE.defaultBlockState());
+        }
+        // Swung about, it goes into the chunks around: kept loaded and ticking too.
+        net.minecraft.world.level.ChunkPos middle = new net.minecraft.world.level.ChunkPos(BlockPos.containing(ground));
+        for (int cx = -2; cx <= 2; cx++)
+            for (int cz = -2; cz <= 2; cz++)
+                helper.getLevel().setChunkForced(middle.x + cx, middle.z + cz, true);
+        Husk husk = husk(helper, ground.add(0, 6, 8));
+        husk.setNoGravity(true);
+        return husk;
+    }
+
+    private static float pitchAt(Husk husk, Vec3 ground) {
+        double dy = husk.getY() + husk.getBbHeight() * 0.5 - (ground.y + 1.62);
+        return (float) -Math.toDegrees(Math.atan2(dy, 8));
+    }
+
+    /** Clears creatures left at this spot by an earlier batch (one in the way would catch the hook). */
+    private static void clearOthers(GameTestHelper helper, Vec3 ground, Husk keep) {
+        for (net.minecraft.world.entity.LivingEntity other : helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(ground, ground).inflate(4, 0, 4).expandTowards(0, 12, 12)))
+            if (other != keep && !(other instanceof net.minecraft.world.entity.player.Player)) other.discard();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_catch", timeoutTicks = 120)
+    public static void zeroHookCatchInTheAirWaitsThenHauls(GameTestHelper helper) {
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 145, 0);
+        Husk husk = airborneHusk(helper, ground, true);
+        ServerPlayer wearer = wearer(helper, ground, pitchAt(husk, ground));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    clearOthers(helper, ground, husk);
+                    helper.assertTrue(ZeroHook.airborne(husk), "a husk 6 blocks up didn't count as in the air");
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true); // a tap
+                })
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.catching(wearer), "a husk caught in the air didn't wait on the key: " + ZeroHook.holding(wearer));
+                    helper.assertTrue(husk.position().distanceTo(wearer.position()) > 7, "the husk was hauled in before the window was out");
+                    husk.setNoGravity(false); // let go of where the test held it, as anything knocked up falls
+                })
+                .thenIdle(CrownTuning.CATCH_TICKS + CrownTuning.HOOK_PULL_TICKS + 4)
+                .thenExecute(() -> {
+                    helper.assertFalse(ZeroHook.catching(wearer) || ZeroHook.reeling(wearer), "the catch never ended");
+                    helper.assertTrue(husk.position().distanceTo(wearer.position()) < 5, "not taken up, the husk wasn't hauled in: "
+                            + husk.position().distanceTo(wearer.position()));
+                    helper.assertTrue(CrownHelper.data(wearer).hookWaveReady == 0, "a haul spent the slam's cooldown");
+                    husk.discard();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_reel", timeoutTicks = 140)
+    public static void zeroHookReelAndALookDownSlams(GameTestHelper helper) {
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 225, 0);
+        Husk husk = airborneHusk(helper, ground, true);
+        float pitch = pitchAt(husk, ground);
+        ServerPlayer wearer = wearer(helper, ground, pitch);
+        CrownPlayerData data = CrownHelper.data(wearer);
+        double[] caught = new double[1], lowest = {husk.getY()};
+        helper.onEachTick(() -> lowest[0] = Math.min(lowest[0], husk.getY()));
+        helper.assertTrue(ZeroHook.flingDamage(CrownTuning.FLING_NEAR) == CrownTuning.FLING_DAMAGE && ZeroHook.flingDamage(100) == CrownTuning.FLING_MAX
+                && ZeroHook.flingDamage(12) > ZeroHook.flingDamage(6), "a slam further out doesn't hurt more");
+        helper.assertTrue(ZeroHook.reelOut(3, 10) > ZeroHook.reelOut(1, 10) && ZeroHook.reelOut(CrownTuning.REEL_TOP_SPEED, 10) > CrownTuning.REEL_MAX,
+                "a fast swing doesn't throw it out faster than the reel draws it in");
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    clearOthers(helper, ground, husk);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true);
+                })
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.catching(wearer), "the husk in the air wasn't caught");
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false); // pressed again, and held
+                    helper.assertTrue(ZeroHook.reeling(wearer), "pressing again in the window didn't take up the reel");
+                    caught[0] = ZeroHook.reelLength(wearer);
+                    husk.setNoGravity(false);
+                })
+                .thenIdle(CrownTuning.REEL_FREEZE_TICKS - 2)
+                .thenExecute(() -> helper.assertTrue(Math.abs(ZeroHook.reelLength(wearer) - caught[0]) < 0.6,
+                        "the hook didn't freeze first: " + caught[0] + " to " + ZeroHook.reelLength(wearer)))
+                .thenIdle(8)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.reeling(wearer), "the reel ended by itself (" + ZeroHook.reelLength(wearer) + ")");
+                    helper.assertTrue(ZeroHook.reelLength(wearer) < caught[0], "the reel didn't draw it in");
+                    helper.assertTrue(data.hookWaveReady == 0, "it slammed before they looked down");
+                    wearer.setXRot(85); // a look down
+                })
+                .thenIdle(12)
+                .thenExecute(() -> {
+                    long now = CrownHelper.serverTime(wearer);
+                    helper.assertFalse(ZeroHook.out(wearer), "the slam never ended the reel");
+                    helper.assertTrue(data.hookWaveReady > now, "looking down didn't slam the husk (it got down to " + (lowest[0] - ground.y) + ")");
+                    helper.assertTrue(lowest[0] < ground.y + 0.5, "the husk wasn't brought down to the ground: " + (lowest[0] - ground.y));
+                    husk.discard();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_spin", timeoutTicks = 140)
+    public static void zeroHookSwungOutTooFarSnaps(GameTestHelper helper) {
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 245, 0);
+        Husk husk = airborneHusk(helper, ground, false);
+        ServerPlayer wearer = wearer(helper, ground, pitchAt(husk, ground));
+        boolean[] spinning = {false};
+        double[] longest = {0};
+        helper.onEachTick(() -> {
+            if (!spinning[0]) return;
+            wearer.setYRot(wearer.getYRot() + 30); // spun round as fast as they can turn
+            wearer.setXRot(-10);
+            longest[0] = Math.max(longest[0], ZeroHook.reelLength(wearer));
+        });
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    clearOthers(helper, ground, husk);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true);
+                })
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.catching(wearer), "the husk in the air wasn't caught");
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                    husk.setNoGravity(false);
+                    spinning[0] = true;
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    spinning[0] = false;
+                    helper.assertFalse(ZeroHook.out(wearer), "spun round and round, the chain never snapped (longest " + longest[0] + ")");
+                    helper.assertTrue(ZeroHook.snapped(wearer), "the reel ended, but the chain didn't snap (longest " + longest[0] + ")");
+                    helper.assertTrue(CrownHelper.data(wearer).hookWaveReady == 0, "a snapped chain spent the slam's cooldown");
+                    husk.discard();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_whip", timeoutTicks = 120)
+    public static void zeroHookReelFollowsLaterFurtherOut(GameTestHelper helper) {
+        Vec3 ground = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 60, 0);
+        Husk husk = airborneHusk(helper, ground, false);
+        ServerPlayer wearer = wearer(helper, ground, pitchAt(husk, ground));
+        Vec3[] before = new Vec3[1];
+        helper.assertTrue(ZeroHook.lag(16) > ZeroHook.lag(8) && ZeroHook.lag(8) >= 2, "the reel's lag doesn't grow with the chain");
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    clearOthers(helper, ground, husk);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, true);
+                })
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    helper.assertTrue(ZeroHook.catching(wearer), "the husk in the air wasn't caught");
+                    ActiveAbilities.handle(wearer, Ability.ZERO_HOOK, false, false);
+                })
+                .thenIdle(CrownTuning.REEL_FREEZE_TICKS + 4)
+                .thenExecute(() -> {
+                    before[0] = husk.position();
+                    wearer.setYRot(wearer.getYRot() + 60); // a quick turn
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    Vec3 moved = husk.position().subtract(before[0]);
+                    helper.assertTrue(moved.horizontalDistance() < 0.6, "8 blocks out, the husk followed the turn at once: "
+                            + moved.horizontalDistance());
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    Vec3 off = husk.position().subtract(wearer.position());
+                    Vec3 look = wearer.getLookAngle();
+                    double angle = Math.toDegrees(Math.acos(Mth.clamp(off.multiply(1, 0, 1).normalize().dot(look.multiply(1, 0, 1).normalize()), -1, 1)));
+                    helper.assertTrue(angle < 30, "the husk never came round after the turn: " + angle + "°");
+                    husk.discard();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "test_floor", batch = "zero_hook_lock", timeoutTicks = 40)
+    public static void zeroHookUnderTheLockOnlyGoesTowardAFight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 195, 0);
+        ServerPlayer wearer = wearer(helper, at, 0);
+        ServerPlayer foe = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "foe"));
+        foe.moveTo(at.x, at.y, at.z + 6, 0, 0);
+        foe.setHealth(foe.getMaxHealth());
+        java.util.List<ServerPlayer> players = java.util.List.of(wearer, foe);
+        helper.assertTrue(ZeroHook.towardFight(wearer, at.add(0, 1, 9), players), "a hook by the player they fight was refused");
+        helper.assertFalse(ZeroHook.towardFight(wearer, at.add(0, 1, -20), players), "a hook away from the fight was let through");
+        helper.assertFalse(ZeroHook.towardFight(wearer, at.add(0, 1, 9), java.util.List.of(wearer)), "a hook with nobody near counted as toward a fight");
+        foe.moveTo(at.x, at.y, at.z + 30, 0, 0);
+        helper.assertFalse(ZeroHook.towardFight(wearer, at.add(0, 1, 28), players), "a player 30 blocks off counted as a fight nearby");
+        // Along flat ground, a long pull slides; a short one, one from the air or up a cliff doesn't.
+        helper.assertTrue(ZeroHook.slides(true, new Vec3(0, 0, 12)), "a long pull along flat ground didn't slide");
+        helper.assertFalse(ZeroHook.slides(true, new Vec3(0, 0, 5)), "a short pull slid");
+        helper.assertFalse(ZeroHook.slides(false, new Vec3(0, 0, 12)), "a pull from the air slid");
+        helper.assertFalse(ZeroHook.slides(true, new Vec3(0, 6, 12)), "a pull up a cliff slid");
+        helper.succeed();
     }
 }

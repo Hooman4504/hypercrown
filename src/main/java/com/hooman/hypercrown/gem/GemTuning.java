@@ -23,8 +23,8 @@ public final class GemTuning {
     public static final int NUKE_WITHER_TICKS = 300, NUKE_SLOW_TICKS = 200, NUKE_CRATER = 18, NUKE_CRATER_DEPTH = 6;
 
     // Void Emerald: 1 s wind-up, then a horizontal rift travels the line (see RiftShape). Speed is blocks per tick.
-    public static final double VOID_LENGTH = 50, VOID_DAMAGE = 120, VOID_SPEED = 1.5, VOID_START = 3;
-    public static final double VOID_HALF_WIDTH = 6, VOID_HALF_HEIGHT = 1.75, VOID_OPEN_DISTANCE = 8;
+    public static final double VOID_LENGTH = 36, VOID_DAMAGE = 120, VOID_SPEED = 1.5, VOID_START = 3;
+    public static final double VOID_HALF_WIDTH = 4, VOID_HALF_HEIGHT = 1.75, VOID_OPEN_DISTANCE = 8;
     /** How far the crescent's tips trail behind and droop below its center, as fractions of its half width. */
     public static final double VOID_TIP_SWEEP = 1.45, VOID_TIP_DROOP = 0;
     public static final double VOID_PULL_RADIUS = 9, VOID_PULL = 0.16;

@@ -21,8 +21,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Awakening your first gem. The gems are listed on the left; the one selected is described in the middle; on the right
- * it turns above an altar. Touching the gem awakens yours: the server picks it (at random, or the one selected if the
+ * Awakening your first gem. The gems are cards on the left; the one selected sways slowly from side to side in the
+ * middle, a real 3D gem that spins round once when you switch to it, and its moves slide in on the right one after
+ * another. Its own music plays ({@link StarterMusic}). Behind it all, a
+ * backdrop in the gem's colour: a glow, slow rays and drifting sparks, each layer shifting a little with the mouse. Touching the gem awakens yours: the server picks it (at random, or the one selected if the
  * server lets players pick) and the screen reveals it, spinning through the gems until it lands on yours. The gem is
  * given by the server the moment it is picked, so closing the screen mid-reveal loses nothing. Closing it before
  * awakening leaves the choice open: /startergem brings it back.
@@ -30,6 +32,9 @@ import java.util.List;
 public final class StarterGemScreen extends FittedScreen {
     private enum Phase { BROWSE, SUMMON, SPIN, REVEAL, REFUSED }
 
+    /** How long one sway of the gem takes, there and back, while browsing; how far it turns each way; the switch spin. */
+    static final float SWAY_SECONDS = 6f, SWAY_DEGREES = 30f, SWITCH_SPIN_TICKS = 14f;
+    private static final int SPARKS = 46;
     private static final int SUMMON_TICKS = 12, MIN_SPIN_TICKS = 18, FLASH_TICKS = 10, WAVE_TICKS = 22, SPARK_TICKS = 34;
 
     private final List<CatastropheGem> offered;
@@ -42,8 +47,17 @@ public final class StarterGemScreen extends FittedScreen {
     private double nextSwitch;
     private final List<Double> schedule = new ArrayList<>();
     private double scroll;
+    /** How far the description could scroll when last drawn: scrolling stops dead there (never past and back). */
+    private double scrollMax;
     private int contentHeight;
     private float[] sparks;
+
+    // Animation state, eased toward its target each frame (in ticks of time, so it settles the same at any frame rate).
+    private float lastTime = -1, markerY = Float.NaN, parallaxX, parallaxY;
+    private float[] hover, slide;
+    private float selectedAt;
+    private float tintR = -1, tintG, tintB;
+    private final float[] drift = new float[SPARKS * 4];
 
     // Layout: everything sits on a centred stage, so a large window doesn't spread it thin.
     private int stageX, stageY, stageW, stageH;
@@ -55,6 +69,25 @@ public final class StarterGemScreen extends FittedScreen {
         super(Component.translatable("screen.hypercrown.starter.title"));
         this.offered = offered;
         this.pick = pick;
+        this.hover = new float[offered.size()];
+        this.slide = new float[offered.size()];
+        RandomSource random = RandomSource.create(7_303);
+        for (int i = 0; i < SPARKS; i++) {
+            drift[i * 4] = random.nextFloat();            // x, as a share of the width
+            drift[i * 4 + 1] = random.nextFloat();        // y, as a share of the height
+            drift[i * 4 + 2] = 0.25f + random.nextFloat(); // depth: nearer sparks are larger, faster and shift more
+            drift[i * 4 + 3] = random.nextFloat() * 6.28f; // phase of its sway
+        }
+    }
+
+    /** Selects a gem (the description slides in again). */
+    private void select(int index) {
+        index = Mth.clamp(index, 0, offered.size() - 1);
+        if (index == selected) return;
+        selected = index;
+        scroll = 0;
+        selectedAt = ticks;
+        sound(SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.25f);
     }
 
     public static void open(List<Integer> gems, boolean pick) {
@@ -73,6 +106,7 @@ public final class StarterGemScreen extends FittedScreen {
 
     @Override
     protected void layout() {
+        StarterMusic.start();
         stageW = Math.min(width - 16, 660);
         stageH = Math.min(height - 8, 380);
         stageX = (width - stageW) / 2;
@@ -80,7 +114,7 @@ public final class StarterGemScreen extends FittedScreen {
         int top = stageY + 34, bottom = stageY + stageH - 22;
         listX = stageX;
         listW = Mth.clamp(stageW * 26 / 100, 108, 160);
-        rowH = Mth.clamp((bottom - top) / Math.max(1, offered.size()), 14, 22);
+        rowH = Mth.clamp((bottom - top) / Math.max(1, offered.size()), 16, 26);
         listY = top;
         boolean threeColumns = stageW >= 460;
         if (threeColumns) {
@@ -194,8 +228,10 @@ public final class StarterGemScreen extends FittedScreen {
         clicks.clear();
         clickAreas.clear();
         float time = ticks + partial;
-        g.fill(0, 0, width, height, 0xFF060812);
-        stars(g, time);
+        float dt = lastTime < 0 ? 100 : Mth.clamp(time - lastTime, 0, 100);
+        lastTime = time;
+        animate(dt, mouseX, mouseY);
+        backdrop(g, time);
         boolean browsing = phase == Phase.BROWSE;
         g.drawCenteredString(font, title, width / 2, stageY + 9, 0xFFFFD47B);
         g.drawCenteredString(font, clip(Component.translatable(pick ? "screen.hypercrown.starter.hint_pick" : "screen.hypercrown.starter.hint"), stageW),
@@ -229,45 +265,140 @@ public final class StarterGemScreen extends FittedScreen {
         return summonStart;
     }
 
-    private void stars(GuiGraphics g, float time) {
-        RandomSource random = RandomSource.create(1983);
-        for (int i = 0; i < 70; i++) {
-            int x = random.nextInt(Math.max(1, width)), y = random.nextInt(Math.max(1, height));
-            float twinkle = 0.35f + 0.65f * (0.5f + 0.5f * Mth.sin(time * 0.07f + i * 1.7f));
-            g.fill(x, y, x + 1, y + 1, GuiShapes.fade(0xFFBFD4FF, twinkle * 0.6f));
-        }
+    /** How far toward a target to move in {@code dt} ticks, at {@code rate} per tick (frame-rate independent). */
+    private static float ease(float dt, float rate) {
+        return 1 - (float) Math.exp(-dt * rate);
     }
 
+    private void animate(float dt, int mouseX, int mouseY) {
+        // The tint follows the gem shown.
+        int target = GemPalette.argb(shown(), 255);
+        float tr = (target >> 16 & 255) / 255f, tg = (target >> 8 & 255) / 255f, tb = (target & 255) / 255f;
+        float k = tintR < 0 ? 1 : ease(dt, phase == Phase.SPIN ? 0.6f : 0.18f);
+        if (tintR < 0) tintR = tr;
+        tintR += (tr - tintR) * k;
+        tintG += (tg - tintG) * k;
+        tintB += (tb - tintB) * k;
+        // The mouse's pull on the layers: -1 to 1 across the screen.
+        float px = width == 0 ? 0 : mouseX / (float) width * 2 - 1, py = height == 0 ? 0 : mouseY / (float) height * 2 - 1;
+        float m = ease(dt, 0.12f);
+        parallaxX += (Mth.clamp(px, -1, 1) - parallaxX) * m;
+        parallaxY += (Mth.clamp(py, -1, 1) - parallaxY) * m;
+        // The cards: hover glow, and the selected one sliding out; the marker gliding to it.
+        float c = ease(dt, 0.35f);
+        boolean browsing = phase == Phase.BROWSE;
+        for (int i = 0; i < offered.size(); i++) {
+            int y = listY + i * rowH;
+            boolean over = browsing && mouseX >= listX && mouseX < listX + listW && mouseY >= y && mouseY < y + rowH;
+            hover[i] += ((over ? 1 : 0) - hover[i]) * c;
+            slide[i] += ((i == selected ? 1 : 0) - slide[i]) * c;
+        }
+        float to = listY + selected * rowH;
+        markerY = Float.isNaN(markerY) ? to : markerY + (to - markerY) * ease(dt, 0.3f);
+    }
+
+    private int tint(float alpha) {
+        return ((int) (Mth.clamp(alpha, 0, 1) * 255) << 24) | ((int) (tintR * 255) << 16) | ((int) (tintG * 255) << 8) | (int) (tintB * 255);
+    }
+
+    private int tintLight(float amount, float alpha) {
+        float r = tintR + (1 - tintR) * amount, gr = tintG + (1 - tintG) * amount, b = tintB + (1 - tintB) * amount;
+        return ((int) (Mth.clamp(alpha, 0, 1) * 255) << 24) | ((int) (r * 255) << 16) | ((int) (gr * 255) << 8) | (int) (b * 255);
+    }
+
+    /**
+     * The backdrop, back to front: a deep gradient tinted by the gem, stars, a wide glow and slow rays behind the gem,
+     * and sparks drifting up. Each layer shifts with the mouse, the nearer ones more.
+     */
+    private void backdrop(GuiGraphics g, float time) {
+        g.fillGradient(0, 0, width, height, 0xFF05060E, blend(0xFF05060E, tint(1), 0.16f));
+        float gx = altarX + altarW / 2f, gy = altarY + altarH / 2f - 6;
+        // Stars: the farthest layer.
+        RandomSource random = RandomSource.create(1983);
+        for (int i = 0; i < 90; i++) {
+            float depth = 0.3f + random.nextFloat() * 0.7f;
+            float x = random.nextInt(Math.max(1, width)) - parallaxX * 6 * depth, y = random.nextInt(Math.max(1, height)) - parallaxY * 4 * depth;
+            float twinkle = 0.35f + 0.65f * (0.5f + 0.5f * Mth.sin(time * 0.07f + i * 1.7f));
+            g.fill((int) x, (int) y, (int) x + 1, (int) y + 1, GuiShapes.fade(0xFFBFD4FF, twinkle * 0.55f * depth));
+        }
+        // The glow and rays: a middle layer, centred behind the gem.
+        float cx = gx - parallaxX * 10, cy = gy - parallaxY * 7;
+        float reach = Math.max(width, height) * 0.75f;
+        GuiShapes.glow(g, cx, cy, reach * 0.6f, tint(0.22f), tint(0));
+        GuiShapes.glow(g, cx, cy, reach * 0.28f, tintLight(0.2f, 0.18f), tint(0));
+        GuiShapes.rays(g, cx, cy, reach * 0.06f, reach, 14, time * 0.0035, 0.045, tintLight(0.3f, 0.09f), tint(0));
+        GuiShapes.rays(g, cx, cy, reach * 0.04f, reach * 0.7f, 9, -time * 0.0022 + 0.4, 0.03, tintLight(0.5f, 0.06f), tint(0));
+        // Sparks: the nearest layer, drifting up and swaying, in the gem's colour.
+        for (int i = 0; i < SPARKS; i++) {
+            float depth = drift[i * 4 + 2], phase = drift[i * 4 + 3];
+            float rise = time * 0.0016f * depth;
+            float y = ((drift[i * 4 + 1] - rise) % 1 + 1) % 1 * (height + 20) - 10 - parallaxY * 16 * depth;
+            float x = drift[i * 4] * width + Mth.sin(time * 0.03f * depth + phase) * 8 * depth - parallaxX * 22 * depth;
+            float size = 0.8f + depth * 1.4f;
+            float life = Mth.clamp(Math.min(y / 40f, (height - y) / 60f), 0, 1);
+            float flicker = 0.6f + 0.4f * Mth.sin(time * 0.15f + phase * 3);
+            int color = i % 4 == 0 ? tintLight(0.75f, 0.8f * life * flicker) : tintLight(0.35f, 0.65f * life * flicker * depth);
+            g.fill((int) x, (int) y, (int) (x + size), (int) (y + size), color);
+            if (depth > 0.9f) GuiShapes.glow(g, x + size / 2, y + size / 2, size * 3, tint(0.18f * life), tint(0));
+        }
+        // A vignette pulls the eye to the middle.
+        g.fillGradient(0, 0, width, height / 5, 0x99000000, 0x00000000);
+        g.fillGradient(0, height - height / 5, width, height, 0x00000000, 0x99000000);
+    }
+
+    private static int blend(int from, int to, float amount) {
+        int a = (int) Mth.lerp(amount, from >>> 24, to >>> 24), r = (int) Mth.lerp(amount, from >> 16 & 255, to >> 16 & 255);
+        int gr = (int) Mth.lerp(amount, from >> 8 & 255, to >> 8 & 255), b = (int) Mth.lerp(amount, from & 255, to & 255);
+        return a << 24 | r << 16 | gr << 8 | b;
+    }
+
+    /** The gems as cards: a glow when hovered, the selected one slid out with a marker that glides between them. */
     private void list(GuiGraphics g, int mouseX, int mouseY, boolean interactive) {
-        g.fill(listX - 2, listY - 2, listX + listW + 2, listY + offered.size() * rowH + 2, 0xAA0D1226);
+        int cardH = rowH - 3;
+        // The marker behind the selected card, gliding to it.
+        int color0 = GemPalette.argb(offered.get(selected), 255);
+        int my = Math.round(markerY);
+        g.fill(listX - 3, my, listX - 1, my + cardH, color0);
         for (int i = 0; i < offered.size(); i++) {
             CatastropheGem gem = offered.get(i);
             int y = listY + i * rowH;
-            boolean over = interactive && mouseX >= listX && mouseX < listX + listW && mouseY >= y && mouseY < y + rowH;
-            int color = GemPalette.argb(gem, 255);
-            if (i == selected) g.fill(listX, y, listX + listW, y + rowH, GuiShapes.fade(color, 0.28f));
-            else if (over) g.fill(listX, y, listX + listW, y + rowH, 0x30FFFFFF);
-            if (i == selected) g.fill(listX, y, listX + 2, y + rowH, color);
-            float iconScale = (rowH - 2) / 16f;
+            float h = hover[i], s = slide[i];
+            int x = listX + Math.round(s * 7 + h * 2), w = listW - 7;
+            int color = GemPalette.argb(gem, 255), light = GemPalette.light(gem, 0.45, 255);
+            // The card, its glow and its edge.
+            if (h > 0.01f || s > 0.01f) GuiShapes.glow(g, x + w / 2f, y + cardH / 2f, w * 0.62f, GuiShapes.fade(color, 0.16f * h + 0.14f * s), GuiShapes.fade(color, 0));
+            g.fill(x, y, x + w, y + cardH, blend(0xC00C1022, GuiShapes.fade(color, 0.75f), 0.18f * s + 0.1f * h));
+            GuiShapes.bar(g, x, y, x + w * (0.35f + 0.65f * s), y + cardH, GuiShapes.fade(color, 0.32f * s + 0.12f * h), GuiShapes.fade(color, 0));
+            int edge = GuiShapes.fade(light, 0.18f + 0.35f * h + 0.5f * s);
+            // Each edge drawn once, the sides between the top and bottom, so the corners don't double up.
+            g.fill(x, y, x + w, y + 1, edge);
+            g.fill(x, y + cardH - 1, x + w, y + cardH, GuiShapes.fade(edge, 0.5f));
+            g.fill(x, y + 1, x + 1, y + cardH - 1, edge);
+            g.fill(x + w - 1, y + 1, x + w, y + cardH - 1, GuiShapes.fade(edge, 0.5f));
+            float iconScale = (cardH - 3) / 16f * (1 + 0.08f * h);
             g.pose().pushPose();
-            g.pose().translate(listX + 4, y + 1, 0);
+            g.pose().translate(x + 3, y + 1.5f - 0.6f * h, 0);
             g.pose().scale(iconScale, iconScale, 1);
             g.renderItem(gem.stack(), 0, 0);
             g.pose().popPose();
             Component name = Component.translatable("item.hypercrown." + gem.id());
-            g.drawString(font, clip(name, listW - rowH - 8), listX + rowH + 6, y + (rowH - 8) / 2, i == selected ? 0xFFFFFFFF : 0xFFC4CADB, false);
+            int text = blend(0xFFB4BBCF, 0xFFFFFFFF, Math.max(s, h));
+            g.drawString(font, clip(name, w - cardH - 8), x + cardH + 4, y + (cardH - 8) / 2, text, false);
             int index = i;
-            if (interactive) click(listX, y, listX + listW, y + rowH, () -> { selected = index; scroll = 0; sound(SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.25f); });
+            if (interactive) click(listX, y, listX + listW, y + rowH, () -> select(index));
         }
     }
 
     private void info(GuiGraphics g) {
         CatastropheGem gem = phase == Phase.BROWSE ? offered.get(selected) : shown();
-        g.fill(infoX - 4, infoY - 2, infoX + infoW + 4, infoY + infoH + 2, 0xAA0D1226);
+        g.fill(infoX - 4, infoY - 2, infoX + infoW + 4, infoY + infoH + 2, 0x990A0D1C);
+        g.fill(infoX - 4, infoY - 2, infoX + infoW + 4, infoY - 1, tint(0.5f));
         int color = GemPalette.light(gem, 0.35, 255);
-        g.drawString(font, clip(Component.translatable("item.hypercrown." + gem.id()), infoW), infoX, infoY + 3, color, false);
+        float titleIn = phase == Phase.BROWSE ? Mth.clamp((lastTime - selectedAt) / 5f, 0, 1) : 1;
+        g.drawString(font, clip(Component.translatable("item.hypercrown." + gem.id()), infoW), infoX + Math.round((1 - titleIn) * 8), infoY + 3,
+                GuiShapes.fade(color, Math.max(0.02f, titleIn)), false);
         int top = infoY + 16, bottom = infoY + infoH;
-        g.fill(infoX, top - 3, infoX + infoW, top - 2, GuiShapes.fade(color, 0.5f));
+        g.fill(infoX, top - 3, infoX + Math.round(infoW * titleIn), top - 2, GuiShapes.fade(color, 0.5f));
         List<Object[]> parts = List.of(
                 new Object[]{Component.translatable("screen.hypercrown.starter.passive", Component.translatable("passive.hypercrown.gem." + gem.id())), 0xFF9BE7C2,
                         CatastropheGemItem.passiveDescription(gem)},
@@ -278,12 +409,23 @@ public final class StarterGemScreen extends FittedScreen {
         int y = top - (int) scroll;
         contentHeight = 0;
         scissor(g, infoX - 2, top, infoX + infoW + 2, bottom);
-        for (Object[] part : parts) {
-            if (y + 10 > top - 12 && y < bottom) g.drawString(font, clip((Component) part[0], infoW), infoX, y, (int) part[1], false);
-            y += 12;
-            contentHeight += 12;
+        float since = phase == Phase.BROWSE ? lastTime - selectedAt : 100;
+        for (int k = 0; k < parts.size(); k++) {
+            Object[] part = parts.get(k);
+            // Each move slides in after the one before it.
+            float in = Mth.clamp((since - 2 - k * 3.5f) / 7f, 0, 1);
+            float e = 1 - (1 - in) * (1 - in) * (1 - in);
+            int dx = Math.round((1 - e) * 14);
+            float alpha = Math.max(0.02f, e);
+            int head = GuiShapes.fade((int) part[1], alpha);
+            if (y + 10 > top - 12 && y < bottom) {
+                g.fill(infoX + dx, y + 9, infoX + dx + Math.round(font.width((Component) part[0]) * e), y + 10, GuiShapes.fade((int) part[1], 0.35f * alpha));
+                g.drawString(font, clip((Component) part[0], infoW), infoX + dx, y, head, false);
+            }
+            y += 13;
+            contentHeight += 13;
             for (FormattedCharSequence line : font.split((Component) part[2], infoW)) {
-                if (y + 10 > top - 12 && y < bottom) g.drawString(font, line, infoX, y, 0xFFDCE1EE, false);
+                if (y + 10 > top - 12 && y < bottom) g.drawString(font, line, infoX + dx, y, GuiShapes.fade(0xFFDCE1EE, alpha), false);
                 y += 10;
                 contentHeight += 10;
             }
@@ -297,7 +439,8 @@ public final class StarterGemScreen extends FittedScreen {
             contentHeight += 10;
         }
         g.disableScissor();
-        scroll = Mth.clamp(scroll, 0, Math.max(0, contentHeight - (bottom - top)));
+        scrollMax = Math.max(0, contentHeight - (bottom - top));
+        scroll = Mth.clamp(scroll, 0, scrollMax);
         if (contentHeight > bottom - top) {
             int track = bottom - top, thumb = Math.max(10, track * track / contentHeight);
             int thumbY = top + (int) ((track - thumb) * scroll / (contentHeight - track));
@@ -328,19 +471,21 @@ public final class StarterGemScreen extends FittedScreen {
         GuiShapes.rays(g, cx, cy, r * 0.28f, r * (0.95f + 0.05f * pulse), 12, turn, 0.07, GuiShapes.fade(light, 0.45f * energy), GuiShapes.fade(color, 0));
         float ringR = r * (0.6f + 0.04f * pulse);
         GuiShapes.ring(g, cx, cy, ringR, ringR + Math.max(1.5f, r * 0.03f), GuiShapes.fade(light, 0.7f), GuiShapes.fade(light, 0));
-        for (int i = 0; i < 6; i++) {
-            double a = time * (spinning ? 0.16 : 0.035) + i * Math.PI / 3;
-            float sx = cx + (float) Math.cos(a) * r * 0.78f, sy = cy + (float) Math.sin(a) * r * 0.78f * 0.55f;
-            float size = Math.max(1, r * 0.035f);
-            g.fill((int) (sx - size), (int) (sy - size), (int) (sx + size), (int) (sy + size), GuiShapes.fade(light, 0.85f));
-        }
+        orbit(g, cx, cy, r, time, spinning, light, false);
         float scale = r * 0.95f / 16f * (over ? 1.08f : 1f) * (phase == Phase.REVEAL ? 1f + 0.15f * Math.max(0, 1 - (time - landedAt) / 8f) : 1f);
-        float bob = Mth.sin(time * 0.08f) * r * 0.04f;
-        g.pose().pushPose();
-        g.pose().translate(cx - 8 * scale, cy - 8 * scale + bob, 50);
-        g.pose().scale(scale, scale, 1);
-        g.renderItem(gem.stack(), 0, 0);
-        g.pose().popPose();
+        float bob = Mth.sin(time * 0.08f) * r * 0.05f;
+        // Browsing, it sways slowly from side to side, and spins round once when you switch to it; awakening, it spins
+        // fast; landed on your gem, it spins twice more, slowing, and settles into the sway.
+        float sway = Mth.sin(time * Mth.TWO_PI / (SWAY_SECONDS * 20f)) * SWAY_DEGREES;
+        float degrees;
+        if (spinning) degrees = time * 24f;
+        else if (phase == Phase.REVEAL) degrees = sway + 720f * (1 - (float) Math.exp(-(time - landedAt) / 10f));
+        else {
+            float p = Mth.clamp((time - selectedAt) / SWITCH_SPIN_TICKS, 0, 1);
+            degrees = sway + 360f * (1 - (1 - p) * (1 - p) * (1 - p));
+        }
+        GemModel.render(g, gem.stack(), cx, cy + bob, scale * 16, degrees, -parallaxY * 8, 50);
+        orbit(g, cx, cy, r, time, spinning, light, true);
         if (interactive) {
             Component caption = Component.translatable(pick ? "screen.hypercrown.starter.touch_pick" : "screen.hypercrown.starter.touch");
             int alpha = over ? 0xFF : (int) (0x99 + 0x44 * pulse);
@@ -349,6 +494,24 @@ public final class StarterGemScreen extends FittedScreen {
         } else if (spinning) {
             g.drawCenteredString(font, Component.translatable("screen.hypercrown.starter.awakening"), (int) cx, (int) (cy + r + 6), GuiShapes.fade(light, 0.6f + 0.4f * pulse));
         }
+    }
+
+    /**
+     * The six squares circling the gem on a tilted ring: those on the far side (the top of the ellipse) are drawn
+     * behind it, those on the near side (the bottom) in front of it, a little larger.
+     */
+    private void orbit(GuiGraphics g, float cx, float cy, float r, float time, boolean spinning, int light, boolean front) {
+        g.pose().pushPose();
+        if (front) g.pose().translate(0, 0, 260 + r * 2.5f); // past the 3D gem's depth
+        for (int i = 0; i < 6; i++) {
+            double a = time * (spinning ? 0.16 : 0.035) + i * Math.PI / 3;
+            float depth = (float) Math.sin(a); // -1 far, 1 near
+            if ((depth > 0) != front) continue;
+            float sx = cx + (float) Math.cos(a) * r * 0.78f, sy = cy + depth * r * 0.78f * 0.55f;
+            float size = Math.max(1, r * 0.035f * (1 + 0.3f * depth));
+            g.fill((int) (sx - size), (int) (sy - size), (int) (sx + size), (int) (sy + size), GuiShapes.fade(light, 0.7f + 0.2f * depth));
+        }
+        g.pose().popPose();
     }
 
     private void reveal(GuiGraphics g, float cx, float cy, float r, float time, int mouseX, int mouseY) {
@@ -435,16 +598,16 @@ public final class StarterGemScreen extends FittedScreen {
 
     @Override
     protected boolean fittedMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (phase == Phase.BROWSE && mouseX < listX + listW) selected = Mth.clamp(selected - (int) Math.signum(scrollY), 0, offered.size() - 1);
-        else scroll -= scrollY * 20;
+        if (phase == Phase.BROWSE && mouseX < listX + listW) select(selected - (int) Math.signum(scrollY));
+        else scroll = Mth.clamp(scroll - scrollY * 20, 0, scrollMax);
         return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (phase == Phase.BROWSE) {
-            if (keyCode == 265) { selected = Math.max(0, selected - 1); scroll = 0; return true; }              // up
-            if (keyCode == 264) { selected = Math.min(offered.size() - 1, selected + 1); scroll = 0; return true; } // down
+            if (keyCode == 265) { select(selected - 1); return true; } // up
+            if (keyCode == 264) { select(selected + 1); return true; } // down
             if (keyCode == 257 || keyCode == 32) { awaken(); return true; }                                      // enter, space
         }
         if (keyCode == 256 && (phase == Phase.SUMMON || phase == Phase.SPIN)) {
@@ -483,6 +646,13 @@ public final class StarterGemScreen extends FittedScreen {
 
     public void previewSelect(int index) {
         selected = Mth.clamp(index, 0, offered.size() - 1);
+        selectedAt = ticks;
+    }
+
+    /** Lets the screenshot harness put the mouse somewhere and settle the animations, as if time had passed. */
+    public void previewSettle(int mouseX, int mouseY) {
+        for (int i = 0; i < 60; i++) animate(1, mouseX, mouseY);
+        selectedAt = ticks - 100;
     }
 
     public @Nullable ItemStack previewGem() { return shown().stack(); }

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "tools",
+  "pattern": ["CRC", "CMC", "CCC"],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "M": { "item": "minecraft:compass" }
+  },
+  "result": { "id": "hypercrown:tracker_tablet", "count": 1 }
+}

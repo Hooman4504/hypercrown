@@ -40,8 +40,10 @@ import java.util.List;
 /**
  * Winning the contest: the crown's owner has to hold it for a set time. Time only counts while they are online and
  * wearing it, and while enough other players are online to come for it. It starts over whenever the crown changes
- * hands or falls (see {@link CrownContest}). Everyone sees a bar with who holds it, how long they have left, and roughly
- * where they are, more precisely the closer they get to winning. A second bar shows where the Dragon Egg is.
+ * hands or falls (see {@link CrownContest}). A bar shows who holds it, how long they have left, and roughly where they
+ * are, more precisely the closer they get to winning; a second bar shows where the Dragon Egg is. The bars are shown to
+ * those holding a Tracker Tablet, and to the crown's holder (their own countdown); to everyone, with
+ * {@code contestBarsForEveryone}. The tablet's screen shows the same.
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID)
 public final class CrownHold {
@@ -51,6 +53,11 @@ public final class CrownHold {
     static final int[] MILESTONES = {25, 50, 75, 90};
     private static final int UPDATE_TICKS = 20;
     private static @Nullable ServerBossEvent crownBar, eggBar;
+    /** What the bars say (null: nothing to show), kept for the Tracker Tablet's screen; and who holds the crown. */
+    private static @Nullable Component lastCrownText, lastEggText;
+    private static @Nullable java.util.UUID holderId;
+    /** How often who sees the bars is checked (a tablet taken in hand shows them within this many ticks). */
+    private static final int VIEWER_TICKS = 4;
 
     public static long target() {
         return HypercrownConfig.HOLD_MINUTES_TO_WIN.get() * 60L * 20L;
@@ -168,9 +175,13 @@ public final class CrownHold {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
-        if (server.overworld().getGameTime() % UPDATE_TICKS != 0) return;
+        long time = server.overworld().getGameTime();
+        if (time % VIEWER_TICKS == 0 && time % UPDATE_TICKS != 0) refreshViewers(server);
+        if (time % UPDATE_TICKS != 0) return;
         DragonEggTracker.update(server);
         if (!CrownContest.active()) {
+            lastCrownText = lastEggText = null;
+            holderId = null;
             hide();
             return;
         }
@@ -186,7 +197,11 @@ public final class CrownHold {
             if (owner != null && CrownPedestalBlock.openSky(pedestal.getLevel(), pedestal.getBlockPos()))
                 advance(server, owner.id(), owner.name(), Component.literal(owner.name()), others, pedestalTicks() * rate);
         }
-        if (HypercrownConfig.CONTEST_BARS.get()) updateBars(server, holder, pedestal, others);
+        CrownWorldData world = CrownWorldData.get(server);
+        lastCrownText = crownText(server, world, holder, pedestal, others);
+        lastEggText = DragonEggTracker.barText(world);
+        holderId = holder == null ? null : holder.getUUID();
+        if (HypercrownConfig.CONTEST_BARS.get()) updateBars(server);
         else hide();
     }
 
@@ -196,21 +211,42 @@ public final class CrownHold {
         return (int) online.stream().filter(p -> owner == null || !p.getUUID().equals(owner.id())).count();
     }
 
-    private static void updateBars(MinecraftServer server, @Nullable ServerPlayer holder, @Nullable CrownPedestalBlockEntity pedestal, int others) {
+    /** Whether a player sees the bars: holding a Tracker Tablet, holding the crown, or everyone does. */
+    public static boolean seesBars(ServerPlayer player) {
+        return HypercrownConfig.CONTEST_BARS_FOR_EVERYONE.get() || player.getUUID().equals(holderId)
+                || player.getMainHandItem().is(ModRegistries.TRACKER_TABLET.get()) || player.getOffhandItem().is(ModRegistries.TRACKER_TABLET.get());
+    }
+
+    /** Shows the bars to those who see them now, and takes them from those who don't. */
+    private static void refreshViewers(MinecraftServer server) {
+        if (crownBar == null || eggBar == null) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (seesBars(player)) {
+                crownBar.addPlayer(player);
+                eggBar.addPlayer(player);
+            } else {
+                crownBar.removePlayer(player);
+                eggBar.removePlayer(player);
+            }
+        }
+    }
+
+    /** What the Tracker Tablet shows: the crown's line and the egg's (either null if there is nothing to say). */
+    public static @Nullable Component trackerCrown() { return lastCrownText; }
+    public static @Nullable Component trackerEgg() { return lastEggText; }
+
+    private static void updateBars(MinecraftServer server) {
         CrownWorldData world = CrownWorldData.get(server);
         ServerBossEvent crown = crownBar == null ? crownBar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10) : crownBar;
         ServerBossEvent egg = eggBar == null ? eggBar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS) : eggBar;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            crown.addPlayer(player);
-            egg.addPlayer(player);
-        }
-        Component crownText = crownText(server, world, holder, pedestal, others);
+        refreshViewers(server);
+        Component crownText = lastCrownText;
         crown.setVisible(crownText != null);
         if (crownText != null) {
             crown.setName(crownText);
             crown.setProgress(world.winnerId() != null ? 1f : (float) Math.min(1, (double) world.holdTicks() / target()));
         }
-        Component eggText = DragonEggTracker.barText(world);
+        Component eggText = lastEggText;
         egg.setVisible(eggText != null);
         if (eggText != null) {
             egg.setName(eggText);

@@ -16,6 +16,8 @@ public final class DeveloperWorkspace {
     public static final int SCHEMA_VERSION = 1;
     public static final int MAX_JSON_CHARS = 30_000;
     public static final int MAX_SNAPSHOT_JSON_CHARS = 250_000;
+    /** The longest cooldown any crown ability allows (a day: Hyperwarp, True Orbital and Whiteout run in real time). */
+    public static final int MAX_COOLDOWN_SECONDS = 86_400;
     public static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
     public int schemaVersion = SCHEMA_VERSION;
@@ -25,6 +27,28 @@ public final class DeveloperWorkspace {
     public List<VisualEffect> visualEffects = new ArrayList<>();
     public List<SoundPreset> sounds = new ArrayList<>();
     public List<ConfigBackup> configBackups = new ArrayList<>();
+    /**
+     * Sent with a save, never stored: each registered ability's switch and cooldown as the client last received them
+     * from the server. The server writes to the config only what differs from these (what the operator changed), so a
+     * copy that is out of date, or not the server's at all, can't write over the rest.
+     */
+    public @org.jetbrains.annotations.Nullable java.util.Map<String, CoreValues> sentFrom;
+
+    /** The registered abilities' switches and cooldowns in this workspace, by id. */
+    public java.util.Map<String, CoreValues> coreValues() {
+        java.util.Map<String, CoreValues> values = new java.util.LinkedHashMap<>();
+        for (AbilityDraft draft : abilities) if (draft.core) values.put(draft.id, new CoreValues(draft.enabled, draft.cooldownSeconds));
+        return values;
+    }
+
+    /** A registered ability's switch and cooldown. */
+    public static final class CoreValues {
+        public boolean enabled = true;
+        public double cooldownSeconds;
+
+        public CoreValues() {}
+        public CoreValues(boolean enabled, double cooldownSeconds) { this.enabled = enabled; this.cooldownSeconds = cooldownSeconds; }
+    }
 
     public static DeveloperWorkspace defaults() {
         DeveloperWorkspace workspace = new DeveloperWorkspace();
@@ -36,7 +60,7 @@ public final class DeveloperWorkspace {
             draft.core = true;
             draft.active = ability.active;
             draft.enabled = true;
-            draft.cooldownSeconds = defaultCooldown(ability);
+            draft.cooldownSeconds = com.hooman.hypercrown.config.HypercrownConfig.defaultCooldownSeconds(ability);
             draft.action = "damage";
             draft.target = ability.active ? "nearest_enemy" : "self";
             draft.trigger = ability.active ? "keybind" : "passive";
@@ -117,8 +141,17 @@ public final class DeveloperWorkspace {
         return effect;
     }
 
-    public static DeveloperWorkspace parse(String json) {
-        if (json == null || json.length() > MAX_JSON_CHARS) throw new JsonParseException("Workspace is too large (maximum 30,000 characters).");
+    /** Reads a workspace a client sent, or one pasted in: at most {@link #MAX_JSON_CHARS}, which leaves out config backups. */
+    public static DeveloperWorkspace parse(String json) { return parse(json, MAX_JSON_CHARS); }
+
+    /**
+     * Reads the server's own copy (its saved file, or a snapshot of it): config backups make it larger than anything a
+     * client sends, up to {@link #MAX_SNAPSHOT_JSON_CHARS}.
+     */
+    public static DeveloperWorkspace parseStored(String json) { return parse(json, MAX_SNAPSHOT_JSON_CHARS); }
+
+    private static DeveloperWorkspace parse(String json, int maxChars) {
+        if (json == null || json.length() > maxChars) throw new JsonParseException(String.format(Locale.ROOT, "Workspace is too large (maximum %,d characters).", maxChars));
         DeveloperWorkspace workspace = GSON.fromJson(JsonParser.parseString(json), DeveloperWorkspace.class);
         if (workspace == null) throw new JsonParseException("Workspace must be a JSON object.");
         if (workspace.schemaVersion > SCHEMA_VERSION || workspace.schemaVersion < 1)
@@ -174,6 +207,10 @@ public final class DeveloperWorkspace {
             if (backups.size() < 5) backups.add(backup);
         }
         workspace.configBackups = backups;
+        if (workspace.sentFrom != null) {
+            if (workspace.sentFrom.size() > 64) throw new JsonParseException("A save can name at most 64 registered abilities.");
+            workspace.sentFrom.values().removeIf(Objects::isNull);
+        }
         return workspace;
     }
 
@@ -186,22 +223,6 @@ public final class DeveloperWorkspace {
             result.append(word.substring(0, 1).toUpperCase(Locale.ROOT)).append(word.substring(1));
         }
         return result.toString();
-    }
-
-    private static int defaultCooldown(Ability ability) {
-        return switch (ability) {
-            case BLINK -> 5;
-            case ANCHOR, TIME_SNARE -> 30;
-            case ENERGY_BEAM -> 10;
-            case WEATHER_CONTROL -> 60;
-            case HYPERSTEP -> 12;
-            case HYPERBREAK -> 30;
-            case CROWN_NOVA, CROWN_GUARD -> 35;
-            case TACTICAL_AWARENESS -> 15;
-            case PHASE_DASH -> 18;
-            case CHAIN_LIGHTNING -> 25;
-            default -> 0;
-        };
     }
 
     private static void validateIds(List<String> ids, String kind) {
@@ -243,7 +264,7 @@ public final class DeveloperWorkspace {
         public void normalize() {
             name = text(name, "Unnamed ability", 80);
             description = text(description, "", 240);
-            cooldownSeconds = clamp(cooldownSeconds, 0, 3600, 5);
+            cooldownSeconds = clamp(cooldownSeconds, 0, MAX_COOLDOWN_SECONDS, 5); // each ability's own range is checked by the server
             manaCost = clamp(manaCost, 0, 100_000, 0);
             damage = clamp(damage, 0, 1_000, 4);
             range = clamp(range, 0, 64, 8);

@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +27,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -68,6 +70,31 @@ public final class DragonEggTracker {
         CrownWorldData.get(level.getServer()).setEgg(EggState.PLACED, dim(level), event.getPos().asLong(), null);
     }
 
+    /**
+     * A placed egg falls like sand, and a falling block that drops out of the world is gone: an egg over the void (at an
+     * End island's edge, or where hitting it sent it) would be lost. Just below the world's floor it is caught and
+     * becomes a dropped egg instead, floating above the void like any dropped egg (see {@code CrownContest.guardDropped}).
+     * While it falls, it is followed, so the record knows where it lands.
+     */
+    @SubscribeEvent
+    public static void onFallingTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof FallingBlockEntity falling) || !(falling.level() instanceof ServerLevel level) || falling.isRemoved()
+                || !enabled() || !falling.getBlockState().is(Blocks.DRAGON_EGG)) return;
+        if (falling.getY() >= level.getMinBuildHeight()) {
+            CrownWorldData.get(level.getServer()).setEgg(EggState.DROPPED, dim(level), falling.blockPosition().asLong(), null);
+            return;
+        }
+        falling.discard();
+        ItemEntity item = new ItemEntity(level, falling.getX(), level.getMinBuildHeight() + 1, falling.getZ(), new ItemStack(Items.DRAGON_EGG), 0, 0, 0);
+        item.setNoGravity(true);
+        item.setInvulnerable(true);
+        item.setUnlimitedLifetime();
+        level.addFreshEntity(item);
+        seenDropped(item);
+        level.getServer().getPlayerList().broadcastSystemMessage(
+                Component.translatable("message.hypercrown.egg.caught").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+    }
+
     /** The egg can't leave the world with a player: it falls where they stood. */
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -108,6 +135,14 @@ public final class DragonEggTracker {
                 BlockPos moved = search(level, pos);
                 if (moved != null) world.setEgg(EggState.PLACED, world.eggDim(), moved.asLong(), null);
                 else world.clearEgg();
+            }
+            case DROPPED -> {
+                // A falling egg that landed is a placed one again (a dropped egg item keeps saying where it lies).
+                ServerLevel level = level(server, world.eggDim());
+                BlockPos pos = BlockPos.of(world.eggPos());
+                if (level == null || !level.isLoaded(pos)) return;
+                for (BlockPos at : new BlockPos[]{pos, pos.below(), pos.above()})
+                    if (level.getBlockState(at).is(Blocks.DRAGON_EGG)) world.setEgg(EggState.PLACED, world.eggDim(), at.asLong(), null);
             }
             case UNKNOWN -> {
                 // The egg the first dragon leaves is set on the exit portal directly, without a placement event.

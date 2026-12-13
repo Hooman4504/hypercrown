@@ -33,6 +33,8 @@ public final class CrownManualScreen extends FittedScreen {
     private final List<Chapter> chapters = ManualBook.chapters();
     private int chapter, page;
     private double scroll, sideScroll;
+    /** How far the page and the side list could scroll when last drawn: scrolling stops dead there (never past and back). */
+    private double scrollMax, sideScrollMax;
     private EditBox search;
     private String query = "";
 
@@ -198,7 +200,8 @@ public final class CrownManualScreen extends FittedScreen {
         }
         int top = panelY + HEADER + 22, bottom = panelY + panelH - FOOTER - 4, left = panelX + 6, right = panelX + sideW + 2;
         int total = sideRows.size() * ROW;
-        sideScroll = Mth.clamp(sideScroll, 0, Math.max(0, total - (bottom - top)));
+        sideScrollMax = Math.max(0, total - (bottom - top));
+        sideScroll = Mth.clamp(sideScroll, 0, sideScrollMax);
         scissor(g, left, top, right, bottom);
         for (int i = 0; i < sideRows.size(); i++) {
             SideRow row = sideRows.get(i);
@@ -257,7 +260,8 @@ public final class CrownManualScreen extends FittedScreen {
             contentHeight += used;
         }
         g.disableScissor();
-        scroll = Mth.clamp(scroll, 0, Math.max(0, contentHeight - bodyH));
+        scrollMax = Math.max(0, contentHeight - bodyH);
+        scroll = Mth.clamp(scroll, 0, scrollMax);
         scrollbar(g, bodyX + bodyW + 3, bodyY, bodyY + bodyH, scroll, contentHeight);
     }
 
@@ -391,10 +395,15 @@ public final class CrownManualScreen extends FittedScreen {
         return false;
     }
 
+    /** Scrolls the page, stopping dead at its ends. */
+    private void scrollBy(double by) {
+        scroll = Mth.clamp(scroll + by, 0, scrollMax);
+    }
+
     @Override
     protected boolean fittedMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX < panelX + sideW + 4) sideScroll -= scrollY * ROW * 2;
-        else scroll -= scrollY * SCROLL_STEP * 2;
+        if (mouseX < panelX + sideW + 4) sideScroll = Mth.clamp(sideScroll - scrollY * ROW * 2, 0, sideScrollMax);
+        else scrollBy(-scrollY * SCROLL_STEP * 2);
         return true;
     }
 
@@ -404,10 +413,10 @@ public final class CrownManualScreen extends FittedScreen {
         switch (keyCode) {
             case 263 -> { step(-1); return true; }        // left
             case 262 -> { step(1); return true; }         // right
-            case 265 -> { scroll -= SCROLL_STEP; return true; }  // up
-            case 264 -> { scroll += SCROLL_STEP; return true; }  // down
-            case 266 -> { scroll -= bodyH - 20; return true; }   // page up
-            case 267 -> { scroll += bodyH - 20; return true; }   // page down
+            case 265 -> { scrollBy(-SCROLL_STEP); return true; }  // up
+            case 264 -> { scrollBy(SCROLL_STEP); return true; }   // down
+            case 266 -> { scrollBy(-(bodyH - 20)); return true; } // page up
+            case 267 -> { scrollBy(bodyH - 20); return true; }    // page down
             case 268 -> { go(0, 0); return true; }        // home
             default -> { }
         }

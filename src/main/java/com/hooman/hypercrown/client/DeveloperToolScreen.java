@@ -60,7 +60,7 @@ public final class DeveloperToolScreen extends FittedScreen {
     public DeveloperToolScreen(DeveloperWorkspace.Snapshot snapshot) {
         super(Component.literal("Hypercrown Developer Workshop"));
         this.snapshot = snapshot;
-        this.workspace = parseWorkspace(snapshot == null ? null : snapshot.workspaceJson);
+        adopt(snapshot == null ? null : snapshot.workspaceJson);
         ViewState saved = lastViewState;
         tab = saved.tab;
         selectedAbility = existingId(workspace.abilities.stream().map(a -> a.id).toList(), saved.selectedAbility);
@@ -89,10 +89,35 @@ public final class DeveloperToolScreen extends FittedScreen {
         return ids.contains(selected) ? selected : ids.isEmpty() ? "" : ids.get(0);
     }
 
-    private static DeveloperWorkspace parseWorkspace(String json) {
-        try { return DeveloperWorkspace.parse(json); }
-        catch (RuntimeException exception) { return DeveloperWorkspace.defaults(); }
+    /** The server's copy, as sent (config backups and all), or null if it can't be read. */
+    private static @org.jetbrains.annotations.Nullable DeveloperWorkspace parseWorkspace(String json) {
+        try { return DeveloperWorkspace.parseStored(json); }
+        catch (RuntimeException exception) { return null; }
     }
+
+    /**
+     * Takes the server's copy into the forms, and remembers its abilities' switches and cooldowns (saves send them, so
+     * the server can tell what was changed here). If it can't be read, the forms show the built-in defaults, but saving
+     * stays off: saving those would write them over the server's settings.
+     */
+    private void adopt(String json) {
+        DeveloperWorkspace parsed = parseWorkspace(json);
+        if (parsed != null) {
+            workspace = parsed;
+            received = parsed.coreValues();
+            unreadable = null;
+            return;
+        }
+        workspace = DeveloperWorkspace.defaults();
+        received = null;
+        unreadable = json == null ? "nothing was sent" : json.length() > DeveloperWorkspace.MAX_SNAPSHOT_JSON_CHARS ? "it is too large" : "it is malformed";
+        showMessage("The workshop couldn't read the server's workspace (" + unreadable + "), so saving is off. Close and reopen it to try again.", false);
+    }
+
+    /** Why the server's workspace couldn't be read, or null if it was. While set, nothing is saved. */
+    private @org.jetbrains.annotations.Nullable String unreadable;
+    /** The registered abilities' switches and cooldowns as last received from the server. */
+    private @org.jetbrains.annotations.Nullable java.util.Map<String, DeveloperWorkspace.CoreValues> received;
 
     /** The workshop's forms need about this much room; on smaller windows it draws at a smaller GUI scale (see FittedScreen). */
     @Override protected int minWidth() { return 600; }
@@ -132,6 +157,16 @@ public final class DeveloperToolScreen extends FittedScreen {
             case DEBUG -> initDebug();
             case LOGS -> initLogs();
         }
+    }
+
+    /** For screenshots: the Abilities tab, with this ability selected and its row scrolled into the list. */
+    public void showAbility(String id) {
+        commitFields();
+        tab = Tab.ABILITIES;
+        selectedAbility = id;
+        abilityPage = 0;
+        abilityOffset = Math.max(0, workspace.abilities.stream().map(a -> a.id).toList().indexOf(id) - 2);
+        init();
     }
 
     private void switchTab(Tab selected) {
@@ -930,8 +965,17 @@ public final class DeveloperToolScreen extends FittedScreen {
     private void saveWorkspace() {
         if (pendingSave) return;
         commitFields();
+        if (unreadable != null) {
+            pendingHistoryAction = "";
+            showMessage("Not saved: the server's workspace couldn't be read here (" + unreadable + "). Close and reopen the workshop.", false);
+            return;
+        }
         pendingSave = true; localDirty = false;
-        DeveloperToolClient.request("save", DeveloperWorkspace.GSON.toJson(workspace));
+        // The server keeps its own config backups: leaving them out keeps the request well under the size limit.
+        DeveloperWorkspace sent = DeveloperWorkspace.GSON.fromJson(DeveloperWorkspace.GSON.toJson(workspace), DeveloperWorkspace.class);
+        sent.configBackups = new java.util.ArrayList<>();
+        sent.sentFrom = received;
+        DeveloperToolClient.request("save", DeveloperWorkspace.GSON.toJson(sent));
     }
 
     private void applyHistory(String action) {
@@ -953,7 +997,8 @@ public final class DeveloperToolScreen extends FittedScreen {
 
     private void importWorkspace() {
         try {
-            workspace = DeveloperWorkspace.parse(Minecraft.getInstance().keyboardHandler.getClipboard());
+            workspace = DeveloperWorkspace.parseStored(Minecraft.getInstance().keyboardHandler.getClipboard());
+            unreadable = null; // a whole workspace, chosen on purpose: saving it is what Import is for
             selectedAbility = workspace.abilities.stream().findFirst().map(a -> a.id).orElse("");
             selectedParticle = workspace.particles.stream().findFirst().map(p -> p.id).orElse("");
             selectedEffect = workspace.visualEffects.stream().findFirst().map(effect -> effect.id).orElse("");
@@ -983,7 +1028,7 @@ public final class DeveloperToolScreen extends FittedScreen {
         if (pendingSave) {
             pendingSave = false;
             if (updated.success) {
-                workspace = parseWorkspace(updated.workspaceJson);
+                adopt(updated.workspaceJson);
                 localDirty = false;
             } else {
                 localDirty = true;
@@ -999,11 +1044,11 @@ public final class DeveloperToolScreen extends FittedScreen {
             pendingConfig = false;
             if (updated.success) {
                 DeveloperWorkspace serverWorkspace = parseWorkspace(updated.workspaceJson);
-                workspace.configBackups = serverWorkspace.configBackups;
+                if (serverWorkspace != null) workspace.configBackups = serverWorkspace.configBackups;
                 init();
             }
         } else if (!localDirty && updated.workspaceJson != null && !updated.workspaceJson.equals("{}")) {
-            workspace = parseWorkspace(updated.workspaceJson);
+            adopt(updated.workspaceJson);
             init();
         }
     }

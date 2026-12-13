@@ -421,6 +421,46 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
+    /**
+     * Rift Cut never reaches behind its caster: a husk 3 blocks behind them is neither hurt nor pulled, however the
+     * crescent's tips sweep back or its pull reaches; one 10 blocks ahead is cut.
+     */
+    @GameTest(template = "test_floor", batch = "rift_cut_behind", timeoutTicks = 120)
+    public static void riftCutNeverReachesBehind(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "rift_cut_test"));
+        BlockPos at = helper.absolutePos(new BlockPos(1, 170, 1));
+        net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(at);
+        for (int cx = -1; cx <= 2; cx++)
+            for (int cz = -1; cz <= 1; cz++)
+                level.setChunkForced(chunk.x + cx, chunk.z + cz, true);
+        // Facing east, down the X axis.
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, -90, 0);
+        java.util.function.Function<Double, net.minecraft.world.entity.monster.Husk> husk = dx -> {
+            var h = net.minecraft.world.entity.EntityType.HUSK.create(level);
+            h.moveTo(player.getX() + dx, player.getY(), player.getZ() + 1, 0, 0);
+            h.setNoGravity(true);
+            h.setNoAi(true);
+            level.addFreshEntity(h);
+            return h;
+        };
+        var behind = husk.apply(-3.0);
+        var ahead = husk.apply(10.0);
+        double behindX = behind.getX();
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> VoidRift.launch(level, player, player.getEyePosition(), new net.minecraft.world.phys.Vec3(1, 0, 0), 1, 0))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(behind.isAlive() && behind.getHealth() >= behind.getMaxHealth(), "the rift hurt a husk behind its caster");
+                    helper.assertTrue(behind.getX() <= behindX + 0.05, "the rift pulled a husk behind its caster toward it: " + (behind.getX() - behindX));
+                    helper.assertTrue(!ahead.isAlive() || ahead.getHealth() < ahead.getMaxHealth(), "the rift missed a husk 10 blocks ahead");
+                    behind.discard();
+                    ahead.discard();
+                })
+                .thenSucceed();
+    }
+
     /** Using a sharpened scythe puts you at your last rift and stops it; it waits until it has run out to go on cooldown. */
     @GameTest(template = "test_floor")
     public static void scytheStepsThroughItsRift(GameTestHelper helper) {
@@ -988,9 +1028,61 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
-    /** The holder sets the crown on a pedestal, time counts slower there, a rival takes it, a logout sends it home, and breaking it drops it. */
+    /** A falling egg is followed until it lands, and one that falls out of the world is caught as a dropped egg floating above the void. */
     @GameTest(template = "test_floor", batch = "crown_contest")
+    public static void fallingEggIsCaughtAboveTheVoid(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        CrownWorldData world = CrownWorldData.get(level.getServer());
+        BlockPos at = helper.absolutePos(new BlockPos(2, 3, 2));
+        java.util.List<net.minecraft.world.entity.Entity> made = new java.util.ArrayList<>();
+        try {
+            // Falling and landing: the record follows it, then sees it placed where it landed.
+            level.setBlock(at, net.minecraft.world.level.block.Blocks.DRAGON_EGG.defaultBlockState(), 2);
+            var falling = net.minecraft.world.entity.item.FallingBlockEntity.fall(level, at, net.minecraft.world.level.block.Blocks.DRAGON_EGG.defaultBlockState());
+            made.add(falling);
+            com.hooman.hypercrown.event.DragonEggTracker.onFallingTick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(falling));
+            helper.assertTrue(world.eggState() == CrownWorldData.EggState.DROPPED && world.eggPos() == falling.blockPosition().asLong(), "a falling egg is not followed");
+            level.setBlock(at, net.minecraft.world.level.block.Blocks.DRAGON_EGG.defaultBlockState(), 2);
+            com.hooman.hypercrown.event.DragonEggTracker.update(level.getServer());
+            helper.assertTrue(world.eggState() == CrownWorldData.EggState.PLACED && world.eggPos() == at.asLong(), "a landed egg is not seen as placed");
+            level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+
+            // Out of the world: caught just above the floor as a dropped egg that floats and can't be destroyed.
+            int minY = level.getMinBuildHeight();
+            falling.setPos(at.getX() + 0.5, minY - 3, at.getZ() + 0.5);
+            com.hooman.hypercrown.event.DragonEggTracker.onFallingTick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(falling));
+            helper.assertTrue(falling.isRemoved(), "the falling egg was left to fall out of the world");
+            var caught = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(at.getX() - 1, minY - 1, at.getZ() - 1, at.getX() + 2, minY + 3, at.getZ() + 2),
+                    e -> e.getItem().is(net.minecraft.world.item.Items.DRAGON_EGG));
+            made.addAll(caught);
+            helper.assertTrue(caught.size() == 1, "the egg was not caught above the void: " + caught.size());
+            var item = caught.get(0);
+            helper.assertTrue(item.getY() >= minY + 1 && item.isNoGravity() && item.isInvulnerable(), "the caught egg does not float safely");
+            helper.assertTrue(world.eggState() == CrownWorldData.EggState.DROPPED, "the caught egg is not recorded as dropped");
+        } finally {
+            made.forEach(net.minecraft.world.entity.Entity::discard);
+            level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            world.clearEgg();
+        }
+        helper.succeed();
+    }
+
+    /** The holder sets the crown on a pedestal, time counts slower there, a rival takes it, a logout sends it home, and breaking it drops it. */
+    @GameTest(template = "test_floor", batch = "crown_contest", timeoutTicks = 100)
     public static void pedestalHoldsTheCrown(GameTestHelper helper) {
+        // The pedestal needs open sky. Test spots are reused from batch to batch, and other tests build floors high up
+        // that stay: clear the sky over this one, and wait for the light to follow.
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-1, 3, -1), new BlockPos(at.getX() + 1, level.getMaxBuildHeight() - 1, at.getZ() + 1)))
+            if (!level.getBlockState(pos).isAir()) level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(com.hooman.hypercrown.block.CrownPedestalBlock.openSky(level, at), "the test pedestal never got open sky"))
+                .thenExecute(() -> pedestalHoldsTheCrownNow(helper));
+    }
+
+    private static void pedestalHoldsTheCrownNow(GameTestHelper helper) {
         net.minecraft.server.level.ServerLevel level = helper.getLevel();
         ServerPlayer holder = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "pedestal_holder"));
         ServerPlayer rival = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "pedestal_rival"));

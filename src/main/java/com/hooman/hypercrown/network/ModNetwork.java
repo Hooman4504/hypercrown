@@ -49,12 +49,24 @@ public final class ModNetwork {
         r.playToClient(ShootingStarPayload.TYPE, ShootingStarPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.ability.ShootingStar.receive(ctx.player(), p)));
         r.playToClient(ZeroHookPayload.TYPE, ZeroHookPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
-                com.hooman.hypercrown.ability.ZeroHook.receive(p)));
+                com.hooman.hypercrown.ability.ZeroHook.receive(p, ctx.player().level().getGameTime())));
         r.playToClient(GuidingLightPayload.TYPE, GuidingLightPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.ability.GuidingLight.receive(ctx.player(), p)));
         r.playToServer(CrownPowersPayload.TYPE, CrownPowersPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.crown.CrownPowers.handle(player, p);
         }));
+        r.playToClient(TradeStatePayload.TYPE, TradeStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.GemTradeScreen.update(p)));
+        r.playToServer(TradeActionPayload.TYPE, TradeActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.trade.GemTrades.handle(player, p);
+        }));
+        r.playToClient(HyperBookPayload.TYPE, HyperBookPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.HyperBookScreen.open(p)));
+        r.playToServer(HyperBookChoicePayload.TYPE, HyperBookChoicePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.relic.HyperBook.choose(player, p.choice());
+        }));
+        r.playToClient(TrackerPayload.TYPE, TrackerPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.TrackerTabletScreen.open(p)));
         r.playToClient(CrownNoticePayload.TYPE, CrownNoticePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.CrownPowersScreen.notice(p.message())));
         r.playToServer(StarThrustPayload.TYPE, StarThrustPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {

@@ -112,6 +112,8 @@ public final class ModRegistries {
             LOOT_MODIFIERS.register("structure_gem", () -> StructureGemLootModifier.CODEC);
     public static final DeferredHolder<MenuType<?>, MenuType<CrownForgeMenu>> CROWN_FORGE_MENU = MENUS.register(
             "crown_forge", () -> IMenuTypeExtension.create(CrownForgeMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.hooman.hypercrown.item.EnderBundleMenu>> ENDER_BUNDLE_MENU = MENUS.register(
+            "ender_bundle", () -> IMenuTypeExtension.create(com.hooman.hypercrown.item.EnderBundleMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.hooman.hypercrown.block.GemReliquaryBlock.Menu>> GEM_RELIQUARY_MENU = MENUS.register(
             "gem_reliquary", () -> IMenuTypeExtension.create(com.hooman.hypercrown.block.GemReliquaryBlock.Menu::new));
     /** Ender-chest hard, so a vault of gems isn't easily dug up; it drops itself, and the gems stay with their player. */
@@ -159,6 +161,17 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> CROWN_ACTIVE_GEM = COMPONENTS.register("crown_active_gem",
             () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8).build());
+    /**
+     * A Hypercrown's Hyperswap Module (see crown.Hyperswap): present once one is set in it, the moves on its slot's four
+     * keys by ability key ("" for an empty key).
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> CROWN_HYPERSWAP = COMPONENTS.register("crown_hyperswap",
+            () -> DataComponentType.<List<String>>builder().persistent(com.mojang.serialization.Codec.STRING.listOf(0, 4))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list(4))).build());
+    /** The gem whose move was used last from a Hypercrown's Hyperswap slot (its id): its aura is the one worn there. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> CROWN_HYPERSWAP_AURA = COMPONENTS.register("crown_hyperswap_aura",
+            () -> DataComponentType.<String>builder().persistent(com.mojang.serialization.Codec.STRING)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.crown.CrownStyle>> CROWN_STYLE = COMPONENTS.register("crown_style",
             () -> DataComponentType.<com.hooman.hypercrown.crown.CrownStyle>builder().persistent(com.hooman.hypercrown.crown.CrownStyle.CODEC)
                     .networkSynchronized(com.hooman.hypercrown.crown.CrownStyle.STREAM_CODEC).build());
@@ -175,6 +188,13 @@ public final class ModRegistries {
             () -> DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.intRange(0, 1000))
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
     /** Marks an item lying in the world as a fallen star (see Omens), by the star's id. Taken off when it is picked up. */
+    /** A Hyper Enchanted Book's three offers (enchantment ids), kept until one is picked or they are drawn again. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<net.minecraft.resources.ResourceLocation>>> HYPER_OFFERS = COMPONENTS.register("hyper_offers",
+            () -> DataComponentType.<List<net.minecraft.resources.ResourceLocation>>builder().persistent(net.minecraft.resources.ResourceLocation.CODEC.listOf()).build());
+    /** Marks an enchanted book as a Hyper Enchanted Book's, so an anvil keeps its level past the cap. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> HYPER_BOOK = COMPONENTS.register("hyper_book",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> STARFALL_CACHE = COMPONENTS.register("starfall_cache",
             () -> DataComponentType.<java.util.UUID>builder().persistent(net.minecraft.core.UUIDUtil.CODEC)
                     .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC).build());
@@ -325,6 +345,9 @@ public final class ModRegistries {
     /**
      * Who forged the crown. Crowns without this (creative / commands) are "unforged".
      */
+    /** Whose things a filled Ender Bundle holds (only they get them back where they were). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CrownOwner>> BUNDLE_OWNER = COMPONENTS.register("bundle_owner",
+            () -> DataComponentType.<CrownOwner>builder().persistent(CrownOwner.CODEC).networkSynchronized(CrownOwner.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CrownOwner>> OWNER = COMPONENTS.register("owner",
             () -> DataComponentType.<CrownOwner>builder().persistent(CrownOwner.CODEC).networkSynchronized(CrownOwner.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> CROWN_ID = COMPONENTS.register("crown_id",
@@ -354,6 +377,18 @@ public final class ModRegistries {
                     new Item.Properties().stacksTo(16).rarity(Rarity.EPIC).fireResistant())),
             ITEMS.register("crown_upgrader_3", () -> new com.hooman.hypercrown.item.CrownUpgraderItem(3,
                     new Item.Properties().stacksTo(16).rarity(Rarity.EPIC).fireResistant())));
+
+    /** The Hyperswap Module: set into a Hypercrown, it adds a slot to the gem bar whose keys hold moves of any of its gems. */
+    public static final DeferredItem<com.hooman.hypercrown.item.HyperswapModuleItem> HYPERSWAP_MODULE = ITEMS.register("hyperswap_module",
+            () -> new com.hooman.hypercrown.item.HyperswapModuleItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+
+    /** The Tracker Tablet: held, it shows the crown's and the Dragon Egg's bars; used, a screen with where they are. */
+    public static final DeferredItem<com.hooman.hypercrown.item.TrackerTabletItem> TRACKER_TABLET = ITEMS.register("tracker_tablet",
+            () -> new com.hooman.hypercrown.item.TrackerTabletItem(new Item.Properties().stacksTo(1)));
+
+    /** The Ender Bundle: carried empty, it catches everything you carry when you die. */
+    public static final DeferredItem<com.hooman.hypercrown.item.EnderBundleItem> ENDER_BUNDLE = ITEMS.register("ender_bundle",
+            () -> new com.hooman.hypercrown.item.EnderBundleItem(new Item.Properties().stacksTo(1).fireResistant()));
 
     /** The Crown Upgrader of a tier (1 to 3). */
     public static Item upgrader(int tier) {
@@ -388,6 +423,9 @@ public final class ModRegistries {
                         out.accept(CROWN_MANUAL.get());
                         out.accept(HYPERCROWN.get());
                         CROWN_UPGRADERS.forEach(upgrader -> out.accept(upgrader.get()));
+                        out.accept(HYPERSWAP_MODULE.get());
+                        out.accept(TRACKER_TABLET.get());
+                        out.accept(ENDER_BUNDLE.get());
                         out.accept(TACTICAL_CROWN.get());
                         out.accept(STRIDER_GEM.get());
                         out.accept(BULWARK_GEM.get());

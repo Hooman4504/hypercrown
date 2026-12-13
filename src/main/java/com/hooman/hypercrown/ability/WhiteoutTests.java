@@ -58,6 +58,9 @@ public final class WhiteoutTests {
         data.lastPvpTick = -10_000;
         Husk husk = EntityType.HUSK.create(level);
         husk.moveTo(at.x + 2, at.y, at.z + 1, 0, 0);
+        // Its own chunk kept loaded too (it can stand over a chunk border from the test's, where it would never move).
+        ChunkPos huskChunk = new ChunkPos(husk.blockPosition());
+        level.setChunkForced(huskChunk.x, huskChunk.z, true);
         husk.goalSelector.removeAllGoals(goal -> true);
         husk.targetSelector.removeAllGoals(goal -> true);
         level.addFreshEntity(husk);
@@ -90,6 +93,7 @@ public final class WhiteoutTests {
                     helper.assertTrue(level.getBlockState(BlockPos.containing(at.x + 0.5, at.y - 1, at.z + 1)).isAir(), "the icefall blasted no crater");
                     husk.removeAllEffects();
                     // Back inside the (test's small) storm: the end freezes everything still inside in place, unhurt.
+                    husk.resetFallDistance(); // thrown off the floor's edge, it was falling: that fall isn't the storm's
                     husk.teleportTo(at.x + 1, at.y, at.z);
                     Whiteout.advance(wearer, CrownTuning.WHITEOUT_TICKS);
                 })

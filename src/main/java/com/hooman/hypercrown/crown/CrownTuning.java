@@ -74,6 +74,36 @@ public final class CrownTuning {
     public static final double WAVE_RADIUS = 8.0, WAVE_BIG_RADIUS = 14.0, WAVE_DAMAGE = 12.0, WAVE_EDGE_DAMAGE = 5.0, WAVE_LIFT = 0.75, WAVE_DOWN_DEGREES = 65, WAVE_MIN_DROP = 2,
             WAVE_BIG_DROP = 24;
     public static final int WAVE_TICKS = 6, WAVE_SLOW_TICKS = 80, WAVE_SLOW_AMPLIFIER = 1;
+    // A hold only counts once the key has been down HOOK_HOLD_TICKS (a hook that gets there sooner waits that long before it
+    // pulls or swings, hauls or swings a creature down). A slam needs a fall of more than SLAM_MIN_DROP blocks; hooked at
+    // the top of the ground that far below but not steeply enough for the dive, it pulls them all the way down and the wave
+    // runs out ahead of them, a cone CONE_DEGREES wide reaching CONE_REACH times as far as the ring's.
+    public static final int HOOK_HOLD_TICKS = 6;
+    public static final double SLAM_MIN_DROP = 5.0, CONE_DEGREES = 60, CONE_REACH = 1.5, CONE_PUSH = 0.9, CONE_LIFT = 0.35;
+    // Under the escape lock, terrain only holds them toward a fight: a player they could hurt within LOCK_PLAYER_RANGE of
+    // them, with the hook's spot within LOCK_HOOK_RANGE of that player.
+    public static final double LOCK_PLAYER_RANGE = 16, LOCK_HOOK_RANGE = 12;
+    // Pulled along flat ground (the hook at most SLIDE_LEVEL blocks up or down, SLIDE_MIN_DISTANCE or more away, from the
+    // ground), they are pulled flat and slide on as on ice when it lets go, for up to SLIDE_TICKS or until they slow to
+    // SLIDE_STOP a tick, sneak or jump.
+    public static final double SLIDE_LEVEL = 2.0, SLIDE_MIN_DISTANCE = 8.0, SLIDE_FRICTION = 0.98, SLIDE_STOP = 0.15;
+    public static final int SLIDE_TICKS = 60;
+    // A creature caught in the air (FLING_AIR blocks or more over the ground) waits CATCH_TICKS on the key: pressed again
+    // and held, the hook freezes REEL_FREEZE_TICKS, then reels it in from REEL_START up to REEL_MAX a tick over
+    // REEL_RAMP_TICKS, for REEL_TICKS at most. It is drawn toward where the wearer looks (keeping REEL_KEEP of its speed, a
+    // pull of REEL_PULL toward that point, REEL_TOP_SPEED at most), and its speed across the chain throws it out (REEL_OUT
+    // times that speed squared over the chain's length, a tick); thrown out REEL_SNAP_EXTRA past where it was, the chain
+    // snaps. Where they look reaches it REEL_LAG_PER_BLOCK ticks later for every block of chain (a whip: the swing runs out
+    // along it, so the further out it is, the later it follows). Driven into the ground at REEL_SLAM_SPEED or more, it
+    // slams: an ice burst FLING_RADIUS across, FLING_DAMAGE
+    // from FLING_NEAR blocks out plus FLING_PER_BLOCK a block further (FLING_MAX at most), FLING_EDGE_DAMAGE at its edge.
+    public static final double FLING_AIR = 1.5, FLING_RADIUS = 3.0, FLING_DAMAGE = 6.0, FLING_NEAR = 4.0, FLING_PER_BLOCK = 0.5,
+            FLING_MAX = 14.0, FLING_EDGE_DAMAGE = 4.0;
+    public static final int CATCH_TICKS = 10, REEL_FREEZE_TICKS = 6, REEL_RAMP_TICKS = 60, REEL_TICKS = 100;
+    public static final double REEL_START = 0.02, REEL_MAX = 0.9, REEL_KEEP = 0.85, REEL_PULL = 0.25, REEL_TOP_SPEED = 3.5,
+            REEL_OUT = 1.0, REEL_SNAP_EXTRA = 6.0, REEL_SLAM_SPEED = 0.5, REEL_LAG_PER_BLOCK = 0.4;
+    /** How many ticks of the wearer's look the reel keeps, for its lag (enough for the hook's full range). */
+    public static final int REEL_LOOKS = 24;
     // Glaciate (Frost Topaz, move 3): an ice hammer, spear or shield, gone after one use or ICE_MELT_TICKS. The hammer hits
     // for HAMMER_DAMAGE plus a mace's bonus for falling onto the target (at most HAMMER_SMASH_MAX), and every hit (or a
     // slam) sets off a shockwave, SHOCK_RADIUS blocks, SHOCK_DAMAGE, thrown up, Slowness II for SHOCK_SLOW_TICKS. The spear

@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -356,6 +357,171 @@ public final class UiShots {
         step("tooltip_regalia", mc -> mc.setScreen(new TooltipPreview(com.hooman.hypercrown.relic.RegaliaItem.create(
                 com.hooman.hypercrown.relic.RegaliaItem.Piece.SABATONS, mc.level.registryAccess(), true), 77 + 8, 62 + 8)), 10);
         act(mc -> { mc.setScreen(null); server(mc, player -> com.hooman.hypercrown.omen.Omens.end(player.getServer())); }, 10);
+    }
+
+    /** A Regalia piece with a trim, as a smithing table makes it. */
+    private static ItemStack trimmed(net.minecraft.core.RegistryAccess access, com.hooman.hypercrown.relic.RegaliaItem.Piece piece, boolean broken,
+                                     net.minecraft.resources.ResourceKey<net.minecraft.world.item.armortrim.TrimPattern> pattern,
+                                     net.minecraft.resources.ResourceKey<net.minecraft.world.item.armortrim.TrimMaterial> material) {
+        ItemStack stack = com.hooman.hypercrown.relic.RegaliaItem.create(piece, access, broken);
+        stack.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.armortrim.ArmorTrim(
+                access.registryOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL).getHolderOrThrow(material),
+                access.registryOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN).getHolderOrThrow(pattern)));
+        return stack;
+    }
+
+    /** See the regalia_trim mode. At GUI scale 2. */
+    private static void regaliaTrimShots() {
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            server(mc, player -> {
+                var access = player.registryAccess();
+                var gold = net.minecraft.world.item.armortrim.TrimMaterials.GOLD;
+                var silence = net.minecraft.world.item.armortrim.TrimPatterns.SILENCE;
+                player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                for (com.hooman.hypercrown.relic.RegaliaItem.Piece piece : com.hooman.hypercrown.relic.RegaliaItem.Piece.values())
+                    player.setItemSlot(piece.type.getSlot(), trimmed(access, piece, false, silence, gold));
+                player.getInventory().setItem(0, trimmed(access, com.hooman.hypercrown.relic.RegaliaItem.Piece.VISOR, true,
+                        net.minecraft.world.item.armortrim.TrimPatterns.EYE, net.minecraft.world.item.armortrim.TrimMaterials.AMETHYST));
+                player.getInventory().setItem(1, trimmed(access, com.hooman.hypercrown.relic.RegaliaItem.Piece.BREASTPLATE, true,
+                        net.minecraft.world.item.armortrim.TrimPatterns.WARD, net.minecraft.world.item.armortrim.TrimMaterials.DIAMOND));
+                player.getInventory().setItem(2, trimmed(access, com.hooman.hypercrown.relic.RegaliaItem.Piece.GREAVES, true,
+                        net.minecraft.world.item.armortrim.TrimPatterns.RIB, net.minecraft.world.item.armortrim.TrimMaterials.REDSTONE));
+                player.getInventory().setItem(3, trimmed(access, com.hooman.hypercrown.relic.RegaliaItem.Piece.SABATONS, true,
+                        net.minecraft.world.item.armortrim.TrimPatterns.SNOUT, net.minecraft.world.item.armortrim.TrimMaterials.NETHERITE));
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 10);
+            });
+        }, 30);
+        step("regalia_trim_worn", mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 20);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 5);
+        step("regalia_trim_inventory", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
+        step("regalia_trim_tooltip", mc -> mc.setScreen(new TooltipPreview(mc.player.getItemBySlot(EquipmentSlot.CHEST), 8 + 8, 8 + 8)), 10);
+        act(mc -> mc.setScreen(null), 5);
+    }
+
+    /** See the workshop mode. At GUI scale 2. */
+    private static void workshopShots() {
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            server(mc, player -> {
+                // Each config change saves a backup of the whole config in the workspace: three make it larger than the old limit.
+                int hook = com.hooman.hypercrown.config.HypercrownConfig.cooldownTicks(com.hooman.hypercrown.ability.Ability.ZERO_HOOK) / 20;
+                for (int i = 0; i < 3; i++)
+                    com.hooman.hypercrown.dev.DeveloperToolService.handle(player, "config_set", "{\"path\":\"cooldowns.zero_hook\",\"value\":" + hook + "}");
+            });
+        }, 20);
+        act(mc -> DeveloperToolClient.open(), 30);
+        step("workshop_whiteout", mc -> {
+            if (mc.screen instanceof com.hooman.hypercrown.client.DeveloperToolScreen screen) screen.showAbility("whiteout");
+        }, 10);
+        step("workshop_zero_hook", mc -> {
+            if (mc.screen instanceof com.hooman.hypercrown.client.DeveloperToolScreen screen) screen.showAbility("zero_hook");
+        }, 10);
+        act(mc -> mc.setScreen(null), 5);
+    }
+
+    /** A creature for the bad omen shots, {@code ahead} blocks in front of the player (who faces south) and {@code side} across. */
+    private static <T extends net.minecraft.world.entity.Mob> T creature(ServerPlayer player, net.minecraft.world.entity.EntityType<T> type, double side, double ahead, boolean still) {
+        T mob = type.create(player.serverLevel());
+        mob.moveTo(player.getX() + side, player.getY(), player.getZ() + ahead, 180, 0);
+        mob.setYHeadRot(180);
+        mob.setYBodyRot(180); // facing the player
+        mob.setNoAi(still);
+        player.serverLevel().addFreshEntity(mob);
+        return mob;
+    }
+
+    /** See the bad_omens mode. At GUI scale 2, at noon. */
+    private static void badOmenShots() {
+        List<net.minecraft.world.entity.Entity> spawned = new ArrayList<>();
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> {
+                player.serverLevel().setDayTime(6000);
+                player.serverLevel().setWeatherParameters(6000, 0, false, false);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 10);
+            });
+        }, 40);
+        // Each bad omen's title as it comes, with its red bar.
+        for (com.hooman.hypercrown.omen.Omen omen : com.hooman.hypercrown.omen.Omen.values()) {
+            if (!omen.bad()) continue;
+            step("bad_omen_title_" + omen.id(), mc -> server(mc, player -> com.hooman.hypercrown.omen.Omens.start(player.getServer(), omen)), 25);
+        }
+        // The Glaring Sun: looking up at it, and being burned (the hurt tint, the health going).
+        act(mc -> server(mc, player -> {
+            com.hooman.hypercrown.omen.Omens.start(player.getServer(), com.hooman.hypercrown.omen.Omen.GLARING_SUN);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true)); // the title would hide the shot
+            player.setHealth(player.getMaxHealth());
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, -88);
+        }), 75);
+        step("bad_omen_glaring_sun_stare", mc -> {}, 12);
+        act(mc -> server(mc, player -> {
+            player.setHealth(player.getMaxHealth());
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 15);
+        }), 10);
+        // Powder Kegs: a cow lit, swelling and smoking, then the blast.
+        act(mc -> server(mc, player -> {
+            com.hooman.hypercrown.omen.Omens.start(player.getServer(), com.hooman.hypercrown.omen.Omen.POWDER_KEGS);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true)); // the title would hide the shot
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.COW, 0, 5, true));
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.SHEEP, -2.5, 7, true));
+        }), 10);
+        act(mc -> server(mc, player -> {
+            for (var entity : spawned) if (entity instanceof net.minecraft.world.entity.animal.Cow cow) com.hooman.hypercrown.omen.BadOmens.light(cow);
+        }), 14);
+        step("bad_omen_powder_keg_swell", mc -> {}, 6);
+        step("bad_omen_powder_keg_blast", mc -> {}, 12);
+        act(mc -> server(mc, player -> {
+            player.setHealth(player.getMaxHealth());
+            spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            spawned.clear();
+        }), 10);
+        // The Beasts Turn: a herd around the player closing in, angry.
+        act(mc -> server(mc, player -> {
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.COW, -3, 9, false));
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.PIG, 2, 8, false));
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.SHEEP, 0, 11, false));
+            spawned.add(creature(player, net.minecraft.world.entity.EntityType.CHICKEN, 4, 6, false));
+            com.hooman.hypercrown.omen.Omens.start(player.getServer(), com.hooman.hypercrown.omen.Omen.BEASTS_TURN);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true)); // the title would hide the shot
+        }), 30);
+        step("bad_omen_beasts_turn_coming", mc -> {}, 25);
+        step("bad_omen_beasts_turn_close", mc -> {}, 10);
+        act(mc -> server(mc, player -> {
+            com.hooman.hypercrown.omen.Omens.end(player.getServer());
+            spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            spawned.clear();
+            player.setHealth(player.getMaxHealth());
+        }), 10);
+        // The manual's omens page, at its end: the bad omens.
+        step("bad_omen_manual_end", mc -> {
+            CrownManualScreen.openFor(new ItemStack(ModRegistries.SOUL_SHARD.get()), null);
+            if (mc.screen != null) {
+                mc.screen.keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0);
+                for (int i = 0; i < 30; i++) mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_DOWN, 0, 0);
+            }
+        }, 10);
+        step("bad_omen_manual_heading", mc -> { if (mc.screen != null) mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_UP, 0, 0); }, 10);
+        step("second_opinion_tooltip", mc -> mc.setScreen(new TooltipPreview(com.hooman.hypercrown.relic.Artifacts.stack(
+                com.hooman.hypercrown.relic.Artifact.THE_SECOND_OPINION), 77 + 8, 62 + 8)), 10);
+        // The Second Opinion for real: dropped into the void, saved, and put back on the ground (the totem's burst about them).
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                player.getInventory().add(com.hooman.hypercrown.relic.Artifacts.stack(com.hooman.hypercrown.relic.Artifact.THE_SECOND_OPINION));
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 30);
+            });
+        }, 30);
+        act(mc -> server(mc, player -> {
+            player.setHealth(3);
+            player.connection.teleport(player.getX(), player.serverLevel().getMinBuildHeight() - 70, player.getZ(), 0, 30);
+        }), 2);
+        step("second_opinion_void_save", mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 4);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 5);
     }
 
     private static void crownInTheWorld() {
@@ -1147,6 +1313,239 @@ public final class UiShots {
         act(mc -> mc.options.hideGui = false, 2);
     }
 
+    private static void hookTweakShots(boolean whipOnly) {
+        var HOOK = com.hooman.hypercrown.ability.Ability.ZERO_HOOK;
+        double[] o = new double[3];
+        java.util.function.BiConsumer<Boolean, Boolean> press = (sneak, released) -> server(Minecraft.getInstance(), player ->
+                com.hooman.hypercrown.ability.ActiveAbilities.handle(player, HOOK, sneak, released));
+        java.util.function.Consumer<String> where = label -> {
+            Minecraft mc = Minecraft.getInstance();
+            HypercrownMod.LOGGER.info("[hook tweaks] {}: at {} moving {} hold {} sliding {}", label, mc.player.position().subtract(o[0], o[1], o[2]),
+                    mc.player.getDeltaMovement(), com.hooman.hypercrown.ability.ZeroHook.localMode, com.hooman.hypercrown.ability.ZeroHook.sliding());
+        };
+        java.util.function.BiConsumer<Float, Float> look = (yaw, pitch) -> {
+            var pl = Minecraft.getInstance().player;
+            pl.setYRot(yaw); pl.yRotO = yaw; pl.setXRot(pitch); pl.xRotO = pitch;
+        };
+        // Stands at (dx, dy, dz) from the start, looking south, pitch degrees down.
+        java.util.function.Consumer<double[]> at = v -> server(Minecraft.getInstance(), player ->
+                player.connection.teleport(o[0] + v[0], o[1] + v[1], o[2] + v[2], 0, (float) v[3]));
+        java.util.function.Consumer<double[]> pig = v -> server(Minecraft.getInstance(), player -> {
+            var level = player.serverLevel();
+            var e = net.minecraft.world.entity.EntityType.PIG.create(level);
+            e.moveTo(o[0] + v[0], o[1] + v[1], o[2] + v[2], 180, 0);
+            e.goalSelector.removeAllGoals(goal -> true);
+            e.setNoGravity(v[3] > 0);
+            level.addFreshEntity(e);
+        });
+        act(mc -> {
+            mc.player.closeContainer();
+            scale(mc, 2);
+            mc.options.hideGui = false;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(CatastropheGem.values()), com.hooman.hypercrown.crown.CrownStyle.DEFAULT.withGemAura(false).withBlades(0));
+            o[0] = mc.player.getBlockX() + 0.5 - 260;
+            o[1] = mc.player.getY();
+            o[2] = mc.player.getBlockZ() + 0.5 + 210;
+            server(mc, player -> {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                var data = com.hooman.hypercrown.ability.CrownHelper.data(player);
+                data.noCooldowns = true;
+                data.lastPvpTick = -10_000;
+                var level = player.serverLevel();
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+                level.setDayTime(3000);
+                player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            });
+        }, 30);
+        act(mc -> {
+            com.hooman.hypercrown.client.CrownBar.select(mc.player, CatastropheGem.FROST_TOPAZ);
+            server(mc, player -> {
+                var level = player.serverLevel();
+                var base = net.minecraft.core.BlockPos.containing(o[0], o[1], o[2]);
+                // A close wall 4 blocks south of a spot 40 blocks east, for the tap.
+                for (int x = -4; x <= 4; x++)
+                    for (int y = 0; y < 9; y++)
+                        level.setBlock(base.offset(40 + x, y, 4), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+                // Packed ice to slide toward, 80 blocks east: a strip of it far ahead, so the hook has something to see.
+                for (int x = -1; x <= 1; x++)
+                    for (int z = 14; z <= 16; z++)
+                        level.setBlock(base.offset(80 + x, -1, z), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState(), 2);
+            });
+        }, 20);
+
+        // The hold's mark, by the crosshair: filling, full (a flash), held on, and a tap (let go too soon: grey).
+        if (!whipOnly) {
+        act(mc -> look.accept(0f, 0f), 5);
+        act(mc -> com.hooman.hypercrown.ability.ZeroHook.pressedLocally(mc.level.getGameTime()), 0);
+        step("hook_hold_filling", mc -> {}, 3);
+        step("hook_hold_full", mc -> {}, 4);
+        step("hook_hold_held", mc -> {}, 8);
+        act(mc -> com.hooman.hypercrown.ability.ZeroHook.letGoLocally(mc.level.getGameTime()), 12);
+        act(mc -> com.hooman.hypercrown.ability.ZeroHook.pressedLocally(mc.level.getGameTime()), 2);
+        act(mc -> com.hooman.hypercrown.ability.ZeroHook.letGoLocally(mc.level.getGameTime()), 0);
+        step("hook_hold_tap", mc -> {}, 1);
+        act(mc -> mc.options.hideGui = true, 10);
+        }
+
+        // A pig in the air, 9 blocks out and 6 up (held there): caught, the ring blinks; pressed again, the hook freezes and
+        // reels it in, it is swung round (the chain bowing back, the ring going red as it is thrown out) and slammed down.
+        java.util.function.Consumer<Boolean> reelKey = down -> {
+            Minecraft mc = Minecraft.getInstance();
+            long time = mc.level.getGameTime();
+            if (down) com.hooman.hypercrown.ability.ZeroHook.reelPressedLocally(time);
+            else com.hooman.hypercrown.ability.ZeroHook.letGoLocally(time);
+            press.accept(false, !down);
+        };
+        java.util.function.Consumer<String> reelLog = label -> server(Minecraft.getInstance(), player -> HypercrownMod.LOGGER.info(
+                "[hook tweaks] {}: catching {} reeling {} chain {} strain {} slam ready at {}", label,
+                com.hooman.hypercrown.ability.ZeroHook.catching(player), com.hooman.hypercrown.ability.ZeroHook.reeling(player),
+                com.hooman.hypercrown.ability.ZeroHook.reelLength(player), com.hooman.hypercrown.ability.ZeroHook.localReelStrain,
+                com.hooman.hypercrown.ability.CrownHelper.data(player).hookWaveReady - player.serverLevel().getGameTime()));
+        java.util.function.Consumer<Float> gravity = g -> server(Minecraft.getInstance(), player -> player.serverLevel()
+                .getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class, player.getBoundingBox().inflate(40)).forEach(e -> e.setNoGravity(g < 0.5f)));
+        if (!whipOnly) {
+        act(mc -> { mc.options.hideGui = false; mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); at.accept(new double[]{0, 0, 0, -29}); }, 5);
+        act(mc -> pig.accept(new double[]{0, 6, 9, 1}), 15);
+        act(mc -> { press.accept(false, false); press.accept(false, true); }, 3);
+        step("hook_catch_blink", mc -> reelLog.accept("caught"), 2);
+        act(mc -> { reelKey.accept(true); gravity.accept(1f); }, 2);
+        step("hook_reel_freeze", mc -> reelLog.accept("freeze"), 5);
+        float[] yaw = {0};
+        for (int i = 0; i < 4; i++) {
+            int n = i;
+            step(String.format("hook_reel_swing_%02d", i), mc -> {
+                for (int k = 0; k < 3; k++) yaw[0] += 9f;
+                look.accept(yaw[0], -12f);
+                reelLog.accept("swing " + n);
+            }, 3);
+        }
+        act(mc -> look.accept(yaw[0], 80f), 1);
+        int[] slamAt = {1};
+        for (int t : new int[]{1, 2, 2, 3, 4, 6}) {
+            slamAt[0] += t;
+            int n = slamAt[0];
+            step(String.format("hook_reel_slam_%02d", n), mc -> reelLog.accept("slam " + n), t);
+        }
+        act(mc -> reelKey.accept(false), 30);
+        act(mc -> server(mc, player -> player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class,
+                player.getBoundingBox().inflate(40)).forEach(net.minecraft.world.entity.Entity::discard)), 2);
+        // Spun round and round: thrown out until the chain snaps.
+        act(mc -> { look.accept(0f, -29f); at.accept(new double[]{0, 0, 0, -29}); }, 5);
+        act(mc -> pig.accept(new double[]{0, 6, 9, 1}), 15);
+        act(mc -> { press.accept(false, false); press.accept(false, true); }, 4);
+        act(mc -> { reelKey.accept(true); gravity.accept(1f); }, 7);
+        float[] spin = {0};
+        for (int i = 0; i < 10; i++) {
+            int n = i;
+            step(String.format("hook_reel_spin_%02d", i), mc -> {
+                spin[0] += 60f;
+                look.accept(spin[0], -8f);
+                reelLog.accept("spin " + n);
+            }, 2);
+        }
+        act(mc -> reelKey.accept(false), 20);
+        act(mc -> { mc.options.hideGui = true; server(mc, player -> player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class,
+                player.getBoundingBox().inflate(60)).forEach(net.minecraft.world.entity.Entity::discard)); }, 2);
+        }
+
+        // The whip: a pig 13 blocks out on the reel, and a sharp turn: the turn runs out along the chain, the pig following
+        // after it (logged: where it is, a tick at a time). Then a turn back.
+        act(mc -> { mc.options.hideGui = true; mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            look.accept(0f, -8f); at.accept(new double[]{0, 0, 0, -8}); }, 5);
+        act(mc -> pig.accept(new double[]{0, 3, 13, 1}), 15);
+        // The camera put straight above, looking down on them both (the wearer stood there a moment to set it).
+        act(mc -> { mc.options.hideGui = true; server(mc, player -> player.connection.teleport(o[0] - 4, o[1] + 22, o[2] + 6, 0, 90)); }, 4);
+        act(mc -> { mc.player.connection.sendCommand("cam clear"); mc.player.connection.sendCommand("cam point"); }, 2);
+        act(mc -> at.accept(new double[]{0, 0, 0, -8}), 4);
+        act(mc -> { look.accept(0f, -8f); mc.player.connection.sendCommand("cam play 60"); }, 4);
+        act(mc -> { press.accept(false, false); press.accept(false, true); }, 5);
+        act(mc -> reelKey.accept(true), com.hooman.hypercrown.crown.CrownTuning.REEL_FREEZE_TICKS + 3);
+        java.util.function.Consumer<String> pigAt = label -> server(Minecraft.getInstance(), player -> player.serverLevel()
+                .getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class, player.getBoundingBox().inflate(40)).forEach(e -> {
+                    var off = e.position().subtract(player.position());
+                    HypercrownMod.LOGGER.info("[hook whip] {}: pig at yaw {} ({} out), wearer looks {}", label,
+                            Math.round(Math.toDegrees(Math.atan2(-off.x, off.z))), Math.round(off.horizontalDistance() * 10) / 10.0,
+                            Math.round(player.getYRot()));
+                }));
+        java.util.function.Consumer<String> camCmd = c -> Minecraft.getInstance().player.connection.sendCommand(c);
+        step("hook_whip_before", mc -> { pigAt.accept("before"); reelLog.accept("whip"); }, 1);
+        // Seen from straight above: a quick turn (55 degrees over 3 ticks), the turn running out along the chain.
+        float[] turn = {0};
+        // The camera holds the wearer's own look from reaching the server: set there too.
+        java.util.function.BiConsumer<Float, Float> look2 = (yaw, pitch) -> {
+            look.accept(yaw, pitch);
+            server(Minecraft.getInstance(), player -> { player.setYRot(yaw); player.setYHeadRot(yaw); player.setXRot(pitch); });
+        };
+        for (int i = 1; i <= 12; i++) {
+            int n = i;
+            step(String.format("hook_whip_turn_%02d", i), mc -> {
+                if (n <= 3) { turn[0] += 55f / 3; look2.accept(turn[0], -8f); }
+                pigAt.accept("turn " + n);
+            }, 1);
+        }
+        act(mc -> pigAt.accept("later"), 6);
+        // And back the other way, past where it started.
+        for (int i = 1; i <= 10; i++) {
+            int n = i;
+            step(String.format("hook_whip_back_%02d", i), mc -> {
+                if (n <= 3) { turn[0] -= 70f / 3; look2.accept(turn[0], -8f); }
+                pigAt.accept("back " + n);
+            }, 1);
+        }
+        act(mc -> { reelKey.accept(false); camCmd.accept("cam stop"); }, 10);
+        act(mc -> server(mc, player -> player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class,
+                player.getBoundingBox().inflate(60)).forEach(net.minecraft.world.entity.Entity::discard)), 2);
+        if (whipOnly) return;
+
+        // A tap at the close wall above: pulled in, not swung (logged).
+        act(mc -> at.accept(new double[]{40, 0, 0, -30}), 15);
+        act(mc -> { press.accept(false, false); }, 2);
+        act(mc -> press.accept(false, true), 0);
+        step("hook_tap_close", mc -> { where.accept("tap at the close wall, 2 ticks"); look.accept(70f, 0f); }, 3);
+        act(mc -> where.accept("tap at the close wall, after"), 20);
+
+        // A long pull along flat ground: pulled flat, then sliding on as on ice (logged as it goes).
+        act(mc -> at.accept(new double[]{80, 0, 0, 6.6}), 15);
+        act(mc -> { where.accept("slide start"); press.accept(false, false); press.accept(false, true); }, 1);
+        step("hook_slide_01", mc -> look.accept(75f, 12f), 1);
+        int[] slideAt = {1};
+        for (int t : new int[]{3, 3, 3, 3, 4, 4, 5, 6, 8}) {
+            slideAt[0] += t;
+            int n = slideAt[0];
+            step(String.format("hook_slide_%02d", n), mc -> where.accept("slide " + n), t);
+        }
+        act(mc -> where.accept("slide end"), 20);
+
+        // The slam from the side: 12 blocks up, 11 back, the hook into the ground ahead, sneaking; pigs ahead and one behind.
+        act(mc -> {
+            pig.accept(new double[]{120, 0, 3, 0});
+            pig.accept(new double[]{122, 0, 6, 0});
+            pig.accept(new double[]{118, 0, 8, 0});
+            pig.accept(new double[]{120, 0, 11, 0});
+            pig.accept(new double[]{120, 0, -5, 0});
+        }, 20);
+        act(mc -> at.accept(new double[]{120, 12, -11, 50}), 3);
+        act(mc -> press.accept(true, false), 1);
+        int[] coneAt = {0};
+        for (int t : new int[]{1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 4, 5, 8}) {
+            coneAt[0] += t;
+            int n = coneAt[0];
+            step(String.format("hook_cone_%02d", n), mc -> { where.accept("cone " + n); look.accept(0f, 30f); }, t);
+        }
+        act(mc -> press.accept(true, true), 30);
+        // From higher up and further back, for the whole cone.
+        act(mc -> at.accept(new double[]{160, 22, -16, 52}), 5);
+        act(mc -> press.accept(true, false), 1);
+        int[] wideAt = {0};
+        for (int t : new int[]{8, 4, 4, 4, 5, 6, 8}) {
+            wideAt[0] += t;
+            step(String.format("hook_cone_wide_%02d", wideAt[0]), mc -> look.accept(0f, 40f), t);
+        }
+        act(mc -> { press.accept(true, true); mc.options.hideGui = false; }, 2);
+    }
+
     private static void whiteoutShots() {
         double[] o = new double[3];
         java.util.function.Consumer<net.minecraft.client.CameraType> camera = type -> Minecraft.getInstance().options.setCameraType(type);
@@ -1623,6 +2022,72 @@ public final class UiShots {
      * locked; carrying two Crown Upgrader Is and a II), a move unlocked from it, passives chosen, the gem bar's locked
      * moves and a locked key pressed, the upgraders' and crown's tooltips, the Atelier's button and the manual's section.
      */
+    private static void hyperswapShots() {
+        var S = com.hooman.hypercrown.crown.CrownStyle.DEFAULT;
+        var A = com.hooman.hypercrown.ability.Ability.class;
+        CatastropheGem SAPPHIRE = CatastropheGem.CELESTIAL_SAPPHIRE, EMERALD = CatastropheGem.VOID_EMERALD, RUBY = CatastropheGem.APOCALYPTIC_RUBY,
+                FROST = CatastropheGem.FROST_TOPAZ;
+        act(mc -> {
+            mc.player.closeContainer();
+            scale(mc, 2);
+            com.hooman.hypercrown.config.HypercrownClientConfig.setGemLook(true, false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(SAPPHIRE, EMERALD, CatastropheGem.SHADOW_AMETHYST, RUBY, FROST), S.withBlades(0));
+        }, 30);
+        act(mc -> server(mc, player -> {
+            ItemStack crown = com.hooman.hypercrown.ability.CrownHelper.wornCrown(player);
+            com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown);
+            com.hooman.hypercrown.crown.CrownMoves.setUnlocked(crown, SAPPHIRE, 1);
+            crown.remove(ModRegistries.CROWN_HYPERSWAP.get());
+            crown.remove(ModRegistries.CROWN_HYPERSWAP_AURA.get());
+            com.hooman.hypercrown.crown.CrownGems.select(crown, SAPPHIRE);
+            player.setGameMode(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            player.getInventory().items.clear();
+            player.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            player.getInventory().setItem(1, new ItemStack(ModRegistries.HYPERSWAP_MODULE.get()));
+            player.serverLevel().setDayTime(6000);
+            var data = com.hooman.hypercrown.ability.CrownHelper.data(player);
+            data.lastPvpTick = -10_000;
+            data.noCooldowns = true;
+        }), 20);
+        step("hyperswap_powers_missing", mc -> com.hooman.hypercrown.client.CrownPowersScreen.openHyperswap(), 15);
+        step("hyperswap_powers_installed", mc -> server(mc, player -> com.hooman.hypercrown.crown.CrownPowers.install(player)), 15);
+        step("hyperswap_powers_keys", mc -> server(mc, player -> {
+            com.hooman.hypercrown.crown.CrownPowers.assign(player, 0, com.hooman.hypercrown.ability.Ability.PERMAFROST);
+            com.hooman.hypercrown.crown.CrownPowers.assign(player, 1, com.hooman.hypercrown.ability.Ability.BLINK);
+            com.hooman.hypercrown.crown.CrownPowers.assign(player, 2, com.hooman.hypercrown.ability.Ability.CROWN_NOVA);
+        }), 15);
+        act(mc -> {
+            mc.setScreen(null);
+            mc.player.setXRot(8);
+            mc.player.xRotO = 8;
+        }, 5);
+        step("hyperswap_bar", mc -> com.hooman.hypercrown.client.CrownBar.selectHyperswap(mc.player), 10);
+        step("hyperswap_empty_key", mc -> server(mc, player -> player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("message.hypercrown.hyperswap.empty_key", 4), true)), 6);
+        // The aura follows the moves used from it: the first key's gem at first, then each gem used.
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 10);
+        step("hyperswap_aura_first", mc -> {}, 20);
+        step("hyperswap_aura_void", mc -> server(mc, player -> com.hooman.hypercrown.ability.ActiveAbilities.handle(player,
+                com.hooman.hypercrown.ability.Ability.BLINK, false, false)), 30);
+        step("hyperswap_aura_ruby", mc -> server(mc, player -> com.hooman.hypercrown.ability.ActiveAbilities.handle(player,
+                com.hooman.hypercrown.ability.Ability.CROWN_NOVA, false, false)), 30);
+        act(mc -> server(mc, player -> HypercrownMod.LOGGER.info("[hyperswap shots] on the slot {}, aura {}, keys {}",
+                com.hooman.hypercrown.crown.Hyperswap.on(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player)),
+                com.hooman.hypercrown.crown.CrownGems.active(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player)).gem(),
+                java.util.Arrays.toString(com.hooman.hypercrown.crown.Hyperswap.keys(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player))))), 1);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 5);
+        step("hyperswap_bar_switch_back", mc -> com.hooman.hypercrown.client.CrownBar.select(mc.player, EMERALD), 10);
+        step("hyperswap_module_tooltip", mc -> mc.setScreen(new TooltipPreview(new ItemStack(ModRegistries.HYPERSWAP_MODULE.get()), 8 + 8, 142 + 8)), 10);
+        act(mc -> com.hooman.hypercrown.client.CrownBar.selectHyperswap(mc.player), 5);
+        step("hyperswap_crown_tooltip", mc -> mc.setScreen(new TooltipPreview(com.hooman.hypercrown.ability.CrownHelper.wornCrown(mc.player).copy(),
+                8 + 8 * 18 + 8, 142 + 8)), 10);
+        step("hyperswap_powers_reopened", mc -> com.hooman.hypercrown.client.CrownPowersScreen.open(), 12);
+        step("hyperswap_manual", mc -> com.hooman.hypercrown.client.CrownManualScreen.openAt("crown", 0), 10);
+        act(mc -> mc.setScreen(null), 5);
+    }
+
     private static void powersShots() {
         var S = com.hooman.hypercrown.crown.CrownStyle.DEFAULT;
         CatastropheGem SAPPHIRE = CatastropheGem.CELESTIAL_SAPPHIRE, EMERALD = CatastropheGem.VOID_EMERALD, AMETHYST = CatastropheGem.SHADOW_AMETHYST;
@@ -2080,6 +2545,140 @@ public final class UiShots {
      * Fixes from the design sheet's bug list: the title sequence's letters (which other mods' HUD layers could hide), a
      * tooltip over the atelier's gem strip, and the wings spread while gliding with all ten gems.
      */
+    private static void feedbackShots() {
+        act(mc -> { mc.player.closeContainer(); mc.setScreen(null); scale(mc, 2); }, 10);
+        List<Integer> pool = StarterGems.pool().stream().map(Enum::ordinal).toList();
+        step("fb_starter_browse", mc -> {
+            GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), mc.getWindow().getWidth() * 0.5, mc.getWindow().getHeight() * 0.9);
+            StarterGemScreen.open(pool, false);
+            if (mc.screen instanceof StarterGemScreen screen) screen.previewSelect(3);
+        }, 40);
+        // The gem a quarter and then half way round (a turn is six seconds: 30 and 60 ticks on).
+        step("fb_starter_turn_a", mc -> {}, 30);
+        step("fb_starter_turn_b", mc -> {}, 30);
+        step("fb_starter_select", mc -> {
+            if (mc.screen instanceof StarterGemScreen screen) screen.previewSelect(6);
+        }, 3);
+        step("fb_starter_select_settled", mc -> {}, 25);
+        step("fb_starter_hover", mc -> {
+            // The mouse over the second card, toward the left of the screen (the layers lean that way).
+            var w = mc.getWindow();
+            double perGui = w.getGuiScale();
+            int rows = pool.size();
+            double listTop = (w.getGuiScaledHeight() - Math.min(w.getGuiScaledHeight() - 8, 380)) / 2.0 + 34;
+            double rowH = Math.max(16, Math.min(26, (Math.min(w.getGuiScaledHeight() - 8, 380) - 56) / (double) rows));
+            double listX = (w.getGuiScaledWidth() - Math.min(w.getGuiScaledWidth() - 16, 660)) / 2.0 + 30;
+            GLFW.glfwSetCursorPos(w.getWindow(), listX * perGui, (listTop + rowH * 1.5) * perGui);
+        }, 20);
+        step("fb_starter_spin", mc -> { if (mc.screen instanceof StarterGemScreen screen) screen.previewReveal(CatastropheGem.TECTONIC_JADE); }, 28);
+        step("fb_starter_reveal", mc -> {}, 120);
+        step("fb_tracker_screen", mc -> com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(true,
+                java.util.Optional.of(Component.literal("Hypercrown: Steve holds it, 41:20 left • near 1200, -340")),
+                java.util.Optional.of(Component.literal("Dragon Egg: dropped in the End, near 30, 12")))), 20);
+        step("fb_tracker_none", mc -> com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(false,
+                java.util.Optional.empty(), java.util.Optional.empty())), 10);
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                player.getInventory().clearContent();
+                ItemStack bundle = new ItemStack(ModRegistries.ENDER_BUNDLE.get());
+                net.minecraft.core.NonNullList<ItemStack> items = net.minecraft.core.NonNullList.withSize(com.hooman.hypercrown.item.EnderBundleItem.SIZE, ItemStack.EMPTY);
+                items.set(0, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                items.set(1, new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+                items.set(2, new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 23));
+                items.set(3, new ItemStack(net.minecraft.world.item.Items.TORCH, 48));
+                items.set(12, new ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64));
+                items.set(20, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+                items.set(21, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 17));
+                items.set(36, new ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                items.set(37, new ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
+                items.set(38, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+                items.set(39, new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+                items.set(40, new ItemStack(net.minecraft.world.item.Items.SHIELD));
+                com.hooman.hypercrown.item.EnderBundleItem.setContents(bundle, items);
+                bundle.set(ModRegistries.BUNDLE_OWNER.get(), new CrownOwner(player.getUUID(), player.getGameProfile().getName()));
+                player.getInventory().selected = 8;
+                player.getInventory().setItem(8, bundle);
+            });
+        }, 10);
+        step("fb_bundle_tooltip", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
+        step("fb_bundle_open", mc -> {
+            mc.setScreen(null);
+            server(mc, player -> player.getInventory().getItem(8).use(player.level(), player, InteractionHand.MAIN_HAND));
+        }, 15);
+        step("fb_bundle_taken", mc -> {
+            if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)
+                mc.gameMode.handleInventoryButtonClick(screen.getMenu().containerId, com.hooman.hypercrown.item.EnderBundleMenu.TAKE_ALL);
+        }, 10);
+        act(mc -> mc.player.closeContainer(), 5);
+        step("fb_bundle_inventory", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
+        act(mc -> mc.setScreen(null), 5);
+        List<ItemStack> gems = List.of(CatastropheGem.VOID_EMERALD.stack(), CatastropheGem.SOLAR_OPAL.stack(), CatastropheGem.THUNDER_DIAMOND.stack());
+        com.hooman.hypercrown.gem.GemQuality.set(gems.get(1), com.hooman.hypercrown.gem.GemQuality.WORN);
+        ItemStack theirs = CatastropheGem.CELESTIAL_SAPPHIRE.stack();
+        step("fb_trade_pick", mc -> com.hooman.hypercrown.client.GemTradeScreen.update(new com.hooman.hypercrown.network.TradeStatePayload(true,
+                Component.literal("Alex"), List.of(2, 5, 9), gems, 2, theirs, false, true)), 15);
+        ItemStack worn = CatastropheGem.TIME_QUARTZ.stack();
+        com.hooman.hypercrown.gem.GemQuality.set(worn, com.hooman.hypercrown.gem.GemQuality.CRACKED);
+        step("fb_trade_quality", mc -> com.hooman.hypercrown.client.GemTradeScreen.update(new com.hooman.hypercrown.network.TradeStatePayload(true,
+                Component.literal("Alex"), List.of(2, 5, 9), gems, 5, worn, false, false)), 10);
+        // The tablet for real: a Regalia piece and a forged weapon carried, so its cards have something to say.
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                var server = player.getServer();
+                var omens = com.hooman.hypercrown.omen.OmenData.get(server);
+                omens.giveRegalia(com.hooman.hypercrown.relic.RegaliaItem.Piece.VISOR.ordinal());
+                omens.giveRegalia(com.hooman.hypercrown.relic.RegaliaItem.Piece.GREAVES.ordinal());
+                var kind = com.hooman.hypercrown.forge.CrownWeaponKind.values()[0];
+                com.hooman.hypercrown.forge.ForgedWeaponRegistry.get(server).claim(kind, player.getUUID(), player.getGameProfile().getName());
+                player.getInventory().clearContent();
+                player.getInventory().setItem(3, com.hooman.hypercrown.relic.RegaliaItem.create(com.hooman.hypercrown.relic.RegaliaItem.Piece.VISOR, server.registryAccess(), false));
+                player.getInventory().setItem(4, kind.outputStack());
+                player.getInventory().selected = 0;
+                player.getInventory().setItem(0, new ItemStack(ModRegistries.TRACKER_TABLET.get()));
+            });
+        }, 10);
+        step("fb_tracker_cards", mc -> server(mc, player -> player.getInventory().getItem(0).use(player.level(), player, InteractionHand.MAIN_HAND)), 15);
+        step("fb_tracker_cards_scrolled", mc -> {
+            if (mc.screen != null) mc.screen.mouseScrolled(mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0, 0, -10);
+        }, 5);
+        // The Hyper Enchanted Book: its offers, then the book picked.
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                player.setExperienceLevels(30);
+                player.getInventory().setItem(0, com.hooman.hypercrown.relic.Artifacts.stack(com.hooman.hypercrown.relic.Artifact.HYPER_ENCHANTED_BOOK));
+            });
+        }, 10);
+        step("fb_hyper_book", mc -> server(mc, player -> player.getInventory().getItem(0).use(player.level(), player, InteractionHand.MAIN_HAND)), 25);
+        step("fb_hyper_book_hover", mc -> {
+            var w = mc.getWindow();
+            GLFW.glfwSetCursorPos(w.getWindow(), w.getWidth() / 2.0, w.getHeight() / 2.0);
+        }, 15);
+        step("fb_hyper_book_picked", mc -> {
+            mc.setScreen(null);
+            server(mc, player -> com.hooman.hypercrown.relic.HyperBook.choose(player, 1));
+            mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+        }, 10);
+        // /deaths after two deaths.
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                player.setPos(player.getX() + 40, player.getY(), player.getZ() - 12);
+                com.hooman.hypercrown.event.DeathLog.record(player, "UiShots was slain by Zombie");
+                player.setPos(player.getX() - 300, player.getY(), player.getZ() + 77);
+                com.hooman.hypercrown.event.DeathLog.record(player, "UiShots fell from a high place");
+                player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "deaths");
+            });
+        }, 10);
+        step("fb_deaths", mc -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("")), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("fb_manual_bundle", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(new ItemStack(ModRegistries.ENDER_BUNDLE.get()), null), 10);
+        step("fb_manual_tablet", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(new ItemStack(ModRegistries.TRACKER_TABLET.get()), null), 10);
+        act(mc -> { mc.setScreen(null); server(mc, player -> player.getInventory().clearContent()); }, 5);
+    }
+
     private static void sheetFixes() {
         var S = com.hooman.hypercrown.crown.CrownStyle.DEFAULT;
         List<CatastropheGem> all = List.of(CatastropheGem.values());
@@ -2233,6 +2832,12 @@ public final class UiShots {
             sheetFixes();
             return;
         }
+        // -Dhypercrown.uiShotsOnly=feedback: the new starter screen (browsing, a card hovered, the spin and reveal), the
+        // Tracker Tablet's screen, an Ender Bundle opened after a death, and the gem trade window.
+        if (only.equals("feedback")) {
+            feedbackShots();
+            return;
+        }
         // -Dhypercrown.uiShotsOnly=shadowstalk: Shadowstalk played for real (through stone, stopped by obsidian and bedrock, out of a wall).
         if (only.equals("shadowstalk")) {
             shadowstalkShots();
@@ -2271,6 +2876,19 @@ public final class UiShots {
         // from an overhang, and the wave among husks, seen from behind (and the chain from the wearer's own eyes).
         if (only.equals("hook")) {
             hookShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=hook_tweaks: the hold's mark by the crosshair (filling, full, a tap), a creature in the
+        // air swung down into the ground, a tap at a close wall above pulling (not swinging), the ice slide after a long pull
+        // along flat ground, the slam from the side, its cone running on ahead, and a creature caught in the air reeled, swung,
+        // slammed down and spun until its chain snaps.
+        if (only.equals("hook_tweaks")) {
+            hookTweakShots(false);
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=hook_whip: a creature on the reel and a sharp turn, the turn running out along the chain.
+        if (only.equals("hook_whip")) {
+            hookTweakShots(true);
             return;
         }
         // -Dhypercrown.uiShotsOnly=glaciate: Glaciate's ice hammer, spear and shield in hand (from the front and from the
@@ -2323,6 +2941,12 @@ public final class UiShots {
             return;
         }
         // -Dhypercrown.uiShotsOnly=powers: Crown Powers, the Crown Upgraders and locked moves.
+        // -Dhypercrown.uiShotsOnly=hyperswap: the Hyperswap Module in Crown Powers (before and after it is set in, its keys
+        // filled), its slot on the gem bar, the aura following the moves used from it, and its tooltips.
+        if (only.equals("hyperswap")) {
+            hyperswapShots();
+            return;
+        }
         if (only.equals("powers")) {
             powersShots();
             return;
@@ -2345,6 +2969,23 @@ public final class UiShots {
         // -Dhypercrown.uiShotsOnly=blackhole: Black Hole cast for real (growing, pulling, eating, collapsing; and closed early).
         if (only.equals("blackhole")) {
             blackHoleShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=bad_omens: each bad omen's title and bar, staring at the sun, a cow swelling and blowing
+        // up, animals turning on the player, the manual's bad omens, and The Second Opinion's tooltip and a real void save.
+        if (only.equals("bad_omens")) {
+            badOmenShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=workshop: the Developer Workshop opened on a workspace with config backups (larger
+        // than the old 30,000-character limit), at Whiteout, showing the config's cooldown rather than 0.
+        if (only.equals("workshop")) {
+            workshopShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=regalia_trim: the Old King's Regalia, mended and trimmed, worn (from the front) and in a tooltip.
+        if (only.equals("regalia_trim")) {
+            regaliaTrimShots();
             return;
         }
         // -Dhypercrown.uiShotsOnly=auras (or auras:thunder_diamond,time_quartz): just the gem auras.

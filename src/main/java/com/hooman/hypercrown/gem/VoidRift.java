@@ -241,6 +241,7 @@ public final class VoidRift {
             if (struck.contains(entity.getUUID())) continue;
             double halfWidth = entity.getBbWidth() / 2, halfHeight = entity.getBbHeight() / 2;
             Vec3 center = entity.position().add(0, halfHeight, 0);
+            if (behind(center)) continue;
             if (shape.along(center) > length + halfWidth || Math.min(length, shape.arrival(center)) > to + halfWidth
                     || !shape.inLens(center, halfWidth, halfHeight)) continue;
             if (!GemTargeting.canAffect(level, owner, entity, false)) continue;
@@ -249,12 +250,21 @@ public final class VoidRift {
         }
     }
 
-    /** Warped space drags nearby targets toward the rift as it passes. */
+    /**
+     * Whether a point is behind where the rift was cast from (the plane through its origin, square to its way): never hit
+     * or pulled, however its tips sweep back or its pull reaches, so it can't catch someone standing behind the caster.
+     */
+    private boolean behind(Vec3 point) {
+        return shape.along(point) < 0;
+    }
+
+    /** Warped space drags nearby targets in front of where it was cast toward the rift as it passes. */
     private void pull() {
         Vec3 center = shape.at(lead);
         double radius = profile.pullRadius();
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius), LivingEntity::isAlive)) {
             double distance = entity.position().distanceTo(center);
+            if (behind(entity.position().add(0, entity.getBbHeight() / 2, 0))) continue;
             if (distance > radius || distance < 0.5 || !GemTargeting.canAffect(level, owner, entity, false)) continue;
             Vec3 toward = center.subtract(entity.position()).normalize().scale(profile.pull() * (1 - distance / radius));
             entity.push(toward.x, toward.y * 0.5, toward.z);

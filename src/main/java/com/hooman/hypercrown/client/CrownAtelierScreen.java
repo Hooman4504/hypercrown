@@ -509,7 +509,7 @@ public final class CrownAtelierScreen extends FittedScreen {
         for (int i = 0; i < gems.size(); i++) {
             if (moving && i == pressedSlot) continue;
             if (moving && at == landing) at++;
-            drawOrderSlot(g, gems.get(i), x0 + at * ORDER_SLOT, y, gems.get(i).gem() == active.gem(), orderSlot(mouseX, mouseY) == i && !moving);
+            drawOrderSlot(g, gems.get(i), x0 + at * ORDER_SLOT, y, gems.get(i).gem() == active.gem() && !com.hooman.hypercrown.crown.Hyperswap.on(crown), orderSlot(mouseX, mouseY) == i && !moving);
             at++;
         }
         if (moving) {

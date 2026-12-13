@@ -66,7 +66,8 @@ public final class ClientEvents {
             if (slot < 0 || offhandGem(player) != null && gemSlot(slot)) return null;
             return ClientSetup.MOVE_KEYS.get(slot);
         }
-        int slot = com.hooman.hypercrown.crown.CrownMoves.slotOf(ability);
+        int slot = CrownHelper.isHypercrown(player) ? com.hooman.hypercrown.crown.Hyperswap.slotOn(CrownHelper.wornCrown(player), ability)
+                : com.hooman.hypercrown.crown.CrownMoves.slotOf(ability);
         return slot < 0 ? null : ClientSetup.MOVE_KEYS.get(slot);
     }
 
@@ -146,6 +147,8 @@ public final class ClientEvents {
             else p.displayClientMessage(Component.translatable("message.hypercrown.atelier.needs_crown"), true);
         }
         com.hooman.hypercrown.gem.CatastropheGem gem = hypercrown ? activeGem(p) : null;
+        net.minecraft.world.item.ItemStack crown = CrownHelper.wornCrown(p);
+        boolean hyperswap = hypercrown && com.hooman.hypercrown.crown.Hyperswap.on(crown);
         while (ClientSetup.BLADES.consumeClick()) if (hypercrown) CrownBar.toggleBlades(p);
         com.hooman.hypercrown.item.CatastropheGemItem offhand = hypercrown ? null : offhandGem(p);
         for (int i = 0; i < com.hooman.hypercrown.crown.CrownMoves.COUNT; i++) {
@@ -163,9 +166,10 @@ public final class ClientEvents {
                 else if (gemSlot(i)) p.displayClientMessage(Component.translatable("message.hypercrown.gem.ability_needs_offhand"), true);
             }
             if (pressed && hypercrown) {
-                Ability move = gem == null ? null : com.hooman.hypercrown.crown.CrownMoves.move(gem, i);
+                Ability move = gem == null ? null : com.hooman.hypercrown.crown.Hyperswap.moveOn(crown, i);
                 CrownBar.pressed(i);
                 if (gem == null) p.displayClientMessage(Component.translatable("message.hypercrown.slot_empty"), true);
+                else if (hyperswap && move == null) p.displayClientMessage(Component.translatable("message.hypercrown.hyperswap.empty_key", i + 1), true);
                 else if (move == null) p.displayClientMessage(Component.translatable("message.hypercrown.move_wip", i + 1,
                         Component.translatable("item.hypercrown." + gem.id())), true);
                 else if (!CrownHelper.has(p, move)) p.displayClientMessage(Component.translatable("message.hypercrown.move_unavailable",
@@ -179,6 +183,12 @@ public final class ClientEvents {
                     }
                 } else if (move == Ability.ZERO_HOOK) { // held: letting go ends a swing (or makes the hook pull, not swing)
                     hookSlot = i;
+                    long time = p.level().getGameTime();
+                    if (com.hooman.hypercrown.ability.ZeroHook.catchOpen(time))
+                        com.hooman.hypercrown.ability.ZeroHook.reelPressedLocally(time); // takes up a creature caught in the air
+                    else if (com.hooman.hypercrown.network.ClientCrownState.remaining(Ability.ZERO_HOOK) <= 0
+                            && com.hooman.hypercrown.ability.ZeroHook.localMode == com.hooman.hypercrown.ability.ZeroHook.LET_GO)
+                        com.hooman.hypercrown.ability.ZeroHook.pressedLocally(time);
                     send(move, p.isShiftKeyDown(), false);
                 } else if (move == Ability.BLACK_HOLE) { // held: the press opens it, letting go closes it
                     holeSlot = i;
@@ -189,18 +199,18 @@ public final class ClientEvents {
         }
         if (hookSlot >= 0 && !(hypercrown && SLOT_DOWN[hookSlot])) {
             send(Ability.ZERO_HOOK, p.isShiftKeyDown(), true);
-            com.hooman.hypercrown.ability.ZeroHook.letGoLocally();
+            com.hooman.hypercrown.ability.ZeroHook.letGoLocally(p.level().getGameTime());
             hookSlot = -1;
         }
         if (holeSlot >= 0) {
-            boolean held = hypercrown && SLOT_DOWN[holeSlot] && gem != null && com.hooman.hypercrown.crown.CrownMoves.move(gem, holeSlot) == Ability.BLACK_HOLE;
+            boolean held = hypercrown && SLOT_DOWN[holeSlot] && gem != null && com.hooman.hypercrown.crown.Hyperswap.moveOn(crown, holeSlot) == Ability.BLACK_HOLE;
             if (!held) {
                 send(Ability.BLACK_HOLE, p.isShiftKeyDown(), true);
                 holeSlot = -1;
             }
         }
         if (beamSlot >= 0) {
-            boolean held = hypercrown && SLOT_DOWN[beamSlot] && gem != null && com.hooman.hypercrown.crown.CrownMoves.move(gem, beamSlot) == Ability.ENERGY_BEAM
+            boolean held = hypercrown && SLOT_DOWN[beamSlot] && gem != null && com.hooman.hypercrown.crown.Hyperswap.moveOn(crown, beamSlot) == Ability.ENERGY_BEAM
                     && CrownHelper.has(p, Ability.ENERGY_BEAM);
             if (held) beamChargeTicks = Math.min(40, beamChargeTicks + 1);
             else {

@@ -7,6 +7,7 @@ import com.hooman.hypercrown.config.HypercrownClientConfig;
 import com.hooman.hypercrown.crown.CrownGems;
 import com.hooman.hypercrown.crown.CrownMoves;
 import com.hooman.hypercrown.crown.CrownStyle;
+import com.hooman.hypercrown.crown.Hyperswap;
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.network.ClientCrownState;
 import com.hooman.hypercrown.network.CrownGemPayload;
@@ -40,7 +41,9 @@ import java.util.Locale;
  * each lit in the gem's colour when ready, filling back up while it recovers, and named for a few seconds after you
  * switch or use one (or while you hold the switch key). Hold the gem switch key (Left Alt) and scroll to switch gems;
  * with the reorder key (Left Ctrl) held too, scrolling moves the gem up or down the crown's order instead. Shift is
- * left alone, so sneaking while switching never reorders.
+ * left alone, so sneaking while switching never reorders. A crown with a Hyperswap Module has one more slot after its
+ * gems, the module's own ({@link Hyperswap}): switched to it, its tiles are the moves put on its keys, each in its own
+ * gem's colour, and its glow goes round the rainbow.
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID, value = Dist.CLIENT)
 public final class CrownBar {
@@ -93,20 +96,41 @@ public final class CrownBar {
         if (delta == 0) return;
         int steps = delta < 0 ? 1 : -1; // down the bar, as the hotbar goes right
         if (ClientSetup.held(ClientSetup.GEM_REORDER)) move(p, steps);
-        else select(p, CrownGems.step(crown, steps).gem());
+        else {
+            CrownGems.Socketed next = CrownGems.step(crown, steps);
+            if (next == null) selectHyperswap(p);
+            else select(p, next.gem());
+        }
     }
 
     /** Switches the worn crown to one of its gems: at once here (the bar, the aura), and on the server. */
     public static void select(LocalPlayer p, CatastropheGem gem) {
         ItemStack crown = CrownHelper.wornCrown(p);
         CrownGems.Socketed before = CrownGems.active(crown);
-        if (before != null && before.gem() == gem) return;
+        if (before != null && before.gem() == gem && !Hyperswap.on(crown)) return;
         if (com.hooman.hypercrown.ability.Shadowstalk.localPhased) { // the server would refuse it too
             p.displayClientMessage(Component.translatable("message.hypercrown.shadowstalk.no_switch"), true);
             return;
         }
         if (!CrownGems.select(crown, gem)) return;
         PacketDistributor.sendToServer(new CrownGemPayload(CrownGemPayload.SELECT, gem.ordinal(), 0));
+        switched(crown);
+    }
+
+    /** Switches the worn crown to its Hyperswap slot, if it has the module: at once here, and on the server. */
+    public static void selectHyperswap(LocalPlayer p) {
+        ItemStack crown = CrownHelper.wornCrown(p);
+        if (!Hyperswap.installed(crown) || Hyperswap.on(crown)) return;
+        if (com.hooman.hypercrown.ability.Shadowstalk.localPhased) {
+            p.displayClientMessage(Component.translatable("message.hypercrown.shadowstalk.no_switch"), true);
+            return;
+        }
+        if (!Hyperswap.select(crown)) return;
+        PacketDistributor.sendToServer(new CrownGemPayload(CrownGemPayload.HYPERSWAP, 0, 0));
+        switched(crown);
+    }
+
+    private static void switched(ItemStack crown) {
         ClientEvents.dropBeam();
         long now = System.currentTimeMillis();
         namesAt = now;
@@ -119,7 +143,7 @@ public final class CrownBar {
     private static void move(LocalPlayer p, int steps) {
         ItemStack crown = CrownHelper.wornCrown(p);
         CrownGems.Socketed active = CrownGems.active(crown);
-        if (active == null) return;
+        if (active == null || Hyperswap.on(crown)) return; // the Hyperswap slot stays after the gems
         int from = CrownGems.activeIndex(crown), to = Mth.clamp(from + steps, 0, CrownGems.count(crown) - 1);
         if (to == from) return;
         reorder(active.gem(), to);
@@ -173,8 +197,10 @@ public final class CrownBar {
         if (Math.abs(shownSlot - selected) < 0.01f) shownSlot = selected;
         if (ClientSetup.GEM_SWITCH.isDown() || ClientEvents.isBeamCharging()) namesAt = Math.max(namesAt, now);
 
+        boolean hyperswap = Hyperswap.on(crown);
+        int slots = gems.size() + (Hyperswap.installed(crown) ? 1 : 0);
         int screenH = g.guiHeight();
-        int length = 2 + SLOT * gems.size();
+        int length = 2 + SLOT * slots;
         // Shrunk to fit a short screen, and set in the middle of the left edge.
         float scale = Math.min(1f, (screenH - 16f) / length);
         int top = Math.round((screenH - length * scale) / 2f);
@@ -182,8 +208,8 @@ public final class CrownBar {
         g.pose().translate(0, top, 0);
         g.pose().scale(scale, scale, 1);
 
-        bar(g, gems.size());
-        int color = 0xFF000000 | CrownGems.tint(active.gem());
+        bar(g, slots);
+        int color = hyperswap ? rainbow(now, 0) : 0xFF000000 | CrownGems.tint(active.gem());
         float pulse = 0.5f + 0.5f * Mth.sin(now * 0.004f);
         float bump = 1 - Mth.clamp((now - switchedAt) / 220f, 0, 1);
         // The active gem glows in its own colour behind its slot.
@@ -206,7 +232,27 @@ public final class CrownBar {
             // A banned gem's power is off in the crown too: crossed out like any banned item.
             if (com.hooman.hypercrown.ban.BanBook.client().gem(gems.get(i).gem()) != null) BanClient.drawCross(g, x, y);
         }
-        moves(g, mc.font, p, active.gem(), shownSlot, now, scale, top);
+        if (slots > gems.size()) {
+            // The Hyperswap Module's own slot, after the gems.
+            ItemStack module = new ItemStack(ModRegistries.HYPERSWAP_MODULE.get());
+            int x = 3, y = 3 + SLOT * gems.size();
+            if (hyperswap && bump > 0) {
+                g.pose().pushPose();
+                float s = 1 + 0.22f * bump;
+                g.pose().translate(x + 8, y + 8, 0);
+                g.pose().scale(s, s, 1);
+                g.renderFakeItem(module, -8, -8);
+                g.pose().popPose();
+            } else {
+                g.renderFakeItem(module, x, y);
+            }
+        }
+        if (hyperswap) moves(g, mc.font, p, null, Hyperswap.keys(crown), shownSlot, now, scale, top);
+        else {
+            Ability[] keys = new Ability[CrownMoves.COUNT];
+            for (int i = 0; i < keys.length; i++) keys[i] = CrownMoves.move(active.gem(), i);
+            moves(g, mc.font, p, active.gem(), keys, shownSlot, now, scale, top);
+        }
         g.pose().popPose();
     }
 
@@ -236,19 +282,28 @@ public final class CrownBar {
         g.pose().popPose();
     }
 
+    /** A colour going slowly round the rainbow ({@code offset} a fraction of the way round), for the Hyperswap slot. */
+    private static int rainbow(long now, float offset) {
+        return 0xFF000000 | Mth.hsvToRgb(((now % 6000L) / 6000f + offset) % 1f, 0.5f, 1f);
+    }
+
     /**
-     * The active gem's four moves: a two-by-two block of tiles beside its slot, and while the names are out, a card
-     * beside that with the gem's name and each move's key, name and state.
+     * The four moves on the keys: a two-by-two block of tiles beside the active slot, and while the names are out, a card
+     * beside that with the gem's name (or the Hyperswap slot's) and each move's key, name and state. On the Hyperswap slot
+     * ({@code gem} null), each tile is in its own move's gem's colour.
      */
-    private static void moves(GuiGraphics g, Font font, LocalPlayer p, CatastropheGem gem, float slot, long now, float scale, int top) {
-        int color = 0xFF000000 | CrownGems.tint(gem);
+    private static void moves(GuiGraphics g, Font font, LocalPlayer p, CatastropheGem gem, Ability[] keys, float slot, long now, float scale, int top) {
+        int color = gem == null ? rainbow(now, 0) : 0xFF000000 | CrownGems.tint(gem);
         int gx = BAR + 2, gy = Math.round(SLOT * slot);
         g.pose().pushPose();
         g.pose().translate(0, 0, 200);
-        for (int i = 0; i < CrownMoves.COUNT; i++)
-            tile(g, font, p, CrownMoves.move(gem, i), i, gx + (i % 2) * (TILE + 1), gy + (i / 2) * (TILE + 1), color, now);
+        for (int i = 0; i < CrownMoves.COUNT; i++) {
+            CatastropheGem source = keys[i] == null ? null : CrownGems.source(keys[i]);
+            int tileColor = gem != null ? color : source != null ? 0xFF000000 | CrownGems.tint(source) : rainbow(now, i * 0.25f);
+            tile(g, font, p, keys[i], i, gx + (i % 2) * (TILE + 1), gy + (i / 2) * (TILE + 1), tileColor, now);
+        }
         float names = 1 - Mth.clamp((now - namesAt - NAMES_MS) / (float) FADE_MS, 0, 1);
-        if (names > 0.02f) card(g, font, p, gem, gx + 2 * TILE + 5, gy + TILE, names, color, scale, top);
+        if (names > 0.02f) card(g, font, p, gem, keys, gx + 2 * TILE + 5, gy + TILE, names, color, scale, top);
         g.pose().popPose();
     }
 
@@ -306,18 +361,22 @@ public final class CrownBar {
         g.drawString(font, key, x + (TILE - font.width(key) + 1) / 2, y + 1, ready ? 0xFFFFFFFF : 0xFFB8B0CC, false);
     }
 
-    /** The card of names: the gem's, then each move's key, name and state, {@code alpha} 0 to 1 as they fade. */
-    private static void card(GuiGraphics g, Font font, LocalPlayer p, CatastropheGem gem, int x, int centerY, float alpha, int color, float scale, int top) {
+    /**
+     * The card of names: the gem's (or the Hyperswap slot's, for {@code gem} null), then each move's key, name and state,
+     * {@code alpha} 0 to 1 as they fade.
+     */
+    private static void card(GuiGraphics g, Font font, LocalPlayer p, CatastropheGem gem, Ability[] keys, int x, int centerY, float alpha, int color,
+                             float scale, int top) {
         int a = Math.max(5, Math.round(255 * alpha));
-        Component title = Component.translatable("item.hypercrown." + gem.id());
+        Component title = gem == null ? Component.translatable("hud.hypercrown.hyperswap") : Component.translatable("item.hypercrown." + gem.id());
         Component hint = Component.translatable("hud.hypercrown.switch_hint", ClientSetup.GEM_SWITCH.getTranslatedKeyMessage());
         int width = Math.max(font.width(title), font.width(hint)) + 6;
         Component[] names = new Component[CrownMoves.COUNT], states = new Component[CrownMoves.COUNT];
         int[] stateColors = new int[CrownMoves.COUNT];
         for (int i = 0; i < CrownMoves.COUNT; i++) {
-            Ability ability = CrownMoves.move(gem, i);
+            Ability ability = keys[i];
             if (ability == null) {
-                names[i] = Component.translatable(CrownMoves.langKey(gem, i));
+                names[i] = gem == null ? Component.translatable("hud.hypercrown.hyperswap.empty") : Component.translatable(CrownMoves.langKey(gem, i));
                 states[i] = Component.empty();
             } else {
                 names[i] = Component.translatable(ability.langKey());
@@ -357,7 +416,8 @@ public final class CrownBar {
         }
         // The Shadow Amethyst's card also says what the shadows hold, next out first.
         Component held = null;
-        if (gem == CatastropheGem.SHADOW_AMETHYST && !ClientCrownState.shadows().isEmpty()) {
+        boolean summon = gem == CatastropheGem.SHADOW_AMETHYST || gem == null && java.util.Arrays.asList(keys).contains(Ability.SHADOW_SUMMON);
+        if (summon && !ClientCrownState.shadows().isEmpty()) {
             net.minecraft.network.chat.MutableComponent list = Component.empty();
             List<Component> shadows = ClientCrownState.shadows();
             for (int i = 0; i < shadows.size(); i++) {
@@ -376,7 +436,7 @@ public final class CrownBar {
         g.drawString(font, title, x + 5, y + 4, (a << 24) | (color & 0xFFFFFF), true);
         for (int i = 0; i < CrownMoves.COUNT; i++) {
             int ry = y + 4 + (i + 1) * 11;
-            Ability ability = CrownMoves.move(gem, i);
+            Ability ability = keys[i];
             String key = keyName(ClientSetup.MOVE_KEYS.get(i), 3);
             int keyColor = ability == null ? 0x5E5872 : 0xFFE9A5;
             g.drawString(font, key, x + 5, ry, (a << 24) | keyColor, false);

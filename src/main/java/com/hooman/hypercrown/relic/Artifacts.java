@@ -11,7 +11,11 @@ import com.hooman.hypercrown.omen.OmenData;
 import com.hooman.hypercrown.registry.ModRegistries;
 import com.hooman.hypercrown.weapon.WeaponTasks;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -19,7 +23,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
@@ -41,6 +46,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -70,6 +76,8 @@ public final class Artifacts {
     private record Timed(Holder<Attribute> attribute, ResourceLocation id, long until) {}
     private static final Map<UUID, List<Timed>> TIMED = new HashMap<>();
     private static final ResourceLocation DICE_SCALE = HypercrownMod.id("chaos_dice_scale");
+    /** Where each player last stood on solid ground (checked each second), for the Second Opinion's way out of the void. */
+    private static final Map<UUID, GlobalPos> GROUND = new HashMap<>();
 
     public static ItemStack stack(Artifact artifact) {
         return new ItemStack(ModRegistries.ARTIFACTS.get(artifact).get());
@@ -102,8 +110,9 @@ public final class Artifacts {
     public static Artifact random(MinecraftServer server, RandomSource random) {
         List<String> recent = OmenData.get(server).recentArtifacts();
         List<Artifact> fresh = new ArrayList<>();
-        for (Artifact artifact : Artifact.values()) if (!recent.contains(artifact.id())) fresh.add(artifact);
-        List<Artifact> pool = fresh.isEmpty() ? List.of(Artifact.values()) : fresh;
+        List<Artifact> all = java.util.Arrays.stream(Artifact.values()).filter(Artifact::handedOut).toList();
+        for (Artifact artifact : all) if (!recent.contains(artifact.id())) fresh.add(artifact);
+        List<Artifact> pool = fresh.isEmpty() ? all : fresh;
         return pool.get(random.nextInt(pool.size()));
     }
 
@@ -174,13 +183,11 @@ public final class Artifacts {
                 yield true;
             }
             case MIRROR_OF_SOMEBODY_ELSE -> mirror(player);
-            case THE_SECOND_OPINION -> {
-                say(player, "second_opinion_carry");
-                yield false; // it works by being carried
-            }
+            case THE_SECOND_OPINION -> false; // it works by being carried, as its tooltip says
             case CHAOS_DICE -> dice(player);
             case GEM_GLUE -> glue(player, hand);
             case CROWN_POLISH -> polish(player);
+            case HYPER_ENCHANTED_BOOK -> false; // opens its choice instead (ArtifactItem), and is never used up by using it
         };
         if (done) com.hooman.hypercrown.ability.ActiveAbilities.award(player, "artifact_used");
         return done;
@@ -334,6 +341,7 @@ public final class Artifacts {
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long now = now(player);
+        if (player.tickCount % 20 == 0) noteGround(player);
         if (player.tickCount % 20 == 0 && lasts(player, Artifact.DEED_TO_THE_MOON)) {
             player.addEffect(new MobEffectInstance(MobEffects.JUMP, 40, 2, true, false, true));
             player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, true, false, true));
@@ -386,21 +394,61 @@ public final class Artifacts {
         player.displayClientMessage(Component.translatable("message.hypercrown.artifact.chicken_hit", target.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
-    /** The Second Opinion: carried anywhere in the inventory, it turns one death away. Not /kill, and not the void. */
+    /**
+     * The Second Opinion: carried anywhere in the inventory, it turns one death away, whatever the cause: the void and
+     * {@code /kill} too (their damage ignores invulnerability, and totems, but not this). Out of the void, the player is
+     * put back on the last solid ground they stood on, or at their respawn point, or the void would only kill them again.
+     */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) return;
         ItemStack opinion = find(player, Artifact.THE_SECOND_OPINION);
         if (opinion.isEmpty()) return;
         opinion.shrink(1);
         event.setCanceled(true);
+        if (inVoid(player, event.getSource())) outOfVoid(player);
         player.setHealth(player.getMaxHealth() / 2);
         player.removeAllEffects();
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 600, 0));
-        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1f, 0.8f);
-        announce(player.getServer(), "second_opinion", player.getDisplayName());
+        ServerLevel level = player.serverLevel();
+        level.playSound(null, player.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1f, 0.8f);
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY(1.0), player.getZ(), 60, 0.4, 0.6, 0.4, 0.5);
+    }
+
+    /** Whether a death is the void's: its damage, or anywhere below the bottom of the world. */
+    private static boolean inVoid(ServerPlayer player, DamageSource source) {
+        return source.is(DamageTypes.FELL_OUT_OF_WORLD) || player.getY() < player.level().getMinBuildHeight();
+    }
+
+    /** Remembers where a player stands, if it is solid ground in the world. */
+    public static void noteGround(ServerPlayer player) {
+        if (!player.onGround() || player.isSpectator() || player.getY() < player.level().getMinBuildHeight()) return;
+        BlockPos under = BlockPos.containing(player.getX(), player.getY() - 0.2, player.getZ());
+        if (!player.level().getBlockState(under).isFaceSturdy(player.level(), under, Direction.UP)) return;
+        GROUND.put(player.getUUID(), GlobalPos.of(player.level().dimension(), under.above()));
+    }
+
+    /** Takes a player out of the void: to the last solid ground they stood on if it is still there, else where they would respawn. */
+    public static void outOfVoid(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        GlobalPos ground = GROUND.get(player.getUUID());
+        ServerLevel level = ground == null ? null : server.getLevel(ground.dimension());
+        Vec3 to;
+        if (level != null && level.getBlockState(ground.pos().below()).isFaceSturdy(level, ground.pos().below(), Direction.UP)
+                && level.noCollision(player, player.getBoundingBox().move(Vec3.atBottomCenterOf(ground.pos()).subtract(player.position())))) {
+            to = Vec3.atBottomCenterOf(ground.pos());
+        } else {
+            DimensionTransition respawn = player.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING);
+            level = respawn.newLevel();
+            to = respawn.pos();
+        }
+        player.stopRiding();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        player.teleportTo(level, to.x, to.y, to.z, player.getYRot(), player.getXRot());
+        player.resetFallDistance();
     }
 
     /** The first stack of this artifact anywhere in the player's inventory, or empty. */
@@ -413,6 +461,7 @@ public final class Artifacts {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         LASTING.remove(event.getEntity().getUUID());
+        GROUND.remove(event.getEntity().getUUID());
         List<Timed> timed = TIMED.remove(event.getEntity().getUUID());
         if (timed != null) for (Timed t : timed) {
             AttributeInstance instance = event.getEntity().getAttribute(t.attribute());

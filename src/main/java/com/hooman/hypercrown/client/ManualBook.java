@@ -94,7 +94,9 @@ public final class ManualBook {
                 page("contest_pedestal", stack(ModRegistries.CROWN_PEDESTAL.get()), List.of(ModRegistries.CROWN_PEDESTAL.get()),
                         text("manual.hypercrown.contest_pedestal"), new Recipe(pedestalGrid(), stack(ModRegistries.CROWN_PEDESTAL.get()), tr("manual.crafting_table"))),
                 page("contest_ward", stack(Items.SHIELD), List.of(), text("manual.hypercrown.contest_ward")),
-                page("contest_seasons", stack(Items.GOLDEN_HELMET), List.of(), text("manual.hypercrown.contest_seasons")))));
+                page("contest_seasons", stack(Items.GOLDEN_HELMET), List.of(), text("manual.hypercrown.contest_seasons")),
+                page("tracker_tablet", stack(ModRegistries.TRACKER_TABLET.get()), List.of(ModRegistries.TRACKER_TABLET.get()),
+                        text("manual.hypercrown.tracker_tablet"), new Recipe(tabletGrid(), stack(ModRegistries.TRACKER_TABLET.get()), tr("manual.crafting_table"))))));
 
         chapters.add(new Chapter("tactics", ORANGE, stack(ModRegistries.TACTICAL_CROWN.get()), List.of(
                 page("tactics_powers", stack(ModRegistries.TACTICAL_CROWN.get()), List.of(ModRegistries.TACTICAL_CROWN.get()),
@@ -110,7 +112,8 @@ public final class ManualBook {
                 page("catastrophe_gem_crafting", stack(ModRegistries.CELESTIAL_FOCUSING_TABLE.get()), List.of(ModRegistries.CELESTIAL_FOCUSING_TABLE.get()),
                         text("manual.hypercrown.catastrophe_gem_crafting"), new Recipe(focusingGrid(), stack(ModRegistries.CELESTIAL_FOCUSING_TABLE.get()), tr("manual.crafting_table"))),
                 page("gem_reliquary", stack(ModRegistries.GEM_RELIQUARY.get()), List.of(ModRegistries.GEM_RELIQUARY.get()),
-                        text("manual.hypercrown.gem_reliquary"), new Recipe(reliquaryGrid(), stack(ModRegistries.GEM_RELIQUARY.get()), tr("manual.crafting_table")))));
+                        text("manual.hypercrown.gem_reliquary"), new Recipe(reliquaryGrid(), stack(ModRegistries.GEM_RELIQUARY.get()), tr("manual.crafting_table"))),
+                page("gem_trading", stack(Items.EMERALD), List.of(), text("manual.hypercrown.gem_trading"))));
         for (CatastropheGem gem : CatastropheGem.values()) gems.add(gemPage(gem));
         chapters.add(new Chapter("gems", CYAN, CatastropheGem.FROST_TOPAZ.stack(), gems));
 
@@ -121,7 +124,9 @@ public final class ManualBook {
                 page("bans", stack(Items.BARRIER), List.of(), text("manual.hypercrown.bans", key(ClientSetup.BAN_BOARD))),
                 page("ban_rules", stack(Items.WRITABLE_BOOK), List.of(), text("manual.hypercrown.ban_rules")),
                 page("crafted_by", stack(Items.CRAFTING_TABLE), List.of(), text("manual.hypercrown.crafted_by")),
-                page("death_drops", stack(Items.TOTEM_OF_UNDYING), List.of(), text("manual.hypercrown.death_drops", dropMinutes)))));
+                page("death_drops", stack(Items.TOTEM_OF_UNDYING), List.of(), text("manual.hypercrown.death_drops", dropMinutes)),
+                page("ender_bundle", stack(ModRegistries.ENDER_BUNDLE.get()), List.of(ModRegistries.ENDER_BUNDLE.get()),
+                        text("manual.hypercrown.ender_bundle"), new Recipe(bundleGrid(), stack(ModRegistries.ENDER_BUNDLE.get()), tr("manual.crafting_table"))))));
 
         List<Page> weapons = new ArrayList<>(List.of(page("crown_forge", stack(Items.ANVIL), List.of(), text("manual.hypercrown.forge_intro"))));
         for (CrownWeaponKind kind : CrownWeaponKind.values()) weapons.add(weaponPage(kind));
@@ -262,8 +267,12 @@ public final class ManualBook {
                 new Component[]{tr("item.hypercrown.crown_upgrader_1"), tr("manual.crown.upgrader_unlocks", 2)},
                 new Component[]{tr("item.hypercrown.crown_upgrader_2"), tr("manual.crown.upgrader_unlocks", 3)},
                 new Component[]{tr("item.hypercrown.crown_upgrader_3"), tr("manual.crown.upgrader_unlocks", 4)})));
+        blocks.add(heading("manual.heading.hyperswap", GOLD));
+        blocks.add(text("manual.hypercrown.hyperswap"));
+        blocks.add(new Facts(List.<Component[]>of(new Component[]{tr("item.hypercrown.hyperswap_module"), tr("manual.crown.hyperswap_recipe")})));
         return new Page("crown_gems", tr("manual.page.title.crown_gems"), stack(ModRegistries.HYPERCROWN.get()), blocks,
-                List.of(ModRegistries.HYPERCROWN.get(), ModRegistries.upgrader(1), ModRegistries.upgrader(2), ModRegistries.upgrader(3)));
+                List.of(ModRegistries.HYPERCROWN.get(), ModRegistries.upgrader(1), ModRegistries.upgrader(2), ModRegistries.upgrader(3),
+                        ModRegistries.HYPERSWAP_MODULE.get()));
     }
 
     /** Soul shards, omens, fallen stars, artifacts and the Regalia. */
@@ -278,12 +287,21 @@ public final class ManualBook {
                 heading("manual.heading.soul_reclaim", GOLD), text("manual.hypercrown.soul_reclaim")));
         List<Block> omens = new ArrayList<>();
         omens.add(text("manual.hypercrown.omens", config(HypercrownConfig.OMEN_MIN_PLAYERS, 2), config(HypercrownConfig.OMEN_INTERVAL_MINUTES, 60)));
+        boolean badShown = false;
         for (com.hooman.hypercrown.omen.Omen omen : com.hooman.hypercrown.omen.Omen.values()) {
+            if (omen.bad() && !badShown) { // the bad ones come last, under a note of their own
+                badShown = true;
+                boolean on;
+                try { on = HypercrownConfig.BAD_OMENS.get(); } catch (RuntimeException e) { on = false; }
+                omens.add(heading("manual.heading.bad_omens", 0xFFAA0000));
+                omens.add(text(on ? "manual.hypercrown.bad_omens.on" : "manual.hypercrown.bad_omens.off"));
+            }
             Component title = omen.minutes() > 0 ? omen.title().copy().append(Component.literal(" \u00B7 " + omen.minutes() + " min").withStyle(ChatFormatting.GRAY))
                     : omen.title();
             omens.add(new Heading(title, 0xFF000000 | (omen.color().getColor() == null ? 0xFFFFFF : omen.color().getColor())));
             omens.add(new Text(omen.description()));
             if (omen == com.hooman.hypercrown.omen.Omen.THE_MARKED) omens.add(text("manual.hypercrown.omen_marked"));
+            if (omen.bad()) omens.add(text("manual.hypercrown.omen." + omen.id()));
         }
         pages.add(new Page("omens", tr("manual.page.title.omens"), stack(Items.CLOCK), omens, List.of()));
         pages.add(page("fallen_stars", stack(Items.NETHER_STAR), List.of(), text("manual.hypercrown.fallen_stars")));
@@ -295,6 +313,7 @@ public final class ManualBook {
             artifacts.add(new Heading(tr("item.hypercrown." + artifact.id()), VIOLET));
             artifacts.add(new Text(tr("artifact.hypercrown." + artifact.id() + ".quote").copy().withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_PURPLE)));
             artifacts.add(new Text(tr("artifact.hypercrown." + artifact.id() + ".does")));
+            if (!artifact.handedOut()) artifacts.add(new Text(tr("manual.hypercrown.artifact_retired").copy().withStyle(ChatFormatting.GRAY)));
         }
         pages.add(new Page("artifacts", tr("manual.page.title.artifacts"), stack(ModRegistries.ARTIFACTS.get(com.hooman.hypercrown.relic.Artifact.CHAOS_DICE).get()),
                 artifacts, artifactItems));
@@ -305,7 +324,8 @@ public final class ManualBook {
             enchants.add(new Component[]{tr("item.hypercrown." + piece.id()), tr("manual.relic." + piece.name().toLowerCase(java.util.Locale.ROOT))});
         }
         pages.add(new Page("regalia", tr("manual.page.title.regalia"), stack(Items.NETHERITE_CHESTPLATE), List.of(
-                text("manual.hypercrown.regalia", config(HypercrownConfig.REGALIA_REPAIR_NETHERITE, 4), config(HypercrownConfig.REGALIA_REPAIR_LEVELS, 20)),
+                text("manual.hypercrown.regalia", config(HypercrownConfig.REGALIA_REPAIR_NETHERITE, 4), config(HypercrownConfig.REGALIA_REPAIR_LEVELS, 20),
+                        config(HypercrownConfig.BEQUEST_MIN_PLAYERS, 2)),
                 new Facts(enchants)), regalia));
         return pages;
     }
@@ -407,6 +427,16 @@ public final class ManualBook {
     private static List<ItemStack> pedestalGrid() {
         ItemStack g = stack(Items.GOLD_BLOCK), b = stack(Items.POLISHED_BLACKSTONE);
         return List.of(g, stack(Items.END_ROD), g, b, stack(Items.CRYING_OBSIDIAN), b, b, b, b);
+    }
+
+    private static List<ItemStack> tabletGrid() {
+        ItemStack c = stack(Items.COPPER_INGOT);
+        return List.of(c, stack(Items.REDSTONE), c, c, stack(Items.COMPASS), c, c, c, c);
+    }
+
+    private static List<ItemStack> bundleGrid() {
+        ItemStack l = stack(Items.LEATHER);
+        return List.of(l, l, l, l, stack(Items.ENDER_PEARL), l, l, l, l);
     }
 
     private static List<ItemStack> reliquaryGrid() {

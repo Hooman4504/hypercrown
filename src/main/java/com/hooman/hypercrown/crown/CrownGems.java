@@ -105,34 +105,46 @@ public final class CrownGems {
 
     /**
      * The gem the crown is switched to: its moves are on the crown's keys and its aura is about the wearer. The first gem
-     * set, until another is chosen (or if the chosen one is no longer in it); null for a crown with none.
+     * set, until another is chosen (or if the chosen one is no longer in it); null for a crown with none. While the crown
+     * is switched to the Hyperswap slot ({@link Hyperswap#on}), the gem whose aura is worn ({@link Hyperswap#auraGem}):
+     * the keys are then the slot's own ({@link Hyperswap#moveOn}).
      */
     public static Socketed active(ItemStack crown) {
         List<Socketed> gems = of(crown);
         if (gems.isEmpty()) return null;
+        if (Hyperswap.on(crown)) {
+            Socketed aura = find(crown, Hyperswap.auraGem(crown));
+            return aura != null ? aura : gems.get(0);
+        }
         CatastropheGem chosen = CatastropheGem.byId(crown.get(ModRegistries.CROWN_ACTIVE_GEM.get()));
         for (Socketed socketed : gems) if (socketed.gem() == chosen) return socketed;
         return gems.get(0);
     }
 
-    /** Where the active gem is in the crown's order (0 for none). */
+    /** Where the active gem is in the crown's order (0 for none); the Hyperswap slot is after the gems (the count). */
     public static int activeIndex(ItemStack crown) {
+        if (Hyperswap.on(crown)) return count(crown);
         Socketed active = active(crown);
         return active == null ? 0 : Math.max(0, of(crown).indexOf(active));
     }
 
-    /** Switches the crown to one of its gems. Returns false if the gem isn't set in it. */
+    /** Switches the crown to one of its gems (off the Hyperswap slot, if it was on it). Returns false if the gem isn't set in it. */
     public static boolean select(ItemStack crown, CatastropheGem gem) {
         if (!has(crown, gem)) return false;
         crown.set(ModRegistries.CROWN_ACTIVE_GEM.get(), gem.id());
         return true;
     }
 
-    /** The gem {@code steps} places on from the active one, going round (the crown's order). */
+    /**
+     * The gem {@code steps} places on from the active one, going round (the crown's order), the Hyperswap slot after the
+     * last gem if the crown has the module: null for that slot (and for a crown with no gems).
+     */
     public static Socketed step(ItemStack crown, int steps) {
         List<Socketed> gems = of(crown);
         if (gems.isEmpty()) return null;
-        return gems.get(Math.floorMod(activeIndex(crown) + steps, gems.size()));
+        int slots = gems.size() + (Hyperswap.installed(crown) ? 1 : 0);
+        int to = Math.floorMod(activeIndex(crown) + steps, slots);
+        return to < gems.size() ? gems.get(to) : null;
     }
 
     /**

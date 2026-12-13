@@ -23,8 +23,13 @@ public final class OmenData extends SavedData {
     /** A fallen star waiting to be claimed: its id (also on the artifact), where it lies, what it holds, and when it fell (ms). */
     public record Cache(UUID id, String dim, double x, double y, double z, String item, long fellAt) {}
 
-    /** Health taken from or given to a player by a siphon: + gained, - lost, until a real time (ms). */
-    public record Siphon(double health, long until) {}
+    /**
+     * Health taken from or given to a player by a siphon: + gained, - lost, until a real time (ms); and the other player in
+     * it (who it was taken from, or who took it), or null for one saved before siphons remembered that.
+     */
+    public record Siphon(double health, long until, @org.jetbrains.annotations.Nullable UUID other) {
+        public Siphon(double health, long until) { this(health, until, null); }
+    }
 
     /** A marked player, by id and name. */
     public record Mark(UUID id, String name) {}
@@ -36,6 +41,7 @@ public final class OmenData extends SavedData {
     private final List<Mark> marked = new ArrayList<>();
     private final List<Cache> caches = new ArrayList<>();
     private int regaliaGiven;
+    private final java.util.Set<UUID> regaliaHeirs = new java.util.LinkedHashSet<>();
     private final List<String> recentArtifacts = new ArrayList<>();
     private final Map<UUID, Long> soulCooldownUntil = new HashMap<>();
     private final Map<UUID, List<Siphon>> siphons = new HashMap<>();
@@ -85,7 +91,14 @@ public final class OmenData extends SavedData {
 
     public int regaliaGiven() { return regaliaGiven; }
     public void giveRegalia(int piece) { regaliaGiven |= 1 << piece; setDirty(); }
-    public void resetRegalia() { regaliaGiven = 0; setDirty(); }
+    /** For tests: as if this piece had never been given. */
+    public void ungiveRegalia(int piece) { regaliaGiven &= ~(1 << piece); setDirty(); }
+    /** Forgets which pieces went out and who inherited them, so the Bequest can come again. */
+    public void resetRegalia() { regaliaGiven = 0; regaliaHeirs.clear(); setDirty(); }
+
+    /** Whether this player has inherited a piece from a Bequest (each player inherits at most one, ever). */
+    public boolean regaliaHeir(UUID player) { return regaliaHeirs.contains(player); }
+    public void addRegaliaHeir(UUID player) { if (regaliaHeirs.add(player)) setDirty(); }
 
     public List<String> recentArtifacts() { return recentArtifacts; }
     public void artifactGiven(String id) {
@@ -120,6 +133,21 @@ public final class OmenData extends SavedData {
         setDirty();
     }
 
+    /**
+     * Ends what was taken from {@code victim} on everyone who took it (their gains from that player). Returns who they are,
+     * so their health can be set again.
+     */
+    public java.util.Set<UUID> endGainsFrom(UUID victim) {
+        java.util.Set<UUID> takers = new java.util.HashSet<>();
+        for (var it = siphons.entrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            if (entry.getValue().removeIf(s -> s.health() > 0 && victim.equals(s.other()))) takers.add(entry.getKey());
+            if (entry.getValue().isEmpty()) it.remove();
+        }
+        if (!takers.isEmpty()) setDirty();
+        return takers;
+    }
+
     /** Ends what siphons have taken from this player (health they lost). Returns whether there was any. */
     public boolean clearLosses(UUID player) {
         List<Siphon> list = siphons.get(player);
@@ -147,6 +175,7 @@ public final class OmenData extends SavedData {
                     c.getString("item"), c.getLong("fellAt")));
         }
         d.regaliaGiven = tag.getInt("regalia");
+        for (Tag t : tag.getList("regaliaHeirs", Tag.TAG_INT_ARRAY)) d.regaliaHeirs.add(net.minecraft.nbt.NbtUtils.loadUUID(t));
         for (Tag t : tag.getList("recentArtifacts", Tag.TAG_STRING)) d.recentArtifacts.add(t.getAsString());
         CompoundTag cooldowns = tag.getCompound("soulCooldowns");
         for (String key : cooldowns.getAllKeys()) {
@@ -157,7 +186,10 @@ public final class OmenData extends SavedData {
             try {
                 List<Siphon> list = new ArrayList<>();
                 for (Tag t : siphons.getList(key, Tag.TAG_COMPOUND))
-                    list.add(new Siphon(((CompoundTag) t).getDouble("health"), ((CompoundTag) t).getLong("until")));
+                {
+                    CompoundTag c = (CompoundTag) t;
+                    list.add(new Siphon(c.getDouble("health"), c.getLong("until"), c.hasUUID("other") ? c.getUUID("other") : null));
+                }
                 if (!list.isEmpty()) d.siphons.put(UUID.fromString(key), list);
             } catch (IllegalArgumentException ignored) { }
         }
@@ -192,6 +224,9 @@ public final class OmenData extends SavedData {
         }
         tag.put("caches", list);
         tag.putInt("regalia", regaliaGiven);
+        ListTag heirs = new ListTag();
+        for (UUID heir : regaliaHeirs) heirs.add(net.minecraft.nbt.NbtUtils.createUUID(heir));
+        tag.put("regaliaHeirs", heirs);
         ListTag recent = new ListTag();
         for (String id : recentArtifacts) recent.add(net.minecraft.nbt.StringTag.valueOf(id));
         tag.put("recentArtifacts", recent);
@@ -205,6 +240,7 @@ public final class OmenData extends SavedData {
                 CompoundTag c = new CompoundTag();
                 c.putDouble("health", s.health());
                 c.putLong("until", s.until());
+                if (s.other() != null) c.putUUID("other", s.other());
                 l.add(c);
             }
             siphonTag.put(id.toString(), l);

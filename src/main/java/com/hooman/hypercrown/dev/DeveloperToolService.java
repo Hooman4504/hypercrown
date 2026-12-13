@@ -59,7 +59,7 @@ public final class DeveloperToolService {
     private static final int MAX_LOG_ENTRIES = 48;
     private static final int MAX_HISTORY = 20;
     private static final Map<MinecraftServer, ServerState> SERVERS = new WeakHashMap<>();
-    private static final Map<String, ModConfigSpec.ConfigValue<?>> CONFIG_VALUES = configValues();
+    static final Map<String, ModConfigSpec.ConfigValue<?>> CONFIG_VALUES = configValues();
 
     private DeveloperToolService() {}
 
@@ -137,10 +137,12 @@ public final class DeveloperToolService {
         DeveloperWorkspace candidate = DeveloperWorkspace.parse(json);
         validateVisualEffects(candidate);
         preserveRegisteredAbilities(candidate, state.workspace);
+        List<Map.Entry<ModConfigSpec.ConfigValue<?>, Object>> tuning = coreChanges(candidate, state.workspace);
+        candidate.sentFrom = null;
         pushHistory(state);
-        if (coreTuningWouldChange(candidate)) createConfigBackup(server, state);
+        if (!tuning.isEmpty()) createConfigBackup(server, state);
         candidate.configBackups = new ArrayList<>(state.workspace.configBackups);
-        applyCoreTuning(candidate);
+        applyCoreTuning(candidate, tuning);
         state.workspace = candidate;
         state.workspaceDirty = true;
         persist(server, state);
@@ -261,51 +263,54 @@ public final class DeveloperToolService {
         }
     }
 
-    private static void applyCoreTuning(DeveloperWorkspace workspace) {
-        boolean changed = false;
+    /**
+     * The config changes a new workspace makes to the registered abilities: only the switches and cooldowns the operator
+     * changed, and only where they differ from the config. What was changed is judged against the values the client sent
+     * the save from ({@link DeveloperWorkspace#sentFrom}), or, with none (an undo or redo), against {@code previous}, the
+     * server's copy. Everything left alone keeps the config's value, so an out-of-date copy can't write over settings
+     * changed since, or put in values no one chose.
+     */
+    static List<Map.Entry<ModConfigSpec.ConfigValue<?>, Object>> coreChanges(DeveloperWorkspace workspace, DeveloperWorkspace previous) {
+        if (!HypercrownConfig.SPEC.isLoaded()) throw new IllegalStateException("The server configuration has not finished loading.");
+        List<Map.Entry<ModConfigSpec.ConfigValue<?>, Object>> changes = new ArrayList<>();
         for (DeveloperWorkspace.AbilityDraft ability : workspace.abilities) {
             if (!ability.core) continue;
-            ModConfigSpec.ConfigValue<?> enabled = CONFIG_VALUES.get("abilities." + ability.id);
-            ModConfigSpec.ConfigValue<?> cooldown = CONFIG_VALUES.get("cooldowns." + ability.id);
-            if (enabled instanceof ModConfigSpec.BooleanValue boolValue && boolValue.get() != ability.enabled) {
-                boolValue.set(ability.enabled);
-                changed = true;
-            }
-            if (cooldown instanceof ModConfigSpec.IntValue intValue) {
-                int seconds = (int) Math.round(ability.cooldownSeconds);
-                if (intValue.get() != seconds) {
-                    intValue.set(seconds);
-                    changed = true;
-                }
+            DeveloperWorkspace.CoreValues before = workspace.sentFrom != null ? workspace.sentFrom.get(ability.id)
+                    : previous.abilities.stream().filter(d -> d.id.equals(ability.id)).findFirst()
+                            .map(d -> new DeveloperWorkspace.CoreValues(d.enabled, d.cooldownSeconds)).orElse(null);
+            if (before == null) continue;
+            if (CONFIG_VALUES.get("abilities." + ability.id) instanceof ModConfigSpec.BooleanValue enabled
+                    && before.enabled != ability.enabled && enabled.get() != ability.enabled)
+                changes.add(Map.entry(enabled, ability.enabled));
+            int seconds = (int) Math.round(ability.cooldownSeconds);
+            if (CONFIG_VALUES.get("cooldowns." + ability.id) instanceof ModConfigSpec.IntValue cooldown
+                    && (int) Math.round(before.cooldownSeconds) != seconds && cooldown.get() != seconds) {
+                if (!cooldown.getSpec().test(seconds))
+                    throw new IllegalArgumentException("The cooldown for " + ability.id + " must be within " + cooldown.getSpec().getRange() + " seconds.");
+                changes.add(Map.entry(cooldown, seconds));
             }
         }
-        if (changed && HypercrownConfig.SPEC.isLoaded()) HypercrownConfig.SPEC.save();
+        return changes;
     }
 
-    private static boolean coreTuningWouldChange(DeveloperWorkspace workspace) {
-        if (!HypercrownConfig.SPEC.isLoaded()) return false;
-        for (DeveloperWorkspace.AbilityDraft ability : workspace.abilities) {
-            if (!ability.core) continue;
-            ModConfigSpec.ConfigValue<?> enabled = CONFIG_VALUES.get("abilities." + ability.id);
-            ModConfigSpec.ConfigValue<?> cooldown = CONFIG_VALUES.get("cooldowns." + ability.id);
-            if (enabled instanceof ModConfigSpec.BooleanValue boolValue && boolValue.get() != ability.enabled) return true;
-            if (cooldown instanceof ModConfigSpec.IntValue intValue && intValue.get() != (int) Math.round(ability.cooldownSeconds)) return true;
-        }
-        return false;
+    /** Applies {@link #coreChanges} to the config, then reads every registered ability's switch and cooldown back from it. */
+    private static void applyCoreTuning(DeveloperWorkspace workspace, List<Map.Entry<ModConfigSpec.ConfigValue<?>, Object>> changes) {
+        for (Map.Entry<ModConfigSpec.ConfigValue<?>, Object> change : changes) setConfigValue(change.getKey(), change.getValue());
+        if (!changes.isEmpty()) HypercrownConfig.SPEC.save();
+        syncCoreFromSpec(workspace);
     }
 
     private static String reloadWorkspace(MinecraftServer server, ServerState state) throws IOException {
         Path file = workspacePath(server);
         if (!Files.exists(file)) return "No saved developer workspace was found; defaults remain loaded.";
-        DeveloperWorkspace reloaded = DeveloperWorkspace.parse(Files.readString(file, StandardCharsets.UTF_8));
+        DeveloperWorkspace reloaded = DeveloperWorkspace.parseStored(Files.readString(file, StandardCharsets.UTF_8));
         preserveRegisteredAbilities(reloaded, state.workspace);
-        if (coreTuningWouldChange(reloaded)) createConfigBackup(server, state);
         reloaded.configBackups = new ArrayList<>(state.workspace.configBackups);
         state.workspace = reloaded;
         state.workspaceDirty = false;
-        applyCoreTuning(reloaded);
+        syncCoreFromSpec(reloaded);
         syncVisualEffects(server, state);
-        return "Workspace reloaded and registered core tuning applied.";
+        return "Workspace reloaded. Crown ability switches and cooldowns are read from the config.";
     }
 
     private static String history(MinecraftServer server, ServerState state, boolean redo) throws IOException {
@@ -314,11 +319,12 @@ public final class DeveloperToolService {
         if (source.isEmpty()) return redo ? "Nothing to redo." : "Nothing to undo.";
         destination.addLast(DeveloperWorkspace.GSON.toJson(state.workspace));
         String json = source.removeLast();
-        DeveloperWorkspace restored = DeveloperWorkspace.parse(json);
-        if (coreTuningWouldChange(restored)) createConfigBackup(server, state);
+        DeveloperWorkspace restored = DeveloperWorkspace.parseStored(json);
+        List<Map.Entry<ModConfigSpec.ConfigValue<?>, Object>> tuning = coreChanges(restored, state.workspace);
+        if (!tuning.isEmpty()) createConfigBackup(server, state);
         restored.configBackups = new ArrayList<>(state.workspace.configBackups);
         state.workspace = restored;
-        applyCoreTuning(restored);
+        applyCoreTuning(restored, tuning);
         state.workspaceDirty = true;
         persist(server, state);
         syncVisualEffects(server, state);
@@ -405,23 +411,34 @@ public final class DeveloperToolService {
         return "Restored the selected configuration backup.";
     }
 
-    private static void syncCoreFromSpec(DeveloperWorkspace workspace) {
+    static void syncCoreFromSpec(DeveloperWorkspace workspace) {
         for (DeveloperWorkspace.AbilityDraft ability : workspace.abilities) {
             syncCoreAbilityFromSpec(ability);
         }
     }
 
     private static void syncCoreAbilityFromSpec(DeveloperWorkspace.AbilityDraft ability) {
-        if (!ability.core) return;
+        if (!ability.core || !HypercrownConfig.SPEC.isLoaded()) return;
         ModConfigSpec.ConfigValue<?> enabled = CONFIG_VALUES.get("abilities." + ability.id);
         ModConfigSpec.ConfigValue<?> cooldown = CONFIG_VALUES.get("cooldowns." + ability.id);
         if (enabled instanceof ModConfigSpec.BooleanValue boolValue) ability.enabled = boolValue.get();
         if (cooldown instanceof ModConfigSpec.IntValue intValue) ability.cooldownSeconds = intValue.get();
     }
 
-    private static Object decodeConfigValue(ModConfigSpec.ConfigValue<?> config, JsonElement encoded) {
+    /**
+     * A setting's value type. NeoForge only records one for enum settings (every other spec reports Object), so the
+     * type of the default value stands in: without this, the Config tab refused every number and switch.
+     */
+    static Class<?> valueType(ModConfigSpec.ConfigValue<?> config) {
+        Class<?> declared = config.getSpec().getClazz();
+        if (declared != null && declared != Object.class) return declared;
+        Object fallback = config.getDefault();
+        return fallback == null ? Object.class : fallback instanceof Enum<?> e ? e.getDeclaringClass() : fallback.getClass();
+    }
+
+    static Object decodeConfigValue(ModConfigSpec.ConfigValue<?> config, JsonElement encoded) {
         if (encoded == null || encoded.isJsonNull()) throw new IllegalArgumentException("A configuration value is required.");
-        Class<?> type = config.getSpec().getClazz();
+        Class<?> type = valueType(config);
         try {
             if (type == Boolean.class || type == boolean.class) return encoded.getAsBoolean();
             if (type == Integer.class || type == int.class) return encoded.getAsInt();
@@ -779,20 +796,20 @@ public final class DeveloperToolService {
         }
     }
 
-    private static ServerState load(MinecraftServer server) {
+    static ServerState load(MinecraftServer server) {
         ServerState state = new ServerState();
         boolean loadedFromDisk = false;
         Path file = workspacePath(server);
         try {
             if (Files.exists(file)) {
-                state.workspace = DeveloperWorkspace.parse(Files.readString(file, StandardCharsets.UTF_8));
+                state.workspace = DeveloperWorkspace.parseStored(Files.readString(file, StandardCharsets.UTF_8));
                 loadedFromDisk = true;
             }
         } catch (Exception exception) {
             Path backup = file.resolveSibling(file.getFileName() + ".bak");
             try {
                 if (Files.exists(backup)) {
-                    state.workspace = DeveloperWorkspace.parse(Files.readString(backup, StandardCharsets.UTF_8));
+                    state.workspace = DeveloperWorkspace.parseStored(Files.readString(backup, StandardCharsets.UTF_8));
                     loadedFromDisk = true;
                     Files.copy(backup, file, StandardCopyOption.REPLACE_EXISTING);
                     HypercrownMod.LOGGER.warn("Recovered the Hypercrown developer workspace from its backup file");
@@ -806,16 +823,10 @@ public final class DeveloperToolService {
             }
         }
         if (state.workspace == null) state.workspace = DeveloperWorkspace.defaults();
-        if (loadedFromDisk) {
-            Set<String> loadedIds = new HashSet<>(state.workspace.abilities.stream().map(a -> a.id).toList());
-            preserveRegisteredAbilities(state.workspace, DeveloperWorkspace.defaults());
-            for (DeveloperWorkspace.AbilityDraft ability : state.workspace.abilities)
-                if (ability.core && !loadedIds.contains(ability.id)) syncCoreAbilityFromSpec(ability);
-        }
-        try {
-            if (loadedFromDisk) applyCoreTuning(state.workspace);
-            else syncCoreFromSpec(state.workspace);
-        } catch (RuntimeException exception) { HypercrownMod.LOGGER.warn("Could not apply stored core ability tuning", exception); }
+        if (loadedFromDisk) preserveRegisteredAbilities(state.workspace, DeveloperWorkspace.defaults());
+        // The config is the source for the registered abilities' switches and cooldowns: a world's saved workshop copy
+        // never writes over it on load (the config is shared by every world on this install).
+        syncCoreFromSpec(state.workspace);
         return state;
     }
 
@@ -840,7 +851,7 @@ public final class DeveloperToolService {
         state.workspaceDirty = false;
     }
 
-    private static Path workspacePath(MinecraftServer server) {
+    static Path workspacePath(MinecraftServer server) {
         return server.getWorldPath(LevelResource.ROOT).resolve("hypercrown").resolve("developer-workspace.json");
     }
 
@@ -863,7 +874,7 @@ public final class DeveloperToolService {
             ModConfigSpec.ConfigValue<?> value = entry.getValue();
             DeveloperWorkspace.ConfigEntry row = new DeveloperWorkspace.ConfigEntry();
             row.path = entry.getKey();
-            row.type = value.getSpec().getClazz().getSimpleName();
+            row.type = valueType(value).getSimpleName();
             row.defaultValue = DeveloperWorkspace.GSON.toJson(value.getDefault());
             try { row.value = DeveloperWorkspace.GSON.toJson(value.get()); }
             catch (RuntimeException exception) { row.value = row.defaultValue; }
@@ -916,7 +927,7 @@ public final class DeveloperToolService {
         PacketDistributor.sendToPlayer(player, new DeveloperToolSnapshotPayload(json));
     }
 
-    private static final class ServerState {
+    static final class ServerState {
         DeveloperWorkspace workspace;
         final Deque<String> undo = new ArrayDeque<>();
         final Deque<String> redo = new ArrayDeque<>();

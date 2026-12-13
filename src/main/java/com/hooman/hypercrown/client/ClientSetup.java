@@ -113,6 +113,7 @@ public final class ClientSetup {
         event.register(ModRegistries.CROWN_FORGE_MENU.get(), CrownForgeScreen::new);
         event.register(ModRegistries.CELESTIAL_FOCUSING_MENU.get(), CelestialFocusingScreen::new);
         event.register(ModRegistries.GEM_RELIQUARY_MENU.get(), GemReliquaryScreen::new);
+        event.register(ModRegistries.ENDER_BUNDLE_MENU.get(), EnderBundleScreen::new);
     }
 
     @SubscribeEvent
@@ -311,6 +312,7 @@ public final class ClientSetup {
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CAMERA_OVERLAYS, HypercrownMod.id("shadowstalk"), ShadowstalkClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
                 com.hooman.hypercrown.client.weapon.WeaponHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("hook_hold"), HookHoldHud::render);
     }
 
     @SubscribeEvent

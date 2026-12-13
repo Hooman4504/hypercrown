@@ -120,5 +120,13 @@
         "stream": true
       }
     ]
+  },
+  "music.starter": {
+    "sounds": [
+      {
+        "name": "hypercrown:music/starter",
+        "stream": true
+      }
+    ]
   }
 }

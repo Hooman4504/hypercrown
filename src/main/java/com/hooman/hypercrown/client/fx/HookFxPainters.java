@@ -1,5 +1,6 @@
 package com.hooman.hypercrown.client.fx;
 
+import com.hooman.hypercrown.ability.ZeroHook;
 import com.hooman.hypercrown.crown.CrownTuning;
 import com.hooman.hypercrown.crown.CrownVisuals;
 import com.hooman.hypercrown.gem.CatastropheGem;
@@ -68,7 +69,7 @@ final class HookFxPainters {
         }
         // It lashes as it flies out and as a miss comes back, and snaps taut a few ticks after it catches.
         float lash = age < flight ? 1 : caught == 0 ? 0.8f : (float) Math.exp(-(age - flight) / 3.0);
-        chain(d, hand, head, e.seed, k, 0.32 * lash, age);
+        chain(d, hand, head, e.seed, k, 0.32 * lash, age, age >= flight && target != null ? whip(e, caster, hand, head, partial) : null);
         Vec3 dir = head.subtract(hand);
         if (dir.lengthSqr() > 1e-4) head(d, head, dir.normalize(), e.seed, k);
     }
@@ -95,7 +96,136 @@ final class HookFxPainters {
      * wave runs along it from the hand ({@code whip} blocks across at most, none at either end), with a smaller one a
      * quarter turn round and out of step, so it coils a little rather than waving flat; each link turns with the line.
      */
+    /** Where the wearer looked, frame by frame over the last second and a half (yaw and pitch, by the game time). */
+    private static final class Looks {
+        final float[] time = new float[256], yaw = new float[256], pitch = new float[256];
+        int start, size;
+
+        void add(float t, float y, float p) {
+            if (size > 0) {
+                int last = (start + size - 1) % time.length;
+                if (t <= time[last]) {
+                    yaw[last] = y;
+                    pitch[last] = p;
+                    return;
+                }
+                // Turned the long way round between frames: kept continuous, so it can be told apart.
+                y = yaw[last] + Mth.wrapDegrees(y - yaw[last]);
+            }
+            if (size == time.length) {
+                start = (start + 1) % time.length;
+                size--;
+            }
+            int at = (start + size) % time.length;
+            time[at] = t;
+            yaw[at] = y;
+            pitch[at] = p;
+            size++;
+            while (size > 2 && time[(start + 1) % time.length] < t - 30) {
+                start = (start + 1) % time.length;
+                size--;
+            }
+        }
+
+        /** The look at {@code t} (yaw, pitch), between the frames either side; the oldest kept, before it. */
+        float[] at(float t) {
+            int last = (start + size - 1) % time.length;
+            if (t >= time[last]) return new float[]{yaw[last], pitch[last]};
+            for (int n = size - 2; n >= 0; n--) {
+                int i = (start + n) % time.length, j = (i + 1) % time.length;
+                if (time[i] <= t) {
+                    float f = (t - time[i]) / Math.max(1e-4f, time[j] - time[i]);
+                    return new float[]{Mth.lerp(f, yaw[i], yaw[j]), Mth.lerp(f, pitch[i], pitch[j])};
+                }
+            }
+            return new float[]{yaw[start], pitch[start]};
+        }
+
+        /**
+         * How long ago they last looked within {@code tolerance} degrees of {@code way} (searching back {@code most} ticks at
+         * most), or -1 if they didn't.
+         */
+        float since(Vec3 way, float now, float most, double tolerance) {
+            double cos = Math.cos(Math.toRadians(tolerance));
+            for (int n = size - 1; n >= 0; n--) {
+                int i = (start + n) % time.length;
+                if (time[i] < now - most) break;
+                float y = yaw[i] * Mth.DEG_TO_RAD, p = pitch[i] * Mth.DEG_TO_RAD;
+                Vec3 look = new Vec3(-Mth.sin(y) * Mth.cos(p), -Mth.sin(p), Mth.cos(y) * Mth.cos(p));
+                if (look.dot(way) >= cos) return Math.max(0, now - time[i]);
+            }
+            return -1;
+        }
+    }
+
+    /** How long a turn takes to run out along a chain {@code length} long: the reel's lag, and a few ticks more for the
+     *  creature's own catching up (at the least: the far end waits on the creature, if it is slower). */
+    private static double whipLag(double length) {
+        return 3 + ZeroHook.lag(length);
+    }
+
+    /**
+     * A chain holding a creature, bent as a whip is: each bit of it points the way the chain did when the wearer's turn
+     * reached it, so a turn of their head runs out along it as a wave, from the hand to the creature, taking
+     * {@link #whipLag} ticks to get there (the further out, the longer). The hand's end leads where they look now; the far
+     * end, where they looked that long ago, or as long ago as the creature still hangs where they looked (it follows on its
+     * own, a little later still, and a bend is only gone once it has come round). Gives the chain's offset from a straight line, from
+     * {@code 0} (the hand) to {@code 1} (the creature), so that its ends stay put.
+     */
+    private static java.util.function.DoubleFunction<Vec3> whip(FxEffect e, Entity caster, Vec3 hand, Vec3 head, float partial) {
+        Looks looks = e.cache instanceof Looks l ? l : new Looks();
+        e.cache = looks;
+        float now = caster.level().getGameTime() + partial;
+        looks.add(now, caster.getViewYRot(partial), caster.getViewXRot(partial));
+        Vec3 span = head.subtract(hand);
+        double length = span.length();
+        if (length < 1) return null;
+        // The turn runs out along it at its own pace; but while the creature hasn't come round yet (it still hangs where
+        // they looked some time ago), the far end stays with it, the bend held until it does.
+        double lag = whipLag(length);
+        Vec3 way = head.subtract(caster.getEyePosition(partial)).normalize();
+        float behind = looks.since(way, now, 30, 10);
+        if (behind > lag) lag = behind;
+        float[] far = looks.at((float) (now - lag));
+        double yaw0 = Math.atan2(-span.x, span.z), pitch0 = -Math.asin(Mth.clamp(span.y / length, -1, 1));
+        int steps = 24;
+        Vec3[] points = new Vec3[steps + 1];
+        points[0] = Vec3.ZERO;
+        for (int i = 1; i <= steps; i++) {
+            double s = (i - 0.5) / steps;
+            float[] then = looks.at((float) (now - s * lag));
+            // How far they had turned since the far end's look, when the turn reached this bit: never folding it back.
+            double dyaw = Mth.clamp(then[0] - far[0], -80, 80) * Mth.DEG_TO_RAD;
+            double dpitch = Mth.clamp(then[1] - far[1], -60, 60) * Mth.DEG_TO_RAD;
+            double yaw = yaw0 + dyaw, pitch = Mth.clamp(pitch0 + dpitch, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
+            Vec3 dir = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+            points[i] = points[i - 1].add(dir.scale(length / steps));
+        }
+        // Ends kept where they are (the creature at the far one), the difference spread along it.
+        Vec3 miss = span.subtract(points[steps]);
+        Vec3[] off = new Vec3[steps + 1];
+        double most = 0;
+        for (int i = 0; i <= steps; i++) {
+            double s = (double) i / steps;
+            off[i] = points[i].add(miss.scale(s)).subtract(span.scale(s));
+            most = Math.max(most, off[i].length());
+        }
+        // Never more than a third of its length out of line.
+        double cap = length / 3, scale = most > cap ? cap / most : 1;
+        return s -> {
+            double f = Mth.clamp(s, 0, 1) * steps;
+            int i = Math.min(steps - 1, (int) Math.floor(f));
+            return off[i].lerp(off[i + 1], f - i).scale(scale);
+        };
+    }
+
     private static void chain(FxDraw d, Vec3 a, Vec3 b, long seed, float alpha, double whip, float age) {
+        chain(d, a, b, seed, alpha, whip, age, null);
+    }
+
+    /** The chain from {@code a} to {@code b}, whipping by {@code whip}, and bent by {@code bend} (its offset along it). */
+    private static void chain(FxDraw d, Vec3 a, Vec3 b, long seed, float alpha, double whip, float age,
+                              @org.jetbrains.annotations.Nullable java.util.function.DoubleFunction<Vec3> bend) {
         Vec3 span = b.subtract(a);
         double length = span.length();
         if (length < 0.05 || alpha <= 0.002f) return;
@@ -107,7 +237,8 @@ final class HookFxPainters {
             double envelope = Math.sin(Math.PI * s);
             double w = Math.sin(Math.PI * 2.5 * s - age * 0.9) * amplitude * envelope;
             double c = Math.sin(Math.PI * 3.5 * s - age * 1.3 + 1.1) * amplitude * 0.35 * envelope;
-            return a.add(span.scale(s)).add(side.scale(w)).add(other.scale(c));
+            Vec3 p = a.add(span.scale(s)).add(side.scale(w)).add(other.scale(c));
+            return bend == null ? p : p.add(bend.apply(s));
         };
         int links = Math.min(140, (int) Math.ceil(length / LINK_STEP));
         double ds = 0.5 / Math.max(1, links);
@@ -153,9 +284,16 @@ final class HookFxPainters {
         float big = Fx.clamp01(e.extra(CrownVisuals.HEADER, 0));
         int ticks = com.hooman.hypercrown.ability.ZeroHook.waveTicks(radius);
         double front = Math.min(radius, radius * age / ticks);
-        if (age < ticks + 4)
-            d.ring(FxLayer.BAND, pos, Math.max(0, front - 0.7), front + 0.15, 0.08, pale(),
-                    0.7f * k * (1 - Fx.clamp01((age - ticks) / 4)), d.time * 0.05f, 72);
+        float bandAlpha = 0.7f * k * (1 - Fx.clamp01((age - ticks) / 4));
+        if (age < ticks + 4) {
+            if (cone(e)) {
+                double half = Math.toRadians(com.hooman.hypercrown.crown.CrownTuning.CONE_DEGREES / 2);
+                d.arc(FxLayer.BAND, pos, Math.max(0, front - 0.7), front + 0.15, 0.08, pale(), bandAlpha, d.time * 0.05f, 72,
+                        coneAngle(e) - half, half * 2);
+            } else {
+                d.ring(FxLayer.BAND, pos, Math.max(0, front - 0.7), front + 0.15, 0.08, pale(), bandAlpha, d.time * 0.05f, 72);
+            }
+        }
         Vec3 eye = d.camera();
         for (WaveSpray s : waveSprays(e, level, pos, d.detail())) {
             float local = age - (float) (s.at / radius * ticks);
@@ -191,6 +329,16 @@ final class HookFxPainters {
     }
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
+
+    /** A slam from the side: its wave a cone running out its aux's way, not rings all round. */
+    private static boolean cone(FxEffect e) {
+        return e.aux.x * e.aux.x + e.aux.z * e.aux.z > 0.25;
+    }
+
+    /** The way a cone runs, as an angle from +x toward +z. */
+    private static double coneAngle(FxEffect e) {
+        return Math.atan2(e.aux.z, e.aux.x);
+    }
     /** How long the slam's ice stands before it breaks, in ticks. */
     private static final float WAVE_STANDS = 12;
     /**
@@ -233,13 +381,18 @@ final class HookFxPainters {
         float dense = Math.min(1f, detail + 0.2f);
         java.util.List<WaveSpray> list = new java.util.ArrayList<>();
         int ring = 0;
+        // A cone: only its slice of each ring, from one side to the other.
+        boolean cone = cone(e);
+        double span = cone ? Math.toRadians(com.hooman.hypercrown.crown.CrownTuning.CONE_DEGREES) : Math.PI * 2;
+        double start = cone ? coneAngle(e) - span / 2 : 0;
         for (double r = 1.2; r <= radius + 1e-3; ring++) {
             double outward = r / radius;
             double size = 0.55 + (edge - 0.55) * Math.pow(outward, 1.6);
-            int count = Math.max(4, (int) Math.round(Math.PI * 2 * r / Math.max(1.6, size * 0.95) * dense));
+            int count = Math.max(cone ? 2 : 4, (int) Math.round(span * r / Math.max(1.6, size * 0.95) * dense));
             for (int i = 0; i < count; i++) {
                 long seed = e.seed * 131 + ring * 977L + i;
-                double angle = Math.PI * 2 * (i + 0.5 * Fx.unit(seed, 1, 1)) / count + ring * 0.7;
+                double angle = cone ? start + span * (i + 0.5 + 0.4 * (Fx.unit(seed, 1, 1) - 0.5)) / count
+                        : Math.PI * 2 * (i + 0.5 * Fx.unit(seed, 1, 1)) / count + ring * 0.7;
                 double at = r * (0.92 + 0.16 * Fx.unit(seed, 1, 2));
                 double x = pos.x + Math.cos(angle) * at, z = pos.z + Math.sin(angle) * at;
                 Double ground = ground(level, x, pos.y, z);

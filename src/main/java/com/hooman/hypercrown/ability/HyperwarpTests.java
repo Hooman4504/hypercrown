@@ -73,9 +73,11 @@ public final class HyperwarpTests {
             data.clearCooldowns();
             data.lastPvpTick = -10_000;
             int floor = BlockPos.containing(start).getY() - 1;
-            // Earlier tests here may have left things standing above the floor: clear the air the warps land in.
+            // Earlier tests here (batches reuse the same places) may have left things standing above the floor, even far up:
+            // clear the air the warps land in, to the top of the world, as the landing looks for the highest ground.
             BlockPos clearFrom = BlockPos.containing(start);
-            for (BlockPos pos : BlockPos.betweenClosed(clearFrom.offset(-3, 0, -3), clearFrom.offset(10, 40, 10)))
+            int up = level.getMaxBuildHeight() - 1 - clearFrom.getY();
+            for (BlockPos pos : BlockPos.betweenClosed(clearFrom.offset(-3, 0, -3), clearFrom.offset(10, up, 10)))
                 if (pos.getY() > clearFrom.getY() + 3 || Math.abs(pos.getX() - clearFrom.getX()) > 1 || Math.abs(pos.getZ() - clearFrom.getZ()) > 1)
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
 

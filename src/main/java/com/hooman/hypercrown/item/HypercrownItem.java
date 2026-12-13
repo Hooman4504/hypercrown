@@ -65,7 +65,8 @@ public class HypercrownItem extends ArmorItem {
         for (CrownGems.Socketed socketed : gems) {
             CrownGems.Grant grant = CrownGems.grant(socketed.gem());
             // The gem the crown is switched to is marked; how many of its moves are unlocked follows its first.
-            MutableComponent line = Component.literal(active != null && socketed.gem() == active.gem() ? "▸ " : "  ").withStyle(ChatFormatting.GOLD)
+            MutableComponent line = Component.literal(active != null && socketed.gem() == active.gem() && !com.hooman.hypercrown.crown.Hyperswap.on(stack) ? "▸ " : "  ")
+                    .withStyle(ChatFormatting.GOLD)
                     .append(Component.translatable(grant.active().langKey()).withStyle(Style.EMPTY.withColor(CrownGems.tint(socketed.gem()))));
             if (progression) line.append(Component.literal(" " + com.hooman.hypercrown.crown.CrownMoves.unlocked(stack, socketed.gem()) + "/"
                     + com.hooman.hypercrown.crown.CrownMoves.COUNT).withStyle(ChatFormatting.DARK_AQUA));
@@ -73,6 +74,19 @@ public class HypercrownItem extends ArmorItem {
             for (var passive : grant.passives()) line.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(passivesOn.contains(passive) ? Component.translatable(passive.langKey()).withStyle(ChatFormatting.GRAY)
                             : Component.translatable(passive.langKey()).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH));
+            tooltip.add(line);
+        }
+        if (com.hooman.hypercrown.crown.Hyperswap.installed(stack)) {
+            // The Hyperswap slot, and the moves on its keys.
+            MutableComponent line = Component.literal(com.hooman.hypercrown.crown.Hyperswap.on(stack) ? "▸ " : "  ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.translatable("hud.hypercrown.hyperswap").withStyle(ChatFormatting.LIGHT_PURPLE));
+            boolean first = true;
+            for (var move : com.hooman.hypercrown.crown.Hyperswap.keys(stack)) {
+                line.append(Component.literal(first ? ": " : " · ").withStyle(ChatFormatting.DARK_GRAY));
+                first = false;
+                line.append(move == null ? Component.literal("—").withStyle(ChatFormatting.DARK_GRAY)
+                        : Component.translatable(move.langKey()).withStyle(Style.EMPTY.withColor(CrownGems.tint(CrownGems.source(move)))));
+            }
             tooltip.add(line);
         }
         if (!gems.isEmpty()) tooltip.add(Component.translatable("tooltip.hypercrown.passives_on", passivesOn.size(), CrownGems.passiveLimit())

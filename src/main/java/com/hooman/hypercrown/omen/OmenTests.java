@@ -102,8 +102,11 @@ public final class OmenTests {
         ItemStack own = SoulShardItem.of(new CrownOwner(giver.getUUID(), "siphon_giver"), 3);
         helper.assertTrue(SoulShards.use(giver, own, false), "reclaiming your own shard did nothing");
         helper.assertTrue(data.siphoned(giver.getUUID(), now) == 0, "reclaiming didn't end the siphon draining its owner");
+        helper.assertTrue(data.siphoned(taker.getUUID(), now) == 0, "reclaiming left the taker the heart they took");
+        SoulShards.applySiphon(taker); // as each second does (a test player isn't on the server's list to be found at once)
+        helper.assertTrue(taker.getMaxHealth() == before, "the taker's max health didn't drop back: " + taker.getMaxHealth());
         data.clearLosses(taker.getUUID());
-        data.siphons(taker.getUUID(), Long.MAX_VALUE); // forget the taker's gain
+        data.siphons(taker.getUUID(), Long.MAX_VALUE); // forget anything left
         SoulShards.applySiphon(taker);
         helper.succeed();
     }
@@ -167,6 +170,34 @@ public final class OmenTests {
             helper.assertFalse(again.isCanceled(), "a death was turned away with no Second Opinion left");
         } finally {
             player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    /** Each piece, broken or mended, takes an armor trim at a smithing table, keeping all else it carries. */
+    @GameTest(template = "test_floor")
+    public static void regaliaTakesATrim(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (RegaliaItem.Piece piece : RegaliaItem.Piece.values()) {
+            for (boolean broken : new boolean[] {true, false}) {
+                ItemStack stack = RegaliaItem.create(piece, level.registryAccess(), broken);
+                helper.assertTrue(stack.is(net.minecraft.tags.ItemTags.TRIMMABLE_ARMOR), piece.id() + " is not trimmable armor");
+                var input = new net.minecraft.world.item.crafting.SmithingRecipeInput(new ItemStack(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE), stack,
+                        new ItemStack(Items.NETHERITE_INGOT));
+                var recipe = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMITHING, input, level);
+                helper.assertTrue(recipe.isPresent(), "no smithing recipe trims the " + piece.id());
+                ItemStack trimmed = recipe.get().value().assemble(input, level.registryAccess());
+                var trim = trimmed.get(net.minecraft.core.component.DataComponents.TRIM);
+                helper.assertTrue(trimmed.getItem() == stack.getItem() && trim != null, "the smithing table did not trim the " + piece.id());
+                // Everything else it carries stays: broken or mended, unbreakable, its enchantments.
+                helper.assertTrue(RegaliaItem.broken(trimmed) == broken, "trimming changed whether the " + piece.id() + " is broken");
+                helper.assertTrue(trimmed.has(net.minecraft.core.component.DataComponents.UNBREAKABLE)
+                        && trimmed.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS).equals(stack.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS)),
+                        "trimming the " + piece.id() + " lost its enchantments or unbreakability");
+                // Drawn in netherite: a netherite trim takes netherite armor's darker shade.
+                helper.assertTrue(trim.outerTexture(ModRegistries.REGALIA_MATERIAL).getPath().endsWith("netherite_darker"),
+                        "a netherite trim on the " + piece.id() + " is not drawn as on netherite armor: " + trim.outerTexture(ModRegistries.REGALIA_MATERIAL));
+            }
         }
         helper.succeed();
     }

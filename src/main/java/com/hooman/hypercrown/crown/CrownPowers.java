@@ -25,18 +25,22 @@ import java.util.List;
  * What the Crown Powers screen asks of the server, checked here: choosing which of the worn crown's passives are on, up to
  * {@link CrownGems#passiveLimit} (not while the escape lock is on, so they can't be swapped mid-fight), and unlocking a
  * gem's next move with a Crown Upgrader of its tier from the inventory (a gem's moves unlock in order; moves still to be
- * made can't be). Both are saved on the crown, so they go wherever it goes.
+ * made can't be); setting a Hyperswap Module into it, and choosing the moves on its slot's keys ({@link Hyperswap}), not
+ * while the escape lock is on either. All of it is saved on the crown, so it goes wherever it goes.
  */
 public final class CrownPowers {
     private CrownPowers() {}
 
     /** How a request turned out. */
-    public enum Result { DONE, NO_CROWN, NOT_ITS_OWN, TOO_MANY, IN_FIGHT, OFF, NO_GEM, ALL_UNLOCKED, NOT_NEXT, NOT_MADE, NO_UPGRADER }
+    public enum Result { DONE, NO_CROWN, NOT_ITS_OWN, TOO_MANY, IN_FIGHT, OFF, NO_GEM, ALL_UNLOCKED, NOT_NEXT, NOT_MADE, NO_UPGRADER, NO_MODULE, INSTALLED, NOT_INSTALLED, NOT_ASSIGNABLE }
 
     public static void handle(ServerPlayer p, CrownPowersPayload payload) {
         if (payload.action() == CrownPowersPayload.PASSIVES) choosePassives(p, payload.passives());
         else if (payload.action() == CrownPowersPayload.UNLOCK && payload.gem() >= 0 && payload.gem() < CatastropheGem.values().length)
             unlock(p, CatastropheGem.values()[payload.gem()], payload.slot());
+        else if (payload.action() == CrownPowersPayload.INSTALL) install(p);
+        else if (payload.action() == CrownPowersPayload.ASSIGN)
+            assign(p, payload.slot(), payload.passives().isEmpty() ? null : byKey(payload.passives().get(0)), !payload.passives().isEmpty());
     }
 
     private static boolean wearing(ServerPlayer p) {
@@ -119,6 +123,55 @@ public final class CrownPowers {
         notice(p, Component.translatable("message.hypercrown.powers.unlocked", Component.translatable(move.langKey()), gemName)
                 .withStyle(s -> s.withColor(CrownGems.tint(gem))));
         ModNetwork.syncTo(p);
+        return Result.DONE;
+    }
+
+    // ------------------------------------------------------------------ the Hyperswap Module
+
+    /** Sets a Hyperswap Module from the inventory into the worn crown (one to a crown; it stays in it). */
+    public static Result install(ServerPlayer p) {
+        if (!wearing(p)) return Result.NO_CROWN;
+        ItemStack crown = CrownHelper.wornCrown(p);
+        if (Hyperswap.installed(crown)) return Result.INSTALLED;
+        if (!p.getAbilities().instabuild) {
+            int at = find(p.getInventory(), ModRegistries.HYPERSWAP_MODULE.get());
+            if (at < 0) {
+                notice(p, Component.translatable("message.hypercrown.powers.no_module").withStyle(ChatFormatting.RED));
+                return Result.NO_MODULE;
+            }
+            p.getInventory().getItem(at).shrink(1);
+        }
+        Hyperswap.install(crown);
+        syncCrown(p);
+        var level = p.serverLevel();
+        level.playSound(null, p.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, 1f, 1.3f);
+        level.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8f, 1.8f);
+        level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getEyeY() + 0.4, p.getZ(), 24, 0.3, 0.2, 0.3, 0.06);
+        notice(p, Component.translatable("message.hypercrown.powers.module_installed").withStyle(ChatFormatting.LIGHT_PURPLE));
+        return Result.DONE;
+    }
+
+    /**
+     * Puts a move on one of the Hyperswap slot's keys (or clears it, for null): a move of a gem set in the crown, unlocked
+     * there; taken off any other key it was on. Not while the escape lock is on.
+     */
+    public static Result assign(ServerPlayer p, int slot, Ability move) {
+        return assign(p, slot, move, move != null);
+    }
+
+    private static Result assign(ServerPlayer p, int slot, Ability move, boolean asked) {
+        if (!wearing(p)) return Result.NO_CROWN;
+        ItemStack crown = CrownHelper.wornCrown(p);
+        if (!Hyperswap.installed(crown)) return Result.NOT_INSTALLED;
+        if (slot < 0 || slot >= CrownMoves.COUNT || asked && !Hyperswap.assignable(crown, move)) return Result.NOT_ASSIGNABLE;
+        long lock = CrownHelper.escapeLockLeft(p);
+        if (lock > 0) {
+            notice(p, Component.translatable("message.hypercrown.powers.in_fight_keys", CrownHelper.timeLeft(lock)).withStyle(ChatFormatting.RED));
+            return Result.IN_FIGHT;
+        }
+        Hyperswap.assign(crown, slot, move);
+        syncCrown(p);
+        p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, move == null ? 0.9f : 1.5f);
         return Result.DONE;
     }
 

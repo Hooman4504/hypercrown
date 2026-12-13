@@ -347,12 +347,18 @@ final class FxDraw implements IceSink {
 
     /** Horizontal annulus. v runs from the inner (0) to the outer (1) edge; u runs around and scrolls. */
     void ring(FxLayer layer, Vec3 c, double inner, double outer, double y, float[] color, float alpha, float scroll, int segs) {
+        arc(layer, c, inner, outer, y, color, alpha, scroll, segs, 0, Math.PI * 2);
+    }
+
+    /** Part of a horizontal annulus: from angle {@code from} (radians, from +x toward +z) round {@code span}. */
+    void arc(FxLayer layer, Vec3 c, double inner, double outer, double y, float[] color, float alpha, float scroll, int segs,
+             double from, double span) {
         if (outer <= 0 || alpha <= 0.002f) return;
         VertexConsumer vc = buffer(layer);
         float a = glow(layer, alpha);
-        int n = segments(segs);
+        int n = Math.max(2, (int) Math.ceil(segments(segs) * span / (Math.PI * 2)));
         for (int i = 0; i < n; i++) {
-            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+            double a0 = from + span * i / n, a1 = from + span * (i + 1) / n;
             float u0 = (float) i / n * 8 + scroll, u1 = (float) (i + 1) / n * 8 + scroll;
             vertex(vc, c.x + Math.cos(a0) * inner, c.y + y, c.z + Math.sin(a0) * inner, u0, 0, color, a);
             vertex(vc, c.x + Math.cos(a1) * inner, c.y + y, c.z + Math.sin(a1) * inner, u1, 0, color, a);

@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from core import (Canvas, ramp, hexramp, GOLD, DARKGOLD, STEEL, STONE, NETHERITE, CROWN_VIOLET, WHITE, sparkle, scale_pts,
+from core import (Canvas, LEATHER, ramp, hexramp, GOLD, DARKGOLD, STEEL, STONE, NETHERITE, CROWN_VIOLET, WHITE, sparkle, scale_pts,
                   regular)
 from gems import EMBER
 
@@ -328,6 +328,118 @@ def crown_upgrader(tier):
     return c.render()
 
 
+HYPERSWAP_RAINBOW = [hexramp(*c) for c in (
+    ("#3a0610", "#6e0c1c", "#a8162a", "#e0283c", "#ff5a64", "#ffb0b0"),
+    ("#3a1606", "#70300a", "#b0520e", "#ec7a18", "#ffa63c", "#ffd8a0"),
+    ("#3a3006", "#6e5c0a", "#b09612", "#ecd02a", "#fff060", "#fffac0"),
+    ("#06300e", "#0c5a1c", "#16922e", "#2ccc4a", "#6cf07c", "#c8ffc8"),
+    ("#061a3a", "#0c346e", "#1658b0", "#2a86ec", "#64b4ff", "#c0e0ff"),
+    ("#1e0a3a", "#38126e", "#5a1eb0", "#8636ec", "#b070ff", "#e0c8ff"),
+)]
+
+
+def hyperswap_module():
+    """The Hyperswap Module: a USB drive held point up to the right, a netherite body capped and collared in gold, a
+    steel plug with its two holes, a rainbow down its back half and an upright gold crown in front of it."""
+    c = Canvas()
+    o = (5.0, 27.0)
+    d = (1 / math.sqrt(2), -1 / math.sqrt(2))   # along the drive, toward the plug
+    n = (-1 / math.sqrt(2), -1 / math.sqrt(2))  # across it, toward the upper left (the lit side)
+
+    def p(u, v):
+        return (o[0] + u * d[0] + v * n[0], o[1] + u * d[1] + v * n[1])
+
+    def rect(u0, u1, w):
+        return c.poly_mask([p(u0, -w), p(u1, -w), p(u1, w), p(u0, w)])
+
+    V = (c.cx - o[0]) * n[0] + (c.cy - o[1]) * n[1]
+
+    def lit(base, up, down):
+        return lambda x, y: (base + (V > up) * 1 - (V < down) * 1 + 0 * x).astype(int)
+
+    c.paint(rect(21, 30.5, 3.6), STEEL, lit(3, 1.2, -1.2))
+    for v in (1.6, -1.6):
+        c.px(*p(26.0, v), NETHERITE, 0)
+    body = rect(-1, 21, 5.0)
+    c.paint(body, NETHERITE, lit(3, 3, -3))
+    gold = lambda x, y: (3 + (V > 2.5) * 2 - (V < -2.5) * 1 + 0 * x).astype(int)
+    c.paint(rect(20.2, 21.8, 5.4), GOLD, gold)
+    c.paint(rect(-1.5, 0.5, 5.0), GOLD, gold)
+    for i, mat in enumerate(HYPERSWAP_RAINBOW):
+        v1 = 4.3 - i * 1.43
+        c.paint(rect(0.8, 7.4, 5) & (V <= v1) & (V > v1 - 1.43), mat, 4 if i < 2 else 3)
+    cx, cy = p(12.4, -0.6)
+    X, Y = int(cx * c.k), int(cy * c.k)
+    for (dx, dy), lv in {(-2, -2): 5, (0, -2): 5, (2, -2): 5, (-2, -1): 4, (-1, -1): 4, (0, -1): 5, (1, -1): 4, (2, -1): 4,
+                         (-2, 0): 3, (-1, 0): 3, (0, 0): 3, (1, 0): 3, (2, 0): 2}.items():
+        c.pixel(X + dx, Y + dy, GOLD, lv)
+    return c.render()
+
+
+
+COPPER = hexramp("#3a1a0e", "#6a3018", "#9c4a26", "#c46a3a", "#e48e5a", "#ffc8a0")
+TABLET_SCREEN = hexramp("#03100e", "#06201c", "#0b3a32", "#13665a", "#3fb8a4", "#c8fff2")
+REDSTONE = hexramp("#2a0202", "#5a0606", "#8e0c0c", "#c81818", "#ff4a3a", "#ffb0a0")
+ENDER = hexramp("#02100e", "#052824", "#0b4a40", "#147a66", "#3cb898", "#b4f4e0")
+
+
+def tracker_tablet():
+    """The Tracker Tablet: a copper slate with a dark radar screen, a gold crown blip and a violet egg blip on its rings,
+    and a redstone button on its chin."""
+    c = Canvas()
+    T, B, C = (COPPER, 4), (COPPER, 2), (COPPER, 3)
+    d, r, w = (TABLET_SCREEN, 1), (TABLET_SCREEN, 3), (TABLET_SCREEN, 5)
+    g, v, R = (GOLD, 5), (CROWN_VIOLET, 4), (REDSTONE, 4)
+    inner = ["dddddddd", "ddrrrrdd", "drddgdrd", "rddddddr", "rddwdddr", "rddddddr", "drdddvrd", "ddrrrrdd", "dddddddd"]
+    rows = ["", "", "...TTTTTTTTTT..."] + ["...T" + line + "B..." for line in inner] + ["...TCCCRRCCCB...", "...BBBBBBBBBB..."]
+    c.grid(rows, {"T": T, "B": B, "C": C, "d": d, "r": r, "w": w, "g": g, "v": v, "R": R})
+    return c.render()
+
+
+def ender_bundle():
+    """The Ender Bundle: a round leather pouch, its neck gathered and tied with gold cord, an ender pearl set in its front."""
+    c = Canvas()
+    body = c.ellipse_mask(16, 21.5, 11, 8.5)
+    c.dome(body, LEATHER, 13, 18, 11, 8.5, lo=1, hi=4)
+    neck = c.poly_mask([(12, 9), (20, 9), (19, 14.5), (13, 14.5)])
+    c.paint(neck, LEATHER, 2)
+    c.paint(c.ellipse_mask(16, 8.5, 6.5, 2.6), LEATHER, 4)
+    c.paint(c.poly_mask([(12, 12.5), (20, 12.5), (20, 14.5), (12, 14.5)]), GOLD, 4)
+    c.px(21.0, 15.0, GOLD, 3)
+    c.px(22.5, 17.0, GOLD, 3)
+    c.dome(c.ellipse_mask(16, 21.5, 3.6, 3.6), ENDER, 15, 20.5, 3.6, 3.6, lo=1, hi=4)
+    c.px(14.5, 19.5, ENDER, 5)
+    return c.render()
+
+
+
+def hyper_enchanted_book():
+    """The Hyper Enchanted Book: a book lying flat like the Crown Field Manual, its cover a deep enchanted magenta, on it
+    a gold chevron rising past a gold bar (past the cap), with a spark beside it."""
+    c = Canvas()
+    cover = hexramp("#1a0418", "#3a0a36", "#5e1458", "#8a2280", "#b63aa8", "#e888d8")
+    pages = hexramp("#3a2f28", "#8a7a66", "#b9a88e", "#dccbb0", "#efe2c9", "#fff8e8")
+    left, top, right, bottom = (1, 10), (18, 2), (31, 11), (14, 20)
+    corners = [left, top, right, bottom]
+
+    def dropped(dy):
+        return [(x, y + dy) for x, y in corners]
+
+    c.paint(c.poly_mask(dropped(6)), cover, 1)
+    c.paint(c.poly_mask(dropped(4)), pages, 4)
+    face = c.poly_mask(corners)
+    c.paint(face, cover, 3)
+    c.shade(face & (_edge_distance(c, left, top) < 3), 4)
+    c.shade(face & (_edge_distance(c, right, bottom) < 3), 2)
+    # The bar (the usual cap) and the chevron rising past it (pixel positions on the 16-pixel icon).
+    for x in range(6, 11):
+        c.pixel(x, 7, GOLD, 3)
+    for x, y, level in ((8, 3, 5), (7, 4, 5), (9, 4, 5), (6, 5, 4), (10, 5, 4)):
+        c.pixel(x, y, GOLD, level)
+    c.pixel(12, 4, WHITE, 5)
+    return c.render()
+
+
 ITEMS = {
     "hypercrown": hypercrown,
     "hypercrown_netherite": hypercrown_netherite,
@@ -343,6 +455,9 @@ ITEMS = {
     "crown_upgrader_1": lambda: crown_upgrader(1),
     "crown_upgrader_2": lambda: crown_upgrader(2),
     "crown_upgrader_3": lambda: crown_upgrader(3),
+    "hyperswap_module": hyperswap_module,
+    "tracker_tablet": tracker_tablet,
+    "ender_bundle": ender_bundle,
 }
 BLOCKS = {
     "celestial_focusing_table_top": table_top,
