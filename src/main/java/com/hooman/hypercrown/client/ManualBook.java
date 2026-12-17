@@ -125,10 +125,15 @@ public final class ManualBook {
                 page("ban_rules", stack(Items.WRITABLE_BOOK), List.of(), text("manual.hypercrown.ban_rules")),
                 page("crafted_by", stack(Items.CRAFTING_TABLE), List.of(), text("manual.hypercrown.crafted_by")),
                 page("death_drops", stack(Items.TOTEM_OF_UNDYING), List.of(), text("manual.hypercrown.death_drops", dropMinutes)),
+                page("netherite", stack(Items.NETHERITE_CHESTPLATE), List.of(), text("manual.hypercrown.netherite")),
+                page("gems_wake", stack(Items.NETHERRACK), List.of(), text("manual.hypercrown.gems_wake")),
                 page("ender_bundle", stack(ModRegistries.ENDER_BUNDLE.get()), List.of(ModRegistries.ENDER_BUNDLE.get()),
                         text("manual.hypercrown.ender_bundle"), new Recipe(bundleGrid(), stack(ModRegistries.ENDER_BUNDLE.get()), tr("manual.crafting_table"))))));
 
-        List<Page> weapons = new ArrayList<>(List.of(page("crown_forge", stack(Items.ANVIL), List.of(), text("manual.hypercrown.forge_intro"))));
+        List<Page> weapons = new ArrayList<>(List.of(com.hooman.hypercrown.quest.ForgingQuests.enabled()
+                ? page("forging_altar", stack(ModRegistries.FORGING_ALTAR.get()), List.of(ModRegistries.FORGING_ALTAR.get()),
+                        text("manual.hypercrown.forging_altar"), heading("manual.weapon.ritual", GOLD), text("manual.hypercrown.forging_ritual"))
+                : page("crown_forge", stack(Items.ANVIL), List.of(), text("manual.hypercrown.forge_intro"))));
         for (CrownWeaponKind kind : CrownWeaponKind.values()) weapons.add(weaponPage(kind));
         chapters.add(new Chapter("weapons", VIOLET, CrownWeaponKind.APOCALYPSE_BLADE.outputStack(), weapons));
         return chapters;
@@ -201,17 +206,20 @@ public final class ManualBook {
     }
 
     private static Page weaponPage(CrownWeaponKind kind) {
-        String key = "tooltip.hypercrown.forged_weapon." + kind.id();
         List<Block> blocks = new ArrayList<>();
-        blocks.add(new Text(tr(key)));
+        blocks.add(new Text(tr(kind.descriptionKey(""))));
         blocks.add(heading("manual.weapon.controls", ORANGE));
-        blocks.add(new Text(tr(key + ".controls")));
+        blocks.add(new Text(tr(kind.descriptionKey(".controls"))));
         if (kind.bonusAttackDamage() > 0) blocks.add(new Facts(List.<Component[]>of(
-                new Component[]{tr("manual.weapon.damage"), Component.literal(trim(1 + 4 + kind.bonusAttackDamage()))},
-                new Component[]{tr("manual.weapon.speed"), Component.literal(trim(4 + kind.attackSpeed()))})));
+                new Component[]{tr("manual.weapon.damage"), Component.literal(trim(1 + 4 + kind.currentBonusAttackDamage()))},
+                new Component[]{tr("manual.weapon.speed"), Component.literal(trim(4 + kind.currentAttackSpeed()))})));
+        if (com.hooman.hypercrown.quest.ForgingQuests.enabled()) {
+            blocks.add(heading("manual.weapon.questline", GOLD));
+            for (Component line : com.hooman.hypercrown.quest.ForgingQuests.lines(kind, false, 0, 0)) blocks.add(new Text(line));
+        }
         blocks.add(heading("manual.weapon.forging", VIOLET));
         blocks.add(new Flow(List.of(kind.gemStack(), stack(kind.baseWeapon()), stack(kind.catalyst()), kind.outputStack()),
-                List.of("+", "+", "="), tr("manual.weapon.forge_caption")));
+                List.of("+", "+", "="), tr(com.hooman.hypercrown.quest.ForgingQuests.enabled() ? "manual.weapon.altar_caption" : "manual.weapon.forge_caption")));
         List<Item> items = new ArrayList<>(List.of(kind.outputStack().getItem()));
         if (kind == CrownWeaponKind.EVENT_HORIZON) items.add(ModRegistries.SINGULARITY_MISSILE.get());
         return new Page("weapon_" + kind.id(), tr("item.hypercrown." + kind.id()), kind.outputStack(), blocks, items);
@@ -342,7 +350,11 @@ public final class ManualBook {
             case CHAIN_LIGHTNING -> new Object[]{trim(CrownTuning.CHAIN_DAMAGE), CrownTuning.CHAIN_TARGETS, trim((1 - CrownTuning.CHAIN_FALLOFF) * 100),
                     trim(CrownTuning.CHAIN_RANGE), trim(CrownTuning.CHAIN_JUMP)};
             case WEATHER_CONTROL -> new Object[]{CrownTuning.TEMPEST_STRIKES, trim(CrownTuning.TEMPEST_RADIUS), trim(CrownTuning.TEMPEST_DAMAGE)};
-            case CROWN_NOVA -> new Object[]{trim(CrownTuning.NOVA_DAMAGE), trim(CrownTuning.NOVA_RADIUS), trim(CrownTuning.NOVA_EDGE_SHARE * 100)};
+            case BACKBLAST -> new Object[]{trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_CHARGE_TICKS / 20.0),
+                    trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_DAMAGE_MIN), trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_DAMAGE_MAX)};
+            case THIRD_LAW -> new Object[]{trim(com.hooman.hypercrown.ability.RubyMoves.THIRD_LAW_DAMAGE_MIN), trim(com.hooman.hypercrown.ability.RubyMoves.THIRD_LAW_DAMAGE_MAX)};
+            case LIFTOFF -> new Object[]{trim(com.hooman.hypercrown.ability.RubyMoves.LIFTOFF_RANGE), trim(com.hooman.hypercrown.ability.RubyMoves.LIFTOFF_DELAY / 20.0),
+                    trim(com.hooman.hypercrown.ability.RubyMoves.LIFTOFF_DAMAGE), trim(com.hooman.hypercrown.ability.RubyMoves.LIFTOFF_RADIUS)};
             case PERMAFROST -> new Object[]{CrownTuning.BOW_ARROWS, trim(CrownTuning.BOW_TICKS / 20.0), trim(CrownTuning.BOW_DAMAGE[0]),
                     trim(CrownTuning.BOW_HEAVY_TICKS / 20.0), trim(CrownTuning.BOW_DAMAGE[1]), trim(CrownTuning.BOW_GREAT_TICKS / 20.0),
                     trim(CrownTuning.BOW_DAMAGE[2]), trim(CrownTuning.BOW_GROUND_TICKS / 20.0), trim(CrownTuning.BOW_QUENCH_RADIUS)};
@@ -350,7 +362,7 @@ public final class ManualBook {
             case BLACK_HOLE -> new Object[]{trim(CrownTuning.HOLE_DISTANCE), trim(CrownTuning.HOLE_GROW_TICKS / 20.0), trim(CrownTuning.HOLE_REACH_START),
                     trim(CrownTuning.HOLE_REACH_FULL), trim(CrownTuning.HOLE_DAMAGE_PER_SECOND), trim(CrownTuning.HOLE_COLLAPSE_RADIUS),
                     trim(CrownTuning.HOLE_PLAYER_PULL)};
-            case REAP -> new Object[]{config(HypercrownConfig.REAP_RANGE, 20), percent(HypercrownConfig.REAP_HEALTH_SHARE, 0.8)};
+            case REAP -> new Object[]{config(HypercrownConfig.REAP_RANGE, 20), percent(HypercrownConfig.REAP_HEALTH_SHARE, 0.4), config(HypercrownConfig.REAP_TOTEMS, 1)};
             case POCKET_DIMENSION -> new Object[]{com.hooman.hypercrown.pocket.PocketDimension.SIZE, config(HypercrownConfig.POCKET_GATEWAY_SECONDS, 30)};
             case GUIDING_LIGHT -> new Object[]{config(HypercrownConfig.GUIDING_LIGHT_SECONDS, 15), config(HypercrownConfig.GUIDING_LIGHT_REACH, 4.5),
                     config(HypercrownConfig.GUIDING_LIGHT_SHOT_RANGE, 64)};

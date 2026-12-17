@@ -65,7 +65,8 @@ public final class GemTerrain {
 
     public static boolean mayAlterTerrain(ServerLevel level) {
         return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
-                && HypercrownConfig.TERRAIN_DAMAGE_MODE.get() != TerrainDamageMode.OFF;
+                && HypercrownConfig.TERRAIN_DAMAGE_MODE.get() != TerrainDamageMode.OFF
+                && !EarlyGems.active(level.getServer());
     }
 
     /** Applies queued edits for this level within the per-tick budget. Called once per level per server tick. */

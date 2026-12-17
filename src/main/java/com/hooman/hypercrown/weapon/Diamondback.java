@@ -47,7 +47,7 @@ public final class Diamondback {
     /** The highest stage reached after {@code ticks} of charging that {@code ammo} diamonds can pay for; -1 if none. */
     public static int stage(int ticks, int ammo) {
         int best = -1;
-        for (int i = 0; i < WeaponTuning.RAIL_STAGES.length; i++) {
+        for (int i = 0; i < WeaponTuning.railStages(); i++) {
             WeaponTuning.RailStage stage = WeaponTuning.RAIL_STAGES[i];
             if (ticks >= stage.chargeTicks() && ammo >= stage.diamonds()) best = i;
         }

@@ -77,7 +77,7 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
     /** The result is the server's to work out, and it shows nothing for a weapon the world has made already. */
     private void updateResult() {
         if (user.level().isClientSide) return;
-        CrownWeaponKind recipe = CrownForgeRecipes.find(inputs);
+        CrownWeaponKind recipe = com.hooman.hypercrown.quest.ForgingQuests.enabled() ? null : CrownForgeRecipes.find(inputs);
         boolean taken = recipe != null && !available(user, recipe);
         if (taken && user instanceof ServerPlayer player) {
             ForgedWeaponRegistry.Entry maker = ForgedWeaponRegistry.get(player.getServer()).forger(recipe);
@@ -89,7 +89,7 @@ public final class CrownForgeMenu extends AbstractContainerMenu {
 
     private void consumeRecipe(Player player) {
         CrownWeaponKind recipe = CrownForgeRecipes.find(inputs);
-        if (recipe == null) return;
+        if (recipe == null || com.hooman.hypercrown.quest.ForgingQuests.enabled()) return;
         if (player instanceof ServerPlayer forger) {
             ForgedWeaponRegistry.get(forger.getServer()).claim(recipe, forger.getUUID(), forger.getGameProfile().getName());
             WeaponAchievements.forged(forger, recipe);

@@ -66,7 +66,7 @@ public final class CrownPowersTests {
         CatastropheGem sapphire = CatastropheGem.CELESTIAL_SAPPHIRE;
         try {
             helper.assertTrue(CrownMoves.progression(), "progression is off by default");
-            ItemStack crown = crown(sapphire, CatastropheGem.APOCALYPTIC_RUBY);
+            ItemStack crown = crown(sapphire, CatastropheGem.SOLAR_OPAL);
             player.setItemSlot(EquipmentSlot.HEAD, crown);
             CrownPlayerData data = CrownHelper.data(player);
             data.startCooldown(Ability.GUIDING_LIGHT, 0, 0);
@@ -102,7 +102,7 @@ public final class CrownPowersTests {
 
             // A move still to be made can't be unlocked, and nothing is spent on it.
             player.getInventory().add(new ItemStack(ModRegistries.upgrader(1)));
-            helper.assertTrue(CrownPowers.unlock(player, CatastropheGem.APOCALYPTIC_RUBY, 1) == CrownPowers.Result.NOT_MADE && count(player, 1) == 1,
+            helper.assertTrue(CrownPowers.unlock(player, CatastropheGem.SOLAR_OPAL, 1) == CrownPowers.Result.NOT_MADE && count(player, 1) == 1,
                     "a move still to be made was unlocked, or its upgrader spent");
             helper.assertTrue(CrownPowers.unlock(player, CatastropheGem.VOID_EMERALD, 1) == CrownPowers.Result.NO_GEM, "a gem not in the crown was unlocked");
 

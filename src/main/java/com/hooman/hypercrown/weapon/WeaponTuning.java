@@ -10,6 +10,42 @@ import com.hooman.hypercrown.gem.Railgun;
 public final class WeaponTuning {
     private WeaponTuning() {}
 
+    /**
+     * Whether the forged weapons have their full power ({@code forgedWeaponsFullPower}): their first damage and every move.
+     * Without it each keeps one move that makes it its own, and the numbers marked LIGHT below are used.
+     */
+    public static boolean fullPower() {
+        try {
+            return com.hooman.hypercrown.config.HypercrownConfig.FORGED_WEAPONS_FULL_POWER.get();
+        } catch (IllegalStateException notLoaded) {
+            return false;
+        }
+    }
+
+    /** {@code full} with full power, {@code light} without. */
+    public static double pick(double full, double light) { return fullPower() ? full : light; }
+    public static int pick(int full, int light) { return fullPower() ? full : light; }
+
+    // Without full power: Starcaster's star hits this hard, and comes back this slowly.
+    public static final double STAR_LIGHT_SCALE = 0.5;
+    public static final int STAR_COOLDOWN_LIGHT = 1200;
+    // Apocalypse Blade: the flame crescent (no fireball on hit, no Meltdown).
+    public static final double BLAZE_DAMAGE_LIGHT = 5;
+    // Void Reaper: its rifts' damage, as a share of SLASH_DAMAGE.
+    public static final double SLASH_LIGHT_SCALE = 0.5;
+    // Diamondback: how many stages it has.
+    public static final int RAIL_STAGES_LIGHT = 2;
+    // Helioscope: the ray.
+    public static final double RAY_MIN_DAMAGE_LIGHT = 2, RAY_MAX_DAMAGE_LIGHT = 5;
+    // Event Horizon: the collapse, and the cooldown (the hole takes no blocks).
+    public static final double HOLE_BLAST_DAMAGE_LIGHT = 12;
+    public static final int HORIZON_COOLDOWN_LIGHT = 1200;
+    // Gale Dancer: a target flung into a wall.
+    public static final double GUST_WALL_DAMAGE_LIGHT = 6;
+
+    /** How many of the Diamondback's stages can be charged. */
+    public static int railStages() { return fullPower() ? RAIL_STAGES.length : RAIL_STAGES_LIGHT; }
+
     // Starcaster: the reeled-in bobber calls down shells, then a star, whose size is a roll (see StarStrike.Tier).
     public static final double CAST_SPEED = 2.4, SHELL_RADIUS = 4, SHELL_DAMAGE = 14;
     public static final double SHOCK_SPEED = 2.5, SHOCK_LIFT = 0.55;

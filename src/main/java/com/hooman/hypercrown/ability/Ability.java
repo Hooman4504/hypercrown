@@ -17,14 +17,14 @@ public enum Ability {
     // Active (keybind)
     BLINK(true), ANCHOR(true), ENERGY_BEAM(true), WEATHER_CONTROL(true),
     HYPERSTEP(true), HYPERBREAK(true), CROWN_GUARD(true), TACTICAL_AWARENESS(true),
-    PHASE_DASH(true), TIME_SNARE(true), CHAIN_LIGHTNING(true), CROWN_NOVA(true),
+    PHASE_DASH(true), TIME_SNARE(true), CHAIN_LIGHTNING(true), /** Was Crown Nova (same place, so saved cooldowns carry over). */ BACKBLAST(true),
     PERMAFROST(true), CORONA(true),
     // Hypercrown moves beyond each gem's first (see CrownMoves)
     SHADOWSTALK(true), BLACK_HOLE(true), REAP(true), SHADOW_SUMMON(true), POCKET_DIMENSION(true), SHOOTING_STAR(true),
     // Ultimates (a gem's fourth move, where it is one)
     HYPERWARP(true), TRUE_ORBITAL(true),
     // More moves beyond each gem's first
-    GUIDING_LIGHT(true), ZERO_HOOK(true), GLACIATE(true), WHITEOUT(true);
+    GUIDING_LIGHT(true), ZERO_HOOK(true), GLACIATE(true), WHITEOUT(true), THIRD_LAW(true), LIFTOFF(true);
     // NOTE: CrownPlayerData.usedMask keeps a bit per ability in a long: past 64 abilities it needs more.
 
     public final boolean active;
@@ -45,6 +45,14 @@ public enum Ability {
      * the server is off counts toward them too. Both pick their target on the crown's map.
      */
     public boolean ultimate() { return this == HYPERWARP || this == TRUE_ORBITAL || this == WHITEOUT; }
+
+    /** The ability saved under a key, including keys of abilities since renamed (Crown Nova is now Backblast), or null. */
+    public static @org.jetbrains.annotations.Nullable Ability byKey(@org.jetbrains.annotations.Nullable String key) {
+        if (key == null || key.isEmpty()) return null;
+        if (key.equals("crown_nova")) return BACKBLAST;
+        for (Ability ability : values()) if (ability.key().equals(key)) return ability;
+        return null;
+    }
 
     public static final List<Ability> ACTIVES = Arrays.stream(values()).filter(a -> a.active).toList();
 }

@@ -133,8 +133,6 @@ public final class Hyperswap {
     }
 
     private static @Nullable Ability byKey(String key) {
-        if (key == null || key.isEmpty()) return null;
-        for (Ability ability : Ability.values()) if (ability.key().equals(key)) return ability;
-        return null;
+        return Ability.byKey(key);
     }
 }

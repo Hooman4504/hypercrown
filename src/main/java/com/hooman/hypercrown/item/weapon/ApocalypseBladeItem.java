@@ -35,7 +35,7 @@ public final class ApocalypseBladeItem extends ChargedMeleeItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (attacker instanceof ServerPlayer player && player.getAttackStrengthScale(0.5f) >= WeaponProcRules.FULL_CHARGE)
+        if (attacker instanceof ServerPlayer player && WeaponTuning.fullPower() && player.getAttackStrengthScale(0.5f) >= WeaponProcRules.FULL_CHARGE)
             Meltdown.hitBlast(player.serverLevel(), player, target);
         return super.hurtEnemy(stack, target, attacker);
     }

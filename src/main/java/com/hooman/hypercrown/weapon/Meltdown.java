@@ -35,7 +35,7 @@ public final class Meltdown {
             Vec3 center = entity.position().add(0, entity.getBbHeight() / 2, 0);
             if (center.distanceTo(eye) > WeaponTuning.BLAZE_RANGE || !WeaponTrace.inCone(eye, look, center, WeaponTuning.BLAZE_HALF_ANGLE)
                     || !GemTargeting.canAffect(user, entity, false) || !WeaponTrace.clearLine(level, eye, center, user)) continue;
-            GemTargeting.hurt(entity, source, WeaponTuning.BLAZE_DAMAGE * strength, user, budget);
+            GemTargeting.hurt(entity, source, WeaponTuning.pick(WeaponTuning.BLAZE_DAMAGE, WeaponTuning.BLAZE_DAMAGE_LIGHT) * strength, user, budget);
             entity.igniteForSeconds(6);
         }
         GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.APOCALYPTIC_RUBY, eye.add(0, -0.3, 0), look.scale(WeaponTuning.BLAZE_RANGE),

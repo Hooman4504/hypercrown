@@ -557,7 +557,7 @@ final class CrownFxPainters {
             float[] b = rgb(style.secondary());
             if (!own) halo(d, player, feet, partial, style, gems, a, b, strength * fade);
             if (!own || HypercrownClientConfig.get(HypercrownClientConfig.CROWN_AURA_FIRST_PERSON, false)) aura(d, player, feet, style, a, b, strength * fade, own);
-            if (player == mc.player && ClientEvents.isBeamCharging()) charging(d, player, partial, a, b, ClientEvents.beamChargeProgress(), own);
+            if (player == mc.player && ClientEvents.isCharging(com.hooman.hypercrown.ability.Ability.ENERGY_BEAM)) charging(d, player, partial, a, b, ClientEvents.beamChargeProgress(), own);
         }
     }
 

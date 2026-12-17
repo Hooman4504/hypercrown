@@ -27,6 +27,23 @@ public final class ForgedWeaponEvents {
         com.hooman.hypercrown.item.weapon.VoidReaperItem.onLevelSound(event);
     }
 
+    /** With forgedWeaponsFullPower, a melee forged weapon hits as hard and as fast as it did before the balance pass. */
+    @SubscribeEvent
+    public static void onAttributes(net.neoforged.neoforge.event.ItemAttributeModifierEvent event) {
+        if (!(event.getItemStack().getItem() instanceof ForgedWeapon weapon) || !com.hooman.hypercrown.weapon.WeaponTuning.fullPower()) return;
+        CrownWeaponKind kind = weapon.kind();
+        if (kind.fullBonusAttackDamage() == kind.bonusAttackDamage() && kind.fullAttackSpeed() == kind.attackSpeed()) return;
+        event.replaceModifier(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+                new net.minecraft.world.entity.ai.attributes.AttributeModifier(net.minecraft.world.item.Item.BASE_ATTACK_DAMAGE_ID,
+                        kind.fullBonusAttackDamage() + net.minecraft.world.item.Tiers.NETHERITE.getAttackDamageBonus(),
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND);
+        event.replaceModifier(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,
+                new net.minecraft.world.entity.ai.attributes.AttributeModifier(net.minecraft.world.item.Item.BASE_ATTACK_SPEED_ID,
+                        kind.fullAttackSpeed(), net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND);
+    }
+
     @SubscribeEvent
     public static void onExpire(ItemExpireEvent event) {
         lost(event.getEntity().level(), event.getEntity().getItem());
@@ -41,6 +58,7 @@ public final class ForgedWeaponEvents {
     }
 
     private static void lost(net.minecraft.world.level.Level level, ItemStack stack) {
+        if (level instanceof ServerLevel server) NetheriteLimit.lost(server, stack);
         if (!(level instanceof ServerLevel server) || !(stack.getItem() instanceof ForgedWeapon weapon)) return;
         if (!ForgedWeaponRegistry.get(server.getServer()).release(weapon.kind())) return;
         HypercrownMod.LOGGER.info("The {} was destroyed and can be forged again", weapon.kind().kindName());

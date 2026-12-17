@@ -51,8 +51,8 @@ import java.util.List;
  * spools out of the portals and floats as if there were no gravity, slowing to a stop; then it is reeled back hard,
  * and the chains snap: pieces fly off and fade, and what is left goes back into the portals.</li>
  * <li>On anything else, one portal and one chain, locked onto its body, the same way.</li>
- * <li>When they snap, three seconds in, every Totem of Undying the target carries is destroyed, and it loses
- * {@code healthShare} (80%) of the health it has (shields included), through armour, enchantments, effects and the
+ * <li>When they snap, three seconds in, {@code totems} (1) of the target's Totems of Undying are destroyed, those in hand
+ * first, and it loses {@code healthShare} (40%) of the health it has (shields included), through armour, enchantments, effects and the
  * Hypercrown's own damage reduction. A share of what is left, never all of it: REAP never kills. Bosses take at most
  * {@code bossDamageCapPercent} of their health.</li>
  * </ul>
@@ -342,12 +342,19 @@ public final class Reap {
     /** A totem taken from a player's inventory slot, or (slot -1) from a creature's equipment {@code equipment}. */
     private record Taken(int slot, @Nullable EquipmentSlot equipment, ItemStack stack) {}
 
-    /** Takes every Totem of Undying a creature carries (a player's whole inventory; anyone else's hands and armour). */
+    /**
+     * Takes up to {@code totems} Totems of Undying a creature carries: a player's offhand and held slot first, then the rest
+     * of their inventory; anyone else's hands, then armour.
+     */
     private static List<Taken> takeTotems(LivingEntity target) {
         List<Taken> taken = new ArrayList<>();
+        int limit = HypercrownConfig.REAP_TOTEMS.get();
         if (target instanceof Player player) {
             Inventory inventory = player.getInventory();
-            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            List<Integer> order = new ArrayList<>(List.of(Inventory.SLOT_OFFHAND, inventory.selected));
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) if (!order.contains(slot)) order.add(slot);
+            for (int slot : order) {
+                if (taken.size() >= limit) break;
                 ItemStack stack = inventory.getItem(slot);
                 if (!stack.is(Items.TOTEM_OF_UNDYING)) continue;
                 taken.add(new Taken(slot, null, stack.copy()));
@@ -355,7 +362,9 @@ public final class Reap {
             }
             return taken;
         }
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
+        for (EquipmentSlot slot : List.of(EquipmentSlot.OFFHAND, EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.BODY)) {
+            if (taken.size() >= limit) break;
             ItemStack stack = target.getItemBySlot(slot);
             if (!stack.is(Items.TOTEM_OF_UNDYING)) continue;
             taken.add(new Taken(-1, slot, stack.copy()));

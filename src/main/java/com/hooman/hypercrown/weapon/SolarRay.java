@@ -75,7 +75,9 @@ public final class SolarRay {
 
     private static void burnEntity(ServerLevel level, ServerPlayer player, LivingEntity target, Burn burn, boolean sunlit) {
         if (!GemTargeting.canAffect(player, target, false)) return;
-        double raw = WeaponTuning.RAY_MIN_DAMAGE + (WeaponTuning.RAY_MAX_DAMAGE - WeaponTuning.RAY_MIN_DAMAGE) * focus(burn.focus);
+        double min = WeaponTuning.pick(WeaponTuning.RAY_MIN_DAMAGE, WeaponTuning.RAY_MIN_DAMAGE_LIGHT);
+        double max = WeaponTuning.pick(WeaponTuning.RAY_MAX_DAMAGE, WeaponTuning.RAY_MAX_DAMAGE_LIGHT);
+        double raw = min + (max - min) * focus(burn.focus);
         if (sunlit) raw *= WeaponTuning.RAY_SUNLIT_SCALE;
         target.invulnerableTime = 0;
         DamageSource source = WeaponDamage.source(level, player, WeaponDamage.HELIOSCOPE);

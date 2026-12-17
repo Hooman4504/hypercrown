@@ -26,10 +26,14 @@ public abstract class ChargedMeleeItem extends CrownForgedWeaponItem {
     abstract void unleash(ServerLevel level, ServerPlayer player);
     abstract int cooldown();
 
+    /** Whether the charged move is there at all: Meltdown and Time Collapse need forgedWeaponsFullPower. */
+    public boolean hasChargedMove() { return com.hooman.hypercrown.weapon.WeaponTuning.fullPower(); }
+
     public int chargeTicks() { return chargeTicks; }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (!hasChargedMove()) return InteractionResultHolder.pass(player.getItemInHand(hand));
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
@@ -45,7 +49,7 @@ public abstract class ChargedMeleeItem extends CrownForgedWeaponItem {
 
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int remaining) {
-        if (getUseDuration(stack, entity) - remaining < chargeTicks) return;
+        if (getUseDuration(stack, entity) - remaining < chargeTicks || !hasChargedMove()) return;
         if (entity instanceof ServerPlayer player && level instanceof ServerLevel server) {
             unleash(server, player);
             player.getCooldowns().addCooldown(this, cooldown());

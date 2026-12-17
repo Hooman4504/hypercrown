@@ -77,8 +77,7 @@ public final class CrownPowers {
     }
 
     private static Ability byKey(String key) {
-        for (Ability ability : Ability.values()) if (ability.key().equals(key)) return ability;
-        return null;
+        return Ability.byKey(key);
     }
 
     // ------------------------------------------------------------------ unlocking moves

@@ -143,6 +143,11 @@ public final class UiShots {
             if (ability == com.hooman.hypercrown.ability.Ability.ENERGY_BEAM) {
                 data.beamChargeStart = player.getServer().overworld().getGameTime() - 40;
                 com.hooman.hypercrown.ability.ActiveAbilities.handle(player, ability, false, true);
+            } else if (ability == com.hooman.hypercrown.ability.Ability.BACKBLAST) { // charged: a full charge, let go
+                com.hooman.hypercrown.ability.ActiveAbilities.handle(player, ability, false, false);
+                com.hooman.hypercrown.ability.RubyMoves.startCharge(player, com.hooman.hypercrown.ability.CrownHelper.serverTime(player)
+                    - com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_CHARGE_TICKS);
+                com.hooman.hypercrown.ability.ActiveAbilities.handle(player, ability, false, true);
             } else com.hooman.hypercrown.ability.ActiveAbilities.handle(player, ability, false, false);
         });
     }
@@ -556,7 +561,7 @@ public final class UiShots {
         act(mc -> style(mc, S.withBeam(2).withPrimary(com.hooman.hypercrown.crown.CrownStyle.GEM_COLORS)), 40);
         step("world_beam_storm", mc -> ability(mc, com.hooman.hypercrown.ability.Ability.ENERGY_BEAM), 4);
         act(mc -> style(mc, S), 40);
-        step("world_nova", mc -> ability(mc, com.hooman.hypercrown.ability.Ability.CROWN_NOVA), 6);
+        step("world_nova", mc -> ability(mc, com.hooman.hypercrown.ability.Ability.BACKBLAST), 6);
         act(mc -> {}, 40);
         step("world_permafrost", mc -> ability(mc, com.hooman.hypercrown.ability.Ability.PERMAFROST), 14);
         act(mc -> {}, 50);
@@ -2056,7 +2061,7 @@ public final class UiShots {
         step("hyperswap_powers_keys", mc -> server(mc, player -> {
             com.hooman.hypercrown.crown.CrownPowers.assign(player, 0, com.hooman.hypercrown.ability.Ability.PERMAFROST);
             com.hooman.hypercrown.crown.CrownPowers.assign(player, 1, com.hooman.hypercrown.ability.Ability.BLINK);
-            com.hooman.hypercrown.crown.CrownPowers.assign(player, 2, com.hooman.hypercrown.ability.Ability.CROWN_NOVA);
+            com.hooman.hypercrown.crown.CrownPowers.assign(player, 2, com.hooman.hypercrown.ability.Ability.BACKBLAST);
         }), 15);
         act(mc -> {
             mc.setScreen(null);
@@ -2071,8 +2076,10 @@ public final class UiShots {
         step("hyperswap_aura_first", mc -> {}, 20);
         step("hyperswap_aura_void", mc -> server(mc, player -> com.hooman.hypercrown.ability.ActiveAbilities.handle(player,
                 com.hooman.hypercrown.ability.Ability.BLINK, false, false)), 30);
-        step("hyperswap_aura_ruby", mc -> server(mc, player -> com.hooman.hypercrown.ability.ActiveAbilities.handle(player,
-                com.hooman.hypercrown.ability.Ability.CROWN_NOVA, false, false)), 30);
+        step("hyperswap_aura_ruby", mc -> server(mc, player -> {
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, com.hooman.hypercrown.ability.Ability.BACKBLAST, false, false);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, com.hooman.hypercrown.ability.Ability.BACKBLAST, false, true);
+        }), 30);
         act(mc -> server(mc, player -> HypercrownMod.LOGGER.info("[hyperswap shots] on the slot {}, aura {}, keys {}",
                 com.hooman.hypercrown.crown.Hyperswap.on(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player)),
                 com.hooman.hypercrown.crown.CrownGems.active(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player)).gem(),
@@ -2545,6 +2552,299 @@ public final class UiShots {
      * Fixes from the design sheet's bug list: the title sequence's letters (which other mods' HUD layers could hide), a
      * tooltip over the atelier's gem strip, and the wings spread while gliding with all ten gems.
      */
+    /** Runs a sequence of shots: the first sets something off, the rest wait to the given ticks after it. */
+    private static void sequence(String prefix, Consumer<Minecraft> fire, int... ticks) {
+        for (int i = 0; i < ticks.length; i++) {
+            int wait = i == 0 ? ticks[0] : ticks[i] - ticks[i - 1];
+            Consumer<Minecraft> setup = i == 0 ? fire : mc -> {};
+            step(prefix + String.format("%02d", ticks[i]), setup, wait);
+        }
+        act(mc -> {}, 70);
+    }
+
+    /** A large ruby blast's mushroom cloud, 32 blocks off, over its twelve seconds; then a large jet seen side on. */
+    private static void rubyCloudShots() {
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+            server(mc, player -> {
+                player.serverLevel().setDayTime(6000);
+                lookAt(player, player.position().add(0, 9, 32));
+            });
+        }, 30);
+        sequence("rubycloud_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.play(player.serverLevel(),
+                player.position().add(0, 0, 32), 8, null)), 4, 20, 45, 80, 110, 150, 190, 235);
+        act(mc -> server(mc, player -> lookAt(player, player.position().add(0, 2, 24))), 10);
+        sequence("rubycloud_jet_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.jet(player.serverLevel(),
+                player.position().add(-12, 2, 26), 8, new Vec3(1, 0.1, 0))), 3, 8, 16, 30, 50);
+        sequence("rubycloud_wide_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.jet(player.serverLevel(),
+                player.position().add(-8, 2, 20), 5, new Vec3(1, 0.1, 0), 1)), 3, 8, 20);
+        act(mc -> mc.options.hideGui = false, 2);
+    }
+
+    /** Fires one of the ruby's moves for real, as if its key were pressed (a full charge, for Backblast). */
+    private static void rubyMove(ServerPlayer player, com.hooman.hypercrown.ability.Ability move) {
+        var data = com.hooman.hypercrown.ability.CrownHelper.data(player);
+        data.startCooldown(move, 0, 0);
+        data.lastPvpTick = -10_000;
+        com.hooman.hypercrown.crown.CrownGems.select(com.hooman.hypercrown.ability.CrownHelper.wornCrown(player), CatastropheGem.APOCALYPTIC_RUBY);
+        com.hooman.hypercrown.ability.ActiveAbilities.handle(player, move, false, false);
+        if (move == com.hooman.hypercrown.ability.Ability.BACKBLAST) {
+            com.hooman.hypercrown.ability.RubyMoves.startCharge(player, com.hooman.hypercrown.ability.CrownHelper.serverTime(player) - 40);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, move, false, true);
+        }
+    }
+
+    /** Still husks (no goals) to show what a move does to creatures. */
+    private static void husks(ServerPlayer player, Vec3... at) {
+        for (Vec3 pos : at) {
+            var husk = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            husk.moveTo(pos.x, pos.y, pos.z, 180, 0);
+            husk.goalSelector.removeAllGoals(goal -> true);
+            husk.targetSelector.removeAllGoals(goal -> true);
+            player.serverLevel().addFreshEntity(husk);
+        }
+    }
+
+    /** Views the world from a fixed point (an invisible armour stand), looking toward {@code at}: a move seen from the side. */
+    private static void fixedCamera(Minecraft mc, int[] stand, Vec3 from, Vec3 at) {
+        server(mc, player -> {
+            var level = player.serverLevel();
+            var old = stand[0] == 0 ? null : level.getEntity(stand[0]);
+            if (old != null) old.discard();
+            var camera = new net.minecraft.world.entity.decoration.ArmorStand(level, from.x, from.y, from.z);
+            camera.setInvisible(true);
+            camera.setNoGravity(true);
+            Vec3 d = at.subtract(from.add(0, camera.getEyeHeight(), 0));
+            float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+            camera.moveTo(from.x, from.y, from.z, yaw, pitch);
+            camera.setYHeadRot(yaw);
+            level.addFreshEntity(camera);
+            stand[0] = camera.getId();
+        });
+    }
+
+    /** The ruby's crown moves played for real, seen from the side: Backblast (a full charge), Third Law (fast), Liftoff on husks. */
+    private static void rubyMovesShots() {
+        double[] o = new double[3];
+        int[] stand = new int[1];
+        Consumer<Minecraft> watch = mc -> {
+            var camera = mc.level.getEntity(stand[0]);
+            if (camera != null) mc.setCameraEntity(camera);
+        };
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(CatastropheGem.APOCALYPTIC_RUBY), com.hooman.hypercrown.crown.CrownStyle.DEFAULT);
+            o[0] = mc.player.getX(); o[1] = mc.player.getY(); o[2] = mc.player.getZ();
+            server(mc, player -> {
+                player.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                player.serverLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, player.getServer());
+                player.serverLevel().setDayTime(6000);
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.setHealth(player.getMaxHealth());
+            });
+        }, 30);
+        act(mc -> com.hooman.hypercrown.client.CrownBar.select(mc.player, CatastropheGem.APOCALYPTIC_RUBY), 10);
+        // Backblast: the wide jet behind, husks caught in it, the wearer thrown up and forward along +Z.
+        act(mc -> {
+            server(mc, player -> {
+                player.connection.teleport(o[0], o[1], o[2], 0, -20);
+                husks(player, new Vec3(o[0] - 0.5, o[1], o[2] - 3), new Vec3(o[0] + 1, o[1], o[2] - 4.5));
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] + 20, o[1] + 2, o[2] + 10), new Vec3(o[0], o[1] + 4, o[2] + 10));
+        }, 10);
+        act(watch, 15);
+        sequence("rubymoves_backblast_", mc -> server(mc, player -> rubyMove(player, com.hooman.hypercrown.ability.Ability.BACKBLAST)), 2, 6, 12, 20, 32);
+        act(mc -> {}, 60);
+        // Third Law at a full Backblast's speed: a big narrow jet ahead (+Z) into husks, the wearer thrown back.
+        act(mc -> {
+            server(mc, player -> {
+                player.connection.teleport(o[0], o[1], o[2], 0, 0);
+                husks(player, new Vec3(o[0], o[1], o[2] + 7), new Vec3(o[0] + 1.5, o[1], o[2] + 10));
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] + 20, o[1] + 2, o[2] + 2), new Vec3(o[0], o[1] + 2, o[2] + 2));
+        }, 10);
+        act(watch, 15);
+        // (Seen from another entity, the client doesn't send the wearer's moves to the server: only the client's own physics shows the throw.)
+        sequence("rubymoves_thirdlaw_", mc -> server(mc, player -> {
+            com.hooman.hypercrown.ability.RubyMoves.setSpeed(player, 2.0);
+            rubyMove(player, com.hooman.hypercrown.ability.Ability.THIRD_LAW);
+        }), 2, 6, 12, 20);
+        act(mc -> {}, 60);
+        // Liftoff on husks 16 ahead: the marker for a second, then the blast and the lift.
+        act(mc -> {
+            server(mc, player -> {
+                player.connection.teleport(o[0], o[1], o[2], 0, 0);
+                lookAt(player, new Vec3(o[0], o[1] + 1, o[2] + 16));
+                husks(player, new Vec3(o[0], o[1], o[2] + 16), new Vec3(o[0] + 2.5, o[1], o[2] + 17), new Vec3(o[0] - 2, o[1], o[2] + 15));
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] + 18, o[1] + 1, o[2] + 10), new Vec3(o[0], o[1] + 4, o[2] + 15));
+        }, 10);
+        act(watch, 15);
+        sequence("rubymoves_liftoff_", mc -> server(mc, player -> rubyMove(player, com.hooman.hypercrown.ability.Ability.LIFTOFF)), 4, 14, 22, 28, 40, 70);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            mc.options.hideGui = false;
+            server(mc, player -> player.getServer().setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true));
+        }, 2);
+    }
+
+    /** Backblast's charge rig from behind and the side, the crosshair gauges, and Liftoff's marker projected onto steps. */
+    private static void rubyChargeShots() {
+        double[] o = new double[3];
+        int[] stand = new int[1];
+        Consumer<Minecraft> watch = mc -> {
+            var camera = mc.level.getEntity(stand[0]);
+            if (camera != null) mc.setCameraEntity(camera);
+        };
+        Consumer<Minecraft> charge = mc -> server(mc, player -> com.hooman.hypercrown.ability.RubyMoves.startCharge(player,
+                com.hooman.hypercrown.ability.CrownHelper.serverTime(player)));
+        Consumer<Minecraft> stop = mc -> server(mc, player -> com.hooman.hypercrown.ability.RubyMoves.takeCharge(player,
+                com.hooman.hypercrown.ability.CrownHelper.serverTime(player)));
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(CatastropheGem.APOCALYPTIC_RUBY), com.hooman.hypercrown.crown.CrownStyle.DEFAULT);
+            o[0] = mc.player.getX(); o[1] = mc.player.getY(); o[2] = mc.player.getZ();
+            server(mc, player -> {
+                player.serverLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, player.getServer());
+                player.serverLevel().setDayTime(6000);
+                player.connection.teleport(o[0], o[1], o[2], 0, -15);
+            });
+        }, 30);
+        act(mc -> com.hooman.hypercrown.client.CrownBar.select(mc.player, CatastropheGem.APOCALYPTIC_RUBY), 10);
+        // From behind and to one side: the rig on the wearer's back, looking ahead (+Z).
+        act(mc -> fixedCamera(mc, stand, new Vec3(o[0] + 2.2, o[1] + 0.3, o[2] - 3.2), new Vec3(o[0], o[1] + 1.2, o[2])), 10);
+        act(watch, 15);
+        sequence("rubycharge_back_", charge, 3, 8, 14, 22, 34);
+        act(stop, 20);
+        // From the side, looking up: the rig turns round the torso with the look.
+        act(mc -> {
+            server(mc, player -> player.connection.teleport(o[0], o[1], o[2], 0, -55));
+            fixedCamera(mc, stand, new Vec3(o[0] + 3.6, o[1] + 0.2, o[2] - 0.3), new Vec3(o[0], o[1] + 1.2, o[2] - 0.3));
+        }, 10);
+        act(watch, 15);
+        sequence("rubycharge_up_", charge, 10, 30);
+        act(stop, 20);
+        // The gauges, first person: Backblast part charged and full, then Third Law weak and strong.
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            mc.options.hideGui = false;
+            server(mc, player -> player.connection.teleport(o[0], o[1], o[2], 0, 0));
+        }, 15);
+        step("rubygauge_backblast_45", mc -> com.hooman.hypercrown.client.RubyGaugeHud.devFill = 0.45f, 4);
+        step("rubygauge_backblast_full", mc -> com.hooman.hypercrown.client.RubyGaugeHud.devFill = 1f, 12);
+        step("rubygauge_thirdlaw_low", mc -> {
+            com.hooman.hypercrown.client.RubyGaugeHud.devFill = -1;
+            com.hooman.hypercrown.client.RubyGaugeHud.thirdLaw(0.25f, mc.level.getGameTime());
+        }, 9);
+        act(mc -> {}, 30);
+        step("rubygauge_thirdlaw_high", mc -> com.hooman.hypercrown.client.RubyGaugeHud.thirdLaw(1f, mc.level.getGameTime()), 9);
+        act(mc -> {}, 30);
+        // Liftoff on a husk among steps: the ring round it, the column fading up, the reach lying on the blocks.
+        act(mc -> {
+            mc.options.hideGui = true;
+            server(mc, player -> {
+                player.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                var level = player.serverLevel();
+                var base = net.minecraft.core.BlockPos.containing(o[0], o[1], o[2] + 12);
+                for (int x = -6; x <= 6; x++)
+                    for (int z = -6; z <= 6; z++) {
+                        int h = (x + 6) / 4 + (z > 2 ? 1 : 0);
+                        for (int y = 0; y < h; y++) level.setBlockAndUpdate(base.offset(x, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    }
+                level.setBlockAndUpdate(base.offset(-3, 0, -2), net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState());
+                husks(player, new Vec3(o[0] + 0.5, o[1] + 1, o[2] + 12.5));
+                player.connection.teleport(o[0], o[1], o[2], 0, 0);
+                lookAt(player, new Vec3(o[0] + 0.5, o[1] + 2, o[2] + 12.5));
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] - 7, o[1] + 6, o[2] + 3), new Vec3(o[0], o[1] + 1, o[2] + 12));
+        }, 20);
+        act(watch, 15);
+        sequence("rubycharge_liftoff_", mc -> server(mc, player -> rubyMove(player, com.hooman.hypercrown.ability.Ability.LIFTOFF)), 3, 8, 13, 17);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            mc.options.hideGui = false;
+            server(mc, player -> player.getServer().setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true));
+        }, 2);
+    }
+
+    /** The ruby's jet (gem/RubyBlast.jet): side on, fired into the ground, into a wall, and from the player's eye. */
+    private static void rubyJetShots() {
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+            server(mc, player -> {
+                player.serverLevel().setDayTime(6000);
+                lookAt(player, player.position().add(0, 1.0, 14));
+            });
+        }, 30);
+        sequence("rubyjet_side_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.jet(player.serverLevel(),
+                player.position().add(-7, 1.5, 16), 5, new Vec3(1, 0.15, 0))), 2, 5, 10, 20, 40);
+        sequence("rubyjet_ground_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.jet(player.serverLevel(),
+                player.position().add(-2, 6, 15), 5, new Vec3(0.25, -1, 0.1))), 4, 12, 30, 50);
+        // A stone wall 20 blocks ahead: a blast beside it, then a jet into it.
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            var base = player.blockPosition();
+            for (int x = -10; x <= 10; x++)
+                for (int y = 0; y < 5; y++) level.setBlockAndUpdate(base.offset(x, y, 20), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+            lookAt(player, player.position().add(0, 2.5, 20));
+        }), 10);
+        sequence("rubyjet_wallblast_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.play(player.serverLevel(),
+                player.position().add(0, 0, 17.5), 5, null)), 10, 25, 45);
+        sequence("rubyjet_wall_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.jet(player.serverLevel(),
+                player.position().add(3, 1.5, 11), 5, new Vec3(0, 0, 1))), 4, 14, 35);
+        // From the player's own eye, the way the command fires it.
+        act(mc -> server(mc, player -> lookAt(player, player.position().add(0, 0.5, 12))), 10);
+        sequence("rubyjet_eye_", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.previewJet(player,
+                com.hooman.hypercrown.gem.RubyBlast.Size.MEDIUM, 0)), 3, 10, 25);
+        act(mc -> mc.options.hideGui = false, 2);
+    }
+
+    /** The Apocalyptic Ruby's blast (gem/RubyBlast) played out: medium frame by frame, then large, then small thrown to one side. */
+    private static void rubyBlastShots() {
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+            server(mc, player -> {
+                player.serverLevel().setDayTime(6000);
+                player.setYRot(0);
+                player.setXRot(0);
+                lookAt(player, player.position().add(0, 0.5, 14));
+            });
+        }, 30);
+        String[] names = {"01", "03", "06", "10", "16", "28", "50"};
+        int[] at = {1, 3, 6, 10, 16, 28, 50};
+        for (int i = 0; i < names.length; i++) {
+            int wait = i == 0 ? 1 : at[i] - at[i - 1];
+            boolean first = i == 0;
+            step("rubyblast_medium_" + names[i], mc -> {
+                if (first) server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.play(player.serverLevel(),
+                        new Vec3(player.getX(), player.getY(), player.getZ() + 14), 5, null));
+            }, wait);
+        }
+        act(mc -> {}, 60);
+        step("rubyblast_large_03", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.play(player.serverLevel(),
+                new Vec3(player.getX(), player.getY(), player.getZ() + 26), 8, null)), 3);
+        step("rubyblast_large_12", mc -> {}, 9);
+        step("rubyblast_large_30", mc -> {}, 18);
+        act(mc -> {}, 70);
+        step("rubyblast_small_dir_04", mc -> server(mc, player -> com.hooman.hypercrown.gem.RubyBlast.play(player.serverLevel(),
+                new Vec3(player.getX(), player.getY() + 1, player.getZ() + 10), 3, new Vec3(-1, 0.3, 0))), 4);
+        step("rubyblast_small_dir_14", mc -> {}, 10);
+        act(mc -> mc.options.hideGui = false, 2);
+    }
+
     private static void feedbackShots() {
         act(mc -> { mc.player.closeContainer(); mc.setScreen(null); scale(mc, 2); }, 10);
         List<Integer> pool = StarterGems.pool().stream().map(Enum::ordinal).toList();
@@ -2677,6 +2977,149 @@ public final class UiShots {
         step("fb_manual_bundle", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(new ItemStack(ModRegistries.ENDER_BUNDLE.get()), null), 10);
         step("fb_manual_tablet", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(new ItemStack(ModRegistries.TRACKER_TABLET.get()), null), 10);
         act(mc -> { mc.setScreen(null); server(mc, player -> player.getInventory().clearContent()); }, 5);
+    }
+
+    private static void balanceShots() {
+        act(mc -> scale(mc, 2), 5);
+        for (var kind : new com.hooman.hypercrown.forge.CrownWeaponKind[]{com.hooman.hypercrown.forge.CrownWeaponKind.APOCALYPSE_BLADE,
+                com.hooman.hypercrown.forge.CrownWeaponKind.LAST_HOUR, com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK,
+                com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW}) {
+            step("bal_manual_" + kind.id(), mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(kind.outputStack(), null), 10);
+            act(mc -> mc.setScreen(null), 3);
+        }
+        act(mc -> server(mc, player -> {
+            com.hooman.hypercrown.data.CrownWorldData.get(player.server).setNetherOpened(false);
+            com.hooman.hypercrown.gem.EarlyGems.open(player.server, player);
+            ItemStack diamond = new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+            ItemStack made = new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE);
+            com.hooman.hypercrown.forge.NetheriteLimit.get(player.server).release("chestplate");
+            com.hooman.hypercrown.forge.NetheriteLimit.mark(diamond, made);
+            com.hooman.hypercrown.forge.NetheriteLimit.taken(player, diamond, made);
+            com.hooman.hypercrown.forge.NetheriteLimit.mayTake(player, diamond, made.copy());
+            com.hooman.hypercrown.forge.NetheriteLimit.lost(player.serverLevel(), made);
+        }), 10);
+        step("bal_messages", mc -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("")), 10);
+        act(mc -> mc.setScreen(null), 3);
+    }
+
+    /** The Forging Altar's platform at spawn, a questline begun by dropping a gem with its book, the ritual's four parts, and the manual. */
+    private static void questShots() {
+        var kind = com.hooman.hypercrown.forge.CrownWeaponKind.APOCALYPSE_BLADE;
+        java.util.function.Function<ServerPlayer, net.minecraft.core.BlockPos> altarOf = player -> {
+            var at = com.hooman.hypercrown.quest.WeaponQuestData.get(player.server).altar();
+            return at != null ? at : com.hooman.hypercrown.block.ForgingAltarBlock.relocate(player.server, player.blockPosition().below().offset(0, 0, -10));
+        };
+        act(mc -> {
+            scale(mc, 2);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> {
+                net.minecraft.core.BlockPos at = altarOf.apply(player);
+                player.getInventory().clearContent();
+                player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+                player.connection.teleport(at.getX() + 0.5, at.getY() + 9, at.getZ() + 14.5, 180, 32);
+            });
+        }, 60);
+        step("quest_altar", mc -> {}, 5);
+        act(mc -> server(mc, player -> {
+            net.minecraft.core.BlockPos at = altarOf.apply(player);
+            player.connection.teleport(at.getX() + 9.5, at.getY() + 3, at.getZ() + 6.5, 125, 22);
+        }), 20);
+        step("quest_altar_side", mc -> {}, 5);
+        act(mc -> server(mc, player -> {
+            net.minecraft.core.BlockPos at = altarOf.apply(player);
+            player.connection.teleport(at.getX() + 0.5, at.getY() + 1.6, at.getZ() + 1.6, 180, 62);
+        }), 20);
+        step("quest_altar_top", mc -> {}, 5);
+        act(mc -> server(mc, player -> {
+            net.minecraft.core.BlockPos at = altarOf.apply(player);
+            com.hooman.hypercrown.forge.ForgedWeaponRegistry.get(player.server).release(kind);
+            com.hooman.hypercrown.quest.WeaponQuestData.get(player.server).finish(player.getUUID());
+            player.connection.teleport(at.getX() + 0.5, at.getY() - 1, at.getZ() + 5.5, 180, -8);
+            player.drop(boundGem(player, kind), true);
+        }), 14);
+        step("quest_gem_float", mc -> {}, 1);
+        act(mc -> {}, 40);
+        step("quest_gem_spin", mc -> {}, 1);
+        act(mc -> {}, 25);
+        step("quest_gem_spin_fast", mc -> {}, 1);
+        act(mc -> {}, 34);
+        step("quest_gem_book", mc -> {}, 1);
+        act(mc -> {}, 8);
+        step("quest_gem_return", mc -> {}, 1);
+        act(mc -> {}, 30);
+        act(mc -> server(mc, player -> {
+            for (var book : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(12),
+                    e -> com.hooman.hypercrown.quest.QuestBook.is(e.getItem(), kind))) book.playerTouch(player);
+        }), 10);
+        step("quest_chat", mc -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("")), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("quest_book", mc -> {
+            for (ItemStack stack : mc.player.getInventory().items) if (com.hooman.hypercrown.quest.QuestBook.is(stack, kind))
+                mc.setScreen(new net.minecraft.client.gui.screens.inventory.BookViewScreen(net.minecraft.client.gui.screens.inventory.BookViewScreen.BookAccess.fromItem(stack)));
+        }, 10);
+        act(mc -> mc.setScreen(null), 3);
+        act(mc -> server(mc, player -> {
+            player.drop(new ItemStack(net.minecraft.world.item.Items.BLAZE_ROD, 40), true);
+            var quest = com.hooman.hypercrown.quest.ForgingQuests.quest(player);
+            com.hooman.hypercrown.quest.ForgingQuests.journey(player, quest);
+            com.hooman.hypercrown.quest.ForgingQuests.deed(player, quest, 1);
+        }), 30);
+        step("quest_book_done", mc -> {
+            for (ItemStack stack : mc.player.getInventory().items) if (com.hooman.hypercrown.quest.QuestBook.is(stack, kind))
+                mc.setScreen(new net.minecraft.client.gui.screens.inventory.BookViewScreen(net.minecraft.client.gui.screens.inventory.BookViewScreen.BookAccess.fromItem(stack)));
+        }, 10);
+        step("quest_book_forging", mc -> {
+            if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.BookViewScreen book) book.setPage(1);
+        }, 5);
+        step("quest_book_ritual", mc -> {
+            if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.BookViewScreen book) book.setPage(2);
+        }, 5);
+        act(mc -> mc.setScreen(null), 3);
+        act(mc -> server(mc, player -> {
+            net.minecraft.core.BlockPos at = altarOf.apply(player);
+            for (ItemStack stack : player.getInventory().items) if (stack.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem) stack.setCount(0);
+            player.connection.teleport(at.getX() + 0.5, at.getY() - 1, at.getZ() + 5.5, 180, -8);
+            player.drop(new ItemStack(kind.baseWeapon()), true);
+            player.drop(new ItemStack(kind.catalyst()), true);
+            player.drop(boundGem(player, kind), true);
+        }), 60);
+        step("quest_forge_gem", mc -> {}, 1);
+        act(mc -> server(mc, player -> {
+            net.minecraft.core.BlockPos at = altarOf.apply(player);
+            player.connection.teleport(at.getX() + 0.5, at.getY() + 1.5, at.getZ() + 7.3, 180, 12);
+        }), 140);
+        step("quest_ritual_rise", mc -> {}, 1);
+        act(mc -> {}, 340);
+        step("quest_ritual_braziers", mc -> {}, 1);
+        act(mc -> {}, 420);
+        step("quest_ritual_lit", mc -> {}, 1);
+        act(mc -> {}, 200);
+        step("quest_ritual_merge", mc -> {}, 1);
+        act(mc -> {}, 34);
+        step("quest_ritual_strike", mc -> {}, 1);
+        act(mc -> {}, 30);
+        step("quest_ritual_weapon", mc -> {}, 1);
+        act(mc -> {}, 30);
+        step("quest_ritual_descend", mc -> {}, 1);
+        act(mc -> {}, 40);
+        step("quest_forged_inventory", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("quest_forged_chat", mc -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("")), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("quest_manual_altar", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(new ItemStack(ModRegistries.FORGING_ALTAR.get()), null), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("quest_manual_weapon", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(kind.outputStack(), null), 10);
+        act(mc -> mc.setScreen(null), 3);
+    }
+
+    /** A catastrophe gem bound to this player, as theirs would be. */
+    private static ItemStack boundGem(ServerPlayer player, com.hooman.hypercrown.forge.CrownWeaponKind kind) {
+        ItemStack gem = kind.gemStack();
+        gem.set(ModRegistries.OWNER.get(), new com.hooman.hypercrown.item.CrownOwner(player.getUUID(), player.getGameProfile().getName()));
+        com.hooman.hypercrown.gem.GemDuplicates.stamp(player.server, gem);
+        return gem;
     }
 
     private static void sheetFixes() {
@@ -2832,10 +3275,46 @@ public final class UiShots {
             sheetFixes();
             return;
         }
+        // -Dhypercrown.uiShotsOnly=balance: the balance pass: forged weapons' manual pages, and the messages for the Nether
+        // waking the gems and the world's netherite pieces.
+        // -Dhypercrown.uiShotsOnly=quests: the Forging Altar, a weapon questline and its ritual.
+        if (only.equals("quests")) {
+            questShots();
+            return;
+        }
+        if (only.equals("balance")) {
+            balanceShots();
+            return;
+        }
         // -Dhypercrown.uiShotsOnly=feedback: the new starter screen (browsing, a card hovered, the spin and reveal), the
         // Tracker Tablet's screen, an Ender Bundle opened after a death, and the gem trade window.
         if (only.equals("feedback")) {
             feedbackShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=rubyblast: the Apocalyptic Ruby's blast, frame by frame, at each size.
+        if (only.equals("rubyblast")) {
+            rubyBlastShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=rubyjet: the ruby's directional blast (side on, into the ground, into a wall, from the eye) and smoke against a wall.
+        if (only.equals("rubyjet")) {
+            rubyJetShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=rubycloud: a large ruby blast's mushroom cloud over its life, and a large jet side on.
+        // -Dhypercrown.uiShotsOnly=rubymoves: the ruby's crown moves played for real (Backblast, Third Law, Liftoff).
+        if (only.equals("rubymoves")) {
+            rubyMovesShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=rubycharge: Backblast's charge rig, the ruby's crosshair gauges, Liftoff's marker on uneven ground.
+        if (only.equals("rubycharge")) {
+            rubyChargeShots();
+            return;
+        }
+        if (only.equals("rubycloud")) {
+            rubyCloudShots();
             return;
         }
         // -Dhypercrown.uiShotsOnly=shadowstalk: Shadowstalk played for real (through stone, stopped by obsidian and bedrock, out of a wall).

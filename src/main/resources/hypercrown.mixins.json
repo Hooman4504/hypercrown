@@ -5,10 +5,14 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "EntityMixin",
+    "ItemEntityAccessor",
+    "ItemEntityMixin",
+    "ItemStackMixin",
     "LivingEntityMixin",
     "MaceItemMixin",
     "PlayerMixin",
-    "ServerPlayerMixin"
+    "ServerPlayerMixin",
+    "SmithingMenuMixin"
   ],
   "client": [
     "GuiMixin",

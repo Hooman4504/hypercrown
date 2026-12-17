@@ -141,7 +141,7 @@ public final class VoidReaperItem extends CrownForgedWeaponItem {
         // A cut from the right hand falls from high on the right, or rises from low on the right; a roll lifts the right tip.
         double roll = (player.getMainArm() == HumanoidArm.RIGHT) == rises ? -SLASH_ROLL : SLASH_ROLL;
         VoidRift.launch(player.serverLevel(), player, player.getEyePosition().add(0, -VoidRift.SLASH_EYE_DROP, 0), player.getLookAngle(),
-                HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get(), 0, RiftProfile.SLASH, roll);
+                HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * WeaponTuning.pick(1.0, WeaponTuning.SLASH_LIGHT_SCALE), 0, RiftProfile.SLASH, roll);
         com.hooman.hypercrown.weapon.WeaponAchievements.feat(player, kind());
         player.level().playSound(null, player.blockPosition(), ModRegistries.REAPER_RIFT.get(), SoundSource.PLAYERS, RIFT_VOLUME, pitch);
     }

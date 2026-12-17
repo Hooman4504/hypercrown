@@ -144,7 +144,13 @@ final class GemFxPainters {
                               float view, Accents accents) {
         switch (e.gem) {
             case CELESTIAL_SAPPHIRE -> celestial(d, e, pos, age, color, k, view, accents);
-            case APOCALYPTIC_RUBY -> apocalypse(d, e, pos, age, k, view, accents);
+            case APOCALYPTIC_RUBY -> {
+                if (e.has(GemVisuals.FLAG_BLAST) && e.extra(0, 0) == 1) RubyBlastPainters.jet(d, e, pos, age, k, view, accents);
+                else if (e.has(GemVisuals.FLAG_BLAST) && e.extra(0, 0) == 2) RubyBlastPainters.marker(d, e, pos, age, k);
+                else if (e.has(GemVisuals.FLAG_BLAST) && e.extra(0, 0) == 3) RubyChargePainters.charge(d, e, age, k);
+                else if (e.has(GemVisuals.FLAG_BLAST)) RubyBlastPainters.blast(d, e, pos, age, k, view, accents);
+                else apocalypse(d, e, pos, age, k, view, accents);
+            }
             case VOID_EMERALD -> riftCut(d, e, pos, age, color, k, view, accents);
             case THUNDER_DIAMOND -> railShot(d, e, pos, age, color, k, view, accents);
             case SOLAR_OPAL -> {

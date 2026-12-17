@@ -119,7 +119,8 @@ public final class GemEffects {
     public static void execute(ServerLevel level, ServerPlayer user, CatastropheGem gem, Vec3 target,
                                Vec3 direction, boolean enhanced) {
         boolean boosted = enhanced && HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get();
-        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * (boosted && !gem.zoneGem() ? GemTuning.ENHANCED_DAMAGE_SCALE : 1.0);
+        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * (boosted && !gem.zoneGem() ? GemTuning.ENHANCED_DAMAGE_SCALE : 1.0)
+                * EarlyGems.ultimateScale(level.getServer());
         double zoneScale = boosted && gem.zoneGem() ? GemTuning.ENHANCED_ZONE_SCALE : 1.0;
         int flags = boosted ? GemVisuals.FLAG_ENHANCED : 0;
         switch (gem) {

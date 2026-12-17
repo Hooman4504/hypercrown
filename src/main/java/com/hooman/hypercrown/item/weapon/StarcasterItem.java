@@ -114,7 +114,7 @@ public final class StarcasterItem extends Item implements ForgedWeapon {
         int luck = EnchantmentHelper.getItemEnchantmentLevel(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LUCK_OF_THE_SEA), stack);
         StarStrike.call(level, user, hooked != null ? hooked.position() : hook.position(), hooked, luck);
         hook.discard();
-        user.getCooldowns().addCooldown(this, WeaponTuning.STAR_COOLDOWN);
+        user.getCooldowns().addCooldown(this, WeaponTuning.pick(WeaponTuning.STAR_COOLDOWN, WeaponTuning.STAR_COOLDOWN_LIGHT));
     }
 
     @Override public int getEnchantmentValue() { return ENCHANTABILITY; }

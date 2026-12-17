@@ -68,6 +68,9 @@ public final class ModRegistries {
     /** Ice forcing its way up, and ice breaking (the Frost Topaz's ice, client.fx.IceFx). */
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ICE_GROW = SOUND_EVENTS.register("ice.grow",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** The Forging Altar's charge: a rising magical hum, played over and over through a ritual. */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ALTAR_CHARGE = SOUND_EVENTS.register("altar.charge",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ICE_SHATTER = SOUND_EVENTS.register("ice.shatter",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     /** Whiteout: the storm gathering, and its howl (heard inside it, client.fx.WhiteoutClient). */
@@ -191,6 +194,10 @@ public final class ModRegistries {
     /** A Hyper Enchanted Book's three offers (enchantment ids), kept until one is picked or they are drawn again. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<net.minecraft.resources.ResourceLocation>>> HYPER_OFFERS = COMPONENTS.register("hyper_offers",
             () -> DataComponentType.<List<net.minecraft.resources.ResourceLocation>>builder().persistent(net.minecraft.resources.ResourceLocation.CODEC.listOf()).build());
+    /** Marks a piece of netherite armour as the world's one of its kind (uniqueNetheriteArmor), so losing it frees the slot. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> WORLD_NETHERITE = COMPONENTS.register("world_netherite",
+            () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
     /** Marks an enchanted book as a Hyper Enchanted Book's, so an anvil keeps its level past the cap. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> HYPER_BOOK = COMPONENTS.register("hyper_book",
             () -> DataComponentType.<Boolean>builder().persistent(com.mojang.serialization.Codec.BOOL)
@@ -386,6 +393,18 @@ public final class ModRegistries {
     public static final DeferredItem<com.hooman.hypercrown.item.TrackerTabletItem> TRACKER_TABLET = ITEMS.register("tracker_tablet",
             () -> new com.hooman.hypercrown.item.TrackerTabletItem(new Item.Properties().stacksTo(1)));
 
+    /** The Forging Altar: the centre of the world's spawn platform, where forged weapons are made. It can't be broken or moved. */
+    public static final DeferredHolder<Block, com.hooman.hypercrown.block.ForgingAltarBlock> FORGING_ALTAR_BLOCK = BLOCKS.register(
+            "forging_altar", () -> new com.hooman.hypercrown.block.ForgingAltarBlock(BlockBehaviour.Properties.of()
+                    .strength(-1F, 3600000F).noLootTable().lightLevel(state -> 10)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)
+                    .sound(net.minecraft.world.level.block.SoundType.ANVIL)));
+    public static final DeferredItem<BlockItem> FORGING_ALTAR = ITEMS.register("forging_altar",
+            () -> new BlockItem(FORGING_ALTAR_BLOCK.get(), new Item.Properties().rarity(Rarity.EPIC)));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<com.hooman.hypercrown.block.ForgingAltarBlockEntity>> FORGING_ALTAR_ENTITY =
+            BLOCK_ENTITY_TYPES.register("forging_altar", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(com.hooman.hypercrown.block.ForgingAltarBlockEntity::new, FORGING_ALTAR_BLOCK.get()).build(null));
+
     /** The Ender Bundle: carried empty, it catches everything you carry when you die. */
     public static final DeferredItem<com.hooman.hypercrown.item.EnderBundleItem> ENDER_BUNDLE = ITEMS.register("ender_bundle",
             () -> new com.hooman.hypercrown.item.EnderBundleItem(new Item.Properties().stacksTo(1).fireResistant()));
@@ -426,6 +445,7 @@ public final class ModRegistries {
                         out.accept(HYPERSWAP_MODULE.get());
                         out.accept(TRACKER_TABLET.get());
                         out.accept(ENDER_BUNDLE.get());
+                        out.accept(FORGING_ALTAR.get());
                         out.accept(TACTICAL_CROWN.get());
                         out.accept(STRIDER_GEM.get());
                         out.accept(BULWARK_GEM.get());

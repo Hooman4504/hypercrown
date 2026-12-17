@@ -63,6 +63,7 @@ public final class ActiveAbilities {
         // Only the moves of the gem the crown is switched to are on its keys.
         if (!CrownHelper.onActiveGem(p, ability)) {
             if (ability == Ability.ENERGY_BEAM) data.beamChargeStart = -1;
+            if (ability == Ability.BACKBLAST) RubyMoves.takeCharge(p, 0);
             return;
         }
         long now = CrownHelper.serverTime(p);
@@ -79,12 +80,18 @@ public final class ActiveAbilities {
         }
         if (Shadowstalk.phased(p)) {
             if (ability == Ability.ENERGY_BEAM) data.beamChargeStart = -1;
+            if (ability == Ability.BACKBLAST) RubyMoves.takeCharge(p, 0);
             if (!released) p.displayClientMessage(Component.translatable("message.hypercrown.shadowstalk.busy"), true);
             return;
         }
 
         if (ability == Ability.ENERGY_BEAM) {
             handleBeam(p, data, now, released);
+            return;
+        }
+        // Backblast is charged: the press starts it, letting go fires it.
+        if (ability == Ability.BACKBLAST) {
+            handleBackblast(p, data, now, released);
             return;
         }
         // Shadow Summon keeps its own count: only summoning starts the cooldown (storing and marking a corner are free).
@@ -219,7 +226,8 @@ public final class ActiveAbilities {
             case TIME_SNARE -> timeSnare(p);
             case CHAIN_LIGHTNING -> chainLightning(p);
             case WEATHER_CONTROL -> weather(p);
-            case CROWN_NOVA -> crownNova(p);
+            case THIRD_LAW -> RubyMoves.thirdLaw(p);
+            case LIFTOFF -> RubyMoves.liftoff(p);
             case CORONA -> corona(p, data, now);
             case BLACK_HOLE -> CrownBlackHole.cast(p);
             case REAP -> reap(p, data, now);
@@ -335,7 +343,8 @@ public final class ActiveAbilities {
             case BLINK, PHASE_DASH, HYPERSTEP -> SoundEvents.ENDERMAN_TELEPORT;
             case ANCHOR -> SoundEvents.RESPAWN_ANCHOR_CHARGE;
             case ENERGY_BEAM, CHAIN_LIGHTNING -> SoundEvents.BEACON_ACTIVATE;
-            case WEATHER_CONTROL, CROWN_NOVA, TIME_SNARE -> SoundEvents.EVOKER_CAST_SPELL;
+            case WEATHER_CONTROL, TIME_SNARE -> SoundEvents.EVOKER_CAST_SPELL;
+            case THIRD_LAW, LIFTOFF, BACKBLAST -> SoundEvents.FIRECHARGE_USE;
             case PERMAFROST -> SoundEvents.GLASS_BREAK;
             case BLACK_HOLE -> SoundEvents.ENDER_EYE_DEATH;
             case REAP -> SoundEvents.SOUL_ESCAPE.value();
@@ -565,26 +574,6 @@ public final class ActiveAbilities {
         return true;
     }
 
-    // ---------- Crown Nova (Apocalyptic Ruby) ----------
-    private static boolean crownNova(ServerPlayer p) {
-        ServerLevel level = p.serverLevel();
-        Vec3 center = middle(p);
-        GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-        for (LivingEntity target : foes(p, center, CrownTuning.NOVA_RADIUS)) {
-            double share = 1 - (1 - CrownTuning.NOVA_EDGE_SHARE) * Math.min(1, middle(target).distanceTo(center) / CrownTuning.NOVA_RADIUS);
-            hurt(p, target, CrownTuning.NOVA_DAMAGE * share, budget);
-            target.igniteForSeconds(CrownTuning.NOVA_IGNITE_SECONDS);
-            Vec3 away = target.position().subtract(p.position()).multiply(1, 0, 1);
-            away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
-            target.push(away.x * CrownTuning.NOVA_KNOCKBACK * share, 0.55, away.z * CrownTuning.NOVA_KNOCKBACK * share);
-            target.hurtMarked = true;
-        }
-        CrownVisuals.send(p, Ability.CROWN_NOVA, CrownVisuals.MODE_NOVA, center, null, (float) CrownTuning.NOVA_RADIUS, 28);
-        level.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.4f, 0.8f);
-        level.playSound(null, p.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.2f, 0.6f);
-        return true;
-    }
-
     // ---------- Corona (Solar Opal) ----------
     private static boolean corona(ServerPlayer p, CrownPlayerData data, long now) {
         data.coronaUntil = now + CrownTuning.CORONA_TICKS;
@@ -694,6 +683,29 @@ public final class ActiveAbilities {
         p.displayClientMessage(Component.translatable("message.hypercrown.weather",
                 Component.translatable("message.hypercrown.weather." + state)), true);
         return true;
+    }
+
+    // ---------- Backblast (Apocalyptic Ruby): press = start charge, release = fire (charge timed server-side) ----------
+    private static void handleBackblast(ServerPlayer p, CrownPlayerData d, long now, boolean released) {
+        if (!released) {
+            long left = d.remaining(Ability.BACKBLAST, now);
+            if (left > 0) {
+                p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
+                        Component.translatable(Ability.BACKBLAST.langKey()), CrownHelper.timeLeft(left)), true);
+                RubyMoves.takeCharge(p, now);
+                return;
+            }
+            RubyMoves.startCharge(p, now);
+            p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.5f, 0.5f);
+            return;
+        }
+        float charge = RubyMoves.takeCharge(p, now);
+        if (charge < 0) return;
+        RubyMoves.backblast(p, charge);
+        d.startCooldown(Ability.BACKBLAST, now, cooldown(p, Ability.BACKBLAST));
+        markUsed(p, d, Ability.BACKBLAST);
+        flareAura(p, Ability.BACKBLAST);
+        ModNetwork.syncTo(p);
     }
 
     // ---------- Energy Beam (Celestial Sapphire): press = start charge, release = fire (charge timed server-side) ----------

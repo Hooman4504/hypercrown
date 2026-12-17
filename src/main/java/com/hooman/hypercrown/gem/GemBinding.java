@@ -40,7 +40,9 @@ import java.util.UUID;
  * <li>When its owner dies it is taken out of the drops and given back on respawn, one quality tier lower
  * ({@link #onDeath}). With {@code keepInventory} it simply stays, and still loses the tier.</li>
  * <li>Any item entity of it, however it came to be (dropped, thrown, let go of by a mob, left in an old world), is
- * taken back the moment it would enter the world ({@link #onJoin}), so it can't be dropped, picked up or lost.</li>
+ * taken back the moment it would enter the world ({@link #onJoin}), so it can't be dropped, picked up or lost. The one
+ * exception is a gem its owner drops near the Forging Altar: it floats to the altar, which only its owner can take it
+ * from, and back to them (see {@code ForgingAltarBlockEntity#offer}).</li>
  * <li>In anyone else's inventory it goes back to its owner at the next tick ({@link #checkHolder}).</li>
  * <li>Containers, item frames, mobs and decorated pots refuse it (the same rules as the Hypercrown, in
  * {@code CrownContest}); only an anvil or the Celestial Focusing Table may hold it while its owner uses them.</li>
@@ -176,6 +178,8 @@ public final class GemBinding {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ItemEntity item) || !follows(item.getItem())) return;
+        // The one exception: dropped by its owner near the Forging Altar, it floats to the altar (which sees it home).
+        if (item.getAge() == 0 && item.getTags().contains(com.hooman.hypercrown.quest.ForgingQuests.OFFERING)) return;
         ItemStack stack = item.getItem().copy();
         item.setItem(ItemStack.EMPTY);
         event.setCanceled(true);

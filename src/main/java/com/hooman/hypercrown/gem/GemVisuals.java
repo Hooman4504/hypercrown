@@ -28,6 +28,8 @@ public final class GemVisuals {
     public static final int FLAG_IMPACT = 16;
     /** The rift is a Void Reaper slash ({@link RiftProfile#SLASH}), not the Void Emerald's cut. */
     public static final int FLAG_SLASH = 32;
+    /** The Apocalyptic Ruby's blast ({@link RubyBlast}), not its ultimate. */
+    public static final int FLAG_BLAST = 64;
     private static final int RESYNC_INTERVAL = 20;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final Map<Integer, Active> ACTIVE = new HashMap<>();

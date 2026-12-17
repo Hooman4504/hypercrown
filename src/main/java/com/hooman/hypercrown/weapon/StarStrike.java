@@ -49,6 +49,7 @@ public final class StarStrike implements WeaponTasks.Task {
 
         /** The tier a roll in [0, 1) gives at this level of Luck of the Sea. */
         public static Tier of(int luck, double roll) {
+            if (!WeaponTuning.fullPower()) return STAR;
             double supernova = WeaponTuning.SUPERNOVA_CHANCE + luck * WeaponTuning.STAR_LUCK_CHANCE;
             double comet = WeaponTuning.COMET_CHANCE + luck * WeaponTuning.STAR_LUCK_CHANCE;
             if (roll < supernova) return SUPERNOVA;
@@ -123,7 +124,8 @@ public final class StarStrike implements WeaponTasks.Task {
         for (LivingEntity entity : GemEffects.living(level, at, WeaponTuning.SHELL_RADIUS, 32))
             if (GemTargeting.canAffect(level, owner, entity, false))
                 GemTargeting.hurt(entity, source, WeaponTuning.SHELL_DAMAGE * strength, user, budget);
-        GemEffects.crater(level, terrain, BlockPos.containing(at), WeaponTuning.SHELL_CRATER, false, WeaponTuning.SHELL_CRATER_DEPTH, level.getRandom().nextLong());
+        if (WeaponTuning.fullPower())
+            GemEffects.crater(level, terrain, BlockPos.containing(at), WeaponTuning.SHELL_CRATER, false, WeaponTuning.SHELL_CRATER_DEPTH, level.getRandom().nextLong());
         GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.CELESTIAL_SAPPHIRE, at, null, (float) WeaponTuning.SHELL_RADIUS, WeaponTuning.MODE_STAR_SHELL, 18,
                 level.getRandom().nextLong(), 0, null);
         level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.5f, 1.3f);
@@ -132,7 +134,8 @@ public final class StarStrike implements WeaponTasks.Task {
     private void impact() {
         ServerPlayer user = user();
         DamageSource source = WeaponDamage.source(level, user, WeaponDamage.STARCASTER);
-        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get() * WeaponTuning.pick(1.0, WeaponTuning.STAR_LIGHT_SCALE);
+        int crater = WeaponTuning.fullPower() ? tier.crater : 0, craterDepth = WeaponTuning.fullPower() ? tier.craterDepth : 0;
         for (LivingEntity entity : GemEffects.living(level, center, tier.radius, 64)) {
             if (!GemTargeting.canAffect(level, owner, entity, false)) continue;
             double raw = entity.position().distanceTo(center) <= tier.core ? tier.coreDamage : tier.edgeDamage;
@@ -147,9 +150,9 @@ public final class StarStrike implements WeaponTasks.Task {
             if (player.position().distanceToSqr(center) <= reach * reach) GemActivationHandler.requestShake(player, 18 + 8 * tier.ordinal(), 0.7f + 0.3f * tier.ordinal());
         }
         long seed = level.getRandom().nextLong();
-        int reached = GemEffects.crater(level, terrain, BlockPos.containing(center), tier.crater, false, tier.craterDepth, seed);
+        int reached = crater > 0 ? GemEffects.crater(level, terrain, BlockPos.containing(center), crater, false, craterDepth, seed) : 0;
         GemVisuals.send(level, GemVisuals.Kind.BURST, CatastropheGem.CELESTIAL_SAPPHIRE, center, null, (float) tier.radius, reached, 70, seed,
-                GemVisuals.FLAG_IMPACT, new float[]{tier.crater, tier.craterDepth});
+                GemVisuals.FLAG_IMPACT, new float[]{crater, craterDepth});
         StarShockwave.start(level, owner, user, source, center, tier.shock, tier.shockDamage * strength, tier.shove, struck, budget, false, tier.ordinal(), GemVisuals.FLAG_IMPACT);
         level.playSound(null, BlockPos.containing(center), ModRegistries.STAR_IMPACT.get(), SoundSource.PLAYERS, 8f + 4f * tier.ordinal(), 1.1f - 0.15f * tier.ordinal());
         level.playSound(null, BlockPos.containing(center), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 5f, 0.75f);

@@ -362,8 +362,22 @@ public final class HypercrownGameTests {
         helper.succeed();
     }
 
-    /** Stages come with charge time, and the diamonds carried cap them. */
-    @GameTest(template = "test_floor")
+    /** Forged weapons' full power (forgedWeaponsFullPower) for the tests of the moves it gives back. */
+    private static boolean fullPowerBefore;
+
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "full_power")
+    public static void fullPowerOn(net.minecraft.server.level.ServerLevel level) {
+        fullPowerBefore = com.hooman.hypercrown.config.HypercrownConfig.FORGED_WEAPONS_FULL_POWER.get();
+        com.hooman.hypercrown.config.HypercrownConfig.FORGED_WEAPONS_FULL_POWER.set(true);
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "full_power")
+    public static void fullPowerOff(net.minecraft.server.level.ServerLevel level) {
+        com.hooman.hypercrown.config.HypercrownConfig.FORGED_WEAPONS_FULL_POWER.set(fullPowerBefore);
+    }
+
+    /** Stages come with charge time, and the diamonds carried cap them (all four with full power). */
+    @GameTest(template = "test_floor", batch = "full_power")
     public static void diamondbackStagesScaleWithChargeAndAmmo(GameTestHelper helper) {
         WeaponTuning.RailStage[] stages = WeaponTuning.RAIL_STAGES;
         helper.assertTrue(stages.length == 4, "the railgun should have four stages");
@@ -557,8 +571,8 @@ public final class HypercrownGameTests {
         });
     }
 
-    /** A black hole eats through solid ground in bulk, not a scattering of blocks. */
-    @GameTest(template = "test_floor", timeoutTicks = 400)
+    /** A black hole eats through solid ground in bulk, not a scattering of blocks (with full power; without, it takes none). */
+    @GameTest(template = "test_floor", timeoutTicks = 400, batch = "full_power")
     public static void blackHoleEatsTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos middle = helper.absolutePos(new BlockPos(1, 190, 1)); // tests run side by side: above the others' blocks
@@ -591,8 +605,8 @@ public final class HypercrownGameTests {
         });
     }
 
-    /** Luck of the Sea makes the bigger stars likelier: at the same roll it can only ever improve the star. */
-    @GameTest(template = "test_floor")
+    /** Luck of the Sea makes the bigger stars likelier: at the same roll it can only ever improve the star (with full power). */
+    @GameTest(template = "test_floor", batch = "full_power")
     public static void luckImprovesTheStar(GameTestHelper helper) {
         for (double roll = 0; roll < 1; roll += 0.01)
             for (int luck = 0; luck < 3; luck++)

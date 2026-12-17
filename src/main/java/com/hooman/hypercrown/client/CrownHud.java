@@ -86,7 +86,7 @@ public final class CrownHud {
     private static void drawAbilityRow(GuiGraphics g, Minecraft mc, Ability ability,
                                        int x, int y, int width, int accent) {
         int remaining = ClientCrownState.remaining(ability);
-        boolean charging = ability == Ability.ENERGY_BEAM && ClientEvents.isBeamCharging();
+        boolean charging = ClientEvents.isCharging(ability);
         Component label;
         int labelColor;
 

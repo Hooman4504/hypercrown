@@ -12,6 +12,70 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
+- **Balance pass** (Winter SMP plan, stage 1), each part a server setting:
+  - **Forged weapons hit like netherite** and keep one move each: Apocalypse Blade, Void Reaper and Gale Dancer
+    8 damage at 1.6 (a sword); The Last Hour and Tectonic Breaker 10 at 1.0 (an axe); Frostmaw 9 at 1.1 (a trident).
+    Cut: Meltdown and the fireball on hit, Time Collapse, Frostmaw's ice wave, the Tectonic Breaker's 1.75x smash,
+    quake and craters, comets and supernovas (the star does half damage, no craters, 60 s cooldown), the
+    Diamondback's Stages III and IV, and the black hole tearing up blocks (its blast 34 to 12, 60 s cooldown). The
+    Void Reaper's rifts do half damage, the flame crescent 5, the Gale Dancer's wall slam 6, the Helioscope's ray 2
+    to 5. The manual describes each as it now is. `forgedWeaponsFullPower` gives all of it back.
+  - **Gems are weaker until the Nether**: until someone first goes into the Nether, gem ultimates do half damage
+    (`earlyUltimateScale`) and gems, forged weapons and the crown break no blocks. The first trip in tells the
+    server. `weakUntilNether` turns it off.
+  - **REAP** destroys one totem (the one in hand first; `reap.totems`) and takes 40% of health (was every totem
+    and 80%).
+  - **One of each netherite armour piece per world** (`uniqueNetheriteArmor`): the smithing table makes one
+    netherite helmet, chestplate, leggings and boots, to whoever gets there first; when it is destroyed another
+    can be made. The Regalia is apart from this.
+- **Forged weapons come from questlines** (`weaponQuests`): the Crown Forge no longer makes them, and no crown
+  is needed. On its first start the world builds the **Forging Altar**, an old, dormant stone platform 11 blocks
+  across with ten bare pillars (one per gem), on the nearest good land to 0, 0, and makes it the world's spawn.
+  Nothing in it can be broken, blown up, burned, pushed or built on (ops in creative can). Drop a catastrophe gem
+  near it, even one bound to you: the gem floats to the altar and spins faster and faster for a few seconds (only
+  you can take it back, which cancels). Then that weapon's questline begins, its book, "Questline: <weapon>",
+  appears over the altar, and the gem floats back to you. The book ticks off three steps: a journey (a Nether
+  Fortress, a Stronghold, an Ancient City, Y 300...), a gathering dropped on the platform (32 Blaze Rods, 64
+  Diamonds, 3 Totems of Undying...) and a deed (kill the Wither, a Warden, 20 Blazes, win a Raid...). Switching to
+  another gem's questline takes two drops within 10 seconds. Then drop the gem, base weapon and catalyst (the book
+  is only a guide): a minute-long ritual the server is told of, to a charging hum that rises throughout. The
+  offerings rise and circle, the ten pillars wake one by one, each with its gem's ghost and a beam of its colour,
+  the offerings merge, lightning strikes as the hammer is heard, and the weapon comes down to the forger while the
+  book fades. The forger must stay within 24 blocks, room to fight off anyone trying to stop it (warned past 16);
+  dying or going further fails it and gives the items back. The book's second page lists the three forging items,
+  which aren't the gathering's. The
+  manual's weapon pages and JEI list each questline. `/hypercrown altar` finds the altar; `/hypercrown altar here`
+  and `/hypercrown altar place <x y z>` build it there and move spawn to it.
+- **The Apocalyptic Ruby's crown moves**, three of four (ATOMIC, its fourth, is still to be designed):
+  - **Backblast** (Z) replaces Crown Nova. Hold to charge, up to 1 s, and let go: a wide jet of fire behind you
+    throws you where you look, about 10 blocks from a tap and about 35 at full charge. Whatever the jet catches
+    takes 4 to 10 damage and is knocked away. No fall damage from the launch. Cooldown 15 s. Saved Crown Nova
+    cooldowns and Hyperswap keys carry over. While it charges, a thruster ring hangs behind your back, turned
+    with your look, that everyone near can see: plates lighting one by one, a spinning intake, a few embers spiralling in with trails, each trip on a new path,
+    a white-hot core with flames licking back, and a flare when it's full. A ring of 16 segments round the
+    crosshair fills with the charge.
+  - **Third Law** (X): a narrow jet where you look, and you're thrown the other way a little faster than you were
+    going. The faster you were moving, the bigger the blast: about 5 damage at a sprint, up to 36 right after a full
+    Backblast or in a fast elytra dive. No fall damage from the throw. Cooldown 30 s. When you use it, the crosshair
+    ring fills to how strong it was, orange to white-hot.
+  - **Liftoff** (C): look at a creature or block within 48 blocks. A red mark appears on it (following a creature),
+    with a red column above that fades toward the top. The blast's reach shows on the ground, lying on the blocks
+    over steps and slopes: its edge, and just inside it a ring of eight framed segments that fill with light as the second runs out. Then it explodes:
+    14 damage in the middle, half at 5 blocks, and everything in it thrown about 15 blocks up (bosses barely). It
+    leaves a small crater, except in protected places. Cooldown 60 s.
+- **The Apocalyptic Ruby's blast**, ready for its new moves: its own explosion instead of vanilla's. An orange flash,
+  a fireball that burns down to smoke, a shockwave racing out along the ground, rising smoke, sparks and a scorch mark.
+  It has its own shake (a sharp jolt when the shockwave reaches you, then a short rumble) and a deeper, reworked
+  explosion sound. Operators can try it with `/hypercrown fx rubyblast [small|medium|large]`. Liftoff uses it.
+- **The Apocalyptic Ruby's jet**, used by Backblast and Third Law: a directional blast that shoots a cone of fire out one way
+  from a point, with rings of pressure across it. Where it hits the ground or a wall, the fire splashes out along the
+  surface. Try it with `/hypercrown fx rubyjet [small|medium|large] [narrow|wide]` (fired the way you look). Its smoke
+  tapers to the point it fired from, where an ember glows for a moment afterwards; a wide jet (for Z) starts from a
+  broad base instead.
+- A **large** ruby blast leaves a small mushroom cloud: the rising heat pulls the smoke up into a rolling cap, dust is
+  drawn up a stem from the ground, and it keeps climbing slowly as it thins over about 12 seconds.
+- The ruby's smoke now reacts to the world: it spreads along the ground and ceilings, rolls up and over walls, and
+  pours out of holes instead of passing through blocks.
 - **Tracker Tablet**: the Hypercrown and Dragon Egg bars no longer show for everyone. Hold a Tracker Tablet (a compass
   and a redstone dust in seven copper ingots) in either hand to see them; the crown's holder still sees their own. Use
   it for a screen saying who holds the crown and where it and the egg roughly are. `contestBarsForEveryone` (off) puts

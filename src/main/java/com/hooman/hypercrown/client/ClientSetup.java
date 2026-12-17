@@ -313,11 +313,13 @@ public final class ClientSetup {
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
                 com.hooman.hypercrown.client.weapon.WeaponHud::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("hook_hold"), HookHoldHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("ruby_gauge"), RubyGaugeHud::render);
     }
 
     @SubscribeEvent
     public static void onEntityRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModRegistries.CROWN_PEDESTAL_ENTITY.get(), CrownPedestalRenderer::new);
+        event.registerBlockEntityRenderer(ModRegistries.FORGING_ALTAR_ENTITY.get(), ForgingAltarRenderer::new);
         event.registerEntityRenderer(ModRegistries.THROWN_FROSTMAW.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
                 com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
         event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,

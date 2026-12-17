@@ -43,13 +43,13 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
 
     @Override
     public float getAttackDamageBonus(Entity target, float damage, DamageSource source) {
-        return super.getAttackDamageBonus(target, damage, source) * WeaponTuning.HAMMER_SMASH_SCALE;
+        return super.getAttackDamageBonus(target, damage, source) * (float) WeaponTuning.pick(WeaponTuning.HAMMER_SMASH_SCALE, 1.0);
     }
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         // Read before the mace's own smash handling, which resets the fall.
-        if (attacker instanceof ServerPlayer player && MaceItem.canSmashAttack(player))
+        if (attacker instanceof ServerPlayer player && WeaponTuning.fullPower() && MaceItem.canSmashAttack(player))
             TectonicSlam.smash(player.serverLevel(), player, target, com.hooman.hypercrown.ability.ShootingStar.maceFall(player, player.fallDistance));
         return super.hurtEnemy(stack, target, attacker);
     }

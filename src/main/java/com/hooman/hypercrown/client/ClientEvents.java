@@ -31,6 +31,8 @@ public final class ClientEvents {
     /** The slot whose key is held to charge the Energy Beam, or -1. */
     private static int beamSlot = -1;
     private static int beamChargeTicks;
+    /** The charged move held on {@link #beamSlot}: the Energy Beam or Backblast. */
+    private static Ability chargeMove = Ability.ENERGY_BEAM;
     /** The slot whose key is held to keep a Black Hole open, or -1 (letting go tells the server to close it). */
     private static int holeSlot = -1;
     /** The move key Zero Hook was thrown with, while it is held, or -1. */
@@ -41,8 +43,19 @@ public final class ClientEvents {
         return beamSlot >= 0;
     }
 
+    /** Whether this charged move (the Energy Beam or Backblast) is being charged. */
+    public static boolean isCharging(Ability ability) {
+        return beamSlot >= 0 && chargeMove == ability;
+    }
+
     public static float beamChargeProgress() {
-        return Math.min(1.0f, beamChargeTicks / 40.0f);
+        return Math.min(1.0f, beamChargeTicks / (float) chargeTicks(chargeMove));
+    }
+
+    /** Ticks to a full charge: the Energy Beam's two seconds, Backblast's one. */
+    private static int chargeTicks(Ability move) {
+        return move == Ability.BACKBLAST ? com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_CHARGE_TICKS
+                : com.hooman.hypercrown.crown.CrownTuning.BEAM_CHARGE_TICKS;
     }
 
     /** Lets go of a beam being charged without firing it (the crown was switched to another gem). */
@@ -135,7 +148,7 @@ public final class ClientEvents {
         boolean hypercrown = CrownHelper.isHypercrown(p) && CrownHelper.isCrownActive(p);
         while (ClientSetup.FORGE.consumeClick()) {
             if (!hypercrown) continue;
-            if (CrownHelper.isAwakened(p)) PacketDistributor.sendToServer(OpenCrownForgePayload.INSTANCE);
+            if (CrownHelper.isAwakened(p) || com.hooman.hypercrown.quest.ForgingQuests.enabled()) PacketDistributor.sendToServer(OpenCrownForgePayload.INSTANCE);
             else p.displayClientMessage(Component.translatable("message.hypercrown.forge.needs_awakening"), true);
         }
         while (ClientSetup.ATELIER.consumeClick()) {
@@ -174,12 +187,13 @@ public final class ClientEvents {
                         Component.translatable("item.hypercrown." + gem.id())), true);
                 else if (!CrownHelper.has(p, move)) p.displayClientMessage(Component.translatable("message.hypercrown.move_unavailable",
                         Component.translatable(move.langKey())), true);
-                else if (move == Ability.ENERGY_BEAM) {
-                    if (ClientCrownState.remaining(Ability.ENERGY_BEAM) > 0) send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), false); // the server says how long is left
+                else if (move == Ability.ENERGY_BEAM || move == Ability.BACKBLAST) {
+                    if (ClientCrownState.remaining(move) > 0) send(move, p.isShiftKeyDown(), false); // the server says how long is left
                     else if (beamSlot < 0) { // press starts the charge; letting go fires
                         beamSlot = i;
                         beamChargeTicks = 0;
-                        send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), false);
+                        chargeMove = move;
+                        send(move, p.isShiftKeyDown(), false);
                     }
                 } else if (move == Ability.ZERO_HOOK) { // held: letting go ends a swing (or makes the hook pull, not swing)
                     hookSlot = i;
@@ -210,11 +224,12 @@ public final class ClientEvents {
             }
         }
         if (beamSlot >= 0) {
-            boolean held = hypercrown && SLOT_DOWN[beamSlot] && gem != null && com.hooman.hypercrown.crown.Hyperswap.moveOn(crown, beamSlot) == Ability.ENERGY_BEAM
-                    && CrownHelper.has(p, Ability.ENERGY_BEAM);
-            if (held) beamChargeTicks = Math.min(40, beamChargeTicks + 1);
+            boolean held = hypercrown && SLOT_DOWN[beamSlot] && gem != null && com.hooman.hypercrown.crown.Hyperswap.moveOn(crown, beamSlot) == chargeMove
+                    && CrownHelper.has(p, chargeMove);
+            if (held) beamChargeTicks = Math.min(chargeTicks(chargeMove), beamChargeTicks + 1);
             else {
-                send(Ability.ENERGY_BEAM, p.isShiftKeyDown(), true);
+                if (chargeMove == Ability.BACKBLAST) RubyGaugeHud.released(beamChargeProgress(), p.level().getGameTime());
+                send(chargeMove, p.isShiftKeyDown(), true);
                 beamSlot = -1;
                 beamChargeTicks = 0;
             }

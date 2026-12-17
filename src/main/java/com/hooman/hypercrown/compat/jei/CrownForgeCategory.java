@@ -20,7 +20,7 @@ public final class CrownForgeCategory extends AbstractRecipeCategory<CrownForgeC
                 Component.translatable("jei.hypercrown.crown_forge.title"),
                 guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK,
                         ModRegistries.CROWN_FORGED_WEAPONS.get(CrownWeaponKind.STARCASTER).get().getDefaultInstance()),
-                196, 76);
+                196, 96);
     }
 
     @Override
@@ -41,10 +41,19 @@ public final class CrownForgeCategory extends AbstractRecipeCategory<CrownForgeC
     public void draw(ForgeRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics graphics,
                      double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
+        if (com.hooman.hypercrown.quest.ForgingQuests.enabled()) {
+            graphics.drawCenteredString(font, Component.translatable("jei.hypercrown.forging_altar.instructions"), 98, 32, 0xFFF4D58A);
+            int y = 44;
+            for (Component line : com.hooman.hypercrown.quest.ForgingQuests.lines(recipe.weapon(), false, 0, 0)) {
+                graphics.drawWordWrap(font, line, 3, y, 190, 0xFFE7E2F2);
+                y += font.wordWrapHeight(line, 190) + 2;
+            }
+            return;
+        }
         graphics.drawCenteredString(font, Component.translatable("jei.hypercrown.crown_forge.instructions"),
                 98, 36, 0xFFF4D58A);
         graphics.drawWordWrap(font,
-                Component.translatable("tooltip.hypercrown.forged_weapon." + recipe.weapon().id()),
+                Component.translatable(recipe.weapon().descriptionKey("")),
                 3, 48, 190, 0xFFE7E2F2);
     }
 

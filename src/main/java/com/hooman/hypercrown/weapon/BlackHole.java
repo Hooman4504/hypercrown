@@ -141,7 +141,7 @@ public final class BlackHole implements WeaponTasks.Task {
     }
 
     private void swallowBlocks() {
-        if (taken >= WeaponTuning.HOLE_MAX_BLOCKS || !terrain.enabled()) return;
+        if (taken >= WeaponTuning.HOLE_MAX_BLOCKS || !terrain.enabled() || !WeaponTuning.fullPower()) return;
         // The reach widens through the hole's life, and has come to its edge by the time the hole begins to close.
         int due = (int) (reach.size() * Math.min(1.0, age / (WeaponTuning.HOLE_TICKS * 0.85)));
         List<Float> debris = new ArrayList<>();
@@ -168,7 +168,7 @@ public final class BlackHole implements WeaponTasks.Task {
         double strength = HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         for (LivingEntity entity : GemEffects.living(level, center, WeaponTuning.HOLE_BLAST_RADIUS, 64)) {
             if (!GemTargeting.canAffect(level, owner, entity, false)) continue;
-            GemTargeting.hurt(entity, source, WeaponTuning.HOLE_BLAST_DAMAGE * strength, user, budget);
+            GemTargeting.hurt(entity, source, WeaponTuning.pick(WeaponTuning.HOLE_BLAST_DAMAGE, WeaponTuning.HOLE_BLAST_DAMAGE_LIGHT) * strength, user, budget);
             Vec3 away = entity.position().subtract(center);
             away = away.lengthSqr() < 0.01 ? new Vec3(0, 1, 0) : away.normalize();
             entity.push(away.x * 1.6, away.y * 0.8 + 0.5, away.z * 1.6);

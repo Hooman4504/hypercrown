@@ -28,6 +28,7 @@ public final class CrownMoves {
         later(CatastropheGem.VOID_EMERALD, Ability.BLACK_HOLE, Ability.POCKET_DIMENSION, Ability.HYPERWARP);
         later(CatastropheGem.CELESTIAL_SAPPHIRE, Ability.GUIDING_LIGHT, Ability.SHOOTING_STAR, Ability.TRUE_ORBITAL);
         later(CatastropheGem.FROST_TOPAZ, Ability.ZERO_HOOK, Ability.GLACIATE, Ability.WHITEOUT);
+        later(CatastropheGem.APOCALYPTIC_RUBY, Ability.THIRD_LAW, Ability.LIFTOFF, null); // ATOMIC to come
     }
 
     private static void later(CatastropheGem gem, @Nullable Ability second, @Nullable Ability third, @Nullable Ability fourth) {

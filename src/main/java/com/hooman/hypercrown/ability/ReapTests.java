@@ -31,7 +31,7 @@ import java.util.UUID;
 
 /**
  * REAP: exact aim (the target's own outline, in reach, nothing in the way); held fast from the binding to the snap; at
- * the snap every totem gone and 80% of the health it has taken, through armour, and never a kill; one chain and the same
+ * the snap one totem gone (the one in hand) and 40% of the health it has taken, through armour, and never a kill; one chain and the same
  * share for a mob; held off by the Time Quartz's invincibility, with the totems given back. The target is a real player
  * put straight into the world with a connection to nowhere (a FakePlayer can't be aimed at or hurt, and logging a mock
  * player in runs every join handler, whose mod packets it can't take), in survival, with PvP on and no join protection.
@@ -116,8 +116,8 @@ public final class ReapTests {
                     "no ground found under a spot on the test floor");
             helper.assertTrue(Reap.groundBelow(level, at, at.y) == null, "ground found under a spot high in the air");
 
-            // Bound: held fast at once; three seconds on the chains snap, every totem goes, and 80% of the health they
-            // have, armour or not.
+            // Bound: held fast at once; three seconds on the chains snap, one totem goes (the one in hand, not the one
+            // in the pack), and 40% of the health they have, armour or not.
             victim.setHealth(victim.getMaxHealth());
             victim.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
@@ -128,7 +128,8 @@ public final class ReapTests {
             runOut(binding);
             helper.assertTrue(Boolean.TRUE.equals(binding.landed()), "REAP's snap didn't land");
             helper.assertFalse(Reap.rooted(victim), "a player was still held fast after the snap");
-            helper.assertTrue(Reap.totems(victim) == 0, "REAP left " + Reap.totems(victim) + " totem(s)");
+            helper.assertTrue(Reap.totems(victim) == 1 && !victim.getOffhandItem().is(Items.TOTEM_OF_UNDYING)
+                    && victim.getInventory().getItem(5).is(Items.TOTEM_OF_UNDYING), "REAP should take only the held totem, left " + Reap.totems(victim));
             float share = (float) (double) HypercrownConfig.REAP_HEALTH_SHARE.get();
             float expected = victim.getMaxHealth() * (1 - share);
             helper.assertTrue(Math.abs(victim.getHealth() - expected) < 0.01, "REAP left " + victim.getHealth() + " health, not " + expected);

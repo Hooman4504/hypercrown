@@ -490,7 +490,7 @@ final class WeaponFxPainters {
             double r = size * (1 - i * 0.08);
             d.hoop(FxLayer.ARC, at, right, up, r * 0.87, r, hot, 0.9f * k, d.time * 0.5f, 24);
         }
-        float top = stages[stages.length - 1].chargeTicks();
+        float top = stages[WeaponTuning.railStages() - 1].chargeTicks();
         float full = Fx.clamp01(charge / top);
         Vec3 muzzle = breech.lerp(tip, 1.15);
         d.billboard(FxLayer.DISC, muzzle, 0.05 + 0.22 * full, hot, (0.4f + 0.6f * full) * k * d.flash, d.time * 0.2f);
@@ -504,7 +504,7 @@ final class WeaponFxPainters {
 
     private static int railCoilsLit(float charge) {
         int coils = 0;
-        for (WeaponTuning.RailStage stage : WeaponTuning.RAIL_STAGES) if (charge >= stage.chargeTicks()) coils++;
+        for (int i = 0; i < WeaponTuning.railStages(); i++) if (charge >= WeaponTuning.RAIL_STAGES[i].chargeTicks()) coils++;
         return coils;
     }
 

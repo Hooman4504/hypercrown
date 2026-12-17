@@ -96,7 +96,7 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
             com.hooman.hypercrown.weapon.WeaponAchievements.award(player, "fire_and_forget", "fired");
         }
         level.addFreshEntity(missile);
-        player.getCooldowns().addCooldown(this, WeaponTuning.HORIZON_COOLDOWN);
+        player.getCooldowns().addCooldown(this, WeaponTuning.pick(WeaponTuning.HORIZON_COOLDOWN, WeaponTuning.HORIZON_COOLDOWN_LIGHT));
         stack.hurtAndBreak(4, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
         Vec3 look = player.getLookAngle();
         player.push(-look.x * WeaponTuning.ROCKET_RECOIL, 0.12 - look.y * WeaponTuning.ROCKET_RECOIL * 0.5, -look.z * WeaponTuning.ROCKET_RECOIL);

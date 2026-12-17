@@ -43,6 +43,8 @@ public class CrownWorldData extends SavedData {
 
     /** The season being played (from 1), when the winner's ascension ends (epoch millis, 0 if none), and who is owed a trophy. */
     private int season = 1;
+    /** Someone has gone into the Nether in this world (see weakUntilNether). */
+    private boolean netherOpened;
     private long ascensionEnds;
     private UUID trophyOwed;
     /** Crowns of past seasons, which shatter wherever they turn up. */
@@ -96,6 +98,7 @@ public class CrownWorldData extends SavedData {
             d.pedestals.put(UUID.fromString(key), new Spot(one.getString("dim"), one.getLong("pos")));
         }
         d.season = Math.max(1, tag.getInt("season"));
+        d.netherOpened = tag.getBoolean("netherOpened");
         d.ascensionEnds = tag.getLong("ascensionEnds");
         if (tag.hasUUID("trophyOwed")) d.trophyOwed = tag.getUUID("trophyOwed");
         ListTag retired = tag.getList("retiredCrowns", 11);
@@ -156,6 +159,7 @@ public class CrownWorldData extends SavedData {
         });
         tag.put("pedestals", pedestalTag);
         tag.putInt("season", season);
+        tag.putBoolean("netherOpened", netherOpened);
         tag.putLong("ascensionEnds", ascensionEnds);
         if (trophyOwed != null) tag.putUUID("trophyOwed", trophyOwed);
         ListTag retired = new ListTag();
@@ -265,6 +269,8 @@ public class CrownWorldData extends SavedData {
         return load(data.save(new CompoundTag(), provider), provider);
     }
     public int season() { return season; }
+    public boolean netherOpened() { return netherOpened; }
+    public void setNetherOpened(boolean opened) { if (netherOpened != opened) { netherOpened = opened; setDirty(); } }
     public long ascensionEnds() { return ascensionEnds; }
     public void setAscensionEnds(long millis) { ascensionEnds = millis; setDirty(); }
     public UUID trophyOwed() { return trophyOwed; }

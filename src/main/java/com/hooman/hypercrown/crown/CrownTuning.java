@@ -12,9 +12,6 @@ public final class CrownTuning {
     public static final double BEAM_RADIUS = 1.0, BEAM_BLAST_RADIUS = 5.0, BEAM_BLAST_SHARE = 0.5;
     public static final int BEAM_CHARGE_TICKS = 40, BEAM_IGNITE_SECONDS = 5;
 
-    // Crown Nova (Apocalyptic Ruby)
-    public static final double NOVA_RADIUS = 10.0, NOVA_DAMAGE = 40.0, NOVA_EDGE_SHARE = 0.5, NOVA_KNOCKBACK = 1.6;
-    public static final int NOVA_IGNITE_SECONDS = 4;
 
     // Blink (Void Emerald). Its range is config (blinkDistance).
     public static final double BLINK_BURST_RADIUS = 4.0, BLINK_BURST_DAMAGE = 12.0;

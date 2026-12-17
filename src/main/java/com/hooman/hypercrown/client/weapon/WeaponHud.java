@@ -158,7 +158,8 @@ public final class WeaponHud {
     }
 
     private static void reticle(Matrix4f m, float cx, float cy, float ticks, int stage, float cooling, float time, boolean lethal, boolean onTarget) {
-        float top = WeaponTuning.RAIL_STAGES[WeaponTuning.RAIL_STAGES.length - 1].chargeTicks();
+        int stages = WeaponTuning.railStages();
+        float top = WeaponTuning.RAIL_STAGES[stages - 1].chargeTicks();
         float full = ticks < 0 ? 0 : Math.min(1f, ticks / top);
         int accent = lethal ? RED : stageColor(stage, time);
         // Four chevrons close in as the capacitors fill.
@@ -169,8 +170,8 @@ public final class WeaponHud {
         }
         // One arc per stage, each filling on its way to that stage.
         float r0 = 21, r1 = 23.5f;
-        for (int i = 0; i < 4; i++) {
-            float start = -90 + i * 90 + 4, sweep = 82;
+        for (int i = 0; i < stages; i++) {
+            float start = -90 + i * 360f / stages + 4, sweep = 360f / stages - 8;
             ring(m, cx, cy, r0, r1, start, start + sweep, FAINT, 16);
             float fill = stageFill(i, ticks);
             if (fill > 0) ring(m, cx, cy, r0, r1, start, start + sweep * fill, i <= stage ? accent : DIM, 16);
@@ -203,7 +204,7 @@ public final class WeaponHud {
         int x = w - pw - 10 + Math.round((1 - boot) * (pw + 12)), y = h - ph - 10;
         panel(g, x, y, pw, ph);
         g.drawString(font, label("CAPACITOR BANK"), x + 5, y + 4, CYAN, false);
-        for (int i = 0; i < WeaponTuning.RAIL_STAGES.length; i++) {
+        for (int i = 0; i < WeaponTuning.railStages(); i++) {
             int row = y + 15 + i * 12;
             WeaponTuning.RailStage rail = WeaponTuning.RAIL_STAGES[i];
             boolean affordable = ammo >= rail.diamonds();
@@ -244,7 +245,7 @@ public final class WeaponHud {
         if (ammo < WeaponTuning.RAIL_STAGES[0].diamonds()) { status = "NO AMMUNITION"; color = RED; }
         else if (cooling > 0) { status = String.format(Locale.ROOT, "VENTING %02d%%", Math.round(cooling * 100)); color = AMBER; }
         else if (charging) {
-            int top = WeaponTuning.RAIL_STAGES[WeaponTuning.RAIL_STAGES.length - 1].chargeTicks();
+            int top = WeaponTuning.RAIL_STAGES[WeaponTuning.railStages() - 1].chargeTicks();
             status = String.format(Locale.ROOT, "CHARGING %03d%%", Math.round(Math.min(1, ticks / top) * 100));
             color = stage >= 2 ? AMBER : CYAN;
         } else { status = "ARMED"; color = CYAN; }

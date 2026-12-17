@@ -51,7 +51,9 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue WARD_REGEN_DELAY_SECONDS, WARD_EXPOSED_SECONDS, WARD_ATTACKER_WINDOW_SECONDS, WARD_MAX_PLAYERS;
     public static final ModConfigSpec.IntValue MAX_CROWNS, RITUAL_XP_LEVELS, BLINK_RANGE, BEAM_RANGE, IFRAME_TICKS;
     public static final ModConfigSpec.IntValue SHADOWSTALK_SECONDS, SHADOWSTALK_COOLDOWN_MAX, SHADOWSTALK_WATCH_RADIUS, ESCAPE_LOCK_SECONDS;
-    public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE;
+    public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE, EARLY_ULTIMATE_SCALE;
+    public static final ModConfigSpec.IntValue REAP_TOTEMS;
+    public static final ModConfigSpec.BooleanValue FORGED_WEAPONS_FULL_POWER, UNIQUE_NETHERITE_ARMOR, WEAPON_QUESTS, WEAK_UNTIL_NETHER;
     public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS, REAP_MISS_COOLDOWN, ZERO_HOOK_MISS_COOLDOWN, ZERO_HOOK_WAVE_COOLDOWN, ZERO_HOOK_RANGE;
     public static final ModConfigSpec.IntValue HYPERWARP_LIMIT;
     public static final ModConfigSpec.DoubleValue TRUE_ORBITAL_DAMAGE;
@@ -168,6 +170,15 @@ public final class HypercrownConfig {
                 .define("creativeRitualCountsTowardLimit", false);
         UNIQUE_FORGED_WEAPONS = b.comment("The Crown Forge makes each forged weapon once per world, until the one it made is destroyed.",
                 "false lets it make any number of each.").define("uniqueForgedWeapons", true);
+        FORGED_WEAPONS_FULL_POWER = b.comment("Forged weapons hit like the matching netherite weapon and keep one move each. true gives them back their",
+                "first damage (up to 26) and every move: Meltdown, the fireball on hit, Time Collapse, Frostmaw's ice wave, the Tectonic",
+                "Breaker's quake, comets and supernovas, the Diamondback's Stages III and IV, and the black hole tearing up blocks.")
+                .define("forgedWeaponsFullPower", false);
+        WEAPON_QUESTS = b.comment("Forged weapons are made at the Forging Altar by spawn, after their questline (a journey, a gathering and a",
+                "deed) and a 60-second ritual, and the Crown Forge no longer makes them. false: the Crown Forge makes them as before.")
+                .define("weaponQuests", true);
+        UNIQUE_NETHERITE_ARMOR = b.comment("The smithing table makes one netherite helmet, chestplate, leggings and boots per world (the Old King's",
+                "Regalia aside). A piece that is destroyed can be made again. false lets it make any number.").define("uniqueNetheriteArmor", true);
         RITUAL_XP_LEVELS = b.comment("XP levels sacrificed in the awakening ritual.").defineInRange("awakeningXpLevels", 30, 0, 1000);
         POWER_SCALE = b.comment("Multiplier applied to Hypercrown ability strengths, on top of the crown's resonance (55% with one gem, 100% with ten).")
                 .defineInRange("powerScale", 1.0, 0.0, 10.0);
@@ -212,7 +223,9 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.PHASE_DASH, b.defineInRange("phase_dash", 12, 0, 3600));
         COOLDOWN.put(Ability.TIME_SNARE, b.defineInRange("time_snare", 30, 0, 3600));
         COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 20, 0, 3600));
-        COOLDOWN.put(Ability.CROWN_NOVA, b.defineInRange("crown_nova", 30, 0, 3600));
+        COOLDOWN.put(Ability.BACKBLAST, b.comment("Backblast (was Crown Nova), counted from when it fires.").defineInRange("backblast", 15, 0, 3600));
+        COOLDOWN.put(Ability.THIRD_LAW, b.defineInRange("third_law", 30, 0, 3600));
+        COOLDOWN.put(Ability.LIFTOFF, b.comment("Counted from when the target is marked; nothing in reach costs nothing.").defineInRange("liftoff", 60, 0, 3600));
         COOLDOWN.put(Ability.PERMAFROST, b.comment("The Permafrost Bow, counted from when the bow is gone.").defineInRange("permafrost", 20, 0, 3600));
         COOLDOWN.put(Ability.CORONA, b.defineInRange("corona", 40, 0, 3600));
         COOLDOWN_SHADOWSTALK_FALLBACK = b.comment("Shadowstalk's shortest cooldown, after a moment in the shadows; it grows to",
@@ -264,9 +277,11 @@ public final class HypercrownConfig {
         b.pop();
         b.comment("REAP (the Shadow Amethyst's fourth move): chains that bind what you are looking at, hold it fast, and snap.").push("reap");
         REAP_RANGE = b.comment("How far REAP reaches, in blocks. It takes exact aim: the player's own outline, nothing in the way.").defineInRange("range", 20, 1, 64);
-        REAP_HEALTH_SHARE = b.comment("The share of the health its target has that REAP takes when its chains snap (0.8 = 80%), through armour,",
-                "enchantments and effects, after destroying every Totem of Undying they carry. A share of what is left, so it never kills.",
-                "Not scaled by resonance or playerDamageFromGems.").defineInRange("healthShare", 0.8, 0.0, 1.0);
+        REAP_HEALTH_SHARE = b.comment("The share of the health its target has that REAP takes when its chains snap (0.4 = 40%), through armour,",
+                "enchantments and effects, after destroying its totems. A share of what is left, so it never kills.",
+                "Not scaled by resonance or playerDamageFromGems.").defineInRange("healthShare", 0.4, 0.0, 1.0);
+        REAP_TOTEMS = b.comment("How many Totems of Undying REAP destroys when its chains snap, those in hand first. 41 takes every one.")
+                .defineInRange("totems", 1, 0, 41);
         b.pop();
         b.comment("Shadow Summon (the Shadow Amethyst's third move): one item, one creature and one build kept in the shadows.").push("shadowSummon");
         SHADOW_SUMMON_MAX_SIZE = b.comment("The largest build it can take, in blocks along each side.").defineInRange("maxSize", 30, 1, 64);
@@ -368,6 +383,10 @@ public final class HypercrownConfig {
                 "first join, with no screen. OFF: none. /startergem reopens a closed screen. Starter gems are bound to their player and Pristine.")
                 .defineEnum("starterGemMode", StarterMode.ROLL);
         STARTER_TIME_QUARTZ = b.comment("Whether Time Quartz, the rarest gem, can be a starter gem.").define("starterIncludesTimeQuartz", false);
+        WEAK_UNTIL_NETHER = b.comment("Until someone first goes into the Nether in this world, gem ultimates hit with earlyUltimateScale of their damage",
+                "and gems, forged weapons and the crown change no blocks.").define("weakUntilNether", true);
+        EARLY_ULTIMATE_SCALE = b.comment("With weakUntilNether: how hard gem ultimates hit before the Nether is opened (0.5 = half).")
+                .defineInRange("earlyUltimateScale", 0.5, 0.0, 1.0);
         b.pop();
 
         b.comment("World interaction limits. A protected place is the world's spawn protection radius, or land a protection",

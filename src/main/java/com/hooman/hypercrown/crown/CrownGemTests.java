@@ -175,16 +175,20 @@ public final class CrownGemTests {
             double power = CrownHelper.power(player);
             helper.assertTrue(Math.abs(power - 0.65 * HypercrownConfig.POWER_SCALE.get()) < 1e-9, "three gems are not 65% strength");
 
-            // Crown Nova: full damage at the wearer, less at the edge, and it burns.
-            Husk near = husk(helper, player, 1);
+            // Backblast: a tap (press and let go at once) fires the jet behind the wearer, which hurts what stands there,
+            // and starts the cooldown; the wearer's next landing is forgiven.
+            Husk near = husk(helper, player, -2);
             husks.add(near);
             near.setHealth(near.getMaxHealth());
             float before = near.getHealth();
-            ActiveAbilities.handle(player, Ability.CROWN_NOVA, false, false);
+            ActiveAbilities.handle(player, Ability.BACKBLAST, false, false);
+            helper.assertTrue(data.remaining(Ability.BACKBLAST, CrownHelper.serverTime(player)) <= 0, "Backblast fired on the press, not the release");
+            ActiveAbilities.handle(player, Ability.BACKBLAST, false, true);
             float lost = before - near.getHealth();
-            helper.assertTrue(lost > 0 && lost <= CrownTuning.NOVA_DAMAGE * power + 0.01, "Crown Nova took " + lost + " from a husk beside the wearer");
-            helper.assertTrue(near.isOnFire(), "Crown Nova did not burn");
-            helper.assertTrue(data.remaining(Ability.CROWN_NOVA, CrownHelper.serverTime(player)) > 0, "Crown Nova started no cooldown");
+            helper.assertTrue(lost > 0 && lost <= com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_DAMAGE_MIN * power + 0.01,
+                    "a tapped Backblast took " + lost + " from a husk behind the wearer");
+            helper.assertTrue(data.remaining(Ability.BACKBLAST, CrownHelper.serverTime(player)) > 0, "Backblast started no cooldown");
+            helper.assertTrue(com.hooman.hypercrown.ability.RubyMoves.protectedLanding(player), "Backblast's launch did not forgive the landing");
             near.discard();
 
             // The Permafrost Bow: only once the crown is switched to its gem. A heavy shot's arrow hurts by the crown's
@@ -229,9 +233,9 @@ public final class CrownGemTests {
             // An enhanced gem's ability recovers faster.
             ItemStack enhanced = new ItemStack(ModRegistries.HYPERCROWN.get());
             CrownGems.add(enhanced, CatastropheGem.APOCALYPTIC_RUBY, true);
-            int plain = ActiveAbilities.cooldown(player, Ability.CROWN_NOVA);
+            int plain = ActiveAbilities.cooldown(player, Ability.BACKBLAST);
             player.setItemSlot(EquipmentSlot.HEAD, enhanced);
-            helper.assertTrue(ActiveAbilities.cooldown(player, Ability.CROWN_NOVA) == Math.round(plain * 0.8), "an enhanced gem did not shorten its ability's cooldown");
+            helper.assertTrue(ActiveAbilities.cooldown(player, Ability.BACKBLAST) == Math.round(plain * 0.8), "an enhanced gem did not shorten its ability's cooldown");
         } finally {
             husks.forEach(Husk::discard);
             player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
@@ -293,7 +297,9 @@ public final class CrownGemTests {
                             : gem == CatastropheGem.CELESTIAL_SAPPHIRE && i == 3 ? Ability.TRUE_ORBITAL
                             : gem == CatastropheGem.FROST_TOPAZ && i == 1 ? Ability.ZERO_HOOK
                             : gem == CatastropheGem.FROST_TOPAZ && i == 2 ? Ability.GLACIATE
-                            : gem == CatastropheGem.FROST_TOPAZ && i == 3 ? Ability.WHITEOUT : null;
+                            : gem == CatastropheGem.FROST_TOPAZ && i == 3 ? Ability.WHITEOUT
+                            : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 1 ? Ability.THIRD_LAW
+                            : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 2 ? Ability.LIFTOFF : null;
                     helper.assertTrue(CrownMoves.move(gem, i) == expected, gem + "'s move " + (i + 1) + " is " + CrownMoves.move(gem, i));
                 }
                 helper.assertTrue(CrownMoves.slotOf(CrownGems.grant(gem).active()) == 0, gem + "'s ability is not on the first move key");

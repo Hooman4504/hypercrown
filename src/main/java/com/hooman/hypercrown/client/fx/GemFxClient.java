@@ -57,6 +57,10 @@ public final class GemFxClient {
         // Shooting Star's glow carries the sound of the flight with it.
         if (effect.kind == GemVisuals.Kind.CROWN && Math.round(effect.extra(0, -1)) == CrownVisuals.MODE_STAR)
             StarFlightSound.start(effect.id, Math.round(effect.extra(CrownVisuals.HEADER, -1)));
+        // Third Law fired by this player: its gauge shows how strong it was.
+        if (effect.gem == CatastropheGem.APOCALYPTIC_RUBY && effect.has(GemVisuals.FLAG_BLAST) && effect.extra(0, 0) == 1
+                && Minecraft.getInstance().player != null && Math.round(effect.extra(2, -1)) == Minecraft.getInstance().player.getId())
+            com.hooman.hypercrown.client.RubyGaugeHud.thirdLaw(effect.extra(3, 0), level.getGameTime());
         if (effect.has(GemVisuals.FLAG_IMPACT)) GemFxPost.impactFrame(new Vec3(payload.x(), payload.y(), payload.z()), Fx.color(effect.gem));
     }
 

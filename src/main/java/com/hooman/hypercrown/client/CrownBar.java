@@ -316,7 +316,7 @@ public final class CrownBar {
             if (remaining <= 0) LONGEST[ability.ordinal()] = 0;
             else LONGEST[ability.ordinal()] = Math.max(LONGEST[ability.ordinal()], remaining);
         }
-        boolean charging = ability == Ability.ENERGY_BEAM && ClientEvents.isBeamCharging();
+        boolean charging = ClientEvents.isCharging(ability);
         boolean ready = !wip && remaining <= 0 && CrownHelper.has(p, ability);
         boolean stalking = ability == Ability.SHADOWSTALK && com.hooman.hypercrown.ability.Shadowstalk.localPhased;
         g.fill(x, y, x + TILE, y + TILE, 0xE00B0A12);
@@ -381,7 +381,7 @@ public final class CrownBar {
             } else {
                 names[i] = Component.translatable(ability.langKey());
                 int remaining = ClientCrownState.remaining(ability);
-                if (ability == Ability.ENERGY_BEAM && ClientEvents.isBeamCharging()) {
+                if (ClientEvents.isCharging(ability)) {
                     states[i] = Component.translatable("hud.hypercrown.charging_short", Math.round(ClientEvents.beamChargeProgress() * 100));
                     stateColors[i] = 0xFFD978;
                 } else if (ability == Ability.SHADOWSTALK && com.hooman.hypercrown.ability.Shadowstalk.localPhased) {

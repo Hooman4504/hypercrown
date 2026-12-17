@@ -128,5 +128,13 @@
         "stream": true
       }
     ]
+  },
+  "altar.charge": {
+    "subtitle": "subtitles.hypercrown.altar_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:altar_charge"
+      }
+    ]
   }
 }

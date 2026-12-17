@@ -297,6 +297,21 @@ public final class CrownLifecycleEvents {
     }
 
     /** /hypercrown status | reset (op level 2) */
+    /**
+     * Builds the Forging Altar's platform with its floor where you stand ({@code pos} is the block you stand in, so the
+     * floor replaces the one under it) and makes it the world's altar and spawn.
+     */
+    private static int placeAltar(net.minecraft.commands.CommandSourceStack source, net.minecraft.core.BlockPos pos) {
+        var server = source.getServer();
+        if (source.getLevel() != server.overworld()) {
+            source.sendFailure(Component.literal("The Forging Altar must be in the Overworld."));
+            return 0;
+        }
+        var altar = com.hooman.hypercrown.block.ForgingAltarBlock.relocate(server, pos.below());
+        source.sendSuccess(() -> Component.literal("Built the Forging Altar at " + altar.toShortString() + " and made it the world's spawn."), true);
+        return 1;
+    }
+
     @SubscribeEvent
     public static void onCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("hypercrown").requires(s -> s.hasPermission(2))
@@ -332,6 +347,14 @@ public final class CrownLifecycleEvents {
                             ctx.getSource().sendSuccess(() -> Component.literal(released ? kind.kindName() + " can be forged again." : kind.kindName() + " was not forged."), true);
                             return released ? 1 : 0;
                         }))))
+                .then(Commands.literal("altar").executes(ctx -> {
+                    var pos = com.hooman.hypercrown.quest.WeaponQuestData.get(ctx.getSource().getServer()).altar();
+                    ctx.getSource().sendSuccess(() -> Component.literal(pos == null ? "The world has no Forging Altar."
+                            : "The Forging Altar is at " + pos.toShortString() + "."), false);
+                    return pos == null ? 0 : 1;
+                }).then(Commands.literal("here").executes(ctx -> placeAltar(ctx.getSource(), net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition()))))
+                  .then(Commands.literal("place").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                        .executes(ctx -> placeAltar(ctx.getSource(), net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos"))))))
                 .then(Commands.literal("resetgemcooldowns")
                         .executes(ctx -> resetGemCooldowns(ctx.getSource(),
                                 ctx.getSource().getServer().getPlayerList().getPlayers()))

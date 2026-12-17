@@ -77,7 +77,7 @@ public final class FrostPowers {
 
     /** Called when a riptide starts on the server: a downward one begun in the air during rain will set off the wave. */
     public static void noteRiptide(ServerPlayer player) {
-        if (player.onGround() || player.getXRot() < 25 || !stormy(player.level(), player.blockPosition())) return;
+        if (!WeaponTuning.fullPower() || player.onGround() || player.getXRot() < 25 || !stormy(player.level(), player.blockPosition())) return;
         DIVES.put(player.getUUID(), new Dive(player.level().getGameTime(), player.getY()));
     }
 

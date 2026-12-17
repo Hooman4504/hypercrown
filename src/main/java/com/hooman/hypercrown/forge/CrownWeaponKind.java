@@ -21,16 +21,18 @@ import net.minecraft.world.item.Rarity;
 /** One weapon for each catastrophe gem. Each is its own kind of weapon, forged from the thing it grew out of. */
 public enum CrownWeaponKind {
     // Melee damage is 1 (base) + 4 (netherite) + bonus; attack speed is 4 + the value shown. Ranged weapons have neither.
-    STARCASTER("starcaster", "Starcaster", WeaponType.ROD, CatastropheGem.CELESTIAL_SAPPHIRE, Items.FISHING_ROD, Items.NETHER_STAR, 0, 0),
-    APOCALYPSE_BLADE("apocalypse_blade", "Apocalypse Blade", WeaponType.GREATSWORD, CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_SWORD, Items.WITHER_SKELETON_SKULL, 21.0f, -3.2f),
-    VOID_REAPER("void_reaper", "Void Reaper", WeaponType.SCYTHE, CatastropheGem.VOID_EMERALD, Items.NETHERITE_HOE, Items.ENDER_EYE, 17.0f, -3.0f),
-    DIAMONDBACK("diamondback", "Diamondback", WeaponType.RAILGUN, CatastropheGem.THUNDER_DIAMOND, Items.CROSSBOW, Items.LIGHTNING_ROD, 0, 0),
-    FROSTMAW("frostmaw", "Frostmaw", WeaponType.TRIDENT, CatastropheGem.FROST_TOPAZ, Items.TRIDENT, Items.BLUE_ICE, 9.0f, -2.9f),
-    HELIOSCOPE("helioscope", "Helioscope", WeaponType.LENS, CatastropheGem.SOLAR_OPAL, Items.SPYGLASS, Items.BLAZE_ROD, 0, 0),
-    EVENT_HORIZON("event_horizon", "Event Horizon", WeaponType.LAUNCHER, CatastropheGem.SHADOW_AMETHYST, Items.CROSSBOW, Items.ECHO_SHARD, 0, 0),
-    TECTONIC_BREAKER("tectonic_breaker", "Tectonic Breaker", WeaponType.HAMMER, CatastropheGem.TECTONIC_JADE, Items.MACE, Items.LODESTONE, 9.0f, -3.4f),
-    GALE_DANCER("gale_dancer", "Gale Dancer", WeaponType.WAR_FAN, CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.BREEZE_ROD, 5.0f, -1.6f),
-    LAST_HOUR("last_hour", "The Last Hour", WeaponType.HALBERD, CatastropheGem.TIME_QUARTZ, Items.NETHERITE_AXE, Items.TOTEM_OF_UNDYING, 15.0f, -3.0f);
+    // Each hits like the matching netherite weapon (sword 8 and 1.6, axe 10 and 1.0, trident 9 and 1.1); the last two
+    // numbers are what it had before, given back by forgedWeaponsFullPower.
+    STARCASTER("starcaster", "Starcaster", WeaponType.ROD, CatastropheGem.CELESTIAL_SAPPHIRE, Items.FISHING_ROD, Items.NETHER_STAR, 0, 0, 0, 0),
+    APOCALYPSE_BLADE("apocalypse_blade", "Apocalypse Blade", WeaponType.GREATSWORD, CatastropheGem.APOCALYPTIC_RUBY, Items.NETHERITE_SWORD, Items.WITHER_SKELETON_SKULL, 3.0f, -2.4f, 21.0f, -3.2f),
+    VOID_REAPER("void_reaper", "Void Reaper", WeaponType.SCYTHE, CatastropheGem.VOID_EMERALD, Items.NETHERITE_HOE, Items.ENDER_EYE, 3.0f, -2.4f, 17.0f, -3.0f),
+    DIAMONDBACK("diamondback", "Diamondback", WeaponType.RAILGUN, CatastropheGem.THUNDER_DIAMOND, Items.CROSSBOW, Items.LIGHTNING_ROD, 0, 0, 0, 0),
+    FROSTMAW("frostmaw", "Frostmaw", WeaponType.TRIDENT, CatastropheGem.FROST_TOPAZ, Items.TRIDENT, Items.BLUE_ICE, 4.0f, -2.9f, 9.0f, -2.9f),
+    HELIOSCOPE("helioscope", "Helioscope", WeaponType.LENS, CatastropheGem.SOLAR_OPAL, Items.SPYGLASS, Items.BLAZE_ROD, 0, 0, 0, 0),
+    EVENT_HORIZON("event_horizon", "Event Horizon", WeaponType.LAUNCHER, CatastropheGem.SHADOW_AMETHYST, Items.CROSSBOW, Items.ECHO_SHARD, 0, 0, 0, 0),
+    TECTONIC_BREAKER("tectonic_breaker", "Tectonic Breaker", WeaponType.HAMMER, CatastropheGem.TECTONIC_JADE, Items.MACE, Items.LODESTONE, 5.0f, -3.0f, 9.0f, -3.4f),
+    GALE_DANCER("gale_dancer", "Gale Dancer", WeaponType.WAR_FAN, CatastropheGem.WIND_SAPPHIRE, Items.NETHERITE_SWORD, Items.BREEZE_ROD, 3.0f, -2.4f, 5.0f, -1.6f),
+    LAST_HOUR("last_hour", "The Last Hour", WeaponType.HALBERD, CatastropheGem.TIME_QUARTZ, Items.NETHERITE_AXE, Items.TOTEM_OF_UNDYING, 5.0f, -3.0f, 15.0f, -3.0f);
 
     public enum WeaponType { ROD, GREATSWORD, SCYTHE, RAILGUN, TRIDENT, LENS, LAUNCHER, HAMMER, WAR_FAN, HALBERD }
 
@@ -47,9 +49,11 @@ public enum CrownWeaponKind {
     private final Item catalyst;
     private final float bonusAttackDamage;
     private final float attackSpeed;
+    private final float fullBonusAttackDamage;
+    private final float fullAttackSpeed;
 
     CrownWeaponKind(String id, String kindName, WeaponType weaponType, CatastropheGem gem, Item baseWeapon, Item catalyst,
-                    float bonusAttackDamage, float attackSpeed) {
+                    float bonusAttackDamage, float attackSpeed, float fullBonusAttackDamage, float fullAttackSpeed) {
         this.id = id;
         this.kindName = kindName;
         this.weaponType = weaponType;
@@ -58,6 +62,8 @@ public enum CrownWeaponKind {
         this.catalyst = catalyst;
         this.bonusAttackDamage = bonusAttackDamage;
         this.attackSpeed = attackSpeed;
+        this.fullBonusAttackDamage = fullBonusAttackDamage;
+        this.fullAttackSpeed = fullAttackSpeed;
     }
 
     public String id() { return id; }
@@ -68,6 +74,22 @@ public enum CrownWeaponKind {
     public Item catalyst() { return catalyst; }
     public float bonusAttackDamage() { return bonusAttackDamage; }
     public float attackSpeed() { return attackSpeed; }
+    /** The damage bonus and speed it had before the balance pass, given back by {@code forgedWeaponsFullPower}. */
+    public float fullBonusAttackDamage() { return fullBonusAttackDamage; }
+    public float fullAttackSpeed() { return fullAttackSpeed; }
+
+    /** Its damage bonus and speed as they stand: the full ones with forgedWeaponsFullPower. */
+    public float currentBonusAttackDamage() { return com.hooman.hypercrown.weapon.WeaponTuning.fullPower() ? fullBonusAttackDamage : bonusAttackDamage; }
+    public float currentAttackSpeed() { return com.hooman.hypercrown.weapon.WeaponTuning.fullPower() ? fullAttackSpeed : attackSpeed; }
+
+    /**
+     * The key of its description ({@code suffix} "") or controls (".controls"): without forgedWeaponsFullPower, the
+     * ".light" one where its text differs.
+     */
+    public String descriptionKey(String suffix) {
+        String key = "tooltip.hypercrown.forged_weapon." + id + suffix;
+        return !com.hooman.hypercrown.weapon.WeaponTuning.fullPower() && net.minecraft.locale.Language.getInstance().has(key + ".light") ? key + ".light" : key;
+    }
 
     /** Builds the weapon's item; called once, when items register. */
     public Item createItem() {
