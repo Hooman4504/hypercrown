@@ -3,12 +3,21 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.2 (local test build)
+
+- Added a rebindable quest journal with inventory checks, shrine directions, arena entry and awakening controls. Update both client and server.
+- Added a shrine near spawn when the terrain permits, arena progress and an assembly countdown.
+- Added depth to the four gems and adjusted their position in hand. Fixed duplicate checks while moving a gem.
+- Anchored the host during the speech and added two particle pulses around the altar.
+
 ## 0.2.0-honored.1 (local test build)
 
 - Added a five-trial race, a separate Divine Arena, bound gems, four transformation stages and a manual altar event.
 - Kept the four supplied PNGs intact. A custom item model draws the gem outlines without rectangular backdrops.
 - Restored the speech's line breaks and word colours. Small text types above the hotbar with pitched speech sounds.
 - Added a packing reminder, candidate-only altar activation, five-minute summons, orbiting stars, vanilla trim visuals, halo and finale knockback.
+- Stabilized the lift and landing. The seven stars fan out around the host before converging.
+- Seven stars surround a white light. The quiet voice switches to a stronger one for the final two commands. Both use fixed-pitch excerpts from the supplied clip. The remaining cues use vanilla beacon, breeze, trident and warden events.
 - Added the hunt, the tablet card, Heaven’s Mandate, Divine Pulse and a lasting penalty after death.
 - Added an isolated screenshot scenario and tests. See the design document for provisional balance values.
 - Requires Hypercrown 0.10.1-honored.1. Music and multiplayer balance testing are pending.

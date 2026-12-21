@@ -23,9 +23,9 @@ import static com.hooman.wintersmp.honored.Honored.*;
 final class Trials {
     private Trials() {}
 
-    private static final Map<Item,Integer> CALL = Map.of(Items.AMETHYST_SHARD,16,Items.GOLD_INGOT,8,Items.ENDER_PEARL,4);
-    private static final Map<Item,Integer> WORLD = Map.of(Items.HEART_OF_THE_SEA,1,Items.BLAZE_ROD,8,Items.GHAST_TEAR,1,Items.DRAGON_BREATH,1);
-    private static final Map<Item,Integer> SACRIFICE = Map.of(Items.DIAMOND,16,Items.GOLD_INGOT,32,Items.EMERALD,16,
+    static final Map<Item,Integer> CALL = Map.of(Items.AMETHYST_SHARD,16,Items.GOLD_INGOT,8,Items.ENDER_PEARL,4);
+    static final Map<Item,Integer> WORLD = Map.of(Items.HEART_OF_THE_SEA,1,Items.BLAZE_ROD,8,Items.GHAST_TEAR,1,Items.DRAGON_BREATH,1);
+    static final Map<Item,Integer> SACRIFICE = Map.of(Items.DIAMOND,16,Items.GOLD_INGOT,32,Items.EMERALD,16,
             Items.NETHERITE_INGOT,1,Items.GHAST_TEAR,4,Items.ECHO_SHARD,4);
 
     static boolean near(ServerPlayer p, DivineData d) {

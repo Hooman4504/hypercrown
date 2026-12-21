@@ -20,6 +20,7 @@ final class DivineData extends SavedData {
         final UUID run;
         final ItemStack original;
         int trials, owed;
+        int recoverAfter; // Creative slot moves arrive in separate packets. Never persist the grace period.
         boolean explored;
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }

@@ -46,7 +46,7 @@ public final class DivineRules {
         var q=d.quests.get(p.getUUID());
         if (!Trials.belongs(s,q) || p.isSpectator() || !p.isAlive()) return;
         if (d.phase!=Phase.HUNT) {
-            p.sendSystemMessage(msg("stage."+q.trials));
+            Journal.act(p,0);
             return;
         }
         long now=System.currentTimeMillis();
@@ -92,6 +92,12 @@ public final class DivineRules {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
         reconcile(p,d);
+        if (d.phase==Phase.OPEN) {
+            DivineShrine.find(p.server.overworld(),d);
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
+                    .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
+                    .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD));
+        }
         if (d.phase==Phase.CEREMONY && d.tick<Manifestation.GATHER)
             p.sendSystemMessage(msg("gather",(Manifestation.GATHER-d.tick+19)/20));
         else if (d.live()) PacketDistributor.sendToPlayer(p,new ManifestPayload(d.chosen,d.altar,
@@ -153,10 +159,32 @@ public final class DivineRules {
         }
     }
 
+    static boolean locked(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        return d.phase==Phase.CEREMONY && d.tick>=Manifestation.GATHER && p.getUUID().equals(d.chosen);
+    }
+
+    @SubscribeEvent public static void item(PlayerInteractEvent.RightClickItem e) {
+        if(e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
+    }
+
+    @SubscribeEvent public static void entity(PlayerInteractEvent.EntityInteract e) {
+        if(e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
+    }
+
     /** Shift-use the actual hidden shrine with the token (or a mace at Final Judgement). */
     @SubscribeEvent public static void interact(PlayerInteractEvent.RightClickBlock e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND
-                || !p.isShiftKeyDown() || p.level().dimension()!=Level.OVERWORLD) return;
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if(locked(p)) { e.setCanceled(true); return; }
+        if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND || p.level().dimension()!=Level.OVERWORLD) return;
+        if(!p.isShiftKeyDown()) {
+            if(e.getPos().equals(DivineData.get(p.server).shrine)) {
+                e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+                e.setCanceled(true);
+                Journal.act(p,0);
+            }
+            return;
+        }
         var d=DivineData.get(p.server);
         if (d.phase==Phase.READY && p.getUUID().equals(d.chosen) && e.getItemStack().getItem() instanceof DivinityItem
                 && e.getPos().equals(com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar())) {
@@ -173,7 +201,7 @@ public final class DivineRules {
         e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
         e.setCanceled(true);
         String error=Trials.offer(p,d);
-        if (error!=null) p.sendSystemMessage(msg(error));
+        if (error!=null) p.displayClientMessage(msg(error),true);
     }
 
     @SubscribeEvent public static void build(BlockEvent.EntityPlaceEvent e) {

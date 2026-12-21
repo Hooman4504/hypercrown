@@ -59,6 +59,13 @@ public final class DivineTests {
             h.assertTrue(CrownContest.excluded(p) && CrownContest.excluded(b),"the crown is forbidden");
             h.assertTrue(Trials.begin(p,d)!=null,"no double entry");
             var inv=p.getInventory();
+            h.assertTrue(Journal.page(p,d).action()==2,"first offering at shrine");
+            var token=p.getMainHandItem().copy();
+            p.containerMenu.setCarried(token);
+            Honored.reconcile(p,d);
+            h.assertTrue(Trials.gemSlot(inv,d.quests.get(p.getUUID()))<0,"no second gem while carried");
+            p.containerMenu.setCarried(ItemStack.EMPTY);
+            inv.setItem(inv.selected,token);
             inv.add(new ItemStack(Items.GOLD_INGOT,8));
             inv.add(new ItemStack(Items.ENDER_PEARL,4));
             h.assertTrue("price".equals(Trials.offer(p,d)) && inv.countItem(Items.GOLD_INGOT)==8,"atomic offering");
@@ -153,6 +160,28 @@ public final class DivineTests {
         inv.setItem(6,ItemStack.EMPTY);
         Honored.reconcile(p,d);
         h.assertTrue(d.returns.isEmpty() && ItemStack.isSameItemSameComponents(inv.getItem(6),original),"return on space");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void controlledLift(GameTestHelper h) {
+        var p=candidate(h,"lift_test");
+        var before=p.getGravity();
+        var d=new DivineData();
+        d.altar=p.blockPosition().below();
+        d.liftFrom=p.position();
+        Honored.suspend(p);
+        Honored.suspend(p);
+        h.assertTrue(p.getGravity()==0,"suspended without gravity");
+        double y=p.getY();
+        for(d.tick=LIFT;d.tick<=END;d.tick++) {
+            double next=Honored.liftTarget(d).y;
+            h.assertTrue(Math.abs(next-y)<.08,"no snap on lift or landing");
+            if (d.tick>=LIFT+78 && d.tick<=END-38) h.assertTrue(next==d.altar.getY()+3,"stable hover");
+            y=next;
+        }
+        p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY).removeModifier(Honored.LIFT_ID);
+        h.assertTrue(p.getGravity()==before,"original gravity");
         h.succeed();
     }
 

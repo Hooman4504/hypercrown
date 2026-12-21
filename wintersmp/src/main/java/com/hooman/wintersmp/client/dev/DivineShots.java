@@ -32,9 +32,23 @@ final class DivineShots {
                 player.onUpdateAbilities();
                 player.getInventory().clearContent();
                 player.connection.teleport(a.getX()+.5, a.getY()+1, a.getZ()+.5, 0, 0);
-                DivineIntegration.enter(player);
+                DivineIntegration.visit(player);
             });
         }, 95);
+        UiShots.step("honored_shrine",mc -> {
+            mc.setScreen(null);
+            mc.gui.getChat().clearMessages(false);
+            mc.getToasts().clear();
+        },20);
+        UiShots.act(mc -> UiShots.server(mc,p -> {
+            p.connection.teleport(p.getX(),p.getY(),p.getZ()-5,180,26);
+        }),12);
+        UiShots.step("honored_journal",mc -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.hooman.wintersmp.network.JournalAction(0)),16);
+        UiShots.act(mc -> {
+            mc.setScreen(null);
+            UiShots.server(mc,DivineIntegration::enter);
+        },65);
         UiShots.step("honored_arena",mc -> {
             mc.setScreen(null);
             mc.gui.getChat().clearMessages(false);

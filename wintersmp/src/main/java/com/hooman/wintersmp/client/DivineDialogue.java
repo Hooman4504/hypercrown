@@ -57,7 +57,7 @@ final class DivineDialogue {
         }
         int visible = count;
         if (cue >= 0) {
-            int reveal = Math.clamp(Math.round(count*.62f), 7, duration(cue)/2);
+            int reveal = revealTicks(cue,count);
             visible = Math.min(count, (elapsed(tick,cue)+1)*count/reveal);
         }
         for (int i=0; i<rows.size() && visible>0; i++) {
@@ -76,18 +76,21 @@ final class DivineDialogue {
 
     private static final net.minecraft.sounds.SoundEvent VOICE=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             com.hooman.wintersmp.WinterSmp.id("divine.voice"));
+    private static final net.minecraft.sounds.SoundEvent COMMAND=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
+            com.hooman.wintersmp.WinterSmp.id("divine.command"));
+    // One native-speed sample per game tick, then a silent hold before the next line.
+    private static int revealTicks(int cue,int glyphs) {
+        return Math.max(1,Math.min(glyphs,duration(cue)-8));
+    }
     private static int last=-1;
     static void speak(Minecraft mc,int tick) {
         if (tick<GATHER || tick>=END || last==tick) return;
         last=tick;
-        int cue=line(tick), age=elapsed(tick,cue);
-        String words=speech(cue).getString().replace("\n","");
-        int reveal=Math.clamp(Math.round(words.length()*.62f),7,duration(cue)/2);
-        if (age>=reveal || age%2!=0) return;
-        int from=words.length()*age/reveal, to=words.length()*(age+1)/reveal;
-        if (words.substring(from,to).chars().noneMatch(Character::isLetterOrDigit)) return;
-        float base=cue>=20?.71f:cue==12?.83f:cue==1 || cue==6?1.21f:cue>=14?.92f:1.07f;
-        float pitch=base+.054f*(float)Math.sin(tick*1.73)+(cue==1 || cue==6?.15f:-.09f)*age/reveal;
-        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(VOICE,pitch,cue>=20?.53f:.37f));
+        int cue=line(tick);
+        String words=speech(cue).getString();
+        if (elapsed(tick,cue)>=revealTicks(cue,words.codePointCount(0,words.length()))) return;
+        boolean command=tick>=TRIGGER;
+        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                command ? COMMAND : VOICE,1.0f,command ? .35f : .27f));
     }
 }

@@ -18,6 +18,17 @@ public final class DivineIntegration {
         return DivineData.get(p.server);
     }
 
+    public static void visit(ServerPlayer p) {
+        var d=data(p);
+        DivineShrine.find(p.serverLevel(),d);
+        var b=d.shrine;
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.quests.put(p.getUUID(),q);
+        p.getInventory().setItem(0,Trials.token(q,0));
+        p.getInventory().setItem(1,new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT,8));
+        p.connection.teleport(b.getX()+.5,b.getY()+1.5,b.getZ()+8.5,180,12);
+    }
+
     public static void enter(ServerPlayer p) {
         var d=data(p);
         p.server.setDifficulty(Difficulty.NORMAL,true);
@@ -26,8 +37,8 @@ public final class DivineIntegration {
         q.trials=2;
         d.quests.put(p.getUUID(),q);
         p.getInventory().setItem(1,Trials.token(q,0));
-        var error=Trials.offer(p,d);
-        if (error!=null) throw new IllegalStateException("Entering Divine Arena: "+error);
+        Journal.act(p,4);
+        if (p.level().dimension()!=DivineArena.KEY) throw new IllegalStateException("Journal arena entry failed");
         p.connection.teleport(.5,82.5,5.5,180,15);
     }
 

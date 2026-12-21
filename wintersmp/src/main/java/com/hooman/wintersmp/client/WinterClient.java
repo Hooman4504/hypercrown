@@ -60,6 +60,9 @@ public final class WinterClient {
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
+        while (JournalScreen.KEY.consumeClick()) {
+            if (Minecraft.getInstance().screen==null && Minecraft.getInstance().player!=null) JournalScreen.request(0);
+        }
         if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) Combat.ClientClock.ticks++;
     }
 
@@ -98,6 +101,9 @@ public final class WinterClient {
     @SuppressWarnings("removal")
     @EventBusSubscriber(modid = WinterSmp.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
+        @SubscribeEvent public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) {
+            e.register(JournalScreen.KEY);
+        }
         @SubscribeEvent
         public static void onSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
             com.hooman.wintersmp.client.dev.WinterShots.register();

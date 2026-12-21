@@ -1,3 +1,4 @@
 {
-  "divine.voice": {"sounds": ["wintersmp:divine_voice"]}
+  "divine.voice": {"sounds": ["wintersmp:divine_voice"]},
+  "divine.command": {"sounds": ["wintersmp:divine_command"]}
 }

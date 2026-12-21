@@ -48,32 +48,55 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
         return (rgba & 255) < 32 && ((rgba >> 8) & 255) < 32 && ((rgba >> 16) & 255) < 32;
     }
 
-    private record Mesh(int width, int height, List<Strip> strips) {}
-    private final Map<ResourceLocation, Mesh> models = new HashMap<>();
+    private record Edge(int x,int y,int dx,int dy) {}
+    private record Mesh(int width,int height,List<Strip> strips,List<Edge> edges) {}
+    private final Map<ResourceLocation,Mesh> models=new HashMap<>();
+    private static final int N=64;
 
     private Mesh outline(ResourceLocation texture) {
-        try (var source = resources.open(texture); NativeImage image = NativeImage.read(source)) {
-            int w = image.getWidth(), h = image.getHeight();
-            if (image.getPixelRGBA(0,0) >>> 24 == 0)
-                return new Mesh(w,h,List.of(new Strip(0,w,0,h)));
-            boolean dark = (image.getPixelRGBA(0,0) & 255) < 32;
-            List<Strip> result = new ArrayList<>();
-            for (int y=0; y<h; y++) {
-                int x0=0, x1=w;
-                while (x0<x1 && background(image.getPixelRGBA(x0,y),dark)) x0++;
-                if (x0==x1) continue;
-                while (x1>x0 && background(image.getPixelRGBA(x1-1,y),dark)) x1--;
-                int top=y;
-                if (!result.isEmpty()) {
-                    Strip last=result.getLast();
-                    if (last.left==x0 && last.right==x1 && last.bottom==y) top=result.removeLast().top;
+        try(var source=resources.open(texture); NativeImage image=NativeImage.read(source)) {
+            int w=image.getWidth(),h=image.getHeight();
+            boolean alpha=image.getPixelRGBA(0,0)>>>24==0;
+            boolean dark=(image.getPixelRGBA(0,0)&255)<32;
+            boolean[][] solid=new boolean[N+2][N+2];
+            var strips=new ArrayList<Strip>();
+            var edges=new ArrayList<Edge>();
+            for(int y=0;y<N;y++) {
+                int left=N,right=-1;
+                for(int x=0;x<N;x++) {
+                    int pixel=image.getPixelRGBA((2*x+1)*w/(2*N),(2*y+1)*h/(2*N));
+                    if(alpha ? pixel>>>24>=128 : !background(pixel,dark)) {
+                        solid[y+1][x+1]=true;
+                        left=Math.min(left,x);
+                        right=x;
+                    }
                 }
-                result.add(new Strip(x0,x1,top,y+1));
+                if(!alpha && right>=left) java.util.Arrays.fill(solid[y+1],left+1,right+2,true);
             }
-            return new Mesh(w,h,result);
-        } catch (IOException error) {
-            WinterSmp.LOGGER.warn("Could not read gem {}",texture,error);
-            return new Mesh(1,1,List.of(new Strip(0,1,0,1)));
+            // Keep full resolution on the two faces. Use sampled texels to wrap the perimeter.
+            if(alpha) strips.add(new Strip(0,w,0,h));
+            else for(int y=0;y<h;y++) {
+                int l=0,r=w;
+                while(l<r && background(image.getPixelRGBA(l,y),dark)) l++;
+                while(r>l && background(image.getPixelRGBA(r-1,y),dark)) r--;
+                if(l==r) continue;
+                int top=y;
+                if(!strips.isEmpty()) {
+                    var prev=strips.getLast();
+                    if(prev.left==l && prev.right==r && prev.bottom==y) top=strips.removeLast().top;
+                }
+                strips.add(new Strip(l,r,top,y+1));
+            }
+            for(int y=1;y<=N;y++) for(int x=1;x<=N;x++) if(solid[y][x]) {
+                if(!solid[y][x-1]) edges.add(new Edge(x-1,y-1,-1,0));
+                if(!solid[y][x+1]) edges.add(new Edge(x-1,y-1,1,0));
+                if(!solid[y-1][x]) edges.add(new Edge(x-1,y-1,0,-1));
+                if(!solid[y+1][x]) edges.add(new Edge(x-1,y-1,0,1));
+            }
+            return new Mesh(w,h,strips,edges);
+        } catch(IOException e) {
+            WinterSmp.LOGGER.warn("Could not read gem {}",texture,e);
+            return new Mesh(1,1,List.of(new Strip(0,1,0,1)),List.of());
         }
     }
 
@@ -86,19 +109,34 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
         String name = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         ResourceLocation file = WinterSmp.id("textures/divine/gems/" + name + ".png");
         Mesh mesh = models.computeIfAbsent(file,this::outline);
-        var vertex = buffers.getBuffer(RenderType.entityTranslucentEmissive(file));
-        for (Strip strip : mesh.strips) {
-            point(vertex,pose,mesh,strip.left,strip.top);
-            point(vertex,pose,mesh,strip.left,strip.bottom);
-            point(vertex,pose,mesh,strip.right,strip.bottom);
-            point(vertex,pose,mesh,strip.right,strip.top);
+        boolean gui=display==ItemDisplayContext.GUI;
+        var out=buffers.getBuffer(gui?RenderType.entityTranslucentEmissive(file):RenderType.entityCutoutNoCull(file));
+        int brightness=gui?LightTexture.FULL_BRIGHT:light;
+        float w=mesh.width/(float)Math.max(mesh.width,mesh.height);
+        float h=mesh.height/(float)Math.max(mesh.width,mesh.height);
+        for(Strip strip:mesh.strips) {
+            for(int side=1;side>=(gui?1:-1);side-=2) for(int i=0;i<4;i++) {
+                float u=(i<2?strip.left:strip.right)/(float)mesh.width;
+                float v=(i==0||i==3?strip.top:strip.bottom)/(float)mesh.height;
+                point(out,pose,(u-.5f)*w,(.5f-v)*h,gui?0:side*.0625f,u,v,brightness,0,0,side);
+            }
+        }
+        if(gui) return;
+        for(Edge e:mesh.edges) {
+            float u=(e.x+.5f)/N,v=(e.y+.5f)/N;
+            for(int i=0;i<4;i++) {
+                float along=(i<2?-1f:1f)/(2*N);
+                float x=u-.5f+e.dx/(2f*N)+along*e.dy;
+                float y=.5f-v-e.dy/(2f*N)+along*e.dx;
+                point(out,pose,x*w,y*h,i==0||i==3?.0625f:-.0625f,u,v,brightness,e.dx,-e.dy,0);
+            }
         }
     }
 
-    private static void point(VertexConsumer out,PoseStack pose,Mesh mesh,int x,int y) {
-        float scale = 1f/Math.max(mesh.width,mesh.height);
-        out.addVertex(pose.last().pose(),.5f+(x-mesh.width*.5f)*scale,.5f-(y-mesh.height*.5f)*scale,.5f)
-                .setColor(-1).setUv(x/(float)mesh.width,y/(float)mesh.height)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(),0,0,1);
+    private static void point(VertexConsumer out,PoseStack pose,float x,float y,float z,float u,float v,
+                              int light,int nx,int ny,int nz) {
+        out.addVertex(pose.last().pose(),.5f+x,.5f+y,.5f+z)
+                .setColor(nz==0?0xffd5d5d5:-1).setUv(u,v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose.last(),nx,ny,nz);
     }
 }

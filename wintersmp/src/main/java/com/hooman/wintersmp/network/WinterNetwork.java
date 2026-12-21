@@ -14,6 +14,12 @@ public final class WinterNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
+        r.playToClient(JournalPage.TYPE, JournalPage.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.JournalScreen.show(p)));
+        r.playToServer(JournalAction.TYPE, JournalAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player)
+                com.hooman.wintersmp.honored.Journal.act(player,p.action());
+        }));
         r.playToClient(ManifestPayload.TYPE, ManifestPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineScene.receive(p)));
         r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

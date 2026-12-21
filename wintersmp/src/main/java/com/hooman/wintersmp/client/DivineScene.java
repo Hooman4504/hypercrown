@@ -70,6 +70,13 @@ public final class DivineScene {
             star(p.add(i*.062*strength,0,0),hue,size,3);
         }
     }
+    @SubscribeEvent public static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
+        if(scene==null || !scene.host().equals(e.getEntity().getUUID()) || tick()<GATHER || tick()>=END) return;
+        var input=e.getInput();
+        input.forwardImpulse=input.leftImpulse=0;
+        input.up=input.down=input.left=input.right=input.jumping=input.shiftKeyDown=false;
+    }
+
     @SubscribeEvent public static void sparks(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
         var level=mc.level;
@@ -98,6 +105,11 @@ public final class DivineScene {
             }
             return;
         }
+        int impact=t>=LIFT?t-LIFT:t-GATHER;
+        if(impact<36) for(int i=0;i<40;i++) {
+            double a=i*Math.PI/20,r=.7+impact*.19;
+            star(altar.add(r*Math.cos(a),1.05+.012*impact,r*Math.sin(a)),i%2==0?0xffda75:0xffffff,.76f,5);
+        }
         int cue=line(t);
         int lead=switch(cue) {
             case 5,6,8 -> 1;
@@ -111,17 +123,21 @@ public final class DivineScene {
         Vec3 heart=host==null?altar.add(0,4,0):host.position().add(0,1,0);
         Vec3 center=altar.add(0,5+.13*Math.sin(t*.062),0).lerp(heart,release);
         int primary=lead<0?0xffffff:VOICES[lead];
-        if(release<1) glint(center,mix(0xffffff,primary,mood),1.45f*(float)(1-release));
+        if (release<1) glint(center,mix(0xffffff,primary,mood),1.38f*(float)(1-release));
+        // Fan out into a broad, level ring before spiraling back to the host.
+        double spin=Math.max(0,t-LIFT);
+        double spread=smooth(spin/40.);
+        double tighten=smooth((spin-130)/250.);
         for(int i=0;i<7;i++) {
-            double spin=Math.max(0,t-LIFT);
-            double angle=i*2*Math.PI/7+(t-GATHER)*.031+spin*spin*.00021;
+            double angle=i*2*Math.PI/7+(t-GATHER)*.021+spin*spin*.00012;
             double fall=smooth((t-TRIGGER-i*4)/31.);
-            double r=(1.34+.38*Math.sin(i*3.1+t*.047)+.43*release)*(1-fall);
-            double y=Math.sin(angle*1.9+i)*(.76+release*.46)*(1-fall)+Math.sin(fall*Math.PI)*1.4;
+            double inner=1.68+.19*Math.sin(i*3.1+t*.047);
+            double r=(inner*(1-spread)+(3.95-1.35*tighten)*spread)*(1-fall);
+            double y=Math.sin(angle*1.9+i)*(.76-.6*spread+.46*tighten)*(1-fall)+Math.sin(fall*Math.PI)*1.4;
             Vec3 pos=center.add(Math.cos(angle)*r,y,Math.sin(angle)*r);
             if(i==lead) pos=pos.lerp(center,mood*(1-release));
             int color=mix(VOICES[i],mix(primary,lead==0?VOICES[1]:VOICES[6],i/8.),mood);
-            star(pos,color,1.25f,10);
+            star(pos,color,.9f,7);
             glint(pos,color,.73f);
         }
     }

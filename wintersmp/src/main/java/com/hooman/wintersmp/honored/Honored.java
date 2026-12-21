@@ -104,23 +104,52 @@ public final class Honored {
         return null;
     }
 
-    // Leave gravity and player abilities alone. An interrupted ceremony cannot leave a player invulnerable or flying.
+    // Synced, transient and scoped to this lift. Never grant flight or persist a gravity override.
+    static final net.minecraft.resources.ResourceLocation LIFT_ID=WinterSmp.id("ritual_lift");
+    static void suspend(ServerPlayer p) {
+        var gravity=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY);
+        if (!gravity.hasModifier(LIFT_ID)) gravity.addTransientModifier(
+                new net.minecraft.world.entity.ai.attributes.AttributeModifier(LIFT_ID,-1,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    static double ease(double t) {
+        double u=Math.clamp(t,0,1);
+        return u*u*(3-2*u);
+    }
+
+    static net.minecraft.world.phys.Vec3 liftTarget(DivineData d) {
+        var center=net.minecraft.world.phys.Vec3.atBottomCenterOf(d.altar);
+        double rise=ease((d.tick-LIFT)/78.);
+        double land=ease((d.tick-(END-38))/38.);
+        return d.liftFrom.lerp(center.add(0,3,0),rise).lerp(center.add(0,1.05,0),land);
+    }
+
     static void floatHost(ServerPlayer p, DivineData d) {
-        BlockPos a = d.altar;
-        if (d.tick<LIFT) return;
-        if (d.liftFrom==null) d.liftFrom=p.position();
-        double f = Math.min(1,(d.tick-LIFT)/78.0);
-        f=f*f*(3-2*f);
-        var target=d.liftFrom.lerp(net.minecraft.world.phys.Vec3.atBottomCenterOf(a)
-                .add(0,3+.10*Math.sin(d.tick*.09),0),f);
+        if (d.tick<GATHER) return;
+        if (d.liftFrom==null) {
+            d.liftFrom=net.minecraft.world.phys.Vec3.atBottomCenterOf(d.altar).add(0,1.05,0);
+            p.stopUsingItem();
+            p.setXRot(-42);
+            suspend(p);
+            p.setDeltaMovement(0,0,0);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+        }
+        var target=liftTarget(d);
         p.setDeltaMovement(0,0,0);
-        p.fallDistance = 0;
-        if (p.distanceToSqr(target)>.003 || d.tick%6==0)
+        p.fallDistance=0;
+        if (p.distanceToSqr(target)>1.e-7)
             p.connection.teleport(target.x,target.y,target.z,p.getYRot(),p.getXRot());
     }
 
+    private static void effect(ServerPlayer host, DivineData d, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        host.serverLevel().playSound(null,d.altar.above(2),sound,net.minecraft.sounds.SoundSource.BLOCKS,volume,pitch);
+    }
+
     static void lower(ServerPlayer p, DivineData d) {
-        if (p==null || !p.isAlive() || p.level().dimension()!=Level.OVERWORLD) return;
+        if (p==null) return;
+        p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY).removeModifier(LIFT_ID);
+        if (!p.isAlive() || p.level().dimension()!=Level.OVERWORLD) return;
         p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+1.05,d.altar.getZ()+.5,p.getYRot(),0);
         p.fallDistance = 0;
         p.setDeltaMovement(0,0,0);
@@ -163,6 +192,7 @@ public final class Honored {
         p.getInventory().setItem(selected,sword);
         p.getInventory().setChanged();
         sync(d,END);
+        effect(p,d,net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,.85f,.92f);
         var origin=net.minecraft.world.phys.Vec3.atBottomCenterOf(d.altar);
         for (var witness:p.serverLevel().players()) {
             if (witness==p || witness.isSpectator() || witness.distanceToSqr(origin)>81) continue;
@@ -193,13 +223,20 @@ public final class Honored {
         if (q!=null) Trials.deliver(p,q,d);
         boolean found=false;
         int form = d.host(id) ? form(d.tick) : 0;
+        var cursor=p.containerMenu.getCarried();
+        if(cursor.getItem() instanceof DivinityItem) {
+            found=Trials.belongs(cursor,q);
+            if(!found) p.containerMenu.setCarried(ItemStack.EMPTY);
+            else if(cursor.getCount()!=1 || !cursor.is(WinterRegistries.DIVINITY.get(form).get()))
+                p.containerMenu.setCarried(Trials.token(q,form));
+        }
         for (int i=0;i<inv.getContainerSize();i++) {
             ItemStack s=inv.getItem(i);
             if (s.getItem() instanceof DivinityItem) {
                 if (found || !Trials.belongs(s,q)) inv.setItem(i,ItemStack.EMPTY);
                 else {
                     found=true;
-                    if (!s.is(WinterRegistries.DIVINITY.get(form).get())) inv.setItem(i,Trials.token(q,form));
+                    if (s.getCount()!=1 || !s.is(WinterRegistries.DIVINITY.get(form).get())) inv.setItem(i,Trials.token(q,form));
                 }
             }
             if (DivineRules.temporary(s) && !(d.phase==Phase.HUNT && Trials.belongs(s,q))) {
@@ -212,7 +249,10 @@ public final class Honored {
                 else inv.setItem(i,ItemStack.EMPTY);
             }
         }
-        if (!found && q!=null && inv.getFreeSlot()>=0 && !Trials.belongs(p.containerMenu.getCarried(),q))
+        if (q!=null && found) q.recoverAfter=0;
+        if(!found && q!=null && p.isCreative() && q.recoverAfter==0)
+            q.recoverAfter=p.server.getTickCount()+40;
+        if (!found && q!=null && inv.getFreeSlot()>=0 && p.server.getTickCount()>=q.recoverAfter)
             inv.add(Trials.token(q,form));
         if (d.phase==Phase.HUNT && id.equals(d.chosen) && d.rearm) {
             boolean armed = false;
@@ -266,24 +306,38 @@ public final class Honored {
             }
             d.tick++;
             if (d.tick<GATHER) {
+                if (d.tick%20==0) {
+                    int seconds=(GATHER-d.tick)/20;
+                    for(var viewer:server.getPlayerList().getPlayers())
+                        if(viewer==host || (viewer.level()==server.overworld() && d.altar.closerThan(viewer.blockPosition(),24)))
+                            viewer.displayClientMessage(msg("gather",seconds),true);
+                }
                 if ((GATHER-d.tick)%1200==0) broadcast(server,"minutes",(GATHER-d.tick)/1200);
-            } else if (!d.altar.closerThan(host.blockPosition(),6) || host.isPassenger() ||
+            } else if (host.isPassenger() ||
                     host.isSpectator() || host.isSleeping() || hasCrown(host)) {
                 cancel(server,d);
                 return;
             }
             if (d.tick==GATHER || d.tick==LIFT) {
                 for (int i=1;i<=7;i++) if (!server.overworld().isEmptyBlock(d.altar.above(i))) {
+                    host.sendSystemMessage(msg("altar"));
                     cancel(server,d);
                     return;
                 }
                 if (Combat.inCombat(host) || host.getInventory().getFreeSlot()<0 ||
                         Trials.gemSlot(host.getInventory(),d.quests.get(d.chosen))<0) {
+                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":host.getInventory().getFreeSlot()<0?"space":"missing"));
                     cancel(server,d);
                     return;
                 }
                 host.closeContainer();
                 host.stopFallFlying();
+            }
+            switch (d.tick) {
+                case GATHER -> effect(host,d,net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,.65f,1.1f);
+                case LIFT -> effect(host,d,net.minecraft.sounds.SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),.72f,.8f);
+                case LIFT+40 -> effect(host,d,net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,.53f,1.35f);
+                case TRIGGER, TRIGGER+15, TRIGGER+30 -> effect(host,d,net.minecraft.sounds.SoundEvents.TRIDENT_RETURN,.55f,.9f+(d.tick-TRIGGER)*.016f);
             }
             floatHost(host,d);
             if (d.tick==END) {
@@ -314,6 +368,13 @@ public final class Honored {
             if (!p.isAlive()) continue;
             if (p.level().dimension()==DivineArena.KEY && !p.getUUID().equals(d.fighter)) DivineArena.exit(p,d);
             Entry q=d.quests.get(p.getUUID());
+            if (server.getTickCount()%20==0 && q!=null && d.phase==Phase.OPEN) {
+                String hint=null;
+                if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);
+                else if(p.getMainHandItem().getItem() instanceof DivinityItem)
+                    hint=Journal.TITLES[q.trials]+"   /   "+(Trials.near(p,d)?"Use gem for next step":Journal.route(p,d.shrine,"Shrine"));
+                if(hint!=null) p.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.GOLD),true);
+            }
             if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"));
             if (q!=null || d.returns.containsKey(p.getUUID()) || d.rewards.containsKey(p.getUUID())) reconcile(p,d);
         }
