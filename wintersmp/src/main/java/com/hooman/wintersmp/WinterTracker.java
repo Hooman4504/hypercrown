@@ -39,6 +39,8 @@ public final class WinterTracker {
         long now = System.currentTimeMillis();
         EventData events = EventData.get(server);
 
+        com.hooman.wintersmp.honored.Honored.tracker(server,cards);
+
         // Your team.
         Team team = WinterData.get(server).teamOf(viewer.getUUID());
         if (team != null) {
@@ -51,7 +53,7 @@ public final class WinterTracker {
                 ServerPlayer mate = server.getPlayerList().getPlayer(id);
                 Component name = Component.literal(member.getValue() + (id.equals(team.leader) ? " ★" : "")).withStyle(ChatFormatting.WHITE);
                 Component where;
-                if (mate == null) where = Component.translatable("tracker.wintersmp.offline").withStyle(ChatFormatting.DARK_GRAY);
+                if (mate == null || mate.level().dimension().location().equals(WinterSmp.id("divine_arena"))) where = Component.translatable("tracker.wintersmp.offline").withStyle(ChatFormatting.DARK_GRAY);
                 else {
                     long x = CrownHold.rough(mate.getX(), grid), z = CrownHold.rough(mate.getZ(), grid);
                     where = Component.translatable("tracker.wintersmp.near", x, z, CrownHold.dimension(mate.level().dimension())).withStyle(ChatFormatting.GRAY);

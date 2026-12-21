@@ -152,6 +152,7 @@ public class CrownPedestalBlock extends BaseEntityBlock {
 
     /** The crown goes onto this player's head, and they become its owner (keeping the time held if it was already theirs). */
     public static void take(ServerPlayer player, CrownPedestalBlockEntity pedestal) {
+        if (CrownContest.excluded(player)) return;
         MinecraftServer server = player.getServer();
         ItemStack crown = pedestal.crown();
         pedestal.setCrown(ItemStack.EMPTY);

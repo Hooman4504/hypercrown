@@ -30,6 +30,18 @@ public final class WinterRegistries {
                     .sound(SoundType.STONE).lightLevel(state -> 5)));
     public static final DeferredItem<BlockItem> TEAM_CHEST_ITEM = ITEMS.registerSimpleBlockItem(TEAM_CHEST);
 
+    public static final java.util.List<DeferredItem<com.hooman.wintersmp.honored.DivinityItem>> DIVINITY = java.util.stream.Stream.of(
+            "sealed_divinity", "unawakened_divinity", "divine_destruction", "divinitas")
+            .map(id -> ITEMS.register(id, () -> new com.hooman.wintersmp.honored.DivinityItem(
+                    props().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC))))
+            .toList();
+
+    public static final DeferredItem<Item> FRAGMENT = ITEMS.registerSimpleItem("divine_fragment", props().fireResistant());
+    public static final DeferredItem<net.minecraft.world.item.SwordItem> MANDATE = ITEMS.register("heavens_mandate",
+            () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.NETHERITE,
+                    props().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant().attributes(
+                            net.minecraft.world.item.SwordItem.createAttributes(net.minecraft.world.item.Tiers.NETHERITE, 3, -2.4f))));
+
     private static final java.util.EnumMap<com.hooman.wintersmp.mace.MaceKind, DeferredItem<com.hooman.wintersmp.mace.NamedMaceItem>> MACES =
             new java.util.EnumMap<>(com.hooman.wintersmp.mace.MaceKind.class);
     static {

@@ -1,0 +1,132 @@
+package com.hooman.wintersmp.honored;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** One record per world. Quest identity is independent of both the player's name and the gem item. */
+final class DivineData extends SavedData {
+    enum Phase { OPEN, READY, CEREMONY, HUNT, SURVIVED }
+    static final class Entry {
+        final UUID run;
+        final ItemStack original;
+        int trials, owed;
+        boolean explored;
+        Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
+    }
+
+    BlockPos shrine, altar;
+    final Map<UUID, Entry> quests = new HashMap<>();
+    final Map<UUID, ItemStack> returns = new HashMap<>();
+    final Map<UUID,UUID> rewards = new HashMap<>();
+    Phase phase = Phase.OPEN;
+    UUID chosen;
+    int season, tick;
+    long until, pulseReady, packingUntil;
+    net.minecraft.world.phys.Vec3 liftFrom;
+    boolean weakened, rearm;
+    UUID fighter;
+    int kills;
+    long arenaDeadline;
+    // Arena enemies are tagged and removed on the next reset, even across unloaded chunks.
+    UUID wave;
+
+    static DivineData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new Factory<>(DivineData::new, DivineData::load, null), "wintersmp_divinity");
+    }
+
+    boolean live() { return phase == Phase.CEREMONY || phase == Phase.HUNT; }
+    boolean host(UUID id) { return live() && id.equals(chosen); }
+    boolean finished() { return phase == Phase.SURVIVED; }
+
+    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        if (shrine != null) tag.putLong("shrine",shrine.asLong());
+        if (altar != null) tag.putLong("altar",altar.asLong());
+        if (chosen != null) tag.putUUID("chosen",chosen);
+        tag.putString("phase",phase.name());
+        tag.putInt("season",season);
+        tag.putLong("packing",packingUntil);
+        tag.putLong("until",until);
+        tag.putLong("pulse",pulseReady);
+        tag.putBoolean("weakened",weakened);
+        tag.putBoolean("rearm",rearm);
+        tag.putInt("tick",tick);
+        if (fighter != null) {
+            tag.putUUID("fighter",fighter);
+            tag.putUUID("wave",wave);
+            tag.putInt("kills",kills);
+            tag.putLong("deadline",arenaDeadline);
+        }
+        ListTag entries = new ListTag();
+        quests.forEach((id,q) -> {
+            CompoundTag one = new CompoundTag();
+            one.putUUID("id",id);
+            one.putUUID("run",q.run);
+            one.putInt("trials",q.trials);
+            one.putInt("owed",q.owed);
+            one.putBoolean("explored",q.explored);
+            one.put("original",q.original.saveOptional(provider));
+            entries.add(one);
+        });
+        tag.put("entries",entries);
+        ListTag refunds = new ListTag();
+        returns.forEach((id,stack) -> {
+            CompoundTag one = new CompoundTag();
+            one.putUUID("id",id);
+            one.put("gem",stack.save(provider));
+            refunds.add(one);
+        });
+        tag.put("returns",refunds);
+        CompoundTag grants=new CompoundTag();
+        rewards.forEach((id,run) -> grants.putUUID(id.toString(),run));
+        tag.put("grants",grants);
+        return tag;
+    }
+
+    static DivineData load(CompoundTag tag, HolderLookup.Provider provider) {
+        DivineData d = new DivineData();
+        if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
+        if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
+        if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");
+        if (tag.contains("phase")) d.phase = Phase.valueOf(tag.getString("phase"));
+        d.season = tag.getInt("season");
+        d.packingUntil = tag.getLong("packing");
+        d.until = tag.getLong("until");
+        d.pulseReady = tag.getLong("pulse");
+        d.weakened = tag.getBoolean("weakened");
+        d.rearm = tag.getBoolean("rearm");
+        d.tick = tag.getInt("tick");
+        if (tag.hasUUID("fighter")) {
+            d.fighter = tag.getUUID("fighter");
+            d.wave = tag.getUUID("wave");
+            d.kills = tag.getInt("kills");
+            d.arenaDeadline = tag.getLong("deadline");
+        }
+        for (Tag row : tag.getList("entries",Tag.TAG_COMPOUND)) {
+            CompoundTag one = (CompoundTag)row;
+            Entry q = new Entry(one.getUUID("run"),ItemStack.parseOptional(provider,one.getCompound("original")));
+            q.trials = one.getInt("trials");
+            q.owed = one.getInt("owed");
+            q.explored = one.getBoolean("explored");
+            d.quests.put(one.getUUID("id"),q);
+        }
+        for (Tag row : tag.getList("returns",Tag.TAG_COMPOUND)) {
+            CompoundTag one = (CompoundTag)row;
+            ItemStack stack = ItemStack.parseOptional(provider,one.getCompound("gem"));
+            if (!stack.isEmpty()) d.returns.put(one.getUUID("id"),stack);
+        }
+        CompoundTag grants=tag.getCompound("grants");
+        for (String id:grants.getAllKeys()) d.rewards.put(UUID.fromString(id),grants.getUUID(id));
+        return d;
+    }
+}

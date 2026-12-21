@@ -13,6 +13,70 @@ Hypercrown loaded; `:wintersmp:runClient` and `:wintersmp:runServer` play it. It
 the GameTests' and screenshots' `mods` folders hold Vanilla Backport and its Platform library, for the spear.
 Settings are per world, in `serverconfig/wintersmp-server.toml`.
 
+## The Honored One • first playtest
+
+Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
+
+Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
+
+- Hypercrown 0.10.1-honored.1
+- Winter SMP 0.2.0-honored.1
+- Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
+
+### Operator setup
+
+1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
+2. Build a hidden shrine in the Overworld. Stand on a solid block with two clear spaces above it and run `/winter honored shrine ~ ~-1 ~`. Small particles mark that block. The command records a location and does not build a structure.
+3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and a free inventory slot. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
+4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or run `/honored awaken` within four blocks. Stay close with one slot free. Operators can stop it with `/winter honored cancel`. The candidate can retry.
+
+### How to enter
+
+Carry any mace, including a plain one. Hold your own bound catastrophe gem. Read `/honored begin` and use `/honored begin confirm` to surrender it for Sealed Divinity. This is a commitment. The winner permanently spends the gem on awakening. Everyone else gets their exact original gem back when a winner is chosen, on login or when space is available. Other offerings are consumed.
+
+Use `/honored` to see your next step. Use `/honored offer` at the shrine or sneak and right-click its anchor with the divine gem, then the mace for the final step. Keep offerings in the main inventory or hotbar. Each trial broadcasts its number anonymously. There is no daily lock.
+
+| Trial | What to do |
+| --- | --- |
+| I • The Call | Offer 16 amethyst shards, 8 gold ingots and 4 ender pearls. |
+| II • Trial of the World | Walk inside a naturally generated structure at least 2,000 blocks horizontally from the shrine in the Overworld. Wait for confirmation. Offer a Heart of the Sea, 8 blaze rods, a ghast tear and Dragon’s Breath. |
+| III • Trial of Strength | Enter the private arena through the shrine. Personally defeat five Sentinels, one Guardian and one Champion within ten minutes. The winner returns to the shrine. Use `/honored leave` to forfeit an attempt. A death, disconnect or restart also ends the attempt. |
+| IV • Trial of Sacrifice | Offer 16 diamonds, 32 gold ingots, 16 emeralds, 1 netherite ingot, 4 ghast tears and 4 echo shards. |
+| V • Final Judgement | Hold a mace and bring all four of your own Divine Fragments to the shrine. The first successful offering wins. The mace stays with you. |
+
+Each of the first four trials grants one fragment. You can put them in your Ender Chest. The server returns carried fragments on ordinary death. Don't throw them away or leave them in the arena. The mod has no recovery command for discarded fragments. The arena is one shared instance with one fighter at a time. It uses modified zombies with different gear and stats. Normal survival death rules apply to ordinary equipment.
+
+### Awakening and hunt
+
+The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven stars move between a shared center and the chosen player. The host rises on “THE HONORED ONE”. A shockwave ends the scene and PvP resumes immediately. Flow and Silence trims progress through netherite, quartz, redstone and gold. During the speech the outfit is purely visual. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, Heaven’s Mandate appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+
+The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The deadline uses real time, including time offline. This test version has no minimum online requirement. When time expires, the player retains the sword and loses Divinitas and the halo. An operator may put them back on a team. The next Hypercrown season reopens the race.
+
+| Test value | Before first death | After respawning |
+| --- | --- | --- |
+| Right-click Divinitas for Divine Pulse | 5-block radius | 3-block radius |
+| Cooldown | 30 seconds | 60 seconds |
+| Damage | None | None |
+
+Pulse knocks back nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Further deaths do not stack the penalty. Heaven’s Mandate uses netherite sword stats. Voice blips use the game sound volume. Music, ultimate, extended moveset and final balance tuning are pending. No audio files required for this build.
+
+### What to playtest together
+
+- Enter with two people, leave one offline for Final Judgement, then verify the original gem is returned once. Check the team tablet during the arena and the World card after awakening.
+- Check that interrupting and restarting the ceremony keeps teams and items intact. Try a full inventory and a disconnect.
+- Fight at the last line. Compare a duel with Andrew to a coordinated three-player attack. Check line of sight behind a wall, cooldowns after reconnect and the weaker pulse after dying.
+- Test a crown kill and pedestal pickup with the contest enabled. Confirm another eligible player can recover the crown.
+- Check the visuals using your real server modpack. Other protection mods can still prevent PvP. The test client did not have Sodium, Iris or Entity Model Features loaded.
+
+The screenshots use a separate flat world, a creative test player, scripted arena kills and accelerated ceremony checkpoints. They verify the visuals and transitions. They cannot establish PvP balance.
+
+Developer checks use `gradlew :wintersmp:runGameTestServer`, `gradlew :runGameTestServer` and
+`gradlew :wintersmp:runUiShots -PuiShotsOnly=honored`. The vanilla game test runner omits custom dimensions.
+The screenshot scenario checks the real dimension and validates arena completion, altar start and sword delivery.
+When creating a fresh dev profile for screenshots, set `onboardAccessibility:false` in the isolated
+`wintersmp/run-uishots/options.txt` if the client stops on first launch. Regenerate the sword and fragment with
+`python wintersmp/tools/divinity.py` and Pillow. The gem PNGs in `textures/divine/gems` are the supplied originals.
+
 ## Teams
 
 Two teams, Red and Blue (operators can rename and recolour them: `/winter team name|color <team> ...`), each with a

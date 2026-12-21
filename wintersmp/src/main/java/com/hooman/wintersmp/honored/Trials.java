@@ -1,0 +1,151 @@
+package com.hooman.wintersmp.honored;
+
+import com.hooman.hypercrown.data.CrownWorldData;
+import com.hooman.hypercrown.gem.GemActivationHandler;
+import com.hooman.hypercrown.gem.GemBinding;
+import com.hooman.hypercrown.gem.GemDuplicates;
+import com.hooman.hypercrown.item.CatastropheGemItem;
+import com.hooman.wintersmp.WinterRegistries;
+import com.hooman.wintersmp.combat.Combat;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+
+import java.util.Map;
+import java.util.UUID;
+import static com.hooman.wintersmp.honored.DivineData.*;
+import static com.hooman.wintersmp.honored.Honored.*;
+
+final class Trials {
+    private Trials() {}
+
+    private static final Map<Item,Integer> CALL = Map.of(Items.AMETHYST_SHARD,16,Items.GOLD_INGOT,8,Items.ENDER_PEARL,4);
+    private static final Map<Item,Integer> WORLD = Map.of(Items.HEART_OF_THE_SEA,1,Items.BLAZE_ROD,8,Items.GHAST_TEAR,1,Items.DRAGON_BREATH,1);
+    private static final Map<Item,Integer> SACRIFICE = Map.of(Items.DIAMOND,16,Items.GOLD_INGOT,32,Items.EMERALD,16,
+            Items.NETHERITE_INGOT,1,Items.GHAST_TEAR,4,Items.ECHO_SHARD,4);
+
+    static boolean near(ServerPlayer p, DivineData d) {
+        return p.level().dimension() == Level.OVERWORLD && d.shrine != null && d.shrine.closerThan(p.blockPosition(),5);
+    }
+
+    static String begin(ServerPlayer p, DivineData d) {
+        if (d.shrine == null) return "no_shrine";
+        if (d.quests.containsKey(p.getUUID())) return "entered";
+        if (d.phase != Phase.OPEN || d.returns.containsKey(p.getUUID())) return "closed";
+        if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p) || hasCrown(p)) return "busy";
+        if (p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof MaceItem)
+                && !(p.getOffhandItem().getItem() instanceof MaceItem)) return "mace";
+        ItemStack gem = p.getMainHandItem();
+        if (!(gem.getItem() instanceof CatastropheGemItem) || !GemBinding.ownedBy(gem,p)
+                || !GemDuplicates.verified(p.server,gem) || gem.getCount()!=1) return "gem";
+        GemActivationHandler.cancel(p);
+        Entry entry = new Entry(UUID.randomUUID(),gem.copy());
+        d.season = CrownWorldData.get(p.server).season();
+        d.quests.put(p.getUUID(),entry);
+        p.getInventory().setItem(p.getInventory().selected, token(entry,0));
+        d.setDirty();
+        return null;
+    }
+
+    static ItemStack mark(ItemStack stack, Entry q) {
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putUUID("divineRun",q.run));
+        return stack;
+    }
+
+    static ItemStack token(Entry q, int form) {
+        return mark(new ItemStack(WinterRegistries.DIVINITY.get(form).get()),q);
+    }
+
+    static boolean belongs(ItemStack stack, Entry q) {
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        return q != null && tag.hasUUID("divineRun") && q.run.equals(tag.getUUID("divineRun"));
+    }
+
+    static int gemSlot(Inventory inv, Entry q) {
+        for (int i=0;i<inv.getContainerSize();i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.getItem() instanceof DivinityItem && belongs(s,q)) return i;
+        }
+        return -1;
+    }
+
+    static boolean explore(ServerPlayer p, DivineData d, Entry q) {
+        if (q.trials != 1 || q.explored || d.shrine == null || p.level().dimension()!=Level.OVERWORLD) return false;
+        double dx = p.getX()-d.shrine.getX()-.5, dz = p.getZ()-d.shrine.getZ()-.5;
+        if (dx*dx+dz*dz < 4000000 || !p.serverLevel().structureManager().getStructureWithPieceAt(
+                p.blockPosition(), holder -> true).isValid()) return false;
+        q.explored = true;
+        d.setDirty();
+        return true;
+    }
+
+    /** Check the entire price before taking anything. Do not consume equipment or open container contents. */
+    static boolean pay(Inventory inv, Map<Item,Integer> price) {
+        for (var part : price.entrySet())
+            if (inv.items.stream().filter(s -> s.is(part.getKey())).mapToInt(ItemStack::getCount).sum() < part.getValue()) return false;
+        price.forEach((item,count) -> {
+            int left = count;
+            for (var s : inv.items) if (s.is(item)) {
+                int n = Math.min(s.getCount(),left);
+                s.shrink(n);
+                left -= n;
+                if (left == 0) break;
+            }
+        });
+        inv.setChanged();
+        return true;
+    }
+
+    static String offer(ServerPlayer p, DivineData d) {
+        Entry q = d.quests.get(p.getUUID());
+        if (q == null || d.phase != Phase.OPEN) return "closed";
+        if (!near(p,d)) return "shrine";
+        if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p)) return "busy";
+        Inventory inv = p.getInventory();
+        if (gemSlot(inv,q) < 0) return "missing";
+        if (q.trials == 2) return DivineArena.enter(p,d);
+        if (q.trials == 1 && !q.explored) return "explore";
+        if (q.trials == 4) {
+            if (!(p.getMainHandItem().getItem() instanceof MaceItem)) return "mace";
+
+            int count = 0;
+            for (ItemStack s : inv.items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) count += s.getCount();
+            if (count < 4) return "fragments";
+            for (ItemStack s : inv.items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) s.setCount(0);
+            DivineArena.reset(p.server,d,true);
+            d.chosen = p.getUUID();
+            d.phase = Phase.READY;
+            d.packingUntil = System.currentTimeMillis() + 15*60_000L;
+            broadcast(p.server,"blessed");
+            d.quests.forEach((id,other) -> { if (!id.equals(d.chosen)) d.returns.put(id,other.original); });
+            d.quests.keySet().removeIf(id -> !id.equals(d.chosen));
+        } else {
+            if (!pay(inv,switch (q.trials) { case 0 -> CALL; case 1 -> WORLD; default -> SACRIFICE; })) return "price";
+        }
+        complete(p,d,q);
+        return null;
+    }
+
+    static void deliver(ServerPlayer p,Entry q,DivineData d) {
+        if (q.owed<=0) return;
+        ItemStack stack=mark(new ItemStack(WinterRegistries.FRAGMENT.get(),q.owed),q);
+        if (p.getInventory().getFreeSlot()<0 && p.getInventory().getSlotWithRemainingSpace(stack)<0) return;
+        if (p.getInventory().add(stack)) {
+            q.owed=stack.getCount();
+            d.setDirty();
+        }
+    }
+
+    static void complete(ServerPlayer p, DivineData d, Entry q) {
+        q.trials++;
+        if (q.trials <= 4) q.owed++;
+        deliver(p,q,d);
+        d.setDirty();
+        broadcast(p.server,"trial",q.trials);
+        p.sendSystemMessage(msg("stage."+q.trials));
+    }
+}

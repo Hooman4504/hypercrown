@@ -14,6 +14,8 @@ public final class WinterNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
+        r.playToClient(ManifestPayload.TYPE, ManifestPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivineScene.receive(p)));
         r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.WinterClient.combat(p)));
         r.playToClient(AuctionStatePayload.TYPE, AuctionStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

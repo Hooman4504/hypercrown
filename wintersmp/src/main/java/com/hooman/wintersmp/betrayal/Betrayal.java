@@ -153,6 +153,8 @@ public final class Betrayal {
 
     /** {@code /defect}: null if done, or why not. */
     public static @Nullable Component defect(ServerPlayer player) {
+        if (com.hooman.wintersmp.honored.DivineRules.independent(player.server,player.getUUID()))
+            return Component.translatable("divine.wintersmp.independent");
         MinecraftServer server = player.server;
         EventData data = EventData.get(server);
         if (!data.windowOpen) return Component.translatable("message.wintersmp.window_shut");

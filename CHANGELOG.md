@@ -12,6 +12,12 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
+### 0.10.1-honored.1 test pair
+
+- CrownContest now accepts an optional server role exclusion. Excluded players cannot inherit the crown on a kill,
+  take it from its pedestal, or activate ordinary gem powers. With no role provider, the contest rules are unchanged.
+- Fixed a gem aura shader variable name rejected by the test PC's graphics driver.
+
 - **Winter SMP**, the server's own mod, is now built beside Hypercrown from this repository (`wintersmp/`; its own
   changelog is `wintersmp/CHANGELOG.md`). For it, other mods can add cards to the Tracker Tablet's screen, worked out
   for whoever is looking, and hold their own rituals at the Forging Altar (Winter SMP's Final Verdict is one).

@@ -3,6 +3,16 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.1 (local test build)
+
+- Added a five-trial race, a separate Divine Arena, bound gems, four transformation stages and a manual altar event.
+- Kept the four supplied PNGs intact. A custom item model draws the gem outlines without rectangular backdrops.
+- Restored the speech's line breaks and word colours. Small text types above the hotbar with pitched speech sounds.
+- Added a packing reminder, candidate-only altar activation, five-minute summons, orbiting stars, vanilla trim visuals, halo and finale knockback.
+- Added the hunt, the tablet card, Heaven’s Mandate, Divine Pulse and a lasting penalty after death.
+- Added an isolated screenshot scenario and tests. See the design document for provisional balance values.
+- Requires Hypercrown 0.10.1-honored.1. Music and multiplayer balance testing are pending.
+
 ## Unreleased (0.1.0)
 
 The first version: stages 1 and 2 of the plan, beside Hypercrown's balance pass.

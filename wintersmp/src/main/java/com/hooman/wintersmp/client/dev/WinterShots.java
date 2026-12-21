@@ -49,6 +49,7 @@ public final class WinterShots {
 
     public static void register() {
         UiShots.addSection("winter", WinterShots::plan);
+        UiShots.addSection("honored", DivineShots::plan);
     }
 
     private static void plan() {

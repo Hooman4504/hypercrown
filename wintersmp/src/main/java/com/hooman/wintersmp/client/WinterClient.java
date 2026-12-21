@@ -68,6 +68,7 @@ public final class WinterClient {
         combatUntil = lungeUntil = 0;
         Combat.clientReceive(0, Combat.ClientClock.now());
         auction = null;
+        DivineScene.clear();
     }
 
     /** Mentions the newest crash report, if there is one this client hasn't mentioned yet. */
@@ -103,8 +104,19 @@ public final class WinterClient {
         }
 
         @SubscribeEvent
+        public static void onGemRenderer(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+            var renderer = new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+                @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                    return DivineGemRenderer.get();
+                }
+            };
+            for (var gem : com.hooman.wintersmp.WinterRegistries.DIVINITY) event.registerItem(renderer,gem.get());
+        }
+
+        @SubscribeEvent
         public static void onGuiLayers(RegisterGuiLayersEvent event) {
             event.registerAboveAll(WinterSmp.id("combat"), CombatHud::render);
+            event.registerAboveAll(WinterSmp.id("manifest"), DivineScene::render);
         }
     }
 }

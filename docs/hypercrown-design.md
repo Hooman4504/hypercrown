@@ -1,5 +1,13 @@
 # Hypercrown balance and server rules
 
+## Optional role restriction in the Honored One preview
+
+A companion mod can call `CrownContest.excludeRole(Predicate<ServerPlayer>)` during setup. Predicates are combined
+with OR. They should check only server role state. When the contest is enabled, an excluded killer leaves the crown
+where its wearer fell and the hold is reset. Excluded players cannot claim it by pickup, reconnect or pedestal.
+The server's canonical crown check and loose gem powers also respect exclusion. The default predicate excludes
+nobody. The Winter SMP preview checks entrants through the end of the hunt, releasing losing entrants at judgement.
+
 ## Runtime target
 
 This implementation targets Minecraft 1.21.1, NeoForge 21.1.264, and Java 21. All ability requests arrive as client packets and are checked and executed on the logical server. The client HUD is informational; it is not authoritative.

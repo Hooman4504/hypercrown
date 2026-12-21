@@ -125,6 +125,8 @@ public final class Auction {
 
     /** Puts a player up. Null if it worked, otherwise why not. */
     public static @Nullable Component putUp(MinecraftServer server, UUID player) {
+        if (com.hooman.wintersmp.honored.DivineRules.independent(server, player))
+            return Component.translatable("divine.wintersmp.independent");
         WinterData data = WinterData.get(server);
         if (!open) return Component.translatable("message.wintersmp.auction_not_open");
         if (lot != null) return Component.translatable("message.wintersmp.auction_busy", lot.name);
@@ -168,7 +170,10 @@ public final class Auction {
         Lot sold = lot;
         lot = null;
         WinterData.Pick pick = data.picks.get(sold.player);
-        if (pick == null || pick.sold()) { changed(server); return; }
+        if (pick == null || pick.sold() || com.hooman.wintersmp.honored.DivineRules.independent(server, sold.player)) {
+            changed(server);
+            return;
+        }
         TeamId to = sold.bidder;
         int price = sold.bid;
         if (to == null) {
