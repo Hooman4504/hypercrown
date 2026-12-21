@@ -26,12 +26,15 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 /**
  * A shoulder-fired launcher, fire-and-forget like a Javelin. Hold use to look through the sight and let {@link HorizonLock}
  * lock on; let go to fire. A locked missile hunts its target. Without a lock, it goes wherever the wielder keeps looking.
- * Each Ender Pearl becomes a missile, and each missile a black hole.
+ * It fires Singularity Missiles, each a black hole. Sneak as you fire (or run out of missiles) and it fires an Ender Pearl
+ * instead: a straight shot that bursts small and leaves a hole that pulls for a moment, on a much shorter cooldown.
  */
 public final class EventHorizonItem extends Item implements ForgedWeapon {
     private final CrownWeaponKind kind;
@@ -43,8 +46,24 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
 
     @Override public CrownWeaponKind kind() { return kind; }
 
+    /** What the launcher can fire. */
+    public enum Round { MISSILE, PEARL }
+
+    /** The round that goes next: sneaking asks for a pearl, otherwise a missile, and whichever is carried if not both; null for neither. */
+    public static @Nullable Round round(boolean sneaking, boolean missiles, boolean pearls) {
+        if (sneaking && pearls) return Round.PEARL;
+        if (missiles) return Round.MISSILE;
+        return pearls ? Round.PEARL : null;
+    }
+
+    public static @Nullable Round next(Player player) {
+        if (player.hasInfiniteMaterials()) return player.isShiftKeyDown() ? Round.PEARL : Round.MISSILE;
+        return round(player.isShiftKeyDown(), player.getInventory().contains(ModRegistries.SINGULARITY_MISSILE.get().getDefaultInstance()),
+                player.getInventory().contains(Items.ENDER_PEARL.getDefaultInstance()));
+    }
+
     private static boolean loaded(Player player) {
-        return player.hasInfiniteMaterials() || player.getInventory().contains(Items.ENDER_PEARL.getDefaultInstance());
+        return next(player) != null;
     }
 
     @Override
@@ -74,7 +93,8 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
             level.playSound(null, player.blockPosition(), SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.8f, 0.8f);
             return;
         }
-        fire(stack, (ServerLevel) level, player);
+        if (next(player) == Round.PEARL) firePearl(stack, (ServerLevel) level, player);
+        else fire(stack, (ServerLevel) level, player);
     }
 
     /** Putting the launcher away with the sight up stands down without firing. */
@@ -83,11 +103,32 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
         if (entity instanceof ServerPlayer player) HorizonLock.end(player);
     }
 
+    private static void spend(ServerPlayer player, Item item) {
+        if (player.hasInfiniteMaterials()) return;
+        int slot = player.getInventory().findSlotMatchingItem(item.getDefaultInstance());
+        if (slot >= 0) player.getInventory().removeItem(slot, 1);
+    }
+
+    /** An Ender Pearl, straight out: no lock, a small burst and a moment's pull where it lands. */
+    private void firePearl(ItemStack stack, ServerLevel level, ServerPlayer player) {
+        spend(player, Items.ENDER_PEARL);
+        com.hooman.hypercrown.entity.HorizonPearl pearl = new com.hooman.hypercrown.entity.HorizonPearl(level, player);
+        pearl.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, (float) WeaponTuning.PEARL_SPEED, 0.5f);
+        level.addFreshEntity(pearl);
+        int cooldown = WeaponTuning.PEARL_COOLDOWN;
+        player.getCooldowns().addCooldown(this, cooldown);
+        com.hooman.hypercrown.weapon.GunHandling.shot(player, com.hooman.hypercrown.weapon.GunHandling.EVENT_HORIZON, 1, cooldown);
+        stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
+        Vec3 look = player.getLookAngle();
+        double recoil = WeaponTuning.ROCKET_RECOIL * 0.3;
+        player.push(-look.x * recoil, -look.y * recoil * 0.5, -look.z * recoil);
+        player.hurtMarked = true;
+        level.playSound(null, player.blockPosition(), SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 1.5f, 0.6f);
+        level.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.5f, 0.8f);
+    }
+
     private void fire(ItemStack stack, ServerLevel level, ServerPlayer player) {
-        if (!player.hasInfiniteMaterials()) {
-            int slot = player.getInventory().findSlotMatchingItem(Items.ENDER_PEARL.getDefaultInstance());
-            if (slot >= 0) player.getInventory().removeItem(slot, 1);
-        }
+        spend(player, ModRegistries.SINGULARITY_MISSILE.get());
         SingularityMissile missile = new SingularityMissile(level, player);
         missile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, (float) WeaponTuning.ROCKET_LAUNCH_SPEED, 0);
         HorizonLock.Target lock = HorizonLock.lock(player);
@@ -96,7 +137,9 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
             com.hooman.hypercrown.weapon.WeaponAchievements.award(player, "fire_and_forget", "fired");
         }
         level.addFreshEntity(missile);
-        player.getCooldowns().addCooldown(this, WeaponTuning.pick(WeaponTuning.HORIZON_COOLDOWN, WeaponTuning.HORIZON_COOLDOWN_LIGHT));
+        int cooldown = WeaponTuning.pick(WeaponTuning.HORIZON_COOLDOWN, WeaponTuning.HORIZON_COOLDOWN_LIGHT);
+        player.getCooldowns().addCooldown(this, cooldown);
+        com.hooman.hypercrown.weapon.GunHandling.shot(player, com.hooman.hypercrown.weapon.GunHandling.EVENT_HORIZON, 0, cooldown);
         stack.hurtAndBreak(4, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
         Vec3 look = player.getLookAngle();
         player.push(-look.x * WeaponTuning.ROCKET_RECOIL, 0.12 - look.y * WeaponTuning.ROCKET_RECOIL * 0.5, -look.z * WeaponTuning.ROCKET_RECOIL);
@@ -106,6 +149,12 @@ public final class EventHorizonItem extends Item implements ForgedWeapon {
                 4f, WeaponTuning.MODE_LAUNCH, 24, level.getRandom().nextLong(), 0, null);
         level.playSound(null, player.blockPosition(), ModRegistries.MISSILE_LAUNCH.get(), SoundSource.PLAYERS, 5f, 1f);
         level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1f, 0.6f);
+    }
+
+    /** Durability changes as it fires; the gun only comes up again for a new item or slot, never dips after a shot. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return com.hooman.hypercrown.weapon.GunHandling.reequips(oldStack, newStack, slotChanged);
     }
 
     @Override public int getEnchantmentValue() { return ENCHANTABILITY; }

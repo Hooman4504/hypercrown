@@ -51,6 +51,8 @@ public final class ModRegistries {
             DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
     public static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_FLIGHT = SOUND_EVENTS.register("missile.flight",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_LAUNCH = SOUND_EVENTS.register("missile.launch",
@@ -276,7 +278,7 @@ public final class ModRegistries {
     /** The Permafrost Bow (made by the move, never found or crafted; see ability.PermafrostBow). */
     public static final DeferredItem<com.hooman.hypercrown.item.PermafrostBowItem> PERMAFROST_BOW = ITEMS.register("permafrost_bow",
             com.hooman.hypercrown.item.PermafrostBowItem::new);
-    public static final DeferredItem<Item> SINGULARITY_MISSILE = ITEMS.register("singularity_missile", () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> SINGULARITY_MISSILE = ITEMS.register("singularity_missile", () -> new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.ThrownFrostmaw>> THROWN_FROSTMAW =
             ENTITY_TYPES.register("thrown_frostmaw", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.ThrownFrostmaw>of(com.hooman.hypercrown.entity.ThrownFrostmaw::new, net.minecraft.world.entity.MobCategory.MISC)
@@ -289,6 +291,11 @@ public final class ModRegistries {
             ENTITY_TYPES.register("singularity_missile", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.SingularityMissile>of(com.hooman.hypercrown.entity.SingularityMissile::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).build("singularity_missile"));
+    /** An Ender Pearl fired from the Event Horizon (see entity.HorizonPearl). */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.HorizonPearl>> HORIZON_PEARL =
+            ENTITY_TYPES.register("horizon_pearl", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<com.hooman.hypercrown.entity.HorizonPearl>of(com.hooman.hypercrown.entity.HorizonPearl::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.25f, 0.25f).clientTrackingRange(8).updateInterval(1).build("horizon_pearl"));
     public static final DeferredHolder<Block, CelestialFocusingTableBlock> CELESTIAL_FOCUSING_TABLE_BLOCK = BLOCKS.register(
             "celestial_focusing_table", () -> new CelestialFocusingTableBlock(
                     BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops()));
@@ -389,6 +396,11 @@ public final class ModRegistries {
     public static final DeferredItem<com.hooman.hypercrown.item.HyperswapModuleItem> HYPERSWAP_MODULE = ITEMS.register("hyperswap_module",
             () -> new com.hooman.hypercrown.item.HyperswapModuleItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
 
+    /** The cards a Tracker Tablet shows on its radar (by card id); without it, the crown and the egg. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> TRACKER_PINS = COMPONENTS.register("tracker_pins",
+            () -> DataComponentType.<List<String>>builder().persistent(com.mojang.serialization.Codec.STRING.listOf())
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.apply(net.minecraft.network.codec.ByteBufCodecs.list())).build());
+
     /** The Tracker Tablet: held, it shows the crown's and the Dragon Egg's bars; used, a screen with where they are. */
     public static final DeferredItem<com.hooman.hypercrown.item.TrackerTabletItem> TRACKER_TABLET = ITEMS.register("tracker_tablet",
             () -> new com.hooman.hypercrown.item.TrackerTabletItem(new Item.Properties().stacksTo(1)));
@@ -408,6 +420,19 @@ public final class ModRegistries {
     /** The Ender Bundle: carried empty, it catches everything you carry when you die. */
     public static final DeferredItem<com.hooman.hypercrown.item.EnderBundleItem> ENDER_BUNDLE = ITEMS.register("ender_bundle",
             () -> new com.hooman.hypercrown.item.EnderBundleItem(new Item.Properties().stacksTo(1).fireResistant()));
+
+    /** A neon glow on an armor piece's trim, and its pattern (see {@link com.hooman.hypercrown.trim.TrimGlow}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.trim.TrimGlow>> TRIM_GLOW = COMPONENTS.register("trim_glow",
+            () -> DataComponentType.<com.hooman.hypercrown.trim.TrimGlow>builder().persistent(com.hooman.hypercrown.trim.TrimGlow.CODEC)
+                    .networkSynchronized(com.hooman.hypercrown.trim.TrimGlow.STREAM_CODEC).build());
+    /** A name in neon, rainbow or one colour: see {@link com.hooman.hypercrown.name.NameStyle}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.hooman.hypercrown.name.NameStyle>> NAME_STYLE = COMPONENTS.register("name_style",
+            () -> DataComponentType.<com.hooman.hypercrown.name.NameStyle>builder().persistent(com.hooman.hypercrown.name.NameStyle.CODEC)
+                    .networkSynchronized(com.hooman.hypercrown.name.NameStyle.STREAM_CODEC).build());
+    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>, com.hooman.hypercrown.trim.TrimGlowRecipe.Serializer> TRIM_GLOW_RECIPE =
+            RECIPE_SERIALIZERS.register("trim_glow", com.hooman.hypercrown.trim.TrimGlowRecipe.Serializer::new);
+    /** The ingredient of the Prismatic trim material, whose colour runs through the rainbow. */
+    public static final DeferredItem<Item> PRISMATIC_SHARD = ITEMS.register("prismatic_shard", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     /** The Crown Upgrader of a tier (1 to 3). */
     public static Item upgrader(int tier) {
@@ -445,6 +470,7 @@ public final class ModRegistries {
                         out.accept(HYPERSWAP_MODULE.get());
                         out.accept(TRACKER_TABLET.get());
                         out.accept(ENDER_BUNDLE.get());
+                        out.accept(PRISMATIC_SHARD.get());
                         out.accept(FORGING_ALTAR.get());
                         out.accept(TACTICAL_CROWN.get());
                         out.accept(STRIDER_GEM.get());
@@ -457,6 +483,7 @@ public final class ModRegistries {
                         CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         CROWN_FORGED_WEAPONS.values().forEach(weapon -> out.accept(weapon.get()));
+                        out.accept(SINGULARITY_MISSILE.get());
                         out.accept(SOUL_SHARD.get());
                         ARTIFACTS.values().forEach(artifact -> out.accept(artifact.get()));
                         for (var piece : com.hooman.hypercrown.relic.RegaliaItem.Piece.values())
@@ -491,6 +518,7 @@ public final class ModRegistries {
         MOB_EFFECTS.register(bus);
         ENTITY_TYPES.register(bus);
         SOUND_EVENTS.register(bus);
+        RECIPE_SERIALIZERS.register(bus);
     }
 
     /** Positions of deepslate-family blocks placed by players in this chunk (they cannot drop gems). */

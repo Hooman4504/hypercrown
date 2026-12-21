@@ -153,14 +153,19 @@ public final class CrownHold {
         return (int) Math.max(1, Math.round(start + (end - start) * Math.min(1, Math.max(0, progress))));
     }
 
-    static Component dimension(ResourceKey<Level> dim) {
+    public static Component dimension(ResourceKey<Level> dim) {
         ResourceLocation id = dim.location();
         if (dim == com.hooman.hypercrown.pocket.PocketDimension.LEVEL) return Component.translatable("contest.hypercrown.dim.pocket");
         return id.getNamespace().equals("minecraft") && List.of("overworld", "the_nether", "the_end").contains(id.getPath())
                 ? Component.translatable("contest.hypercrown.dim." + id.getPath()) : Component.literal(id.toString());
     }
 
+    /** The place the last {@link #where} gave, for the tablet's radar. */
+    private static com.hooman.hypercrown.network.TrackerPayload.@Nullable Spot lastWhere, lastCrownSpot, lastEggSpot;
+
     static Object[] where(ResourceKey<Level> dim, Vec3 pos, int grid) {
+        lastWhere = new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.empty(), dim.location().toString(),
+                (int) rough(pos.x, grid), (int) rough(pos.z, grid), Math.max(1, grid));
         return new Object[]{rough(pos.x, grid), rough(pos.z, grid), dimension(dim)};
     }
 
@@ -181,6 +186,7 @@ public final class CrownHold {
         DragonEggTracker.update(server);
         if (!CrownContest.active()) {
             lastCrownText = lastEggText = null;
+            lastCrownSpot = lastEggSpot = null;
             holderId = null;
             hide();
             return;
@@ -198,8 +204,12 @@ public final class CrownHold {
                 advance(server, owner.id(), owner.name(), Component.literal(owner.name()), others, pedestalTicks() * rate);
         }
         CrownWorldData world = CrownWorldData.get(server);
+        lastWhere = null;
         lastCrownText = crownText(server, world, holder, pedestal, others);
+        lastCrownSpot = lastCrownText == null ? null : lastWhere;
+        lastWhere = null;
         lastEggText = DragonEggTracker.barText(world);
+        lastEggSpot = lastEggText == null ? null : lastWhere;
         holderId = holder == null ? null : holder.getUUID();
         if (HypercrownConfig.CONTEST_BARS.get()) updateBars(server);
         else hide();
@@ -234,6 +244,9 @@ public final class CrownHold {
     /** What the Tracker Tablet shows: the crown's line and the egg's (either null if there is nothing to say). */
     public static @Nullable Component trackerCrown() { return lastCrownText; }
     public static @Nullable Component trackerEgg() { return lastEggText; }
+    /** Where the crown and the egg are, as roughly as their lines give it (null: nowhere to show). */
+    public static com.hooman.hypercrown.network.TrackerPayload.@Nullable Spot trackerCrownSpot() { return lastCrownSpot; }
+    public static com.hooman.hypercrown.network.TrackerPayload.@Nullable Spot trackerEggSpot() { return lastEggSpot; }
 
     private static void updateBars(MinecraftServer server) {
         CrownWorldData world = CrownWorldData.get(server);

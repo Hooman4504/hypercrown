@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ "GCG", "CEC", "GCG" ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "C": { "item": "minecraft:chest" },
+    "E": { "item": "minecraft:ender_chest" }
+  },
+  "result": { "id": "wintersmp:team_chest", "count": 1 }
+}

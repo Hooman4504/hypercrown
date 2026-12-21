@@ -58,6 +58,11 @@ public final class HelioscopeItem extends Item implements ForgedWeapon {
     @Override
     public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remaining) {
         if (!(level instanceof ServerLevel server) || !(entity instanceof ServerPlayer player)) return;
+        // While a flare pours the light out, the held ray gives way to it; the glass stays at the eye.
+        if (com.hooman.hypercrown.weapon.HelioFlare.active(player.getUUID())) {
+            SolarRay.stop(server, player);
+            return;
+        }
         SolarRay.tick(server, player);
         if ((getUseDuration(stack, entity) - remaining) % DRAIN_INTERVAL != 0 || player.hasInfiniteMaterials()) return;
         int sun = Math.max(0, sun(stack) - DRAIN_INTERVAL);

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "II ",
+    "FPB",
+    "II "
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "F": { "item": "minecraft:firework_rocket" },
+    "P": { "item": "minecraft:ender_pearl" },
+    "B": { "tag": "minecraft:buttons" }
+  },
+  "result": { "id": "hypercrown:singularity_missile", "count": 1 }
+}

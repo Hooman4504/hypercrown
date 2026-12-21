@@ -214,7 +214,8 @@ public final class ForgingQuests {
      * {@link ForgingAltarBlockEntity#offer}), and anything else lies there as usual.
      */
     public static void dropped(ServerPlayer player, ForgingAltarBlockEntity altar, List<ItemEntity> items) {
-        if (!enabled()) return;
+        items = AltarRites.dropped(player, altar, items);
+        if (!enabled() || items.isEmpty()) return;
         WeaponQuest.Progress quest = WeaponQuestData.get(player.server).quest(player.getUUID());
         List<ItemEntity> relevant = new ArrayList<>();
         for (ItemEntity item : items) if (item.isAlive() && relevant(quest, item.getItem())) relevant.add(item);
@@ -291,7 +292,7 @@ public final class ForgingQuests {
     }
 
     /** Hands a dropped item back to the player who dropped it. */
-    private static void giveBack(ServerPlayer player, ItemEntity item) {
+    static void giveBack(ServerPlayer player, ItemEntity item) {
         ItemStack stack = item.getItem().copy();
         item.discard();
         give(player, stack);

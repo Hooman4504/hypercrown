@@ -80,10 +80,11 @@ final class GemFxPost {
         float heat = Math.min(1f, a.heat);
         float desaturate = Math.min(0.8f, a.desaturate);
         float warp = Math.min(1f, a.warp);
+        float tunnel = Math.min(1f, a.tunnel);
         long sinceImpact = System.nanoTime() - impactStart;
         boolean impact = accents && sinceImpact < 2 * IMPACT_BEAT_NANOS;
         boolean rippling = a.ripples[0][0] > 0.003f || a.ripples[1][0] > 0.003f;
-        if (!impact && !rippling && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f && whiteout < 0.003f) return;
+        if (!impact && !rippling && flash < 0.003f && heat < 0.003f && desaturate < 0.003f && warp < 0.003f && tunnel < 0.003f && whiteout < 0.003f) return;
         Minecraft mc = Minecraft.getInstance();
         try {
             if (chain == null) {
@@ -107,6 +108,7 @@ final class GemFxPost {
             chain.setUniform("WarpWidth", a.warpWidth);
             chain.setUniform("WarpHeight", a.warpHeight);
             chain.setUniform("WarpRoll", a.warpRoll);
+            chain.setUniform("Tunnel", tunnel);
             for (int i = 0; i < 2; i++) {
                 String name = i == 0 ? "RippleA" : "RippleB";
                 float[] ripple = a.ripples[i];

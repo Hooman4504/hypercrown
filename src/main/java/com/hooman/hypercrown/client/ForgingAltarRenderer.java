@@ -61,7 +61,7 @@ public class ForgingAltarRenderer implements BlockEntityRenderer<ForgingAltarBlo
 
     @Override
     public void render(ForgingAltarBlockEntity altar, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        if (!altar.busy() || altar.getLevel() == null || altar.kind() == null) return;
+        if (!altar.busy() || altar.getLevel() == null || altar.output().isEmpty()) return;
         long time = altar.getLevel().getGameTime();
         float t = Math.max(0, time - altar.start() + partialTick);
         var renderer = Minecraft.getInstance().getItemRenderer();
@@ -104,7 +104,7 @@ public class ForgingAltarRenderer implements BlockEntityRenderer<ForgingAltarBlo
             return;
         }
         // The weapon, after the strike.
-        ItemStack weapon = altar.kind().outputStack();
+        ItemStack weapon = altar.output();
         Vec3 at = new Vec3(0.5, TOP, 0.5);
         float scale = (float) (0.3 + 0.9 * ease((t - MERGE) / 30.0));
         if (t > DESCEND) {

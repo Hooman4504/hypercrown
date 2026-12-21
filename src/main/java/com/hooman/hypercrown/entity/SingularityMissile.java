@@ -72,6 +72,7 @@ public final class SingularityMissile extends Projectile {
         if (isRemoved()) return;
         Vec3 motion = getDeltaMovement();
         if (!level().isClientSide) setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
+        else flyAhead(motion);
         updateRotation();
         if (level().isClientSide && motion.lengthSqr() > 1e-4) {
             Vec3 tail = position().subtract(motion.normalize().scale(WeaponTuning.ROCKET_TAIL + 3));
@@ -80,6 +81,35 @@ public final class SingularityMissile extends Projectile {
         } else if (!level().isClientSide && tickCount >= WeaponTuning.ROCKET_LIFE) {
             burst(position());
         }
+    }
+
+    // Where the server last said it was, carried forward as it flies, and the ticks left to ease onto it.
+    private double serverX, serverY, serverZ;
+    private int easing;
+
+    /**
+     * At two blocks a tick, waiting for each position from the server shows as jumps whenever two arrive at once or one is
+     * late. The client flies it on by its own motion instead, and eases onto where the server says it is over a few ticks.
+     */
+    private void flyAhead(Vec3 motion) {
+        if (easing > 0) {
+            serverX += motion.x;
+            serverY += motion.y;
+            serverZ += motion.z;
+            double ahead = 1.0 / easing--;
+            setPos(getX() + motion.x + (serverX - getX() - motion.x) * ahead, getY() + motion.y + (serverY - getY() - motion.y) * ahead,
+                    getZ() + motion.z + (serverZ - getZ() - motion.z) * ahead);
+        } else {
+            setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
+        }
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        serverX = x;
+        serverY = y;
+        serverZ = z;
+        easing = 3;
     }
 
     private void fly() {

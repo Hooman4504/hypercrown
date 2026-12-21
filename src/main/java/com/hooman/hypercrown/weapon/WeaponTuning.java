@@ -36,7 +36,8 @@ public final class WeaponTuning {
     // Diamondback: how many stages it has.
     public static final int RAIL_STAGES_LIGHT = 2;
     // Helioscope: the ray.
-    public static final double RAY_MIN_DAMAGE_LIGHT = 2, RAY_MAX_DAMAGE_LIGHT = 5;
+    public static final double RAY_MIN_DAMAGE_LIGHT = 3, RAY_MAX_DAMAGE_LIGHT = 7;
+    public static final double FLARE_IMPACT_DAMAGE_LIGHT = 11, FLARE_DAMAGE_LIGHT = 7;
     // Event Horizon: the collapse, and the cooldown (the hole takes no blocks).
     public static final double HOLE_BLAST_DAMAGE_LIGHT = 12;
     public static final int HORIZON_COOLDOWN_LIGHT = 1200;
@@ -77,8 +78,8 @@ public final class WeaponTuning {
     public record RailStage(int chargeTicks, int diamonds, int cooldown, Railgun.Profile shot) {}
 
     public static final RailStage[] RAIL_STAGES = {
-            // Tap fire: 16 damage is 80% of a zombie's 20 health. No terrain damage.
-            new RailStage(0, 1, 10, new Railgun.Profile(64, 0.6, 0, 0, 1, 0, 0, 0, 16, 0, 0, 0, 2.5, 0.25, 0, 0.1, 0f, 0, 26)),
+            // Tap fire: 8 damage, so four quick taps (four diamonds) do a little less than one Stage II shot. No terrain damage.
+            new RailStage(0, 1, 10, new Railgun.Profile(64, 0.6, 0, 0, 1, 0, 0, 0, 8, 0, 0, 0, 2.5, 0.25, 0, 0.1, 0f, 0, 26)),
             new RailStage(25, 4, 24, new Railgun.Profile(80, 0.85, 8, 1.2, 3, 0, 0, 2, 34, 12, 0, 0, 3.5, 0.5, 10, 0.3, 6f, 300, 40)),
             new RailStage(55, 10, 50, new Railgun.Profile(90, 1.15, 24, 2, 6, 0.8, 3, 5, 60, 22, 22, 2, 5, 0.8, 18, 0.55, 30f, 1800, 55)),
             new RailStage(90, 20, 100, new Railgun.Profile(GemTuning.THUNDER_RANGE, GemTuning.THUNDER_LINE_RADIUS, GemTuning.THUNDER_BORE_BLOCKS,
@@ -98,9 +99,16 @@ public final class WeaponTuning {
 
     // Helioscope: stored sunlight feeds a focused ray.
     public static final int SUN_MAX = 200, SUN_RECHARGE = 13, SUN_EMPTY_COOLDOWN = 100;
-    public static final double RAY_RANGE = 96, RAY_INFLATE = 0.3, RAY_MIN_DAMAGE = 3, RAY_MAX_DAMAGE = 9, RAY_SUNLIT_SCALE = 1.5;
+    public static final double RAY_RANGE = 96, RAY_INFLATE = 0.3, RAY_MIN_DAMAGE = 4, RAY_MAX_DAMAGE = 12, RAY_SUNLIT_SCALE = 1.5;
     public static final int RAY_FOCUS_TICKS = 60, RAY_DAMAGE_INTERVAL = 4;
-    public static final float RAY_MAX_HARDNESS = 30f, HELIO_SCOPE_FOV = 0.4f;
+    public static final float RAY_MAX_HARDNESS = 30f;
+    /** The held ray heats a spot this many blocks out from where it lands (1: three by three), this much a tick at the middle. */
+    public static final int RAY_SPOT = 1, RAY_HEAT = 2;
+    // The flare (attack): a star at the glass for FLARE_WINDUP ticks, a blast where it lands, then a ray that burns
+    // FLARE_DRAIN light a tick, so a full reserve lasts FLARE_TICKS.
+    public static final int FLARE_WINDUP = 8, FLARE_TICKS = 20, FLARE_DRAIN = SUN_MAX / FLARE_TICKS, FLARE_INTERVAL = 4, FLARE_COOLDOWN = 80;
+    public static final double FLARE_IMPACT_DAMAGE = 18, FLARE_IMPACT_RADIUS = 4, FLARE_CRATER = 1.5, FLARE_DAMAGE = 12, FLARE_WIDTH = 1.0;
+    public static final int MODE_FLARE_STAR = 0, MODE_FLARE_BLAST = 1, MODE_FLARE_RAY = 2;
 
     // Event Horizon: an Ender Pearl-fed guided missile that becomes a black hole. Turn rates are in degrees a tick.
     public static final double ROCKET_LAUNCH_SPEED = 2.2, ROCKET_CRUISE_SPEED = 1.9, ROCKET_BOOST = 0.14, ROCKET_RECOIL = 1.1, ROCKET_TAIL = 1.0;
@@ -118,6 +126,13 @@ public final class WeaponTuning {
     public static final int WARNING_SLOWEST = 12;
     public static final double WARNING_RANGE_PER_TICK = 8, WARNING_PITCH_RANGE = 120;
     public static final int ROCKET_LIFE = 100, HOLE_TICKS = 140, HOLE_MAX_BLOCKS = 3500, HOLE_BLOCKS_PER_TICK = 60, HORIZON_COOLDOWN = 240;
+    /**
+     * The Event Horizon's Ender Pearl round (sneak as you fire, or no missiles left): flies straight, bursts for a little
+     * damage, and leaves a black hole that only pulls for a moment. No lock, no terrain. Caught in your own burst, you're
+     * thrown up and away unhurt (PEARL_JUMP is the launch speed at the center).
+     */
+    public static final double PEARL_SPEED = 3.0, PEARL_BLAST_RADIUS = 3, PEARL_BLAST_DAMAGE = 6, PEARL_HOLE_RADIUS = 5, PEARL_JUMP = 1.15;
+    public static final int PEARL_HOLE_TICKS = 30, PEARL_COOLDOWN = 40, PEARL_LIFE = 60;
 
     // Tectonic Breaker: smashes hit far harder than a mace's and shake the ground around them.
     public static final float HAMMER_SMASH_SCALE = 1.75f;

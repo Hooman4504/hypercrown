@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "wintersmp:block/team_chest" },
+    "facing=east": { "model": "wintersmp:block/team_chest", "y": 90 },
+    "facing=south": { "model": "wintersmp:block/team_chest", "y": 180 },
+    "facing=west": { "model": "wintersmp:block/team_chest", "y": 270 }
+  }
+}

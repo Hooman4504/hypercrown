@@ -235,3 +235,12 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// Gradle runs a task named on the command line in every project that has one, so `runClient` (and IDEA's
+// "hypercrown [runClient]") would start Winter SMP's client beside this one. Its run tasks only go when they are asked
+// for by path (`:wintersmp:runClient`) or from its own folder.
+def winterRunAsked = gradle.startParameter.currentDir == project(':wintersmp').projectDir
+        || gradle.startParameter.taskNames.any { it.startsWith(':wintersmp:') || it.startsWith('wintersmp:') }
+project(':wintersmp').tasks.matching { it.name ==~ /run[A-Z].*/ }.configureEach {
+    onlyIf('Winter SMP run asked for by path or from its folder') { winterRunAsked }
+}

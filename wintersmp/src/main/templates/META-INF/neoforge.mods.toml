@@ -1,0 +1,42 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mods]]
+modId = "${winter_mod_id}"
+version = "${winter_version}"
+displayName = "${winter_mod_name}"
+description = '''The Winter SMP server's own mod: two drafted teams, the auction, the team stash, the combat timer and the season's schedule. Requires Hypercrown.'''
+
+[[mixins]]
+config = "${winter_mod_id}.mixins.json"
+
+[[dependencies."${winter_mod_id}"]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${winter_mod_id}"]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+# Released together: a server always runs the Hypercrown this was built with.
+[[dependencies."${winter_mod_id}"]]
+modId = "hypercrown"
+type = "required"
+versionRange = "[${hypercrown_version}]"
+ordering = "AFTER"
+side = "BOTH"
+
+# Optional: the spear's lunge cooldown works only with Vanilla Backport's spears.
+[[dependencies."${winter_mod_id}"]]
+modId = "vanillabackport"
+type = "optional"
+versionRange = "[1.2,)"
+ordering = "NONE"
+side = "BOTH"

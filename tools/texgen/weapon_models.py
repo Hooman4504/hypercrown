@@ -24,6 +24,7 @@ class Weapon:
         self.first_hand, self.first_target = first_hand or hand, list(first_target)
         self.boxes = []
         self.overrides = []
+        self.extra_display = {}
         self.index = {m: i for i, m in enumerate(palette)}
 
     def box(self, x0, y0, z0, x1, y1, z1, mat, rot=None):
@@ -114,6 +115,7 @@ class Weapon:
             third_target = [t + 0.85 * g for t, g in zip((0, 4, 0.5), apply(matrix((0, -90, 55)), sword_grip))]
             result["firstperson_righthand"] = {"rotation": first, "translation": self.held(first, self.hand * 0.8, first_target), "scale": [round(self.hand * 0.8, 3)] * 3}
             result["thirdperson_righthand"] = {"rotation": third, "translation": self.held(third, self.hand, third_target), "scale": [self.hand] * 3}
+        result.update(self.extra_display)
         return result
 
 
@@ -249,54 +251,57 @@ def diamondback():
     w = Weapon("diamondback", {
         "body": (54, 64, 76), "dark": (28, 32, 40), "steel": (142, 160, 178), "trim": (196, 214, 226), "copper": (196, 118, 64),
         "rubber": (22, 24, 28), "plasma*": (96, 232, 255, 0.04), "white*": (226, 250, 255, 0.02), "gem*": (160, 246, 255, 0.05),
-    }, (8, 3, 18), kind="gun", hand=0.72, first_target=(-1, 2, 2))  # RAIL_BREECH and RAIL_TIP in WeaponFxPainters follow this
-    # Twin rails with the slug's channel lit between them.
-    w.box(5.4, 9, -16, 7, 11.4, 10, "steel")
-    w.box(9, 9, -16, 10.6, 11.4, 10, "steel")
-    w.box(5.6, 11.4, -16, 6.8, 11.8, 10, "trim")
-    w.box(9.2, 11.4, -16, 10.4, 11.8, 10, "trim")
-    w.box(7.2, 9.5, -15.5, 8.8, 10.9, 10, "plasma*")
-    w.box(7.6, 9.9, -15.5, 8.4, 10.5, 10, "white*")
-    w.box(7, 7.6, -11, 9, 8.8, 10, "dark")
-    # Coils clamped around the barrel, heaviest toward the breech.
-    for i, z in enumerate((-13.5, -8.5, -3.5, 1.5, 6.5)):
-        grow = 0.25 * i
-        x0, x1, y0, y1 = 4.6 - grow, 11.4 + grow, 7.8 - grow, 12.6 + grow
-        w.box(x0, y1 - 1, z, x1, y1, z + 2.2, "copper")
-        w.box(x0, y0, z, x1, y0 + 1, z + 2.2, "copper")
-        w.box(x0, y0, z, x0 + 1, y1, z + 2.2, "copper")
-        w.box(x1 - 1, y0, z, x1, y1, z + 2.2, "copper")
-        w.box(x0 - 0.1, y0 + 1.2, z + 0.8, x0 + 0.1, y1 - 1.2, z + 1.4, "plasma*")
-        w.box(x1 - 0.1, y0 + 1.2, z + 0.8, x1 + 0.1, y1 - 1.2, z + 1.4, "plasma*")
-    # Receiver and capacitors.
-    w.box(4.8, 5.5, 9.5, 11.2, 13.2, 22.5, "body")
-    w.box(4.6, 12.4, 10, 11.4, 13.5, 21, "dark")
-    w.box(3.4, 6.8, 11, 4.8, 11.6, 21, "dark")
-    w.box(11.2, 6.8, 11, 12.6, 11.6, 21, "dark")
+    }, (8, 3, 19.5), kind="gun", hand=0.72, first_target=(-1, 2, 2))  # RAIL_BREECH and RAIL_TIP in WeaponFxPainters follow this
+    # Two rails, one above the other, with the slug's channel lit between them.
+    w.box(6.6, 11.6, -16, 9.4, 13.4, 10, "steel")
+    w.box(6.6, 6.6, -16, 9.4, 8.4, 10, "steel")
+    w.box(7, 13.4, -16, 9, 13.8, 10, "trim")
+    w.box(7, 6.2, -16, 9, 6.6, 10, "trim")
+    w.box(7.4, 8.4, -15.5, 8.6, 11.6, 10, "plasma*")
+    w.box(7.7, 9.4, -15.5, 8.3, 10.6, 10, "white*")
+    # Spacers tie the rails together down both sides, like teeth along the open channel.
+    for z in range(-15, 8, 3):
+        w.box(6.7, 8.4, z, 7.3, 11.6, z + 1.2, "dark")
+        w.box(8.7, 8.4, z, 9.3, 11.6, z + 1.2, "dark")
+    # Thin coils clamped around the pair, heaviest toward the breech.
+    for i, z in enumerate((-13, -7, -1, 5)):
+        grow = 0.15 * i
+        x0, x1, y0, y1 = 6.0 - grow, 10.0 + grow, 5.6 - grow, 14.4 + grow
+        w.box(x0, y1 - 0.8, z, x1, y1, z + 1.6, "copper")
+        w.box(x0, y0, z, x1, y0 + 0.8, z + 1.6, "copper")
+        w.box(x0, y0, z, x0 + 0.7, y1, z + 1.6, "copper")
+        w.box(x1 - 0.7, y0, z, x1, y1, z + 1.6, "copper")
+        w.box(x0 - 0.1, y0 + 1.2, z + 0.5, x0 + 0.1, y1 - 1.2, z + 1.1, "plasma*")
+        w.box(x1 - 0.1, y0 + 1.2, z + 0.5, x1 + 0.1, y1 - 1.2, z + 1.1, "plasma*")
+    # Receiver, slab-sided, with the capacitors set flush into its flanks.
+    w.box(5.8, 5.5, 9.5, 10.2, 14, 22.5, "body")
+    w.box(6.2, 13.6, 10, 9.8, 14.4, 21, "dark")
+    w.box(5.6, 7, 11, 5.8, 11.5, 21, "dark")
+    w.box(10.2, 7, 11, 10.4, 11.5, 21, "dark")
     for z in (12, 15, 18):
-        w.box(3.3, 8.6, z, 3.5, 9.8, z + 2, "plasma*")
-        w.box(12.5, 8.6, z, 12.7, 9.8, z + 2, "plasma*")
+        w.box(5.5, 8.6, z, 5.7, 9.8, z + 2, "plasma*")
+        w.box(10.3, 8.6, z, 10.5, 9.8, z + 2, "plasma*")
     # The diamond magazine, lit from inside.
-    w.box(6, 1.5, 10.5, 10, 5.5, 15, "dark")
+    w.box(6.5, 1.5, 10.5, 9.5, 5.5, 15, "dark")
     w.c(8, 3.5, 10.4, 2, 2, 0.4, "gem*", ("x", 0, (8, 3.5, 10.4)))
-    w.c(5.95, 3.5, 12.75, 0.2, 2.4, 2.4, "gem*")
-    w.c(10.05, 3.5, 12.75, 0.2, 2.4, 2.4, "gem*")
-    # Grip and stock.
-    w.box(6.8, 0, 16.5, 9.2, 5.8, 19.5, "rubber", ("x", 22.5, (8, 5.8, 18)))
-    w.box(6.6, 5, 15.5, 9.4, 5.5, 20, "dark")
-    w.box(6.9, 7, 22.5, 9.1, 9.6, 29.5, "dark")
-    w.box(6.9, 4.8, 22.5, 9.1, 6, 29.5, "dark")
-    w.box(6.4, 3.5, 29.5, 9.6, 11, 32, "body")
-    # Scope on its mount.
-    w.box(7, 13.5, 8, 9, 14.6, 16, "dark")
-    w.box(6.5, 14.6, 4.5, 9.5, 17.4, 18.5, "body")
-    w.box(6.2, 14.3, 3.5, 9.8, 17.7, 5.5, "dark")
-    w.box(6.8, 14.9, 3.4, 9.2, 17.1, 3.6, "plasma*")
-    w.box(6.8, 14.9, 18.4, 9.2, 17.1, 18.6, "white*")
-    # Cooling fins behind the muzzle, and a gem set in the breech.
-    for z in (-11, -6, -1, 4):
-        w.box(7.4, 11.4, z, 8.6, 12.8, z + 0.6, "trim")
-    w.c(8, 13.7, 20, 1.6, 0.6, 1.6, "gem*")
+    w.c(6.45, 3.5, 12.75, 0.2, 2.4, 2.4, "gem*")
+    w.c(9.55, 3.5, 12.75, 0.2, 2.4, 2.4, "gem*")
+    # Grip, raked back behind the magazine, and a stock in line with the receiver.
+    w.box(6.8, 0, 17, 9.2, 5.8, 20, "rubber", ("x", -22.5, (8, 5.8, 18.5)))
+    w.box(6.6, 5, 16, 9.4, 5.5, 20.5, "dark")
+    w.box(6.9, 11.6, 22.5, 9.1, 13.2, 29.5, "dark")
+    w.box(6.9, 6.6, 22.5, 9.1, 7.8, 29.5, "dark")
+    w.box(7.2, 7.8, 25, 8.8, 11.6, 26, "dark")
+    w.box(6.6, 5.5, 29.5, 9.4, 13.8, 32, "body")
+    w.box(6.8, 13.8, 26, 9.2, 14.4, 32, "dark")
+    # Scope on its mount, back over the receiver.
+    w.box(7.2, 14.4, 11, 8.8, 14.8, 19, "dark")
+    w.box(6.8, 14.8, 8.5, 9.2, 17.2, 21.5, "body")
+    w.box(6.5, 14.5, 7.5, 9.5, 17.5, 9.5, "dark")
+    w.box(7, 15, 7.4, 9, 17, 7.6, "plasma*")
+    w.box(7, 15, 21.4, 9, 17, 21.6, "white*")
+    # A gem set in the breech.
+    w.c(8, 14.6, 6.5, 1.4, 0.6, 1.4, "gem*")
     return w
 
 
@@ -333,31 +338,25 @@ def frostmaw():
 
 
 def helioscope():
+    # A spyglass of the simplest kind: a square of glass in a square gold frame, on a handle. The frame's bars are as deep
+    # as they are wide, and the handle and its pommel are turned 45 degrees about their length. HELIO_* in client/gun
+    # follow the frame and the grip.
     w = Weapon("helioscope", {
-        "brass": (196, 140, 66), "brass2": (150, 98, 46), "dark": (58, 38, 24), "gold": (244, 196, 88), "leather": (72, 40, 22),
-        "lens*": (255, 226, 130, 0.04), "sun*": (255, 164, 44, 0.05), "white*": (255, 246, 210, 0.02),
-    }, (8, 3.5, 4), kind="gun", hand=0.62, first_hand=0.5, first_target=(-1.5, 1.5, -2.5))
-    # Telescoping barrel, widest at the objective.
-    w.c(8, 8, -9, 7.4, 7.4, 10, "brass")
-    w.c(8, 8, -1, 6, 6, 8, "brass2")
-    w.c(8, 8, 6, 4.8, 4.8, 7, "brass")
-    w.c(8, 8, 12, 3.6, 3.6, 5, "dark")
-    for z in (-13.4, -4.4, 3, 9.6):
-        w.c(8, 8, z, 8 if z < -4 else 6.6 if z < 0 else 5.4, 8 if z < -4 else 6.6 if z < 0 else 5.4, 0.8, "gold")
-    # The lens, and the sun's rays around it.
-    w.c(8, 8, -14.2, 6.6, 6.6, 0.3, "lens*")
-    w.c(8, 8, -14.4, 3.6, 3.6, 0.3, "white*")
-    o = (8, 8, -13)
-    for angle in (0, 45, -45):
-        w.c(8, 8, -13, 14, 0.9, 0.7, "sun*", ("z", angle, o))
-        w.c(8, 8, -13, 0.9, 14, 0.7, "sun*", ("z", angle, o))
-    w.c(8, 8, -13, 10, 10, 0.5, "gold")
-    w.c(8, 8, -13.3, 8.6, 8.6, 0.3, "dark")
-    # The opal on top, a handle below, the eyepiece behind.
-    w.c(8, 11.6, -1, 2, 1.2, 2.4, "gold")
-    w.c(8, 12.4, -1, 1.4, 1, 1.8, "sun*")
-    w.box(7, 1, 2, 9, 5.8, 6, "leather")
-    w.c(8, 8, 14.8, 3, 3, 0.6, "lens*")
+        "gold": (244, 196, 88), "glass": (214, 230, 236, 0.02), "handle": (84, 52, 30),
+    }, (8, 1.5, 8), hand=0.9)
+    w.box(2, 17.5, 7.25, 14, 19, 8.75, "gold")
+    w.box(2, 7, 7.25, 14, 8.5, 8.75, "gold")
+    w.box(2, 8.5, 7.25, 3.5, 17.5, 8.75, "gold")
+    w.box(12.5, 8.5, 7.25, 14, 17.5, 8.75, "gold")
+    w.box(3.5, 8.5, 7.8, 12.5, 17.5, 8.2, "glass")
+    # A gold collar where the handle meets the frame, in line with the frame's bottom bar but a little wider than it is
+    # tall and turned 45 degrees with the handle, so the handle can be as thick as the frame's bars.
+    w.box(7, 7, 7, 9, 8.5, 9, "gold", ("y", 45, (8, 7.75, 8)))
+    w.box(7.25, -4, 7.25, 8.75, 7, 8.75, "handle", ("y", 45, (8, 1.5, 8)))
+    w.box(6.9, -6.2, 6.9, 9.1, -4, 9.1, "gold", ("y", 45, (8, -5.1, 8)))
+    # Put to the eye in third person (drawn as the game draws its spyglass, at the head; see PlayerItemInHandLayerMixin):
+    # the middle of the glass just before the face, turned 45 degrees with the handle down toward the hand.
+    w.extra_display["head"] = {"rotation": [0, 0, 45], "translation": [2.83, -2.83, -8.8], "scale": [0.8, 0.8, 0.8]}
     return w
 
 
@@ -365,31 +364,36 @@ def event_horizon():
     w = Weapon("event_horizon", {
         "hull": (46, 36, 66, 0.08), "dark": (22, 18, 32), "trim": (112, 94, 142), "rubber": (20, 18, 24),
         "void*": (150, 60, 240, 0.05), "crystal": (168, 108, 226, 0.05), "hot*": (226, 180, 255, 0.03), "black": (6, 4, 10, 0.01),
-    }, (8, 2.5, 4), kind="gun", hand=0.72)
-    # A fat launch tube, with its reinforcing bands and flared ends.
-    w.box(4, 5, -13, 12, 13, 15, "hull")
+    }, (8, 2.5, 11.5), kind="gun", hand=0.55)  # Gun.EVENT_HORIZON in client/gun follows this
+    # A long launch tube, with its reinforcing bands and flared ends.
+    w.box(4, 5, -13, 12, 13, 27, "hull")
     w.box(3.4, 4.4, -15.5, 12.6, 13.6, -12.5, "trim")
-    w.box(3.6, 4.6, 13, 12.4, 13.4, 19, "trim")
-    for z in (-7, 0, 7):
+    w.box(3.6, 4.6, 26.5, 12.4, 13.4, 31.5, "trim")
+    for z in (-5, 3, 11, 19):
         w.box(3.7, 4.7, z, 12.3, 13.3, z + 1.2, "dark")
     # The muzzle looks like a way in.
     w.box(5, 6, -15.6, 11, 12, -15.5, "black")
     w.box(5.8, 6.8, -15.7, 10.2, 11.2, -15.6, "void*")
     w.box(6.9, 7.9, -15.8, 9.1, 10.1, -15.7, "black")
-    w.box(5.2, 6.2, 19, 10.8, 11.8, 19.1, "dark")
+    w.box(5.2, 6.2, 31.5, 10.8, 11.8, 31.6, "dark")
     # Lit stripes down the sides.
     for x0, x1 in ((3.9, 4.0), (12.0, 12.1)):
-        w.box(x0, 8.4, -11, x1, 9.6, 12, "void*")
-    # Amethyst growing out of the tube.
-    for z, x, angle, height in ((-9, 6, 22.5, 4), (-6.5, 9.5, -22.5, 5), (-3, 7.5, 0, 3.4), (3, 9, 22.5, 3.6), (6, 6.5, -22.5, 3)):
+        w.box(x0, 8.4, -11, x1, 9.6, 26, "void*")
+    # Amethyst growing out of the tube, clear of the scope.
+    for z, x, angle, height in ((-10, 6.5, 22.5, 4), (-5, 9.5, -22.5, 5), (0, 7.5, 0, 3.4), (8, 10, -22.5, 3.6), (21, 9, -22.5, 3)):
         o = (x, 13, z)
         w.box(x - 0.9, 12.6, z - 0.9, x + 0.9, 12.6 + height, z + 0.9, "crystal", ("z", angle, o))
         w.box(x - 0.4, 12.6 + height, z - 0.4, x + 0.4, 13.6 + height, z + 0.4, "hot*", ("z", angle, o))
-    # Grips and sight.
-    w.box(7, 0, 2.5, 9, 5, 5.5, "rubber", ("x", 22.5, (8, 5, 4)))
-    w.box(7, 1, -8, 9, 5, -5.5, "rubber")
-    w.box(6.8, 13, 9, 9.2, 14.2, 12, "dark")
-    w.box(7.2, 14.2, 9.4, 8.8, 15.6, 11.6, "trim")
+    # Grips: a pistol grip under the middle, a fore grip ahead of it.
+    w.box(7, 0, 10, 9, 5, 13, "rubber", ("x", -22.5, (8, 5, 11.5)))
+    w.box(7, 1, -1, 9, 5, 1.5, "rubber")
+    # The scope, on the tube's upper left: a bracket, the tube of the sight, and its lenses.
+    w.box(3.2, 10, 7, 4.2, 12, 11, "dark")
+    w.box(1.2, 11.6, 4.5, 3.8, 14.4, 14.5, "dark")
+    w.box(0.9, 11.3, 3.5, 4.1, 14.7, 4.5, "trim")
+    w.box(0.9, 11.3, 14.5, 4.1, 14.7, 15.5, "trim")
+    w.box(1.6, 12, 3.4, 3.4, 14, 3.5, "void*")
+    w.box(1.6, 12, 15.5, 3.4, 14, 15.6, "hot*")
     return w
 
 

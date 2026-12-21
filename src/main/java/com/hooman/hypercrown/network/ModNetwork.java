@@ -66,7 +66,10 @@ public final class ModNetwork {
             if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.relic.HyperBook.choose(player, p.choice());
         }));
         r.playToClient(TrackerPayload.TYPE, TrackerPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
-                com.hooman.hypercrown.client.TrackerTabletScreen.open(p)));
+                com.hooman.hypercrown.client.TrackerClient.receive(p)));
+        r.playToServer(TrackerPinPayload.TYPE, TrackerPinPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) com.hooman.hypercrown.event.Trackables.pin(player, p.card(), p.pinned());
+        }));
         r.playToClient(CrownNoticePayload.TYPE, CrownNoticePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.CrownPowersScreen.notice(p.message())));
         r.playToServer(StarThrustPayload.TYPE, StarThrustPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
@@ -108,6 +111,10 @@ public final class ModNetwork {
         }));
         r.playToClient(WeaponStatePayload.TYPE, WeaponStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.weapon.WeaponClient.receive(p)));
+        r.playToClient(GunShotPayload.TYPE, GunShotPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.gun.GunView.receive(p)));
+        r.playToClient(HitMarkerPayload.TYPE, HitMarkerPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.hypercrown.client.gun.GunView.receive(p)));
         r.playToClient(HorizonLockPayload.TYPE, HorizonLockPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.hypercrown.client.weapon.WeaponClient.receive(p)));
         r.playToClient(SyncCooldownsPayload.TYPE, SyncCooldownsPayload.STREAM_CODEC,

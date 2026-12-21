@@ -81,6 +81,18 @@ public final class GemFxRenderTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .setLightmapState(NO_LIGHTMAP)
                     .createCompositeState(false));
+    /**
+     * Light on a gun in your hands (its charge and muzzle flash): added like lightning, but it writes no depth, so the gun
+     * behind it still draws instead of leaving a hole through to the world.
+     */
+    public static final RenderType GUN_GLOW = create("hypercrown_gun_glow", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 16, false, true,
+            CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
     /** The Hypercrown's title sequence: a full-screen shader, its light added over the screen. */
     public static final RenderType INTRO = create("hypercrown_crown_intro", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 256, false, false,
             CompositeState.builder()

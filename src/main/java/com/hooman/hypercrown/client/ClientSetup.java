@@ -168,15 +168,21 @@ public final class ClientSetup {
                 }
             }
         }, ModRegistries.HYPERCROWN.get());
-        // Guns and the lens are held out in front with both hands, not hung at the side.
+        // Guns are held in both hands: aimed while in use, at the ready otherwise (see GunPose).
         event.registerItem(new IClientItemExtensions() {
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
-                return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+                return com.hooman.hypercrown.client.gun.GunPose.POSE.getValue();
             }
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK).get(),
-                ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get(),
                 ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON).get());
+        // The Helioscope is a spyglass: held in one hand, and put to the eye while in use.
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+                return entity.isUsingItem() && entity.getUsedItemHand() == hand ? HumanoidModel.ArmPose.SPYGLASS : null;
+            }
+        }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get());
         event.registerItem(new IClientItemExtensions() {
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
@@ -312,6 +318,7 @@ public final class ClientSetup {
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CAMERA_OVERLAYS, HypercrownMod.id("shadowstalk"), ShadowstalkClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("weapon_hud"),
                 com.hooman.hypercrown.client.weapon.WeaponHud::render);
+        event.registerAbove(HypercrownMod.id("weapon_hud"), HypercrownMod.id("gun_crosshair"), com.hooman.hypercrown.client.gun.GunView::renderHud);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("hook_hold"), HookHoldHud::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("ruby_gauge"), RubyGaugeHud::render);
     }
@@ -324,6 +331,7 @@ public final class ClientSetup {
                 com.hooman.hypercrown.forge.CrownWeaponKind.FROSTMAW::outputStack));
         event.registerEntityRenderer(ModRegistries.MISSILE.get(), context -> new com.hooman.hypercrown.client.weapon.HeldItemEntityRenderer<>(context,
                 () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get()), 24f));
+        event.registerEntityRenderer(ModRegistries.HORIZON_PEARL.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModRegistries.FROST_ARROW.get(), com.hooman.hypercrown.client.weapon.FrostArrowRenderer::new);
     }
 }

@@ -50,6 +50,13 @@ final class FxDraw implements IceSink {
 
     Vec3 camera() { return new Vec3(camX, camY, camZ); }
 
+    /** How far a point is from straight ahead, as an angle in radians (for a point in front of the camera). */
+    double offAxis(Vec3 p) {
+        Vec3 dir = p.subtract(camX, camY, camZ).normalize();
+        double side = dir.x * left.x() + dir.y * left.y() + dir.z * left.z(), rise = dir.x * up.x() + dir.y * up.y() + dir.z * up.z();
+        return Math.asin(Math.min(1, Math.hypot(side, rise)));
+    }
+
     @Override
     public float detail() { return detail; }
 
@@ -540,9 +547,14 @@ final class FxDraw implements IceSink {
 
     /** A hard-edged camera-facing disc of flat color, with none of the smoke layer's billows; see gem_smoke.fsh. */
     void solidDisc(Vec3 c, double radius, float[] color, float alpha) {
+        solidDisc(c, new Vec3(left.x(), left.y(), left.z()), new Vec3(up.x(), up.y(), up.z()), radius, color, alpha);
+    }
+
+    /** The same, in the plane of unit vectors {@code a} and {@code b}: to sit square with hoops drawn in that plane. */
+    void solidDisc(Vec3 c, Vec3 a, Vec3 b, double radius, float[] color, float alpha) {
         if (radius <= 0 || alpha <= 0.002f) return;
-        double lx = left.x() * radius, ly = left.y() * radius, lz = left.z() * radius;
-        double ux = up.x() * radius, uy = up.y() * radius, uz = up.z() * radius;
+        double lx = a.x * radius, ly = a.y * radius, lz = a.z * radius;
+        double ux = b.x * radius, uy = b.y * radius, uz = b.z * radius;
         VertexConsumer vc = buffer(FxLayer.SMOKE);
         vertex(vc, c.x - lx - ux, c.y - ly - uy, c.z - lz - uz, 0, 2, color, alpha);
         vertex(vc, c.x + lx - ux, c.y + ly - uy, c.z + lz - uz, 1, 2, color, alpha);

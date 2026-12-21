@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld_mace",
+  "textures": {
+    "layer0": "wintersmp:item/wind_burst_mace"
+  }
+}

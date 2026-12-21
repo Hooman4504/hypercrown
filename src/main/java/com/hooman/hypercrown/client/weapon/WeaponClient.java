@@ -28,9 +28,6 @@ import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -39,7 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Forged-weapon input and view: the Diamondback's trigger, reports of swings at air, scopes, and who is charging. */
+/** Forged-weapon input and view: the Diamondback's trigger, reports of swings at air, the scopes' zoom, and who is charging. */
 @EventBusSubscriber(modid = HypercrownMod.MODID, value = Dist.CLIENT)
 public final class WeaponClient {
     /** Scoping slows the turn along with the zoom, so aiming stays steady. */
@@ -112,7 +109,7 @@ public final class WeaponClient {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
         ItemStack stack = player.getMainHandItem();
-        if (stack.getItem() instanceof DiamondbackItem) {
+        if (stack.getItem() instanceof DiamondbackItem || stack.getItem() instanceof HelioscopeItem) {
             event.setCanceled(true);
             event.setSwingHand(false);
             attackPressed = true;
@@ -147,6 +144,12 @@ public final class WeaponClient {
             triggerHeld = false;
             send(WeaponInputPayload.Action.RAIL_CANCEL);
         }
+        // The Helioscope's flare goes on the press, from the hip or through the glass.
+        if (stack.getItem() instanceof HelioscopeItem && (down || attackPressed) && !attackWasDown
+                && !player.getCooldowns().isOnCooldown(stack.getItem()) && (HelioscopeItem.sun(stack) > 0 || player.hasInfiniteMaterials())) {
+            send(WeaponInputPayload.Action.HELIO_FLARE);
+            com.hooman.hypercrown.client.gun.GunView.helioFlare();
+        }
         attackPressed = false;
         attackWasDown = down;
         seekerTone(mc, player);
@@ -175,34 +178,27 @@ public final class WeaponClient {
         PacketDistributor.sendToServer(new WeaponInputPayload(action));
     }
 
+    /** The zoom follows the gun up to the eye (see GunView), instead of snapping in. */
     @SubscribeEvent
     public static void onFov(ComputeFovModifierEvent event) {
-        if (!firstPerson()) return;
-        if (railScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.RAIL_SCOPE_FOV);
-        else if (helioScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.HELIO_SCOPE_FOV);
-        else if (horizonScoped(event.getPlayer())) event.setNewFovModifier(WeaponTuning.HORIZON_SCOPE_FOV);
+        if (!firstPerson() || event.getPlayer() != Minecraft.getInstance().player) return;
+        com.hooman.hypercrown.client.gun.Gun gun = com.hooman.hypercrown.client.gun.Gun.of(event.getPlayer().getMainHandItem());
+        float zoom = com.hooman.hypercrown.client.gun.GunView.zoom();
+        // The Helioscope only comes up to the eye: nothing is magnified.
+        if (gun == null || zoom <= 0 || gun == com.hooman.hypercrown.client.gun.Gun.HELIOSCOPE) return;
+        float scoped = switch (gun) {
+            case DIAMONDBACK -> WeaponTuning.RAIL_SCOPE_FOV;
+            case HELIOSCOPE -> 1f;
+            case EVENT_HORIZON -> WeaponTuning.HORIZON_SCOPE_FOV;
+        };
+        event.setNewFovModifier(net.minecraft.util.Mth.lerp(zoom, event.getNewFovModifier(), scoped));
     }
 
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && firstPerson() && (railScoped(player) || helioScoped(player) || horizonScoped(player)))
-            event.setMouseSensitivity(event.getMouseSensitivity() * SCOPE_SENSITIVITY);
-    }
-
-    /** Looking through the scope, the weapon itself is out of sight. */
-    @SubscribeEvent
-    public static void onRenderHand(RenderHandEvent event) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && (railScoped(player) || helioScoped(player) || horizonScoped(player))) event.setCanceled(true);
-    }
-
-    /** The Diamondback's HUD brings its own reticle. */
-    @SubscribeEvent
-    public static void onGuiLayer(RenderGuiLayerEvent.Pre event) {
-        if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR)) return;
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && firstPerson() && (player.getMainHandItem().getItem() instanceof DiamondbackItem || helioScoped(player) || horizonScoped(player)))
-            event.setCanceled(true);
+        if (player == null || !firstPerson()) return;
+        float aim = com.hooman.hypercrown.client.gun.GunView.aim(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        if (aim > 0 && com.hooman.hypercrown.client.gun.Gun.of(player.getMainHandItem()) != com.hooman.hypercrown.client.gun.Gun.HELIOSCOPE) event.setMouseSensitivity(event.getMouseSensitivity() * net.minecraft.util.Mth.lerp(aim, 1, SCOPE_SENSITIVITY));
     }
 }

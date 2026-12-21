@@ -11,7 +11,7 @@ public final class HypercrownClientConfig {
     public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES, ICE_WEAPONS_WITH_SHADER_PACKS;
     public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS;
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
-    public static final ModConfigSpec.BooleanValue CROWN_AURA_FIRST_PERSON, CROWN_GEM_BAR, GEM_STANDS, GEM_AURAS;
+    public static final ModConfigSpec.BooleanValue CROWN_AURA_FIRST_PERSON, CROWN_GEM_BAR, GEM_STANDS, GEM_AURAS, TRIM_BLOOM;
 
     public enum Quality { LOW, MEDIUM, HIGH }
 
@@ -48,6 +48,10 @@ public final class HypercrownClientConfig {
                 "Hypercrown is switched to).").define("auras", true);
         GEM_STANDS = b.comment("Draw gem stands: a figure of the gem looming behind its holder's shoulder, yours and everyone else's.")
                 .define("stands", false);
+        b.pop();
+        b.comment("Neon armor trims (put on at a smithing table with a Glow Ink Sac).").push("trims");
+        TRIM_BLOOM = b.comment("Draw a glow (bloom) around neon trims. Off, they still light up. Always off while an Iris shader pack is in use.")
+                .define("trimBloom", true);
         b.pop();
         SPEC = b.build();
     }

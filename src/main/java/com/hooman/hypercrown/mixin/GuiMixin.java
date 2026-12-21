@@ -10,11 +10,14 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Titles that fit: the game draws a title four times the size of chat text (its subtitle twice) and never shrinks it, so a
  * long one ("SOMEVERYLONGNAME HAS ARRIVED", Hyperwarp's) ran off both sides of the screen. A title or subtitle too wide is
- * drawn smaller, just enough to fit with a margin; any that fit already are drawn as before.
+ * drawn smaller, just enough to fit with a margin; any that fit already are drawn as before. And an item with a neon name
+ * shows it in neon above the hotbar.
  */
 @Mixin(Gui.class)
 public abstract class GuiMixin {
@@ -23,6 +26,17 @@ public abstract class GuiMixin {
 
     @Shadow @Nullable protected Component title;
     @Shadow @Nullable protected Component subtitle;
+    @Shadow @org.spongepowered.asm.mixin.Final private Minecraft minecraft;
+    @Shadow private int toolHighlightTimer;
+    @Shadow private net.minecraft.world.item.ItemStack lastToolHighlight;
+    @Shadow public abstract net.minecraft.client.gui.Font getFont();
+
+    /** An item with a neon name shows it moving and glowing above the hotbar when switched to. */
+    @Inject(method = "renderSelectedItemName(Lnet/minecraft/client/gui/GuiGraphics;I)V", at = @At("HEAD"), cancellable = true)
+    private void hypercrown$neonItemName(net.minecraft.client.gui.GuiGraphics g, int yShift, CallbackInfo ci) {
+        if (com.hooman.hypercrown.client.name.NameGlow.selectedItemName(g, minecraft, getFont(), lastToolHighlight, toolHighlightTimer, yShift))
+            ci.cancel();
+    }
 
     @WrapOperation(method = "renderTitle", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V", ordinal = 0))
     private void hypercrown$fitTitle(PoseStack pose, float x, float y, float z, Operation<Void> original) {

@@ -54,8 +54,17 @@ public final class UiShots {
 
     private record Step(String name, Consumer<Minecraft> setup, int ticks, boolean shoot) {}
 
-    private static void step(String name, Consumer<Minecraft> setup, int ticks) { STEPS.add(new Step(name, setup, ticks, true)); }
-    private static void act(Consumer<Minecraft> setup, int ticks) { STEPS.add(new Step(null, setup, ticks, false)); }
+    /** A screenshot named {@code uishot_<name>.png}, taken {@code ticks} after {@code setup} runs. */
+    public static void step(String name, Consumer<Minecraft> setup, int ticks) { STEPS.add(new Step(name, setup, ticks, true)); }
+    /** Something done between screenshots, then {@code ticks} waited. */
+    public static void act(Consumer<Minecraft> setup, int ticks) { STEPS.add(new Step(null, setup, ticks, false)); }
+
+    /** Sections other mods add (Winter SMP's "winter"), run when {@code hypercrown.uiShotsOnly} names them. */
+    private static final java.util.Map<String, Runnable> SECTIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void addSection(String only, Runnable plan) {
+        SECTIONS.put(only, plan);
+    }
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -93,7 +102,8 @@ public final class UiShots {
                 registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
     }
 
-    private static void server(Minecraft mc, Consumer<ServerPlayer> action) {
+    /** Runs on the integrated server, with the shooting player. */
+    public static void server(Minecraft mc, Consumer<ServerPlayer> action) {
         var server = mc.getSingleplayerServer();
         var id = mc.player.getUUID();
         server.execute(() -> {
@@ -375,6 +385,186 @@ public final class UiShots {
         return stack;
     }
 
+    /** A piece of armor with a trim and, if {@code glow} isn't null, a neon glow. */
+    private static ItemStack neon(net.minecraft.core.RegistryAccess access, net.minecraft.world.item.Item item,
+                                  net.minecraft.resources.ResourceKey<net.minecraft.world.item.armortrim.TrimPattern> pattern,
+                                  net.minecraft.resources.ResourceKey<net.minecraft.world.item.armortrim.TrimMaterial> material,
+                                  com.hooman.hypercrown.trim.TrimGlow glow) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.armortrim.ArmorTrim(
+                access.registryOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL).getHolderOrThrow(material),
+                access.registryOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN).getHolderOrThrow(pattern)));
+        if (glow != null) stack.set(ModRegistries.TRIM_GLOW.get(), glow);
+        return stack;
+    }
+
+    /** Dresses the player in iron armor with this trim and glow. */
+    private static void wearNeon(Minecraft mc, net.minecraft.resources.ResourceKey<net.minecraft.world.item.armortrim.TrimMaterial> material,
+                                 com.hooman.hypercrown.trim.TrimGlow glow) {
+        server(mc, player -> {
+            var access = player.registryAccess();
+            var pattern = net.minecraft.world.item.armortrim.TrimPatterns.SILENCE;
+            player.setItemSlot(EquipmentSlot.HEAD, neon(access, net.minecraft.world.item.Items.IRON_HELMET, net.minecraft.world.item.armortrim.TrimPatterns.EYE, material, glow));
+            player.setItemSlot(EquipmentSlot.CHEST, neon(access, net.minecraft.world.item.Items.IRON_CHESTPLATE, pattern, material, glow));
+            player.setItemSlot(EquipmentSlot.LEGS, neon(access, net.minecraft.world.item.Items.IRON_LEGGINGS, pattern, material, glow));
+            player.setItemSlot(EquipmentSlot.FEET, neon(access, net.minecraft.world.item.Items.IRON_BOOTS, pattern, material, glow));
+        });
+    }
+
+    /** See the neon_trims mode. At GUI scale 2. */
+    private static void neonTrimShots() {
+        var diamond = net.minecraft.world.item.armortrim.TrimMaterials.DIAMOND;
+        var prismatic = com.hooman.hypercrown.trim.TrimGlow.PRISMATIC;
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            server(mc, player -> {
+                player.serverLevel().setDayTime(18000);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 10);
+            });
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }, 20);
+        act(mc -> wearNeon(mc, diamond, null), 20);
+        step("neon_plain", mc -> {}, 5);
+        act(mc -> wearNeon(mc, diamond, com.hooman.hypercrown.trim.TrimGlow.STEADY), 20);
+        step("neon_steady", mc -> {}, 5);
+        act(mc -> wearNeon(mc, net.minecraft.world.item.armortrim.TrimMaterials.REDSTONE, com.hooman.hypercrown.trim.TrimGlow.PULSE), 20);
+        step("neon_pulse_a", mc -> {}, 20);
+        step("neon_pulse_b", mc -> {}, 5);
+        act(mc -> wearNeon(mc, net.minecraft.world.item.armortrim.TrimMaterials.EMERALD, com.hooman.hypercrown.trim.TrimGlow.WAVE), 20);
+        step("neon_wave_a", mc -> {}, 10);
+        step("neon_wave_b", mc -> {}, 10);
+        step("neon_wave_c", mc -> {}, 5);
+        act(mc -> wearNeon(mc, prismatic, com.hooman.hypercrown.trim.TrimGlow.STEADY), 20);
+        step("neon_prismatic_a", mc -> {}, 30);
+        step("neon_prismatic_b", mc -> {}, 5);
+        act(mc -> wearNeon(mc, prismatic, com.hooman.hypercrown.trim.TrimGlow.WAVE), 20);
+        step("neon_prismatic_wave", mc -> {}, 5);
+        act(mc -> server(mc, player -> player.serverLevel().setDayTime(6000)), 20);
+        act(mc -> wearNeon(mc, prismatic, null), 20);
+        step("neon_prismatic_day", mc -> {}, 5);
+        act(mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> {
+                var access = player.registryAccess();
+                player.getInventory().setItem(0, neon(access, net.minecraft.world.item.Items.DIAMOND_CHESTPLATE, net.minecraft.world.item.armortrim.TrimPatterns.SILENCE, prismatic, null));
+                player.getInventory().setItem(1, neon(access, net.minecraft.world.item.Items.NETHERITE_HELMET, net.minecraft.world.item.armortrim.TrimPatterns.EYE, prismatic, null));
+                player.getInventory().setItem(2, new ItemStack(ModRegistries.PRISMATIC_SHARD.get()));
+                player.getInventory().setItem(4, neon(access, net.minecraft.world.item.Items.IRON_CHESTPLATE, net.minecraft.world.item.armortrim.TrimPatterns.SILENCE,
+                        net.minecraft.world.item.armortrim.TrimMaterials.AMETHYST, null)); // amethyst must keep its own icon
+                player.getInventory().setItem(3, neon(access, net.minecraft.world.item.Items.IRON_LEGGINGS, net.minecraft.world.item.armortrim.TrimPatterns.RIB,
+                        net.minecraft.world.item.armortrim.TrimMaterials.GOLD, com.hooman.hypercrown.trim.TrimGlow.FLICKER));
+            });
+        }, 20);
+        step("neon_inventory", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
+        step("neon_tooltip", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(3), 8 + 3 * 18 + 8, 142 + 8)), 10);
+        step("neon_tooltip_prismatic", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(0), 8 + 8, 142 + 8)), 10);
+        act(mc -> mc.setScreen(null), 5);
+    }
+
+    private static ItemStack neonNamed(net.minecraft.world.item.Item item, @org.jetbrains.annotations.Nullable String name, com.hooman.hypercrown.name.NameStyle style) {
+        ItemStack stack = new ItemStack(item);
+        if (name != null) stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        stack.set(ModRegistries.NAME_STYLE.get(), style);
+        return stack;
+    }
+
+    /** See the rainbow_names mode: neon names above the hotbar, in tooltips, at the anvil, over a dropped item and a framed one. */
+    private static void rainbowNameShots() {
+        var rainbow = com.hooman.hypercrown.name.NameStyle.RAINBOW;
+        var blue = new com.hooman.hypercrown.name.NameStyle(com.hooman.hypercrown.name.NameStyle.neon(net.minecraft.world.item.DyeColor.LIGHT_BLUE));
+        var lime = new com.hooman.hypercrown.name.NameStyle(com.hooman.hypercrown.name.NameStyle.neon(net.minecraft.world.item.DyeColor.LIME));
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> {
+                player.serverLevel().setDayTime(18000);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 180, 0);
+                var inv = player.getInventory();
+                inv.setItem(2, neonNamed(net.minecraft.world.item.Items.NETHERITE_SWORD, "Starfall", rainbow));
+                inv.setItem(3, neonNamed(net.minecraft.world.item.Items.DIAMOND_AXE, "Frostbite", blue));
+                inv.setItem(4, neonNamed(net.minecraft.world.item.Items.BOW, null, rainbow));
+                inv.setItem(5, neonNamed(net.minecraft.world.item.Items.MACE, "Hypercrown", rainbow));
+            });
+        }, 20);
+        act(mc -> mc.player.getInventory().selected = 2, 4);
+        step("rainbow_hotbar_a", mc -> {}, 6);
+        step("rainbow_hotbar_b", mc -> {}, 4);
+        act(mc -> mc.player.getInventory().selected = 3, 4);
+        step("rainbow_hotbar_dye", mc -> {}, 6);
+        act(mc -> mc.player.getInventory().selected = 5, 4);
+        step("rainbow_hotbar_long", mc -> {}, 6);
+        act(mc -> mc.player.getInventory().selected = 0, 40);
+        step("rainbow_tooltip", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(2), 8 + 2 * 18 + 8, 142 + 8)), 10);
+        step("rainbow_tooltip_dye", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(3), 8 + 3 * 18 + 8, 142 + 8)), 10);
+        step("rainbow_tooltip_unnamed", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(4), 8 + 4 * 18 + 8, 142 + 8)), 10);
+        // The anvil: a sword, a shard, a new name.
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                var level = player.serverLevel();
+                net.minecraft.core.BlockPos at = player.blockPosition().south(3);
+                level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState());
+                player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, user) -> new net.minecraft.world.inventory.AnvilMenu(id, inventory,
+                        net.minecraft.world.inventory.ContainerLevelAccess.create(level, at)), net.minecraft.network.chat.Component.translatable("container.repair")));
+                if (player.containerMenu instanceof net.minecraft.world.inventory.AnvilMenu menu) {
+                    menu.getSlot(0).set(new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                    menu.getSlot(1).set(new ItemStack(ModRegistries.PRISMATIC_SHARD.get()));
+                    menu.setItemName("Comet");
+                }
+            });
+        }, 20);
+        step("rainbow_anvil", mc -> {}, 5);
+        // In the world: a dropped sword ahead, and a framed axe on a wall beyond, looked at.
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                var level = player.serverLevel();
+                net.minecraft.core.BlockPos feet = player.blockPosition();
+                level.setBlockAndUpdate(feet.north(3), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(feet.south(3), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                net.minecraft.core.BlockPos wall = feet.above().north(3);
+                level.setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, wall.south(), net.minecraft.core.Direction.SOUTH);
+                frame.setItem(neonNamed(net.minecraft.world.item.Items.DIAMOND_AXE, "Frostbite", blue), false);
+                level.addFreshEntity(frame);
+                var dropped = new net.minecraft.world.entity.item.ItemEntity(level, player.getX() + 1.2, player.getY(), player.getZ() - 2.3,
+                        neonNamed(net.minecraft.world.item.Items.NETHERITE_SWORD, "Starfall", rainbow));
+                dropped.setNeverPickUp();
+                dropped.setUnlimitedLifetime();
+                dropped.setDeltaMovement(0, 0, 0);
+                level.addFreshEntity(dropped);
+                var dropped2 = new net.minecraft.world.entity.item.ItemEntity(level, player.getX() - 1.2, player.getY(), player.getZ() - 2.5,
+                        neonNamed(net.minecraft.world.item.Items.EMERALD, "Lucky", lime));
+                dropped2.setNeverPickUp();
+                dropped2.setUnlimitedLifetime();
+                dropped2.setDeltaMovement(0, 0, 0);
+                level.addFreshEntity(dropped2);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 180, 2);
+            });
+        }, 30);
+        step("rainbow_world_a", mc -> {}, 6);
+        step("rainbow_world_b", mc -> {}, 5);
+    }
+
+    /** See the neon_moving mode: glowing trims while walking, a frame every few ticks, to catch the glow flickering. */
+    private static void neonMovingShots() {
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            server(mc, player -> {
+                player.serverLevel().setDayTime(18000);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 10);
+            });
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }, 20);
+        act(mc -> wearNeon(mc, net.minecraft.world.item.armortrim.TrimMaterials.DIAMOND, com.hooman.hypercrown.trim.TrimGlow.STEADY), 20);
+        act(mc -> mc.options.keyUp.setDown(true), 10);
+        for (int i = 0; i < 6; i++) step("neon_moving_" + i, mc -> {}, 3);
+        act(mc -> mc.options.keyUp.setDown(false), 5);
+    }
+
     /** See the regalia_trim mode. At GUI scale 2. */
     private static void regaliaTrimShots() {
         act(mc -> {
@@ -403,6 +593,265 @@ public final class UiShots {
         step("regalia_trim_inventory", mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), 10);
         step("regalia_trim_tooltip", mc -> mc.setScreen(new TooltipPreview(mc.player.getItemBySlot(EquipmentSlot.CHEST), 8 + 8, 8 + 8)), 10);
         act(mc -> mc.setScreen(null), 5);
+    }
+
+    /** See the commands mode. At GUI scale 2. */
+    private static void commandShots() {
+        act(mc -> { mc.setScreen(null); scale(mc, 2); }, 10);
+        step("commands_player", mc -> CrownManualScreen.openAt("server", 7), 10);
+        step("commands_op_about", mc -> CrownManualScreen.openAt("operator", 0), 10);
+        step("commands_op_crown", mc -> CrownManualScreen.openAt("operator", 1), 10);
+        step("commands_op_bans", mc -> CrownManualScreen.openAt("operator", 6), 10);
+        step("commands_op_dev", mc -> CrownManualScreen.openAt("operator", 7), 10);
+        // Not an operator: the chapter is gone (the last chapter is Forged Weapons).
+        act(mc -> { mc.setScreen(null); mc.player.setPermissionLevel(0); }, 5);
+        step("commands_not_op", mc -> CrownManualScreen.openAt("operator", 0), 10);
+        act(mc -> { mc.setScreen(null); mc.player.setPermissionLevel(4); }, 5);
+    }
+
+    /** See the style_manual mode: the Style & Cosmetics chapter's three pages. At GUI scale 2. */
+    private static void styleManualShots() {
+        act(mc -> { mc.setScreen(null); scale(mc, 2); }, 10);
+        step("style_neon_trims", mc -> CrownManualScreen.openAt("style", 0), 10);
+        step("style_prismatic", mc -> CrownManualScreen.openAt("style", 1), 10);
+        step("style_neon_names", mc -> CrownManualScreen.openAt("style", 2), 10);
+        act(mc -> mc.setScreen(null), 5);
+    }
+
+    /** See the guns mode: the Diamondback, Event Horizon and Helioscope in first person: held, aimed, fired, and in third person. */
+    private static void gunShots() {
+        act(mc -> {
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> {
+                player.serverLevel().setDayTime(6000);
+                player.server.setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), 180, 0);
+                var inv = player.getInventory();
+                inv.setItem(0, com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK.outputStack());
+                inv.setItem(1, com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON.outputStack());
+                inv.setItem(2, com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE.outputStack());
+                inv.setItem(9, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 64));
+                inv.setItem(10, new ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 16));
+                inv.setItem(11, new ItemStack(com.hooman.hypercrown.registry.ModRegistries.SINGULARITY_MISSILE.get(), 16));
+                // A target to shoot at.
+                var zombie = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+                if (zombie != null) {
+                    zombie.moveTo(player.getX(), player.getY(), player.getZ() - 5, 0, 0);
+                    zombie.setNoAi(true);
+                    zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+                    zombie.setHealth(1000);
+                    zombie.setPersistenceRequired();
+                    player.serverLevel().addFreshEntity(zombie);
+                }
+            });
+        }, 30);
+        int[] slots = {0, 1, 2};
+        String[] names = {"diamondback", "horizon", "helio"};
+        for (int i = 0; i < 3; i++) {
+            int slot = slots[i];
+            String name = names[i];
+            if (slot == 2) act(mc -> {}, 150); // until the Event Horizon's hole has closed
+            act(mc -> mc.player.getInventory().selected = slot, slot == 2 ? 1 : 3);
+            if (slot == 2) { // the Helioscope twirls up into the hand
+                step("gun_helio_twirl_a", mc -> {}, 3);
+                step("gun_helio_twirl_b", mc -> {}, 3);
+                step("gun_helio_twirl_c", mc -> {}, 3);
+                step("gun_helio_twirl_d", mc -> {}, 3);
+                step("gun_helio_twirl_e", mc -> {}, 3);
+                step("gun_helio_twirl_f", mc -> {}, 3);
+                step("gun_helio_twirl_g", mc -> {}, 3);
+                step("gun_helio_twirl_h", mc -> {}, 3);
+            }
+            step("gun_" + name + "_equip", mc -> {}, 2);
+            if (slot == 2) act(mc -> server(mc, player -> player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(),
+                    com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX * 6 / 10)), 1);
+            step("gun_" + name + "_hip", mc -> {}, 20);
+            act(mc -> mc.options.keyUse.setDown(true), 3);
+            step("gun_" + name + "_raising", mc -> {}, 2);
+            step("gun_" + name + "_aim", mc -> {}, 20);
+            if (slot == 2) { // the held ray burning a spot, then a flare through the glass
+                act(mc -> mc.player.setXRot(18), 50);
+                step("gun_helio_burn", mc -> {}, 1);
+                act(mc -> server(mc, player -> player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(),
+                        com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX)), 2);
+                act(mc -> mc.options.keyAttack.setDown(true), 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 3);
+                step("gun_helio_flare_star", mc -> {}, 1);
+                act(mc -> {}, 4);
+                step("gun_helio_flare_burst", mc -> {}, 1);
+                act(mc -> {}, 6);
+                step("gun_helio_flare_ray", mc -> {}, 1);
+                act(mc -> { mc.options.keyUse.setDown(false); mc.player.setXRot(0); }, 100);
+                // From the hip, seen from in front.
+                act(mc -> server(mc, player -> {
+                    player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
+                    player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(), com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX);
+                }), 4);
+                act(mc -> mc.options.keyAttack.setDown(true), 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 4);
+                step("gun_helio_flare_hip_star", mc -> {}, 1);
+                act(mc -> {}, 9);
+                step("gun_helio_flare_hip", mc -> {}, 1);
+                act(mc -> {}, 60);
+                act(mc -> server(mc, player -> {
+                    player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
+                    player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(), com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX);
+                }), 4);
+                // As someone standing off to the side sees it.
+                int[] stand = new int[1];
+                act(mc -> {
+                    mc.player.setXRot(12);
+                    Vec3 at = mc.player.position(), look = Vec3.directionFromRotation(0, mc.player.getYRot());
+                    Vec3 right = new Vec3(-look.z, 0, look.x);
+                    fixedCamera(mc, stand, at.add(right.scale(-8)).add(look.scale(1)).add(0, 1.2, 0), at.add(look.scale(4)).add(0, 1, 0));
+                }, 6);
+                act(mc -> { if (mc.level.getEntity(stand[0]) != null) mc.setCameraEntity(mc.level.getEntity(stand[0])); mc.options.hideGui = true; }, 4);
+                act(mc -> mc.options.keyAttack.setDown(true), 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 4);
+                step("gun_helio_flare_third_star", mc -> {}, 1);
+                act(mc -> {}, 9);
+                step("gun_helio_flare_third", mc -> {}, 1);
+                act(mc -> {
+                    mc.setCameraEntity(mc.player);
+                    mc.options.hideGui = false;
+                    mc.player.setXRot(0);
+                    server(mc, player -> { var camera = player.serverLevel().getEntity(stand[0]); if (camera != null) camera.discard(); });
+                }, 60);
+                act(mc -> server(mc, player -> player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(),
+                        com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX)), 2);
+                act(mc -> mc.options.keyUse.setDown(true), 1);
+            }
+            if (slot == 0) {
+                act(mc -> mc.options.keyAttack.setDown(true), 25);
+                step("gun_diamondback_charged", mc -> {}, 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 3);
+                step("gun_diamondback_fired", mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = 0.02f, 1);
+                step("gun_diamondback_recoil", mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = 0.09f, 1);
+                act(mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = -1, 1);
+                step("gun_diamondback_reload", mc -> {}, 10);
+            }
+            act(mc -> mc.options.keyUse.setDown(false), 1);
+            if (slot == 1) {
+                act(mc -> {}, 3);
+                step("gun_horizon_fired", mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = 0.02f, 1);
+                step("gun_horizon_recoil", mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = 0.09f, 1);
+                act(mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = -1, 1);
+                // The reload plays over the last 32 ticks of the cooldown: shorten it to 40 to get there.
+                act(mc -> {
+                    server(mc, player -> player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), 40));
+                    com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.GunShotPayload(mc.player.getId(), 1, 0, 40));
+                }, 12);
+                step("gun_horizon_reload_open", mc -> {}, 8);
+                step("gun_horizon_reload_load", mc -> {}, 8);
+                step("gun_horizon_reload_close", mc -> {}, 10);
+            }
+            act(mc -> {}, 20);
+        }
+        // Hip-fire, and walking and sprinting with it.
+        act(mc -> mc.player.getInventory().selected = 0, 40);
+        act(mc -> { mc.options.keyAttack.setDown(true); }, 3);
+        act(mc -> mc.options.keyAttack.setDown(false), 3);
+        step("gun_diamondback_hipfire", mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = 0.02f, 1);
+        act(mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = -1, 1);
+        step("gun_diamondback_hipreload", mc -> {}, 4);
+        // Charging at the hip: the coils light around the barrel in your hands.
+        act(mc -> {}, 20);
+        act(mc -> mc.options.keyAttack.setDown(true), 12);
+        step("gun_diamondback_hipcharge", mc -> {}, 1);
+        act(mc -> {}, 20);
+        step("gun_diamondback_hipcharge2", mc -> {}, 1);
+        act(mc -> mc.options.keyAttack.setDown(false), 40);
+        // The muzzle flash alone, without the shot's own effects: a shot as the client hears of it, held still.
+        act(mc -> {}, 20);
+        step("gun_flash_diamondback", mc -> {
+            com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.GunShotPayload(mc.player.getId(), 0, 2, 1));
+            com.hooman.hypercrown.client.gun.GunView.debugAge = 0.015f;
+        }, 1);
+        // The same through the scope, where the gun is out of sight: the lens lights up.
+        act(mc -> { com.hooman.hypercrown.client.gun.GunView.debugAge = -1; mc.options.keyUse.setDown(true); }, 20);
+        step("gun_flash_scoped", mc -> {
+            com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.GunShotPayload(mc.player.getId(), 0, 1, 1));
+            com.hooman.hypercrown.client.gun.GunView.debugAge = 0.03f;
+        }, 1);
+        act(mc -> { com.hooman.hypercrown.client.gun.GunView.debugAge = -1; mc.options.keyUse.setDown(false); mc.player.getInventory().selected = 1; }, 20);
+        step("gun_flash_horizon", mc -> {
+            com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.GunShotPayload(mc.player.getId(), 1, 0, 1));
+            com.hooman.hypercrown.client.gun.GunView.debugAge = 0.015f;
+        }, 1);
+        act(mc -> { com.hooman.hypercrown.client.gun.GunView.debugAge = -1; mc.player.getInventory().selected = 0; }, 20);
+        // The hit marker and the kill marker, drawn as they come in.
+        step("gun_hit_marker", mc -> {
+            com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.HitMarkerPayload(false));
+            com.hooman.hypercrown.client.gun.GunView.debugAge = 0.03f;
+        }, 1);
+        step("gun_kill_marker", mc -> com.hooman.hypercrown.client.gun.GunView.receive(new com.hooman.hypercrown.network.HitMarkerPayload(true)), 1);
+        act(mc -> com.hooman.hypercrown.client.gun.GunView.debugAge = -1, 1);
+        // The Event Horizon's crosshair at the hip, opened up by walking.
+        act(mc -> mc.player.getInventory().selected = 1, 25);
+        step("gun_horizon_crosshair", mc -> {}, 2);
+        act(mc -> mc.options.keyUp.setDown(true), 10);
+        step("gun_diamondback_walk", mc -> {}, 3);
+        act(mc -> mc.options.keySprint.setDown(true), 10);
+        step("gun_diamondback_sprint", mc -> {}, 3);
+        act(mc -> { mc.options.keySprint.setDown(false); mc.options.keyUp.setDown(false); }, 10);
+        // Third person, from the front, aiming each. The target would stand between the camera and you: it goes.
+        act(mc -> {
+            server(mc, player -> player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(16)).forEach(net.minecraft.world.entity.Entity::discard));
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }, 5);
+        act(mc -> { mc.player.getInventory().selected = 0; mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); }, 10);
+        step("gun_diamondback_third_hold", mc -> {}, 2);
+        act(mc -> mc.options.keyAttack.setDown(true), 30);
+        step("gun_diamondback_third_charge", mc -> {}, 1);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), 2);
+        step("gun_diamondback_third_charge_back", mc -> {}, 1);
+        act(mc -> mc.options.keyAttack.setDown(false), 30);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 5);
+        for (int i = 0; i < 3; i++) {
+            int slot = slots[i];
+            String name = names[i];
+            if (slot == 2) act(mc -> {}, 150); // until the Event Horizon's hole has closed
+            act(mc -> mc.player.getInventory().selected = slot, 10);
+            act(mc -> mc.options.keyUse.setDown(true), 15);
+            step("gun_" + name + "_third", mc -> {}, 2);
+            act(mc -> mc.options.keyUse.setDown(false), 5);
+        }
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), 5);
+        // The Event Horizon's pearl round: sneak and fire. A small burst, then a hole that pulls for a moment.
+        Consumer<Minecraft> ready = mc -> server(mc, player -> player.getCooldowns().removeCooldown(com.hooman.hypercrown.registry.ModRegistries.CROWN_FORGED_WEAPONS
+                .get(com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON).get()));
+        act(mc -> { ready.accept(mc); mc.player.getInventory().selected = 1; mc.player.setXRot(12); }, 10);
+        act(mc -> { mc.options.keyShift.setDown(true); mc.options.keyUse.setDown(true); }, 2);
+        act(mc -> mc.options.keyUse.setDown(false), 5);
+        step("gun_horizon_pearl_burst", mc -> {}, 1);
+        act(mc -> {}, 6);
+        step("gun_horizon_pearl_hole", mc -> {}, 1);
+        act(mc -> mc.options.keyShift.setDown(false), 40);
+        // A rocket jump: a pearl at your feet, seen from the front.
+        act(mc -> { ready.accept(mc); mc.player.setXRot(89); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); }, 5);
+        act(mc -> { mc.options.keyShift.setDown(true); mc.options.keyUse.setDown(true); }, 2);
+        act(mc -> { mc.options.keyUse.setDown(false); mc.options.keyShift.setDown(false); }, 7);
+        step("gun_horizon_rocket_jump", mc -> {}, 1);
+        act(mc -> { mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); mc.player.setXRot(0); }, 40);
+        // A black hole off to the side (its black disc should sit inside its rings), then falling into one.
+        java.util.function.BiConsumer<Minecraft, Vec3> hole = (mc, offset) -> server(mc, player -> {
+            Vec3 eye = player.getEyePosition(), look = player.getLookAngle(), side = look.cross(new Vec3(0, 1, 0)).normalize();
+            Vec3 at = eye.add(look.scale(offset.z)).add(side.scale(offset.x)).add(0, offset.y, 0);
+            com.hooman.hypercrown.gem.GemVisuals.send(player.serverLevel(), com.hooman.hypercrown.gem.GemVisuals.Kind.WEAPON,
+                    com.hooman.hypercrown.gem.CatastropheGem.SHADOW_AMETHYST, at, null, (float) com.hooman.hypercrown.weapon.WeaponTuning.HOLE_RADIUS,
+                    com.hooman.hypercrown.weapon.WeaponTuning.MODE_HOLE, 60, 7L, 0, null);
+        });
+        act(mc -> { mc.player.setXRot(5); hole.accept(mc, new Vec3(13, 2, 22)); }, 24);
+        step("gun_horizon_hole_aside", mc -> {}, 1);
+        act(mc -> {}, 60);
+        act(mc -> hole.accept(mc, new Vec3(0, 0, 4.2)), 24);
+        step("gun_horizon_hole_falling", mc -> {}, 1);
+        act(mc -> {}, 60);
+        act(mc -> hole.accept(mc, new Vec3(0, 0, 1.2)), 24);
+        step("gun_horizon_hole_inside", mc -> {}, 1);
+        act(mc -> {}, 60);
     }
 
     /** See the workshop mode. At GUI scale 2. */
@@ -2872,11 +3321,44 @@ public final class UiShots {
         }, 20);
         step("fb_starter_spin", mc -> { if (mc.screen instanceof StarterGemScreen screen) screen.previewReveal(CatastropheGem.TECTONIC_JADE); }, 28);
         step("fb_starter_reveal", mc -> {}, 120);
-        step("fb_tracker_screen", mc -> com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(true,
-                java.util.Optional.of(Component.literal("Hypercrown: Steve holds it, 41:20 left • near 1200, -340")),
-                java.util.Optional.of(Component.literal("Dragon Egg: dropped in the End, near 30, 12")))), 20);
-        step("fb_tracker_none", mc -> com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(false,
-                java.util.Optional.empty(), java.util.Optional.empty())), 10);
+        step("fb_tracker_screen", mc -> {
+            String dim = mc.player.level().dimension().location().toString();
+            int px = (int) mc.player.getX(), pz = (int) mc.player.getZ();
+            com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(true, List.of(
+                    new com.hooman.hypercrown.network.TrackerPayload.Card("crown", "contest", Component.literal("The Hypercrown"), 0xFFF2C14E,
+                            List.of(Component.literal("Steve holds it, 41:20 left \u2022 near " + (px + 160) + ", " + (pz - 96))),
+                            List.of(new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.literal("The Hypercrown"), dim, px + 160, pz - 96, 64))),
+                    new com.hooman.hypercrown.network.TrackerPayload.Card("egg", "contest", Component.literal("The Dragon Egg"), 0xFFB070FF,
+                            List.of(Component.literal("Dropped in the End, near 30, 12")),
+                            List.of(new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.literal("The Dragon Egg"), "minecraft:the_end", 30, 12, 64))),
+                    new com.hooman.hypercrown.network.TrackerPayload.Card("stars", "world", Component.literal("Fallen stars"), 0xFFFFE27A,
+                            List.of(Component.literal("Near " + (px - 700) + ", " + (pz + 420) + " in the Overworld, fell 20 min ago")),
+                            List.of(new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.literal("Fallen star"), dim, px - 700, pz + 420, 64))))));
+        }, 20);
+        step("fb_tracker_world", mc -> {
+            if (mc.screen instanceof com.hooman.hypercrown.client.TrackerTabletScreen screen) screen.showTab("world");
+        }, 4);
+        step("fb_tracker_none", mc -> com.hooman.hypercrown.client.TrackerTabletScreen.open(new com.hooman.hypercrown.network.TrackerPayload(true,
+                List.of(new com.hooman.hypercrown.network.TrackerPayload.Card("contest_off", "contest", Component.translatable("screen.hypercrown.tracker.no_contest_title"),
+                        0xFF3FB8A4, List.of(Component.translatable("screen.hypercrown.tracker.no_contest")))))), 10);
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(ModRegistries.TRACKER_TABLET.get())));
+        }, 10);
+        step("fb_tracker_offhand", mc -> {
+            String dim = mc.player.level().dimension().location().toString();
+            int px = (int) mc.player.getX(), pz = (int) mc.player.getZ();
+            mc.player.setXRot(35);
+            com.hooman.hypercrown.client.TrackerClient.receive(new com.hooman.hypercrown.network.TrackerPayload(false, List.of(
+                    new com.hooman.hypercrown.network.TrackerPayload.Card("crown", "contest", Component.literal("The Hypercrown"), 0xFFF2C14E, List.of(),
+                            List.of(new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.literal("The Hypercrown"), dim, px + 90, pz - 120, 64))),
+                    new com.hooman.hypercrown.network.TrackerPayload.Card("egg", "contest", Component.literal("The Dragon Egg"), 0xFFB070FF, List.of(),
+                            List.of(new com.hooman.hypercrown.network.TrackerPayload.Spot(Component.literal("The Dragon Egg"), dim, px - 900, pz - 300, 64))))));
+        }, 3);
+        act(mc -> {
+            mc.player.setXRot(0);
+            server(mc, player -> player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY));
+        }, 2);
         act(mc -> {
             mc.setScreen(null);
             server(mc, player -> {
@@ -3278,6 +3760,10 @@ public final class UiShots {
         // -Dhypercrown.uiShotsOnly=balance: the balance pass: forged weapons' manual pages, and the messages for the Nether
         // waking the gems and the world's netherite pieces.
         // -Dhypercrown.uiShotsOnly=quests: the Forging Altar, a weapon questline and its ritual.
+        if (SECTIONS.containsKey(only)) {
+            SECTIONS.get(only).run();
+            return;
+        }
         if (only.equals("quests")) {
             questShots();
             return;
@@ -3458,6 +3944,33 @@ public final class UiShots {
         }
         // -Dhypercrown.uiShotsOnly=workshop: the Developer Workshop opened on a workspace with config backups (larger
         // than the old 30,000-character limit), at Whiteout, showing the config's cooldown rather than 0.
+        // -Dhypercrown.uiShotsOnly=commands: the manual's command pages, for players and (only for operators) the operator chapter.
+        if (only.equals("commands")) {
+            commandShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=neon_trims: neon trims worn at night (plain, steady, pulse, wave), the Prismatic trim
+        // (glowing, waving, and by day), and the icons and tooltips.
+        if (only.equals("neon_trims")) {
+            neonTrimShots();
+            return;
+        }
+        if (only.equals("guns")) {
+            gunShots();
+            return;
+        }
+        if (only.equals("style_manual")) {
+            styleManualShots();
+            return;
+        }
+        if (only.equals("rainbow_names")) {
+            rainbowNameShots();
+            return;
+        }
+        if (only.equals("neon_moving")) {
+            neonMovingShots();
+            return;
+        }
         if (only.equals("workshop")) {
             workshopShots();
             return;

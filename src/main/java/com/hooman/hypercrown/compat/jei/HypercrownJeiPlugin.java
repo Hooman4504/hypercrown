@@ -67,6 +67,36 @@ public final class HypercrownJeiPlugin implements IModPlugin {
                 .map(CrownForgeCategory.ForgeRecipe::new).toList());
         registration.addRecipes(CELESTIAL_FOCUSING, java.util.Arrays.stream(CatastropheGem.values())
                 .map(CelestialFocusingCategory.FocusRecipe::new).toList());
+        style(registration);
+    }
+
+    /**
+     * Neon trims and names: what the Prismatic Shard and Glow Ink Sac do (the trim glow is a special smithing recipe JEI
+     * can't show), and the anvil's neon names: a shard, any dye, an ink sac.
+     */
+    private static void style(IRecipeRegistration registration) {
+        registration.addIngredientInfo(com.hooman.hypercrown.registry.ModRegistries.PRISMATIC_SHARD.get(),
+                net.minecraft.network.chat.Component.translatable("jei.hypercrown.info.prismatic_shard"));
+        registration.addIngredientInfo(net.minecraft.world.item.Items.GLOW_INK_SAC,
+                net.minecraft.network.chat.Component.translatable("jei.hypercrown.info.glow_ink_sac"));
+        var factory = registration.getVanillaRecipeFactory();
+        var style = com.hooman.hypercrown.registry.ModRegistries.NAME_STYLE.get();
+        net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+        net.minecraft.world.item.ItemStack rainbow = sword.copy();
+        rainbow.set(style, com.hooman.hypercrown.name.NameStyle.RAINBOW);
+        List<net.minecraft.world.item.ItemStack> dyes = new java.util.ArrayList<>(), dyed = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.DyeColor color : net.minecraft.world.item.DyeColor.values()) {
+            dyes.add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.DyeItem.byColor(color)));
+            net.minecraft.world.item.ItemStack out = sword.copy();
+            out.set(style, new com.hooman.hypercrown.name.NameStyle(com.hooman.hypercrown.name.NameStyle.neon(color)));
+            dyed.add(out);
+        }
+        registration.addRecipes(mezz.jei.api.constants.RecipeTypes.ANVIL, List.of(
+                factory.createAnvilRecipe(sword, List.of(new net.minecraft.world.item.ItemStack(com.hooman.hypercrown.registry.ModRegistries.PRISMATIC_SHARD.get())),
+                        List.of(rainbow), ResourceLocation.fromNamespaceAndPath(HypercrownMod.MODID, "neon_name_rainbow")),
+                factory.createAnvilRecipe(sword, dyes, dyed, ResourceLocation.fromNamespaceAndPath(HypercrownMod.MODID, "neon_name_dye")),
+                factory.createAnvilRecipe(rainbow, List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.INK_SAC)),
+                        List.of(sword), ResourceLocation.fromNamespaceAndPath(HypercrownMod.MODID, "neon_name_remove"))));
     }
 
     public record FinalAssemblyRecipe() {}

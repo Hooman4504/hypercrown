@@ -24,6 +24,8 @@ final class GemFxPainters {
         float[] flashColor = Fx.WHITE;
         /** The strongest rift's lensing: strength, then its screen center, half extents (screen heights) and roll. */
         float warp, warpX, warpY, warpWidth, warpHeight, warpRoll;
+        /** How far inside a black hole the camera is: the view closes to a bent circle of light in the dark. */
+        float tunnel;
 
         /**
          * Up to two rings of bent space on screen (teleports, blasts): strength, center x and y (0..1, origin bottom
@@ -414,11 +416,22 @@ final class GemFxPainters {
     /** Asks for the screen to be lensed around the rift, if it is the strongest one and in front of the camera. */
     static void warp(FxDraw d, Accents accents, Vec3 c, Vec3 right, Vec3 normal, double width, double height, float strength) {
         if (strength <= accents.warp) return;
+        // Up close (inside it, or flying over it) the bend would swallow the whole view: it fades out instead.
+        double size = Math.max(width, height), distance = d.camera().distanceTo(c);
+        strength *= (float) Fx.clamp01((distance - size * 1.2) / (size * 1.5));
+        if (strength <= accents.warp) return;
         float[] center = d.project(c), tip = d.project(c.add(right.scale(width))), top = d.project(c.add(normal.scale(height)));
         if (center == null || tip == null || top == null) return;
         float aspect = d.aspect();
         float tx = (tip[0] - center[0]) * aspect, ty = tip[1] - center[1];
         float ux = (top[0] - center[0]) * aspect, uy = top[1] - center[1];
+        // Strongest straight ahead, easing off smoothly the farther from the middle of the view it is, and gone by about
+        // the screen's edge. Measured as an angle, not on screen: near the edge of view a point's place on screen and its
+        // size there run off toward infinity, and the bend went with them, stretching the whole picture.
+        double angular = Math.atan(size / Math.max(0.1, distance));
+        float fade = Fx.clamp01(1 - (d.offAxis(c) - 0.12 - 0.3 * angular) / 0.75);
+        strength *= fade * fade * (3 - 2 * fade);
+        if (strength <= accents.warp) return;
         accents.warp = strength;
         accents.warpX = center[0];
         accents.warpY = center[1];

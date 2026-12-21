@@ -56,6 +56,12 @@
       }
     },
     {
+      "model": "minecraft:item/netherite_leggings_prismatic_trim",
+      "predicate": {
+        "trim_type": 0.95
+      }
+    },
+    {
       "model": "minecraft:item/netherite_leggings_amethyst_trim",
       "predicate": {
         "trim_type": 1.0

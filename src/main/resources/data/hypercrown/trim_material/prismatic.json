@@ -1,0 +1,9 @@
+{
+  "asset_name": "prismatic",
+  "description": {
+    "translate": "trim_material.hypercrown.prismatic",
+    "color": "#E58BFF"
+  },
+  "ingredient": "hypercrown:prismatic_shard",
+  "item_model_index": 0.95
+}

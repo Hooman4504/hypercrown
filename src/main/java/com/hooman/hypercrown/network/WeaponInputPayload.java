@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** Client -> server: what the attack button did with a forged weapon in hand. Vanilla says nothing about a swing at air. */
 public record WeaponInputPayload(Action action) implements CustomPacketPayload {
-    public enum Action { SWING, RAIL_CHARGE, RAIL_FIRE, RAIL_CANCEL }
+    public enum Action { SWING, RAIL_CHARGE, RAIL_FIRE, RAIL_CANCEL, HELIO_FLARE }
 
     public static final Type<WeaponInputPayload> TYPE = new Type<>(HypercrownMod.id("weapon_input"));
     public static final StreamCodec<ByteBuf, WeaponInputPayload> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(

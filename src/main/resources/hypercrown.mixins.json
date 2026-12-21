@@ -16,10 +16,13 @@
   ],
   "client": [
     "GuiMixin",
+    "HumanoidArmorLayerMixin",
+    "ItemInHandRendererMixin",
     "IrisDimensionMixin",
     "LevelRendererMixin",
     "LocalPlayerMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "PlayerItemInHandLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

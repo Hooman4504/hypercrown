@@ -17,6 +17,15 @@
         "class": "com/hooman/hypercrown/client/weapon/IceSpearPose",
         "field": "BRACE"
       }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "HYPERCROWN_GUN",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/hooman/hypercrown/client/gun/GunPose",
+        "field": "POSE"
+      }
     }
   ]
 }

@@ -1,8 +1,5 @@
 package com.hooman.hypercrown.item;
 
-import com.hooman.hypercrown.event.CrownContest;
-import com.hooman.hypercrown.event.CrownHold;
-import com.hooman.hypercrown.network.TrackerPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * The Tracker Tablet: a cheap copper slate for those who want to follow the crown contest. Held in either hand, it shows
@@ -35,9 +31,7 @@ public final class TrackerTabletItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer server) {
             com.hooman.hypercrown.event.Trackables.look(server, System.currentTimeMillis()); // what you carry yourself shows at once
-            PacketDistributor.sendToPlayer(server, new TrackerPayload(CrownContest.active(),
-                    Optional.ofNullable(CrownHold.trackerCrown()), Optional.ofNullable(CrownHold.trackerEgg()),
-                    com.hooman.hypercrown.event.Trackables.cards(server.getServer())));
+            PacketDistributor.sendToPlayer(server, com.hooman.hypercrown.event.Trackables.payload(server, true));
             level.playSound(null, player.blockPosition(), SoundEvents.UI_LOOM_SELECT_PATTERN, SoundSource.PLAYERS, 0.6f, 1.6f);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

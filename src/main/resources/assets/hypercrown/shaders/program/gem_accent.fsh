@@ -21,6 +21,7 @@ uniform float WarpY;
 uniform float WarpWidth;
 uniform float WarpHeight;
 uniform float WarpRoll;
+uniform float Tunnel;
 uniform float RippleA;
 uniform float RippleAX;
 uniform float RippleAY;
@@ -138,9 +139,29 @@ vec3 impactFrame(vec2 coord, float luma) {
     return mix(vec3(ImpactR, ImpactG, ImpactB) * 0.08, vec3(1.0), paper);
 }
 
+// Falling into a black hole: the world shrinks to a circle of light ahead, squeezed and swirled toward its rim, with
+// dark all around it. Radius in screen heights; returns how much of the light gets through.
+float tunnelled(inout vec2 coord, float amount) {
+    float aspect = oneTexel.y / oneTexel.x;
+    vec2 p = (coord - vec2(0.5)) * vec2(aspect, 1.0);
+    float r = length(p);
+    float radius = mix(0.95, 0.24, amount);
+    float rim = smoothstep(radius * 0.55, radius, r);
+    // Toward the rim, the light from further out is crowded in and twisted round.
+    float t = Time * 6.2831853;
+    float squeeze = 1.0 + rim * rim * 1.6 * amount;
+    float twist = rim * rim * amount * (0.9 + 0.15 * sin(t * 1.5 + r * 20.0));
+    float c = cos(twist), s = sin(twist);
+    p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) * squeeze;
+    coord = clamp(vec2(0.5) + p / vec2(aspect, 1.0), vec2(0.0), vec2(1.0));
+    return 1.0 - smoothstep(radius * 0.85, radius * 1.08, r);
+}
+
 void main() {
     vec2 coord = texCoord;
     if (Warp > 0.0) coord = lensed(coord);
+    float light = 1.0;
+    if (Tunnel > 0.0) light = mix(1.0, tunnelled(coord, Tunnel), smoothstep(0.0, 0.35, Tunnel));
     float glint = 0.0;
     vec2 bend = vec2(0.0);
     if (RippleA > 0.0) bend += rippled(coord, RippleA, vec2(RippleAX, RippleAY), RippleARadius, RippleAWidth, RippleAPinch, glint);
@@ -163,5 +184,10 @@ void main() {
     if (Whiteout > 0.0) color = whiteout(coord, color, Whiteout);
     color += vec3(FlashR, FlashG, FlashB) * Flash;
     if (Impact > 0.5) color = impactFrame(coord, luma);
+    if (Tunnel > 0.0) {
+        // A thin violet glow where the light gives out, and blue-shifted light falling in.
+        float edge = light * (1.0 - light) * 4.0;
+        color = color * vec3(1.0 - 0.12 * Tunnel, 1.0 - 0.06 * Tunnel, 1.0 + 0.1 * Tunnel) * light + vec3(0.5, 0.25, 0.85) * edge * 0.35 * Tunnel;
+    }
     fragColor = vec4(min(color, vec3(1.0)), 1.0);
 }

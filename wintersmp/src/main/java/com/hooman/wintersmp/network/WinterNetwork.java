@@ -1,0 +1,39 @@
+package com.hooman.wintersmp.network;
+
+import com.hooman.wintersmp.auction.Auction;
+import com.hooman.wintersmp.combat.CombatLog;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** Payload registration and the server's handlers. Client handlers are in {@code client/WinterClient}. */
+public final class WinterNetwork {
+    private WinterNetwork() {}
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar r = event.registrar("1");
+        r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.WinterClient.combat(p)));
+        r.playToClient(AuctionStatePayload.TYPE, AuctionStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.WinterClient.auction(p)));
+        r.playToClient(OpenAuctionPayload.TYPE, OpenAuctionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(
+                com.hooman.wintersmp.client.WinterClient::openAuction));
+        r.playToServer(LeavingPayload.TYPE, LeavingPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) CombatLog.announced(player);
+        }));
+        r.playToServer(CrashNotePayload.TYPE, CrashNotePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) CombatLog.crashed(player, p.crashedAt());
+        }));
+        r.playToServer(AuctionActionPayload.TYPE, AuctionActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer player)) return;
+            Component why;
+            if (p.bid()) why = Auction.bid(player.getServer(), player.getUUID(), p.amount());
+            else if (com.hooman.wintersmp.WinterData.get(player.getServer()).ledBy(player.getUUID()) != null || player.hasPermissions(2))
+                why = Auction.putUp(player.getServer(), p.who());
+            else why = Component.translatable("message.wintersmp.auction_not_leader");
+            if (why != null) player.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+        }));
+    }
+}

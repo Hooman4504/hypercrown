@@ -3,6 +3,7 @@ package com.hooman.hypercrown.client.weapon;
 import com.hooman.hypercrown.client.fx.GemFxRenderer;
 import com.hooman.hypercrown.config.HypercrownConfig;
 import com.hooman.hypercrown.item.weapon.DiamondbackItem;
+import com.hooman.hypercrown.client.gun.Gun;
 import com.hooman.hypercrown.item.weapon.HelioscopeItem;
 import com.hooman.hypercrown.network.HorizonLockPayload;
 import com.hooman.hypercrown.weapon.Diamondback;
@@ -38,7 +39,7 @@ import java.util.Locale;
 /**
  * The Diamondback's fire-control display, up whenever the gun is in hand: a reticle that closes in as it charges,
  * the four capacitor stages with their diamond cost, ammunition, range and target read-outs, and a full scope when
- * aiming. The Helioscope gets a simpler sighting ring. Everything is drawn from what this client already knows; the
+ * aiming. The Helioscope gets the diamond of its frame. Everything is drawn from what this client already knows; the
  * server decides what a shot actually does.
  */
 public final class WeaponHud {
@@ -63,9 +64,14 @@ public final class WeaponHud {
         float partial = delta.getGameTimeDeltaPartialTick(false);
         if (player.getMainHandItem().getItem() instanceof DiamondbackItem) rail(g, mc, player, partial);
         else equippedAt = -1;
+        // The sights come up as the gun reaches the eye.
+        float sight = com.hooman.hypercrown.client.gun.GunView.scopeAlpha(partial);
+        if (sight <= 0) return;
+        RenderSystem.setShaderColor(1, 1, 1, sight);
         if (WeaponClient.helioScoped(player)) helio(g, mc, player);
         HorizonLockPayload seeker = WeaponClient.horizonLock();
         if (seeker != null) horizon(g, mc, player, seeker, partial);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
     // ------------------------------------------------------------------ Diamondback
@@ -87,7 +93,8 @@ public final class WeaponHud {
         pingAge += 0.35f;
         ItemStack gun = player.getMainHandItem();
         float cooling = player.getCooldowns().getCooldownPercent(gun.getItem(), partial);
-        boolean scoped = WeaponClient.railScoped(player);
+        float scope = com.hooman.hypercrown.client.gun.GunView.scopeAlpha(partial);
+        boolean scoped = scope >= 1;
 
         Vec3 eye = player.getEyePosition(partial);
         HitResult aim = WeaponTrace.look(player, eye, player.getViewVector(partial), RANGE_FINDER, 0);
@@ -97,9 +104,15 @@ public final class WeaponHud {
         double damage = WeaponTuning.RAIL_STAGES[shown].shot().primary() * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         boolean lethal = target != null && charging && damage >= target.getHealth();
 
-        begin();
         Matrix4f m = g.pose().last().pose();
-        if (scoped) scope(m, cx, cy, w, h, time);
+        if (scope > 0) {
+            RenderSystem.setShaderColor(1, 1, 1, scope);
+            begin();
+            scope(m, cx, cy, w, h, time);
+            end();
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+        }
+        begin();
         corners(m, w, h, boot);
         reticle(m, cx, cy, ticks, stage, cooling, time, lethal, target != null);
         end();
@@ -309,35 +322,83 @@ public final class WeaponHud {
 
     // ------------------------------------------------------------------ Helioscope
 
+    /**
+     * Looking through the Helioscope: its square frame stands as a diamond before the eye (matching where GunView puts the
+     * spyglass itself), with the world outside it in shade. Inside, the stored sunlight is a square bar running round the
+     * glass, a little in from the gold; sun rays close in on the middle as the ray focuses.
+     */
     private static void helio(GuiGraphics g, Minecraft mc, LocalPlayer player) {
         ItemStack stack = player.getUseItem();
         if (!(stack.getItem() instanceof HelioscopeItem)) return;
         int w = g.guiWidth(), h = g.guiHeight();
         float cx = w / 2f, cy = h / 2f;
         float time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
-        float radius = h * 0.46f;
+        float frame = h / 2f * Gun.HELIO_REACH, glass = frame * Gun.HELIO_GLASS_HALF / Gun.HELIO_FRAME_HALF;
         float sun = (float) HelioscopeItem.sun(stack) / WeaponTuning.SUN_MAX;
         float focus = SolarRay.focus(player.getTicksUsingItem());
         boolean sunlit = SolarRay.sunlit(mc.level, player);
 
         begin();
         Matrix4f m = g.pose().last().pose();
-        ring(m, cx, cy, radius, Math.max(w, h) * 1.2f, 0, 360, 0xF0100800, 72);
-        ring(m, cx, cy, 0, radius, 0, 360, 0x22FF9A20, 48);
-        ring(m, cx, cy, radius - 3, radius, 0, 360, GOLD_DIM, 72);
-        ring(m, cx, cy, radius - 12, radius - 8, -90, -90 + 360 * sun, GOLD, 72);
-        for (int i = 0; i < 12; i++) { // sun rays around the sighting ring, tightening with focus
+        diamond(m, cx, cy, frame, Math.max(w, h) * 2f, 0, 1, 0xC0120A04);
+        diamond(m, cx, cy, 0, glass, 0, 1, 0x16FFE0A0);
+        diamond(m, cx, cy, glass, frame, 0, 1, 0xFFD8A640);
+        diamond(m, cx, cy, frame - 1.5f, frame, 0, 1, 0xFFFFE292);
+        diamond(m, cx, cy, glass, glass + 1.5f, 0, 1, 0xFF7A521A);
+        float bar = glass - 4, width = 3;
+        diamond(m, cx, cy, bar - width, bar, 0, 1, 0x60FFC84A);
+        if (sun > 0) diamond(m, cx, cy, bar - width, bar, 0, sun, GOLD);
+        for (int i = 0; i < 12; i++) { // sun rays, closing in as the ray focuses
             float a = i * 30 + time * 0.8f, d = 34 - 16 * focus;
             ring(m, cx, cy, d, d + 7, a - 3, a + 3, withAlpha(GOLD, 0.5f + 0.5f * focus), 2);
         }
-        ring(m, cx, cy, 9 - 5 * focus, 10 - 5 * focus, 0, 360, GOLD, 32);
+        diamond(m, cx, cy, 8 - 4 * focus, 9.5f - 4 * focus, 0, 1, GOLD);
+        // A flare: the star comes up in the middle of the glass, and the glass whitens as the ray goes.
+        float flareAge = com.hooman.hypercrown.client.gun.GunView.helioFlareAge();
+        float star = com.hooman.hypercrown.client.gun.GunView.helioStar(flareAge);
+        if (star > 0) {
+            float size = glass * 0.55f * star, half = size * 0.12f;
+            for (int i = 0; i < 4; i++) {
+                float angle = time * 0.06f + i * (float) Math.PI / 2, dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+                buffer.addVertex(m, cx - dy * half, cy + dx * half, 0).setColor(withAlpha(0xFFFFFFFF, Math.min(1, star)));
+                buffer.addVertex(m, cx + dy * half, cy - dx * half, 0).setColor(withAlpha(0xFFFFFFFF, Math.min(1, star)));
+                buffer.addVertex(m, cx + dx * size, cy + dy * size, 0).setColor(withAlpha(GOLD, 0));
+                buffer.addVertex(m, cx + dx * size, cy + dy * size, 0).setColor(withAlpha(GOLD, 0));
+            }
+            ring(m, cx, cy, 0, size * 0.2f, 0, 360, withAlpha(0xFFFFF4D0, Math.min(1, star)), 16);
+        }
+        float burst = flareAge - WeaponTuning.FLARE_WINDUP / 20f;
+        if (burst > 0 && burst < 0.3f) diamond(m, cx, cy, 0, glass, 0, 1, withAlpha(0xFFFFF0C8, 0.75f * (1 - burst / 0.3f)));
         end();
 
         Font font = mc.font;
         Component reserve = label(String.format(Locale.ROOT, "SOLAR RESERVE %03d%%", Math.round(sun * 100)));
-        g.drawString(font, reserve, w / 2 - font.width(reserve) / 2, (int) (cy + radius - 26), GOLD, false);
+        g.drawString(font, reserve, w / 2 - font.width(reserve) / 2, (int) (cy + glass * 0.5f), GOLD, false);
         Component state = label(sunlit ? "SUNLIT // FULL FLUX" : "STORED LIGHT ONLY");
-        g.drawString(font, state, w / 2 - font.width(state) / 2, (int) (cy + radius - 36), sunlit ? GOLD : GOLD_DIM, false);
+        g.drawString(font, state, w / 2 - font.width(state) / 2, (int) (cy + glass * 0.5f) - 10, sunlit ? GOLD : GOLD_DIM, false);
+    }
+
+    /** A point on a diamond of half-diagonal {@code r}, {@code f} of the way round it clockwise from its top corner. */
+    private static float[] onDiamond(float r, float f) {
+        int edge = Math.min(3, (int) (f * 4));
+        float t = f * 4 - edge;
+        float[][] corner = {{0, -r}, {r, 0}, {0, r}, {-r, 0}};
+        float[] from = corner[edge], to = corner[(edge + 1) % 4];
+        return new float[]{from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t};
+    }
+
+    /** The band between two diamonds round (cx, cy), from {@code from} to {@code to} of the way round (0 to 1). */
+    private static void diamond(Matrix4f m, float cx, float cy, float inner, float outer, float from, float to, int color) {
+        float a = from;
+        while (a < to - 1e-4f) {
+            float b = Math.min(to, (float) Math.floor(a * 4 + 1e-4f) / 4 + 0.25f);
+            float[] i0 = onDiamond(inner, a), o0 = onDiamond(outer, a), o1 = onDiamond(outer, b), i1 = onDiamond(inner, b);
+            buffer.addVertex(m, cx + i0[0], cy + i0[1], 0).setColor(color);
+            buffer.addVertex(m, cx + i1[0], cy + i1[1], 0).setColor(color);
+            buffer.addVertex(m, cx + o1[0], cy + o1[1], 0).setColor(color);
+            buffer.addVertex(m, cx + o0[0], cy + o0[1], 0).setColor(color);
+            a = b;
+        }
     }
 
     // ------------------------------------------------------------------ Event Horizon
@@ -403,6 +464,7 @@ public final class WeaponHud {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
     }
@@ -412,6 +474,7 @@ public final class WeaponHud {
         if (mesh != null) BufferUploader.drawWithShader(mesh);
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
+        RenderSystem.enableCull();
     }
 
     private static void rect(Matrix4f m, float x0, float y0, float x1, float y1, int color) {

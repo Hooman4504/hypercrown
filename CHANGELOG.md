@@ -12,14 +12,21 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
+- **Winter SMP**, the server's own mod, is now built beside Hypercrown from this repository (`wintersmp/`; its own
+  changelog is `wintersmp/CHANGELOG.md`). For it, other mods can add cards to the Tracker Tablet's screen, worked out
+  for whoever is looking, and hold their own rituals at the Forging Altar (Winter SMP's Final Verdict is one).
+- **The Tracker Tablet, reworked**: its cards are sorted into tabs (Contest, World, Relics and Team), and you choose
+  what shows on its radar by pinning up to three cards (the crown and the egg to begin with). The radar now turns with
+  you, reaches 256 blocks and points to anything further from its rim, with a legend of what's pinned and how far.
+  Held in the offhand, the tablet shows the radar in your hand like a map.
 - **Balance pass** (Winter SMP plan, stage 1), each part a server setting:
   - **Forged weapons hit like netherite** and keep one move each: Apocalypse Blade, Void Reaper and Gale Dancer
     8 damage at 1.6 (a sword); The Last Hour and Tectonic Breaker 10 at 1.0 (an axe); Frostmaw 9 at 1.1 (a trident).
     Cut: Meltdown and the fireball on hit, Time Collapse, Frostmaw's ice wave, the Tectonic Breaker's 1.75x smash,
     quake and craters, comets and supernovas (the star does half damage, no craters, 60 s cooldown), the
     Diamondback's Stages III and IV, and the black hole tearing up blocks (its blast 34 to 12, 60 s cooldown). The
-    Void Reaper's rifts do half damage, the flame crescent 5, the Gale Dancer's wall slam 6, the Helioscope's ray 2
-    to 5. The manual describes each as it now is. `forgedWeaponsFullPower` gives all of it back.
+    Void Reaper's rifts do half damage, the flame crescent 5, the Gale Dancer's wall slam 6, the Helioscope's ray 3
+    to 7 (its flare 11 at the blast and 7 along the ray). The manual describes each as it now is. `forgedWeaponsFullPower` gives all of it back.
   - **Gems are weaker until the Nether**: until someone first goes into the Nether, gem ultimates do half damage
     (`earlyUltimateScale`) and gems, forged weapons and the crown break no blocks. The first trip in tells the
     server. `weakUntilNether` turns it off.
@@ -159,10 +166,70 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 - **Invisibility hides you properly**: no potion swirls rise from an invisible player or creature, and no nametag
   shows over an invisible player, not even to teammates (spectators still see it). Armor and held items still show.
+- **Commands in the Crown Manual.** A Commands page in Server Rules explains the commands anyone can use, and operators get
+  an Operator Commands chapter, hidden from everyone else, explaining every operator command: the crown and contest,
+  forging, players and gems, cooldowns and moves, omens, bans, and developer tools. Click a command to put it in the chat
+  box, ready to finish and send.
 - **The Dragon Egg can't fall into the void any more.** A placed egg falls like sand, so at an End island's edge, or
   after hitting it sent it over the void, it could drop out of the world and be gone. Now it is caught just below the
   world's floor and floats above the void as a dropped egg, like a thrown one does. The egg tracker also follows it
   while it falls.
+- **Neon trims.** A smithing table with a Glow Ink Sac as the template makes a trimmed armor piece's trim glow like
+  neon, with a soft bloom around it: Glowstone Dust for a steady glow, an Amethyst Shard to pulse, Blaze Powder to
+  flicker, Prismarine Crystals for a wave of light running down the body. An Ink Sac puts the glow out. The tooltip names
+  the glow. It shows on worn armor (players, mobs and armor stands); the bloom can be turned off in the client config
+  (`trimBloom`) and is off under a shader pack.
+- **Prismatic trims.** A new trim material, the Prismatic Shard (crafted from an amethyst shard, prismarine crystals and
+  red, yellow, lime and blue dye), gives a trim whose color cycles through the rainbow, flowing down the body. Made to
+  glow, it's an RGB neon trim. Its item icons show a fixed rainbow.
+- **Neon names.** At an anvil, a Prismatic Shard in the second slot gives any item a rainbow name whose letters bob in a
+  wave and glow, like the crown intro's HYPERCROWN; a dye gives a one-colour neon name instead, and an Ink Sac takes it
+  off. Type a new name at the same time if you like; renaming later keeps the effect. It moves in the tooltip, above the
+  hotbar when you switch to it, over the item when it's dropped, and over an item frame you look at. In chat and death
+  messages the name shows as a still rainbow (or its colour).
+- **The guns handle like guns.** The Diamondback, Event Horizon and Helioscope now:
+  - **Aim:** they raise to your eye when you aim, and the zoom and scope come up with them instead of snapping in.
+  - **Hands:** you hold them in both hands.
+  - **Movement:** they sway as you turn, bob as you walk and lower when you sprint.
+  - **Shooting:** each shot kicks your aim and the camera up over a moment, overshooting before it settles, with a bright
+    muzzle flash that tints the screen (and lights up the lens when scoped).
+  - **Reload:** the cooldown plays as an automatic reload, a diamond pushed into the Diamondback or a pearl loaded into the Event Horizon.
+
+  The Event Horizon and Helioscope have a gun crosshair that spreads as you move and shoot. Hits show a hit marker, red for a kill.
+  Other players see you holding a gun two-handed, aimed or at the ready, with recoil. A gun no longer dips after every shot.
+- **The Event Horizon fires Singularity Missiles.** Craft them from an Ender Pearl with a firework rocket behind it and a
+  button for a nose, with iron ingots above and below (one per craft, stacks of 16). Each opens the black hole as before.
+- **Ender Pearls are the Event Horizon's light round.** Sneak as you fire (or carry no missiles) to fire a pearl: a
+  straight shot that bursts for 6 damage, then leaves a small black hole that pulls for 1.5 s and closes, on a 2 s
+  cooldown. Your own pearl never hurts you, and one at your feet throws you into the air: a rocket jump.
+- **A longer Event Horizon with a scope.** The tube is longer and the launcher smaller in third person, with a scope on
+  its upper left that you look through when you aim. Missiles fly smoothly instead of in steps.
+- **Black holes bend the screen less the farther they are from its middle**, easing off smoothly as they leave the
+  view, and not at all when you're right beside one, which made rocket jumps over a pearl's hole hard to see.
+- **The Helioscope is a spyglass, not a gun.** A square of glass in a square gold frame on a handle with a gold collar,
+  held in one hand with the arm straight out ahead. Aiming no longer zooms: it brings the glass up before
+  your eye, where its frame stands as a diamond with the world outside in shade, and the stored sunlight shows as a
+  square bar round the glass. Others see it held at your side and put to your eye like a spyglass. When drawn, it
+  spins twice lying almost flat in your hand, like a twirled knife, then stands up into the hold, nearly upright;
+  it turns to 45 degrees as you aim.
+- **The Helioscope's flare.** Left click (from the hip or through the glass) lets all its stored light go at once: a
+  four-pointed star flashes at the glass, then a blast where it lands (18 within 4 blocks, with a small crater and
+  fire) and a thick ray that follows your aim for as long as the light lasts (up to a second at full), burning
+  everything along it for 12 every 0.2 s and tunnelling two blocks wide. All x1.5 in sunlight; 4 s cooldown after.
+- **A hotter Helioscope ray.** It now does 4 to 12, burns a 3x3 spot about twice as fast, and turns stone to magma
+  on the way through. Others see it thicker, with smoke, sparks and a glowing scorch where it lands.
+- **Falling into a black hole.** Get close enough to one and it no longer fills your eyes: your view closes to a
+  circle of light in the dark, bent and swirled at its rim. A black hole's dark middle also stays inside its rings
+  wherever it is on screen.
+- **A slimmer Diamondback.** Its two rails now run one above the other with the glowing channel between them, like a
+  railgun's, on a narrower body, with the scope set back, the grip raked back and the stock in line with the receiver.
+  While it charges, the coils light up on the gun in your hands instead of floating off it (and no longer show the world
+  through the gun). Others see only a faint sight line from a charging Diamondback, fading with distance.
+- **Diamondback tap shots do 8 damage (was 16).** Four quick taps cost the same four diamonds as a Stage II shot and
+  no longer do twice its damage.
+- **Style & Cosmetics in the Crown Manual.** A new chapter explains neon trims (with every glow pattern), the Prismatic
+  Shard (its recipe and trim) and neon names, each with the block to use. In JEI, the Prismatic Shard and Glow Ink Sac
+  have info pages, and the anvil shows the neon name recipes (shard, any dye, ink sac).
 
 ## 0.10.0 (2026-11-25)
 

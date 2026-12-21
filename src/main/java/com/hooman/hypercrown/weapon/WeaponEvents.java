@@ -31,6 +31,7 @@ public final class WeaponEvents {
         Diamondback.forget(event.getEntity().getUUID());
         FrostPowers.forget(event.getEntity().getUUID());
         SolarRay.forget(event.getEntity().getUUID());
+        HelioFlare.forget(event.getEntity().getUUID());
     }
 
     /** The Last Hour's blows are owed a second time. */

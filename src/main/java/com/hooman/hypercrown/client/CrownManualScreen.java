@@ -235,6 +235,9 @@ public final class CrownManualScreen extends FittedScreen {
         if (page.title().getString().toLowerCase(Locale.ROOT).contains(query)) return true;
         for (Block block : page.blocks())
             if (block instanceof ManualBook.Text text && text.text().getString().toLowerCase(Locale.ROOT).contains(query)) return true;
+        for (Block block : page.blocks())
+            if (block instanceof ManualBook.Commands commands) for (ManualBook.Command row : commands.rows())
+                if (row.usage().toLowerCase(Locale.ROOT).contains(query) || row.what().getString().toLowerCase(Locale.ROOT).contains(query)) return true;
         return false;
     }
 
@@ -280,6 +283,28 @@ public final class CrownManualScreen extends FittedScreen {
             for (int i = 0; i < lines.size(); i++)
                 if (y + i * 10 < bodyY + bodyH && y + i * 10 > bodyY - 12) g.drawString(font, lines.get(i), x, y + i * 10, TEXT, false);
             return lines.size() * 10 + 6;
+        }
+        if (block instanceof ManualBook.Commands commands) {
+            // Each command on its own line, what it does beneath; a click puts it in the chat box.
+            int used = 0;
+            for (ManualBook.Command row : commands.rows()) {
+                Component usage = Component.literal(row.usage());
+                List<FormattedCharSequence> head = font.split(usage, w - 6), what = font.split(row.what(), w - 10);
+                int top = y + used, height = head.size() * 10 + 2 + what.size() * 10;
+                boolean shown = top < bodyY + bodyH && top + height > bodyY;
+                boolean over = shown && mouseX >= x && mouseX < x + w && mouseY >= Math.max(top - 2, bodyY) && mouseY < Math.min(top + height, bodyY + bodyH);
+                if (shown) {
+                    g.fill(x, top - 2, x + w, top + head.size() * 10, over ? 0x553A3354 : 0x331A1730);
+                    g.fill(x, top - 2, x + 2, top + head.size() * 10, color());
+                    for (int i = 0; i < head.size(); i++) g.drawString(font, head.get(i), x + 5, top + i * 10, over ? 0xFFFFFFFF : color(), false);
+                    for (int i = 0; i < what.size(); i++) g.drawString(font, what.get(i), x + 8, top + head.size() * 10 + 2 + i * 10, TEXT, false);
+                    String fill = row.fill();
+                    hits.add(new Hit(x, Math.max(top - 2, bodyY), x + w, Math.min(top + height, bodyY + bodyH),
+                            () -> minecraft.setScreen(new net.minecraft.client.gui.screens.ChatScreen(fill))));
+                }
+                used += height + 6;
+            }
+            return used + 2;
         }
         if (block instanceof ManualBook.Facts facts) {
             int labelW = 0;

@@ -48,6 +48,7 @@ public interface ForgedWeapon {
             case RAIL_CHARGE -> Diamondback.startCharge(player);
             case RAIL_FIRE -> Diamondback.fire(player);
             case RAIL_CANCEL -> Diamondback.cancel(player);
+            case HELIO_FLARE -> com.hooman.hypercrown.weapon.HelioFlare.start(player.serverLevel(), player);
         }
     }
 }

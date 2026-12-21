@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "wintersmp:block/team_chest_front",
+    "side": "wintersmp:block/team_chest_side",
+    "top": "wintersmp:block/team_chest_top"
+  }
+}

@@ -46,6 +46,12 @@ public final class DiamondbackItem extends Item implements ForgedWeapon {
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) { return false; }
 
+    /** Durability changes as it fires; the gun only comes up again for a new item or slot, never dips after a shot. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return com.hooman.hypercrown.weapon.GunHandling.reequips(oldStack, newStack, slotChanged);
+    }
+
     @Override public int getEnchantmentValue() { return ENCHANTABILITY; }
 
     @Override

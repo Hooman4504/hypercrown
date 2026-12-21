@@ -382,7 +382,9 @@ public final class HypercrownGameTests {
         WeaponTuning.RailStage[] stages = WeaponTuning.RAIL_STAGES;
         helper.assertTrue(stages.length == 4, "the railgun should have four stages");
         helper.assertTrue(stages[0].diamonds() == 1 && stages[3].diamonds() == 20, "wrong diamond costs");
-        helper.assertTrue(stages[0].shot().primary() == 16, "a tap should do 80% of a zombie's 20 health");
+        helper.assertTrue(stages[0].shot().primary() == 8, "a tap should do 8 damage");
+        helper.assertTrue(stages[0].shot().primary() * stages[1].diamonds() / stages[0].diamonds() < stages[1].shot().primary(),
+                "taps should never beat a Stage II shot for the same diamonds");
         for (int i = 1; i < stages.length; i++)
             helper.assertTrue(stages[i].shot().primary() > stages[i - 1].shot().primary() && stages[i].chargeTicks() > stages[i - 1].chargeTicks(), "stage " + i + " is not a step up");
         helper.assertTrue(Diamondback.stage(0, 0) == -1, "fired with no diamonds");
@@ -409,7 +411,7 @@ public final class HypercrownGameTests {
         Diamondback.startCharge(shooter);
         Diamondback.fire(shooter);
         helper.assertTrue(Diamondback.ammo(shooter) == 2, "tap fire should cost exactly one diamond, left " + Diamondback.ammo(shooter));
-        double expected = 20 - 16 * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
+        double expected = 20 - WeaponTuning.RAIL_STAGES[0].shot().primary() * HypercrownConfig.GEM_DAMAGE_MULTIPLIER.get();
         helper.assertTrue(Math.abs(zombie.getHealth() - expected) < 0.01, "zombie health should be " + expected + ", was " + zombie.getHealth());
         helper.assertTrue(shooter.getCooldowns().isOnCooldown(shooter.getMainHandItem().getItem()), "no cooldown after firing");
         helper.succeed();

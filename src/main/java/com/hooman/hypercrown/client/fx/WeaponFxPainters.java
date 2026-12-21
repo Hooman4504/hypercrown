@@ -30,6 +30,10 @@ final class WeaponFxPainters {
     private static final double HELD_RANGE = 96, COIL_SIZE = 0.2;
     /** The Diamondback's barrel in first-person hand space, from its model's display transform (see weapon_models.py). */
     private static final double[] RAIL_BREECH = {0.4704, -0.071, -1.112}, RAIL_TIP = {0.4234, -0.071, -2.0105};
+    /** The same two points on the model itself, in its pixels. */
+    private static final org.joml.Vector3f RAIL_BREECH_PX = new org.joml.Vector3f(8, 10, 8), RAIL_TIP_PX = new org.joml.Vector3f(8, 10, -16);
+    /** A coil's radius around the rails, in the model's pixels: just outside the copper clamps. */
+    private static final float COIL_PX = 5.2f;
 
     private WeaponFxPainters() {}
 
@@ -72,8 +76,134 @@ final class WeaponFxPainters {
                     default -> echoStrike(d, e, pos, t, color, k);
                 }
             }
+            case SOLAR_OPAL -> {
+                switch (mode) {
+                    case WeaponTuning.MODE_FLARE_STAR -> flareStar(d, e, pos, age, t, color, k);
+                    case WeaponTuning.MODE_FLARE_BLAST -> flareBlast(d, e, pos, age, t, color, k, view, accents);
+                    default -> flareRay(d, e, age, t, color, k, accents);
+                }
+            }
             default -> {}
         }
+    }
+
+    // ------------------------------------------------------------------ Helioscope's flare
+
+    /** Players whose flare is on, by entity id, with the game tick it was last drawn: their held ray isn't drawn as well. */
+    private static final java.util.Map<Integer, Long> FLARING = new java.util.HashMap<>();
+
+    /** The player an effect belongs to (its first extra), or null if it isn't here. */
+    private static Player owner(FxEffect e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || e.extra == null || e.extra.length < 1) return null;
+        return mc.level.getEntity((int) e.extra[0]) instanceof Player player ? player : null;
+    }
+
+    /** True for your own effect while you see through your own eyes: the hand view draws it there instead. */
+    private static boolean ownView(Player player) {
+        Minecraft mc = Minecraft.getInstance();
+        return player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+    }
+
+    /** About where a player's glass is, as others see it. */
+    private static Vec3 glassOf(Player player, float partial) {
+        Vec3 look = player.getViewVector(partial), right = look.cross(new Vec3(0, 1, 0));
+        right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+        return player.getEyePosition(partial).add(look.scale(0.6)).add(right.scale(0.3)).add(0, -0.2, 0);
+    }
+
+    /** The star at the glass before a flare: four points of light, growing, then a flash as the ray goes. */
+    private static void flareStar(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k) {
+        Player player = owner(e);
+        if (player != null && ownView(player)) return;
+        float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        Vec3 at = player != null ? glassOf(player, partial) : pos;
+        float grow = Fx.easeOut(Math.min(1f, age / WeaponTuning.FLARE_WINDUP));
+        float bright = age < WeaponTuning.FLARE_WINDUP ? 0.4f + 0.6f * grow : Fx.fade((age - WeaponTuning.FLARE_WINDUP) / 2f) * 1.5f;
+        Vec3 toCamera = d.camera().subtract(at).normalize();
+        Vec3 right = RiftShape.rightOf(toCamera), up = right.cross(toCamera).normalize();
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.8);
+        double size = (0.35 + 0.9 * grow) * (0.92 + 0.08 * Math.sin(d.time * 2.3));
+        for (Vec3 arm : new Vec3[]{right, up, right.scale(-1), up.scale(-1)}) {
+            d.beam(FxLayer.ARC, at, at.add(arm.scale(size)), 0.06 + 0.04 * grow, hot, bright * k, 0, 1);
+            d.beam(FxLayer.BAND, at, at.add(arm.scale(size * 0.7)), 0.18, color, 0.5f * bright * k, 0, 1);
+        }
+        d.billboard(FxLayer.DISC, at, 0.25 + 0.35 * grow, hot, bright * k * d.flash, d.time * 0.1f);
+    }
+
+    /** Where the flare lands: a white flash, a shock ring over the ground, a scorch, and embers thrown up. */
+    private static void flareBlast(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.75);
+        double r = e.radius;
+        float f = Fx.fade(t);
+        if (age < 6) {
+            float flash = Fx.fade(age / 6);
+            d.billboard(FxLayer.DISC, pos, 1.5 + r * 0.9 * Fx.easeOut(age / 6), hot, flash * k * d.flash, 0);
+            d.billboard(FxLayer.DISC, pos, 3 + r * 1.4 * Fx.easeOut(age / 6), color, 0.5f * flash * k * d.flash, d.time * 0.05f);
+            accents.flash(0.3f * flash * view, Fx.rgb(1.0, 0.85, 0.5));
+        }
+        Vec3 east = new Vec3(1, 0, 0), south = new Vec3(0, 0, 1);
+        double ring = 0.5 + r * 1.6 * Fx.easeOut(Math.min(1f, age / 10));
+        if (age < 10) d.hoop(FxLayer.ARC, pos, east, south, ring * 0.9, ring, hot, Fx.fade(age / 10) * k, d.time * 0.4f, 64);
+        d.hoop(FxLayer.SMOKE, pos.add(0, -0.3, 0), east, south, 0, r * 0.7, Fx.rgb(0.08, 0.04, 0.02), 0.55f * f * k, 0, 48);
+        d.hoop(FxLayer.BAND, pos.add(0, -0.25, 0), east, south, r * 0.2, r * 0.55, Fx.rgb(1.0, 0.35, 0.08), 0.5f * f * k, d.time * 0.2f, 48);
+        int embers = Math.round(18 * d.detail);
+        for (int i = 0; i < embers; i++) {
+            double phase = Math.min(1, age / 18.0 * (0.7 + 0.5 * Fx.unit(e.seed, i, 61)));
+            double angle = Fx.unit(e.seed, i, 62) * Math.PI * 2, out = r * (0.4 + 0.8 * Fx.unit(e.seed, i, 63));
+            Vec3 dir = new Vec3(Math.cos(angle) * out, 1.5 + 2.5 * Fx.unit(e.seed, i, 64), Math.sin(angle) * out);
+            Vec3 at = pos.add(dir.scale(phase)).add(0, -2.5 * phase * phase, 0);
+            d.beam(FxLayer.BAND, at, at.add(dir.normalize().scale(0.35)), 0.07, hot, Fx.fade((float) phase) * k, 0, 1);
+        }
+        accents.heat = Math.max(accents.heat, 0.5f * f * view);
+    }
+
+    /**
+     * The flare's ray: far thicker and brighter than the held ray, from the glass to where it lands (it passes through
+     * creatures), with a blinding glare and a spray of sparks there. Followed from the wielder's own view, as the held
+     * ray is.
+     */
+    private static void flareRay(FxDraw d, FxEffect e, float age, float t, float[] color, float k, GemFxPainters.Accents accents) {
+        Player player = owner(e);
+        if (player == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        FLARING.put(player.getId(), mc.level.getGameTime());
+        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        boolean self = ownView(player);
+        Vec3 eye = player.getEyePosition(partial), look = player.getViewVector(partial);
+        net.minecraft.world.phys.BlockHitResult hit = player.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(WeaponTuning.RAY_RANGE)),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        Vec3 end = hit.getLocation();
+        Vec3 right = RiftShape.rightOf(look), up = right.cross(look).normalize();
+        Vec3 start = self ? eye.add(look.scale(1.6)).add(up.scale(-0.3)).add(right.scale(0.28)) : glassOf(player, partial);
+        float on = Math.min(1f, age / 2f) * (1 - Fx.clamp01((age - (e.duration - 3)) / 3f));
+        float flicker = 0.9f + 0.1f * (float) Math.sin(d.time * 4.7);
+        float[] hot = Fx.mix(color, Fx.WHITE, 0.8);
+        float a = on * flicker * k;
+        if (self) {
+            d.beam(FxLayer.SMOKE, start, end, 1.4, Fx.rgb(0.5, 0.22, 0.05), 0.2f * a, d.time * 0.1f, d.time * 0.1f + 6);
+            d.beam(FxLayer.BAND, start, end, 0.9, color, 0.6f * a, d.time * 0.8f, d.time * 0.8f + 20);
+            d.beam(FxLayer.ARC, start, end, 0.3, hot, a, d.time * 1.2f, d.time * 1.2f + 30);
+        } else {
+            d.beam(FxLayer.SMOKE, start, end, 2.6, Fx.rgb(0.5, 0.22, 0.05), 0.25f * a, d.time * 0.1f, d.time * 0.1f + 6);
+            d.beam(FxLayer.BAND, start, end, 1.5, color, 0.7f * a, d.time * 0.8f, d.time * 0.8f + 20);
+            d.beam(FxLayer.ARC, start, end, 0.5, hot, a, d.time * 1.2f, d.time * 1.2f + 30);
+            d.billboard(FxLayer.DISC, start, 0.6, hot, a * d.flash, d.time * 0.2f);
+        }
+        d.billboard(FxLayer.DISC, end, self ? 0.9 : 2.4, hot, a * d.flash, d.time * 0.15f);
+        d.billboard(FxLayer.DISC, end, self ? 2.2 : 4.6, color, 0.4f * a * d.flash, -d.time * 0.1f);
+        long seed = e.seed;
+        int sparks = Math.round(14 * d.detail);
+        for (int i = 0; i < sparks; i++) {
+            double phase = (d.time * (0.12 + 0.08 * Fx.unit(seed, i, 111)) + Fx.unit(seed, i, 112)) % 1.0;
+            double angle = Fx.unit(seed, i, 113) * Math.PI * 2;
+            Vec3 out = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle))).add(look.scale(-0.8)).normalize().scale(phase * 3);
+            Vec3 at = end.add(out).add(0, -phase * phase * 1.5, 0);
+            d.beam(FxLayer.BAND, at, at.add(out.normalize().scale(0.3)), 0.07, hot, Fx.fade((float) phase) * a, 0, 1);
+        }
+        float view = (float) Math.max(0, 1 - d.camera().distanceTo(end) / 80);
+        accents.heat = Math.max(accents.heat, 0.55f * on * Math.max(view, self ? 0.6f : 0));
+        accents.flash(0.07f * on * flicker, Fx.rgb(1.0, 0.8, 0.45));
     }
 
     // ------------------------------------------------------------------ Starcaster
@@ -186,7 +316,8 @@ final class WeaponFxPainters {
     /** A dark core rimmed with light, a turning disk of matter, streaks falling in, and space bending around it. */
     private static void blackHole(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k, float view, GemFxPainters.Accents accents) {
         float closing = Fx.clamp01((t - 0.92) / 0.08);
-        double core = WeaponTuning.HOLE_HORIZON * Fx.easeOut(age / 14) * (1 - 0.92 * closing);
+        // A pearl's little hole has a core to match its reach.
+        double core = WeaponTuning.HOLE_HORIZON * Math.min(1, e.radius / WeaponTuning.HOLE_RADIUS) * Fx.easeOut(age / 14) * (1 - 0.92 * closing);
         drawHole(d, e, pos, core, e.radius, color, k, view, accents, closing, 3.4);
     }
 
@@ -219,10 +350,17 @@ final class WeaponFxPainters {
         float[] hot = Fx.mix(color, Fx.WHITE, 0.65);
         Vec3 toCamera = d.camera().subtract(pos).normalize();
         Vec3 right = RiftShape.rightOf(toCamera), up = right.cross(toCamera).normalize();
-        // Nothing comes back from inside: true black, with a thread of light where it bends around the edge.
-        d.solidDisc(pos, core, Fx.rgb(0, 0, 0), Math.min(1f, k * 2));
-        d.hoop(FxLayer.ARC, pos, right, up, core * 0.99, core * 1.05, hot, k, d.time * 0.4f, 72);
-        d.hoop(FxLayer.BAND, pos, right, up, core, core * 1.45, color, 0.4f * k, -d.time * 0.3f, 72);
+        // Close enough to fall in, it isn't seen from outside any more: the world closes to a circle of light in the dark.
+        double distance = d.camera().distanceTo(pos);
+        float inside = core <= 0 ? 0 : Fx.clamp01((core * 2.4 - distance) / (core * 1.6)) * (1 - closing);
+        if (inside > accents.tunnel) accents.tunnel = inside;
+        float outside = k * (1 - inside);
+        // Nothing comes back from inside: true black, with a thread of light where it bends around the edge. Square with
+        // the line to the camera, as the hoops are, so the two stay together wherever on screen it is.
+        d.solidDisc(pos, right, up, core, Fx.rgb(0, 0, 0), Math.min(1f, k * 2) * Fx.clamp01(1 - inside * 2.5));
+        d.hoop(FxLayer.ARC, pos, right, up, core * 0.99, core * 1.05, hot, outside, d.time * 0.4f, 72);
+        d.hoop(FxLayer.BAND, pos, right, up, core, core * 1.45, color, 0.4f * outside, -d.time * 0.3f, 72);
+        k *= 1 - 0.85f * inside;
         // The disk of infalling matter, white-hot within and duller without, crosses in front of the black and goes behind it.
         double tilt = 0.32 + 0.1 * Math.sin(d.time * 0.02);
         Vec3 a = new Vec3(Math.cos(d.time * 0.008), 0, Math.sin(d.time * 0.008));
@@ -459,7 +597,9 @@ final class WeaponFxPainters {
             if (player.position().distanceToSqr(eye) > HELD_RANGE * HELD_RANGE) continue;
             boolean self = player == camera.getEntity() && !camera.isDetached();
             float charge = WeaponClient.chargeTicks(player, partial);
-            if (charge >= 0 && !(self && WeaponClient.railScoped(player))) railCoils(d, player, charge, partial, self, accents);
+            // A Diamondback in your own hands lights up on the gun itself, in the hand's pass (see GunView.chargeGlow).
+            boolean drawnInHand = self && com.hooman.hypercrown.client.gun.GunView.handScale() > 0;
+            if (charge >= 0 && !drawnInHand && !(self && WeaponClient.railScoped(player))) railCoils(d, player, charge, partial, self, accents);
             if (!player.isUsingItem()) continue;
             if (player.getUseItem().getItem() instanceof HelioscopeItem) solarRay(d, player, partial, self, accents);
             else if (player.getUseItem().getItem() instanceof ChargedMeleeItem melee)
@@ -473,22 +613,22 @@ final class WeaponFxPainters {
         if (k <= 0) return;
         float[] color = Fx.color(CatastropheGem.THUNDER_DIAMOND), hot = Fx.mix(color, Fx.WHITE, 0.7);
         Vec3 axis = player.getViewVector(partial), right = RiftShape.rightOf(axis), up = right.cross(axis).normalize();
-        Vec3 eye = player.getEyePosition(partial), breech, tip;
-        if (self) {
-            breech = heldPoint(eye, axis, right, up, player, RAIL_BREECH);
-            tip = heldPoint(eye, axis, right, up, player, RAIL_TIP);
-        } else {
-            breech = eye.add(right.scale(0.35)).add(up.scale(-0.4)).add(axis.scale(1.05));
-            tip = breech.add(axis.scale(0.66));
+        Vec3 eye = player.getEyePosition(partial);
+        if (!self) {
+            sightLine(d, player, eye, axis, right, up, charge, hot, k);
+            return;
         }
-        // In your own hands this is the half behind the gun, which it covers; overHand draws the half in front of it.
-        double size = self ? COIL_SIZE * handSpread(player) : 0.15;
+        // Only when GunView has not drawn the gun this frame (it lights the gun itself then).
+        Vec3 breech = heldPoint(eye, axis, right, up, player, RAIL_BREECH), tip = heldPoint(eye, axis, right, up, player, RAIL_TIP);
+        // This is the half behind the gun, which it covers; overHand draws the half in front of it.
+        double size = coilSize(player);
         WeaponTuning.RailStage[] stages = WeaponTuning.RAIL_STAGES;
         int coils = railCoilsLit(charge);
+        Vec3[] ring = barrelRing(breech, tip, up);
         for (int i = 0; i < coils; i++) {
             Vec3 at = breech.lerp(tip, i / 3.0);
             double r = size * (1 - i * 0.08);
-            d.hoop(FxLayer.ARC, at, right, up, r * 0.87, r, hot, 0.9f * k, d.time * 0.5f, 24);
+            d.hoop(FxLayer.ARC, at, ring[0], ring[1], r * 0.8, r, hot, 0.9f * k, d.time * 0.5f, 24);
         }
         float top = stages[WeaponTuning.railStages() - 1].chargeTicks();
         float full = Fx.clamp01(charge / top);
@@ -498,8 +638,24 @@ final class WeaponFxPainters {
             long roll = player.getId() * 31L + (long) (d.time / 2);
             d.lightning(muzzle.add(right.scale(-0.14)), muzzle.add(right.scale(0.14)), roll, 0.012 + 0.012 * full, hot, 0.8f * k, 4);
         }
-        if (!self) d.beam(FxLayer.ARC, muzzle, muzzle.add(axis.scale(40)), 0.02 + 0.03 * full, hot, 0.3f * full * k, d.time * 0.8f, d.time * 0.8f + 20);
         if (full >= 1) GemFxPainters.warp(d, accents, muzzle, right, up, 0.5, 0.5, 0.25f * k);
+    }
+
+    /**
+     * What others see of a Diamondback charging: only a faint sight line from its muzzle, stronger as the charge builds,
+     * fading out with distance (and when seen end-on, where it would squash into a starburst).
+     */
+    private static void sightLine(FxDraw d, Player player, Vec3 eye, Vec3 axis, Vec3 right, Vec3 up, float charge, float[] hot, float k) {
+        double side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        // Shouldered in both hands (see GunPose): the muzzle is out ahead, beside the eyes and a little below them.
+        Vec3 muzzle = eye.add(right.scale(0.3 * side)).add(up.scale(-0.3)).add(axis.scale(1.4));
+        float full = Fx.clamp01(charge / WeaponTuning.RAIL_STAGES[WeaponTuning.railStages() - 1].chargeTicks());
+        Vec3 camera = d.camera();
+        float near = (float) net.minecraft.util.Mth.clamp(1 - (camera.distanceTo(muzzle) - 8) / 40, 0, 1);
+        double endOn = Math.abs(axis.dot(camera.subtract(muzzle).normalize()));
+        float across = (float) net.minecraft.util.Mth.clamp((0.95 - endOn) / 0.25, 0, 1);
+        float alpha = (0.12f + 0.2f * full) * k * near * across;
+        if (alpha > 0.005f) d.beam(FxLayer.ARC, muzzle, muzzle.add(axis.scale(40)), 0.015 + 0.02 * full, hot, alpha, d.time * 0.8f, d.time * 0.8f + 20);
     }
 
     private static int railCoilsLit(float charge) {
@@ -510,7 +666,7 @@ final class WeaponFxPainters {
 
     /** Whether the wielder's view has anything for {@link #overHand}: a Diamondback charging, scope down. */
     static boolean drawsOverHand(Player player, float partial) {
-        return WeaponClient.chargeTicks(player, partial) >= 0 && !WeaponClient.railScoped(player);
+        return WeaponClient.chargeTicks(player, partial) >= 0 && !WeaponClient.railScoped(player) && com.hooman.hypercrown.client.gun.GunView.handScale() <= 0;
     }
 
     /** The near half of each coil, crossing in front of the barrel, so the rings wrap around the gun instead of hiding behind it. */
@@ -521,19 +677,40 @@ final class WeaponFxPainters {
         Vec3 axis = player.getViewVector(partial), right = RiftShape.rightOf(axis), up = right.cross(axis).normalize();
         Vec3 eye = player.getEyePosition(partial);
         Vec3 breech = heldPoint(eye, axis, right, up, player, RAIL_BREECH), tip = heldPoint(eye, axis, right, up, player, RAIL_TIP);
-        double size = COIL_SIZE * handSpread(player);
+        double size = coilSize(player);
         int coils = railCoilsLit(WeaponClient.chargeTicks(player, partial));
+        Vec3[] ring = barrelRing(breech, tip, up);
         for (int i = 0; i < coils; i++) {
             double r = size * (1 - i * 0.08);
-            d.hoopFront(FxLayer.ARC_OVER, breech.lerp(tip, i / 3.0), right, up, r * 0.87, r, hot, 0.9f * k, d.time * 0.5f, 24);
+            d.hoopFront(FxLayer.ARC_OVER, breech.lerp(tip, i / 3.0), ring[0], ring[1], r * 0.8, r, hot, 0.9f * k, d.time * 0.5f, 24);
         }
+    }
+
+    /** Two directions square to the barrel, so the coils wrap around it rather than facing the camera. */
+    private static Vec3[] barrelRing(Vec3 breech, Vec3 tip, Vec3 up) {
+        Vec3 along = tip.subtract(breech).normalize();
+        Vec3 a = along.cross(up);
+        a = a.lengthSqr() < 1e-6 ? along.cross(new Vec3(1, 0, 0)).normalize() : a.normalize();
+        return new Vec3[]{a, a.cross(along).normalize()};
     }
 
     /** A point of the held model given in first-person hand space, placed in the world so the two line up on screen. */
     private static Vec3 heldPoint(Vec3 eye, Vec3 axis, Vec3 right, Vec3 up, Player player, double[] hand) {
+        // Where the gun was really drawn, if it was: GunView moves it about.
+        double[] drawn = com.hooman.hypercrown.client.gun.GunView.handPoint(hand == RAIL_TIP ? RAIL_TIP_PX : RAIL_BREECH_PX);
+        if (drawn != null) {
+            double spread = handSpread(player);
+            return eye.add(right.scale(drawn[0] * spread)).add(up.scale(drawn[1] * spread)).add(axis.scale(-drawn[2]));
+        }
         double spread = handSpread(player);
         double side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
         return eye.add(right.scale(hand[0] * side * spread)).add(up.scale(hand[1] * spread)).add(axis.scale(-hand[2]));
+    }
+
+    /** A coil's radius around the gun in your hands, sized to the gun as it is really drawn. */
+    private static double coilSize(Player player) {
+        float scale = com.hooman.hypercrown.client.gun.GunView.handScale();
+        return (scale > 0 ? COIL_PX / 16 * scale : COIL_SIZE) * handSpread(player);
     }
 
     /** The hand is always drawn at a 70 degree view and the world at the player's own, so sideways offsets are scaled across. */
@@ -545,6 +722,8 @@ final class WeaponFxPainters {
 
     private static void solarRay(FxDraw d, Player player, float partial, boolean self, GemFxPainters.Accents accents) {
         if (HelioscopeItem.sun(player.getUseItem()) <= 0) return;
+        // A flare going drowns it out.
+        if (FLARING.getOrDefault(player.getId(), Long.MIN_VALUE) >= player.level().getGameTime() - 1) return;
         float k = Fx.intensity(CatastropheGem.SOLAR_OPAL);
         if (k <= 0) return;
         float[] color = Fx.color(CatastropheGem.SOLAR_OPAL), hot = Fx.mix(color, Fx.WHITE, 0.75);
@@ -560,8 +739,9 @@ final class WeaponFxPainters {
         boolean sunlit = SolarRay.sunlit(player.level(), player);
         float flux = sunlit ? 1f : 0.75f;
         float flicker = 0.92f + 0.08f * (float) Math.sin(d.time * 3.1);
-        d.beam(FxLayer.BAND, start, end, self ? 0.14 : 1.0 - 0.45 * focus, color, (self ? 0.25f : 0.55f) * flux * flicker * k, d.time * 0.5f, d.time * 0.5f + 16);
-        d.beam(FxLayer.ARC, start, end, self ? 0.03 + 0.02 * focus : 0.14 + 0.2 * focus, hot, flux * k, d.time * 0.9f, d.time * 0.9f + 24);
+        if (!self) d.beam(FxLayer.SMOKE, start, end, 1.6 - 0.5 * focus, Fx.rgb(0.45, 0.2, 0.05), 0.18f * flux * k, d.time * 0.1f, d.time * 0.1f + 6);
+        d.beam(FxLayer.BAND, start, end, self ? 0.2 + 0.06 * focus : 1.2 - 0.4 * focus, color, (self ? 0.3f : 0.6f) * flux * flicker * k, d.time * 0.5f, d.time * 0.5f + 16);
+        d.beam(FxLayer.ARC, start, end, self ? 0.05 + 0.03 * focus : 0.2 + 0.22 * focus, hot, flux * k, d.time * 0.9f, d.time * 0.9f + 24);
         if (!self) {
             // The sun's light coming down into the lens.
             if (sunlit) d.beam(FxLayer.BAND, start.add(0, 70, 0), start, 0.8, color, 0.3f * k, d.time * 0.2f, d.time * 0.2f + 8);
@@ -571,7 +751,15 @@ final class WeaponFxPainters {
             d.billboard(FxLayer.DISC, end, self ? 0.2 + 0.1 * focus : 1.0 + 1.1 * focus, hot, (self ? 0.5f : flicker) * k * d.flash, d.time * 0.15f);
             d.billboard(FxLayer.DISC, end, self ? 0.5 + 0.2 * focus : 2.2 + 1.6 * focus, color, (self ? 0.12f : 0.45f) * k * d.flash, -d.time * 0.1f);
             long seed = player.getId() * 131L;
-            int embers = Math.round(8 * d.detail);
+            // A glowing scorch where it lands, and smoke boiling off it.
+            d.billboard(FxLayer.DISC, end, (self ? 0.8 : 1.6) + 0.8 * focus, Fx.rgb(1.0, 0.3, 0.05), 0.4f * k * d.flash, d.time * 0.05f);
+            int puffs = Math.round(5 * d.detail);
+            for (int i = 0; i < puffs; i++) {
+                double phase = (d.time * 0.03 + Fx.unit(seed, i, 105)) % 1.0;
+                Vec3 at = end.add((Fx.unit(seed, i, 106) - 0.5) * 0.8, phase * 2.5, (Fx.unit(seed, i, 107) - 0.5) * 0.8);
+                d.sphere(FxLayer.SMOKE, at, 0.25 + phase * 0.6, false, Fx.rgb(0.12, 0.1, 0.09), 0.35f * Fx.fade((float) phase) * k, d.time * 0.02f, 10);
+            }
+            int embers = Math.round(14 * d.detail);
             for (int i = 0; i < embers; i++) {
                 double phase = (d.time * (0.05 + 0.05 * Fx.unit(seed, i, 101)) + Fx.unit(seed, i, 102)) % 1.0;
                 double angle = Fx.unit(seed, i, 103) * Math.PI * 2;

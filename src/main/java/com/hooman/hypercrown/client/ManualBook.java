@@ -1,6 +1,7 @@
 package com.hooman.hypercrown.client;
 
 import com.hooman.hypercrown.ability.Ability;
+import com.hooman.hypercrown.command.CommandGuide;
 import com.hooman.hypercrown.config.HypercrownConfig;
 import com.hooman.hypercrown.crown.CrownGems;
 import com.hooman.hypercrown.crown.CrownTuning;
@@ -39,7 +40,7 @@ public final class ManualBook {
     public record Page(String id, Component title, ItemStack icon, List<Block> blocks, List<Item> items) {}
 
     /** One piece of a page, laid out top to bottom. */
-    public sealed interface Block permits Heading, Text, Facts, Recipe, Flow {}
+    public sealed interface Block permits Heading, Text, Facts, Recipe, Flow, Commands {}
     /** A coloured sub-heading. */
     public record Heading(Component text, int color) implements Block {}
     /** A paragraph. */
@@ -50,13 +51,45 @@ public final class ManualBook {
     public record Recipe(List<ItemStack> grid, ItemStack result, Component station) implements Block {}
     /** Items in a row joined by symbols: an action ("use on"), or a combination ("+", then "=" the result). */
     public record Flow(List<ItemStack> items, List<String> joins, Component caption) implements Block {}
+    /** Commands, each with what it does. Clicking one puts {@code fill} in the chat box, ready to finish and send. */
+    public record Commands(List<Command> rows) implements Block {}
+    public record Command(String usage, String fill, Component what) {}
 
-    public static final int GOLD = 0xFFE9B95E, CYAN = 0xFF78D9E8, VIOLET = 0xFFC9A5FF, GREEN = 0xFF9BE7C2, ORANGE = 0xFFF0A765, ROSE = 0xFFF58BA8;
+    public static final int GOLD = 0xFFE9B95E, CYAN = 0xFF78D9E8, VIOLET = 0xFFC9A5FF, GREEN = 0xFF9BE7C2, ORANGE = 0xFFF0A765, ROSE = 0xFFF58BA8, OP = 0xFFF27A6B, PRISM = 0xFFE58BFF;
 
     private static Component tr(String key, Object... args) { return Component.translatable(key, args); }
     private static Text text(String key, Object... args) { return new Text(tr(key, args)); }
     private static Heading heading(String key, int color, Object... args) { return new Heading(tr(key, args), color); }
     private static ItemStack stack(Item item) { return new ItemStack(item); }
+    /** A page's blocks from the command guide: an optional opening paragraph, then the commands, broken by headings. */
+    private static Block[] guide(@org.jetbrains.annotations.Nullable Block first, List<CommandGuide.Row> rows) {
+        List<Block> blocks = new ArrayList<>();
+        if (first != null) blocks.add(first);
+        List<Command> run = new ArrayList<>();
+        for (CommandGuide.Row row : rows) {
+            if (row.heading()) {
+                if (!run.isEmpty()) blocks.add(new Commands(List.copyOf(run)));
+                run.clear();
+                blocks.add(heading("manual.heading.commands_" + row.usage(), OP));
+            } else {
+                run.add(new Command(row.usage(), CommandGuide.fill(row.usage()), tr("manual.command." + row.id())));
+            }
+        }
+        if (!run.isEmpty()) blocks.add(new Commands(List.copyOf(run)));
+        return blocks.toArray(Block[]::new);
+    }
+
+    private static final Map<String, java.util.function.Supplier<ItemStack>> OP_ICONS = Map.of(
+            "op_crown", () -> stack(ModRegistries.HYPERCROWN.get()), "op_forging", () -> stack(Items.ANVIL),
+            "op_players", () -> stack(Items.PLAYER_HEAD), "op_cooldowns", () -> stack(Items.CLOCK),
+            "op_omens", () -> stack(Items.OMINOUS_BOTTLE), "op_bans", () -> stack(Items.BARRIER),
+            "op_dev", () -> stack(Items.STRUCTURE_BLOCK));
+
+    /** Whether this player may use operator commands (permission level 2): only then is the operator chapter shown. */
+    public static boolean operator() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        return player != null && player.hasPermissions(2);
+    }
 
     private static Page page(String id, ItemStack icon, List<Item> items, Block... blocks) {
         return new Page(id, tr("manual.page.title." + id), icon, List.of(blocks), items);
@@ -128,7 +161,8 @@ public final class ManualBook {
                 page("netherite", stack(Items.NETHERITE_CHESTPLATE), List.of(), text("manual.hypercrown.netherite")),
                 page("gems_wake", stack(Items.NETHERRACK), List.of(), text("manual.hypercrown.gems_wake")),
                 page("ender_bundle", stack(ModRegistries.ENDER_BUNDLE.get()), List.of(ModRegistries.ENDER_BUNDLE.get()),
-                        text("manual.hypercrown.ender_bundle"), new Recipe(bundleGrid(), stack(ModRegistries.ENDER_BUNDLE.get()), tr("manual.crafting_table"))))));
+                        text("manual.hypercrown.ender_bundle"), new Recipe(bundleGrid(), stack(ModRegistries.ENDER_BUNDLE.get()), tr("manual.crafting_table"))),
+                page("commands", stack(Items.WRITABLE_BOOK), List.of(), guide(text("manual.hypercrown.commands"), CommandGuide.PLAYERS)))));
 
         List<Page> weapons = new ArrayList<>(List.of(com.hooman.hypercrown.quest.ForgingQuests.enabled()
                 ? page("forging_altar", stack(ModRegistries.FORGING_ALTAR.get()), List.of(ModRegistries.FORGING_ALTAR.get()),
@@ -136,10 +170,71 @@ public final class ManualBook {
                 : page("crown_forge", stack(Items.ANVIL), List.of(), text("manual.hypercrown.forge_intro"))));
         for (CrownWeaponKind kind : CrownWeaponKind.values()) weapons.add(weaponPage(kind));
         chapters.add(new Chapter("weapons", VIOLET, CrownWeaponKind.APOCALYPSE_BLADE.outputStack(), weapons));
+
+        chapters.add(new Chapter("style", PRISM, stack(ModRegistries.PRISMATIC_SHARD.get()), stylePages()));
+
+        // Operators only: what every operator command does.
+        if (operator()) {
+            List<Page> pages = new ArrayList<>(List.of(page("op_about", stack(Items.COMMAND_BLOCK), List.of(), text("manual.hypercrown.op_about"))));
+            for (var entry : CommandGuide.OPERATORS) pages.add(page(entry.getKey(), OP_ICONS.get(entry.getKey()).get(), List.of(), guide(null, entry.getValue())));
+            chapters.add(new Chapter("operator", OP, stack(Items.COMMAND_BLOCK), pages));
+        }
         return chapters;
     }
 
     // ------------------------------------------------------------------ built pages
+
+    /** Neon trims, the Prismatic Shard and neon names: how to make each, at which block. */
+    private static List<Page> stylePages() {
+        ItemStack plainChest = stack(Items.IRON_CHESTPLATE), glowingChest = plainChest.copy(), shardChest = plainChest.copy();
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null) {
+            var materials = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL);
+            var patterns = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN);
+            var silence = patterns.get(net.minecraft.world.item.armortrim.TrimPatterns.SILENCE);
+            var diamond = materials.get(net.minecraft.world.item.armortrim.TrimMaterials.DIAMOND);
+            var prismatic = materials.get(com.hooman.hypercrown.trim.TrimGlow.PRISMATIC);
+            if (silence.isPresent() && diamond.isPresent()) {
+                plainChest.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.armortrim.ArmorTrim(diamond.get(), silence.get()));
+                glowingChest = plainChest.copy();
+                glowingChest.set(ModRegistries.TRIM_GLOW.get(), com.hooman.hypercrown.trim.TrimGlow.STEADY);
+            }
+            if (silence.isPresent() && prismatic.isPresent())
+                shardChest.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.armortrim.ArmorTrim(prismatic.get(), silence.get()));
+        }
+        ItemStack sword = stack(Items.DIAMOND_SWORD), rainbowSword = sword.copy();
+        rainbowSword.set(ModRegistries.NAME_STYLE.get(), com.hooman.hypercrown.name.NameStyle.RAINBOW);
+        ItemStack shard = stack(ModRegistries.PRISMATIC_SHARD.get());
+
+        List<Component[]> glows = new ArrayList<>();
+        for (com.hooman.hypercrown.trim.TrimGlow glow : com.hooman.hypercrown.trim.TrimGlow.values())
+            glows.add(new Component[]{glow.ingredient().getDescription(), tr("manual.style.glow." + glow.getSerializedName())});
+        glows.add(new Component[]{Items.INK_SAC.getDescription(), tr("manual.style.glow.remove")});
+
+        List<Component[]> names = new ArrayList<>();
+        names.add(new Component[]{shard.getHoverName(), tr("manual.style.name.rainbow")});
+        names.add(new Component[]{tr("manual.style.name.any_dye"), tr("manual.style.name.dye")});
+        names.add(new Component[]{Items.INK_SAC.getDescription(), tr("manual.style.name.remove")});
+
+        return List.of(
+                page("neon_trims", stack(Items.GLOW_INK_SAC), List.of(Items.GLOW_INK_SAC),
+                        text("manual.hypercrown.neon_trims"),
+                        new Flow(List.of(stack(Items.GLOW_INK_SAC), plainChest, stack(Items.GLOWSTONE_DUST), glowingChest), List.of("+", "+", "="), tr("manual.smithing_table")),
+                        heading("manual.style.patterns", PRISM), new Facts(glows),
+                        text("manual.hypercrown.neon_trims_note")),
+                page("prismatic", shard, List.of(ModRegistries.PRISMATIC_SHARD.get()),
+                        text("manual.hypercrown.prismatic"),
+                        new Recipe(List.of(stack(Items.AMETHYST_SHARD), stack(Items.PRISMARINE_CRYSTALS), ItemStack.EMPTY,
+                                stack(Items.RED_DYE), stack(Items.YELLOW_DYE), ItemStack.EMPTY,
+                                stack(Items.LIME_DYE), stack(Items.BLUE_DYE), ItemStack.EMPTY), shard, tr("manual.crafting_table_shapeless")),
+                        new Flow(List.of(stack(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE), stack(Items.IRON_CHESTPLATE), shard, shardChest), List.of("+", "+", "="), tr("manual.smithing_table")),
+                        text("manual.hypercrown.prismatic_note")),
+                page("neon_names", rainbowSword, List.of(),
+                        text("manual.hypercrown.neon_names"),
+                        new Flow(List.of(sword, shard, rainbowSword), List.of("+", "="), tr("manual.anvil")),
+                        new Facts(names),
+                        text("manual.hypercrown.neon_names_note")));
+    }
 
     private static Component key(KeyMapping mapping) {
         return mapping.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
@@ -213,6 +308,11 @@ public final class ManualBook {
         if (kind.bonusAttackDamage() > 0) blocks.add(new Facts(List.<Component[]>of(
                 new Component[]{tr("manual.weapon.damage"), Component.literal(trim(1 + 4 + kind.currentBonusAttackDamage()))},
                 new Component[]{tr("manual.weapon.speed"), Component.literal(trim(4 + kind.currentAttackSpeed()))})));
+        if (kind == CrownWeaponKind.EVENT_HORIZON) {
+            blocks.add(heading("manual.weapon.ammo", ORANGE));
+            blocks.add(new Text(tr("manual.weapon.event_horizon.ammo")));
+            blocks.add(new Recipe(missileGrid(), stack(ModRegistries.SINGULARITY_MISSILE.get()), tr("manual.crafting_table")));
+        }
         if (com.hooman.hypercrown.quest.ForgingQuests.enabled()) {
             blocks.add(heading("manual.weapon.questline", GOLD));
             for (Component line : com.hooman.hypercrown.quest.ForgingQuests.lines(kind, false, 0, 0)) blocks.add(new Text(line));
@@ -444,6 +544,12 @@ public final class ManualBook {
     private static List<ItemStack> tabletGrid() {
         ItemStack c = stack(Items.COPPER_INGOT);
         return List.of(c, stack(Items.REDSTONE), c, c, stack(Items.COMPASS), c, c, c, c);
+    }
+
+    /** The Singularity Missile: iron round the pearl and its firework, a button for its nose. */
+    private static List<ItemStack> missileGrid() {
+        ItemStack i = stack(Items.IRON_INGOT), none = ItemStack.EMPTY;
+        return List.of(i, i, none, stack(Items.FIREWORK_ROCKET), stack(Items.ENDER_PEARL), stack(Items.STONE_BUTTON), i, i, none);
     }
 
     private static List<ItemStack> bundleGrid() {

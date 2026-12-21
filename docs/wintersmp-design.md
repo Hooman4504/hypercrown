@@ -1,0 +1,229 @@
+# Winter SMP: design
+
+The Winter SMP server's own mod, beside Hypercrown (`wintersmp/` in this repository, mod id `wintersmp`, shown as
+"Winter SMP" until it has a name of its own). It requires Hypercrown at exactly the version it was built with, so a
+server always runs a matching pair; it changes Hypercrown only through small hooks Hypercrown offers (cards on the
+Tracker Tablet). The plan, and what is still to come in later stages, is the "Winter SMP: progression mod plan" doc.
+This covers stage 1's half (teams, the auction, the team stash, the combat timer and the season's schedule) and stage 2
+(betrayal windows, the big events, the opening of the End, and the maces with The Final Verdict).
+
+Building: `gradlew build` makes both jars (`build/libs/hypercrown-<version>.jar`, `wintersmp/build/libs/wintersmp-<version>.jar`).
+`gradlew :wintersmp:runGameTestServer` runs its GameTests and `gradlew :wintersmp:runUiShots` its screenshots, both with
+Hypercrown loaded; `:wintersmp:runClient` and `:wintersmp:runServer` play it. Its runs' folders are `wintersmp/run*`;
+the GameTests' and screenshots' `mods` folders hold Vanilla Backport and its Platform library, for the spear.
+Settings are per world, in `serverconfig/wintersmp-server.toml`.
+
+## Teams
+
+Two teams, Red and Blue (operators can rename and recolour them: `/winter team name|color <team> ...`), each with a
+leader. A team is a label, not a rule: teammates can still hurt each other. Each team is mirrored in a vanilla
+scoreboard team (`wintersmp_red`, friendly fire on), which is what colours members' names over their heads, in the
+tab list and in chat, with a "[Red]" tag. What membership gives:
+
+- **Team chat.** `/tc <message>` to your team; `/tc` alone switches your chat to your team until you use it again or
+  rejoin. Logged on the server.
+- **The team stash.** A **Team Chest** (an ender chest, four chests and four gold ingots) opens its user's team's
+  stash: 54 slots shared by the whole team, the same from any Team Chest, like an Ender Chest for a team. Someone on
+  no team gets nothing from it. Hard to break (like an ender chest) and drops itself. Saved with the world.
+- **Teammates on the Tracker Tablet.** A card with each teammate: roughly where (to `teammateGrid`, 32 blocks) and in
+  which dimension, or offline. The leader is starred.
+
+Operators: `/winter team list`, `/winter team join <players> <team>`, `/winter team remove <players>`,
+`/winter team leader <team> <player>` (a leader is on their team and not up for auction; the first leader a team has
+sets its budget to `defaultBudget`, 1000).
+
+## The player auction
+
+Teams are filled by a live auction in which only the two leaders need to be online. Before it, operators give each
+player a value (`/winter auction value <players> <value>`, say 100 to 500 from the tier list; `unlist` takes one off)
+and each team a budget (`/winter auction budget <team> <amount>`). `/winter auction open` opens it (both teams must
+have leaders) and tells everyone; `/auction` opens its screen for anyone.
+
+- A leader or an operator puts a player up (the screen's list of unsold players, or `/winter auction put <player>`),
+  starting at that player's value. One at a time.
+- The leaders bid (the screen's buttons: the least they can bid, and 5 and 10 raises more; a typed amount; or
+  `/bid <amount>`). The first bid is at least the value; each after beats the last by at least `minRaise` (10). A
+  leader can't outbid their own bid.
+- The clock runs `bidSeconds` (30); a bid with less than `lateBidSeconds` (15) left puts it back to 15.
+- When it runs out, the highest bid wins the player, paid from that team's budget. With no bids, the player goes to
+  the smaller team (fewer drafted; on a tie, more money left) for nothing. So does a late joiner nobody bids on.
+- Each team fills half of the players up for auction (rounded up) and can't bid once full. A leader can't bid so much
+  that what's left wouldn't pay, at the lowest value still unsold, for the places they still have to fill.
+- Players can be drafted while offline; they're told on their next join.
+- `/winter auction hammer` ends the bidding now, `cancel` drops the player up, `close` closes the auction. A player up
+  when the server restarts is dropped (nothing is lost; they can be put up again).
+
+The screen (`client/AuctionScreen`): the player up in the middle with their face, value, the highest bid and a
+draining clock; each team down one side with its leader, budget, the most it can bid, places left and who it has
+drafted (and for how much). It sizes itself to the window. Everyone watching hears each bid.
+
+## Combat
+
+**The combat timer.** A player who hits or is hit by another player is in combat for `combatSeconds` (180), and every
+hit starts it again. Arrows and other projectiles count as their shooter's hits, a tamed pet's as its owner's, and
+Hypercrown's gem moves as their user's where the damage names its user, as most do (a few deal plain magic, freezing,
+lightning or generic damage, which doesn't count). Creative players' hits don't. Dying ends your timer.
+It drives the two below; it is kept in memory, so a restart ends every fight.
+
+**Elytra.** In combat an Elytra won't open, and one already gliding closes, with a message (`mixin/PlayerMixin`, on the
+client too, from the timer the server sends). Rockets still work, on foot or once the timer has run out.
+
+**The HUD.** Left of the hotbar, past the offhand slot: a crossed-out Elytra with the time left, and, after a lunge, the
+spear with its cooldown; each with a bar emptying.
+
+**The spear's Lunge.** Spears and their Lunge enchantment come from Vanilla Backport, left as it is. Its lunge runs on
+the server after a jab (`EnchantmentUtils.doPostPiercingAttackEffects`), and `mixin/LungeMixin` asks `combat/Lunge`
+first: a lunge starts a `lungeCooldownSeconds` (8) cooldown, and while it runs a jab is only a jab (no dash, no hunger,
+no wear), with a message saying when it's ready. Without Vanilla Backport the mixin does nothing.
+
+**The combat log.** No one is punished automatically. When a player in combat leaves, it is recorded, and moderators
+read it with `/combatlog` (the last ten, everyone) or `/combatlog <player>` (their last twenty): when, how, against
+whom, with how long the fight had left. How they left is told apart by what the server sees:
+
+| How they left | What the mod sees | Recorded as |
+|---|---|---|
+| The Disconnect button | Their game says so before leaving (`mixin/client/MinecraftMixin`) | left on purpose |
+| Closing the game | The same: closing leaves the world first | left on purpose |
+| A crash | A crash report newer than the last one their game mentioned, within two minutes of the leave, mentioned on their next join | crashed (excused) |
+| The internet cut | The connection times out after about 30 seconds | timed out |
+| A kick | The server's reason | was kicked |
+| Anything else | The connection just closed | lost connection without a word |
+
+A crash the game catches leaves the world first, so it is recorded as on purpose until the next join's crash report
+changes it. The reason a connection closed is read just before the player is logged out
+(`mixin/ServerGamePacketListenerMixin`).
+
+## The season
+
+`/winter season start` starts the season and tells everyone. The Nether opens on day `netherDay` (4) and the End on day
+`endDay` (8), in real days from the start (day 1 is the day it starts), changeable with `/winter season nether|end <day>`.
+Until then portals still light, but nobody and nothing passes through (`EntityTravelToDimensionEvent`), and players in a
+portal are told how long is left. The way home is always open. When each opens, everyone is told. The Tracker Tablet
+has a Season card: the day, and when the Nether and the End open (or that they are open). `/winter season status`
+says the same; `/winter season stop` holds nothing back. Before a season is started nothing is held back.
+
+## Betrayal windows
+
+Every `betrayal.everyDays` (14) days from the season's start, at `betrayal.hour` (20:00, the server's time zone), a
+**betrayal window** opens for `betrayal.minutes` (60). Everyone is told `betrayal.warnHours` (24) ahead, and when it opens
+and closes. Operators can open one now (`/winter betrayal open [minutes]`), close it, move the next (`/winter betrayal
+next <hours>`) or turn the automatic ones off (`betrayal.automatic`); `/winter betrayal status` says when.
+
+While one is open:
+
+- **`/defect`** moves you to the other team. A leader can't. You can't defect twice in a window, nor in the window right
+  after one you defected in. Defections a few seconds apart are announced together ("Kestrel and Tallow have left Red
+  for Blue"). A defector is a **turncoat** for `betrayal.turncoatHours` (24): a ⚑ after their name in the tab list, and
+  a Turncoats card on everyone's tablet.
+- **`/offer <player> <diamonds>`**: a leader offers a player on the other team diamonds to defect. They are taken from
+  the team's stash at once and held; if the player defects in this window, they are paid; if not, the diamonds go back
+  to the stash when it closes (diamonds that don't fit a full stash are lost). An offer of 0 withdraws it. The player is
+  told, and it shows on their tablet.
+- **`/exile <player>`**: a leader exiles a member, once a window. The exile is teamless, and may `/defect` to the other
+  team before the window closes, without being marked a turncoat.
+
+The tablet's Betrayal window card says when the next opens, or that one is open and for how long, any offer made to you,
+and if you can't defect in it.
+
+## Big events
+
+Operators schedule one big event at a time, a number of hours ahead: `/winter event koth <hours>` (the ring where the
+operator stands), `/winter event race <hours>`, `/winter event vault <hours>`. Everyone is told at once, 60 and 10 minutes
+before, and when it starts. Each kind is held once a season (`/winter event again <kind>` allows another). An event
+starts only when at least half of each team is online; until then it waits, checking every 10 seconds, and says so.
+`/winter event start` starts the scheduled one now; `cancel` and `status` do what they say. The tablet's World tab has
+the event's card: what it is, when it starts or that it's waiting or under way, and where (pinnable to the radar).
+
+**Prizes** go to the winning team's players who took part, the one who did most first, shared out in turn; players who
+were offline get theirs when they next join. Operators set them by holding an item: `/winter event prize <kind>
+add|clear|list`. With none set, each kind gives its named mace while the world hasn't had one: king of the hill the
+Wind Burst mace, the race the Density mace, the vault the Breach mace.
+
+- **King of the hill**: a ring of radius `events.kothRadius` (8). Each second that only one team has players in it,
+  that team scores a second (and each of them a share). The first team to `events.kothHoldSeconds` (600) wins; after
+  `events.kothLimitMinutes` (60) the team ahead wins, or it is a draw. A bar shows both teams' time, and dust marks the
+  ring in the holding team's colour (white when contested, grey when empty).
+- **The resource race**: the first team whose stash holds everything on the list at once wins (`events.raceItems`, as
+  "item count": a heart of the sea, a totem, a trident, a wither skeleton skull, 4 echo shards, a sniffer egg, an
+  enchanted golden apple, 4 diamond blocks). The list is announced, and each team's progress shows on the tablet.
+  Players count as taking part for each check they are online. After `events.raceLimitHours` (72) it ends unwon.
+- **The Lost Vault**: a buried deepslate room with a chest of the prizes and buried-treasure loot, between
+  `events.vaultMinDistance` and `vaultMaxDistance` (1000 to 3000) blocks from spawn. Everyone is told roughly where, to
+  `events.vaultGrid` (128) blocks, and the tablet shows the area. Whoever opens (or breaks) the chest first wins it for
+  their team.
+
+## The opening of the End
+
+On the End's day the End still waits for half of each team to be online (`events.endWaitsForTeams`), then opens for
+everyone with an announcement (`/winter end open` opens it now). Damage to the first dragon is counted by team; the
+tablet's End card shows each team's share. When it dies, **the team that dealt it more damage in all claims the egg**:
+it goes straight to that team's player who dealt the most and is online, and is taken off the portal. With a tie, or
+nobody from that team online, it is left on the portal.
+
+## Maces
+
+A plain mace can't be enchanted at all (not on a table, an anvil or with a book). Four **named maces**, one of each a
+world, come enchanted and can only take Unbreaking and Mending besides:
+
+| Mace | Enchantment | Smash cooldown | From |
+| --- | --- | --- | --- |
+| Wind Burst Mace | Wind Burst III | none | king of the hill |
+| Density Mace | Density V | 1 minute | the resource race |
+| Breach Mace | Breach IV | 1 minute | the Lost Vault |
+| The Final Verdict | all three | 20 seconds | the three, at the Forging Altar |
+
+After a smash the mace hits as a plain mace until its cooldown is over (shown on the hotbar), set by `maces.*`. They
+don't burn, and the tablet's Relics tab says who carries each.
+
+**The Final Verdict** is made at Hypercrown's Forging Altar, as one of its rites: drop the three named maces and the
+Dragon Egg there. The minute-long ritual runs as for a forged weapon, and at the end the maces become The Final Verdict
+and **the egg is given back**: it is needed but not used up (only the awakened Hypercrown uses it up). Once a world.
+
+Operators: `/winter mace give <mace> <player>` (only if the world hasn't had it), `/winter mace forget <mace>` (it can
+be made again), `/winter mace list`.
+
+## Code
+
+`WinterData` (everything saved with the world), `team/` (`Teams`, `TeamChat`, `TeamChestBlock`), `auction/Auction`,
+`combat/` (`Combat`, `Lunge`, `CombatLog`), `season/Season`, `betrayal/Betrayal`, `events/` (`EventData`, saved with
+the world; `BigEvents`, `Prizes`, `Dragon`), `mace/` (`MaceKind`, `NamedMaceItem`, `Maces`, `FinalVerdictRite`), the
+mixins on `MaceItem` (enchanting, smash cooldowns) and `EndDragonFight` (where the egg is placed), `WinterTracker` (the
+tablet's cards), `command/WinterCommands` and `StageTwoCommands`, `network/` and `client/` (`WinterClient`, `CombatHud`, `AuctionScreen`, and
+`client/dev/WinterShots` for the screenshots). The Team Chest's textures come from `wintersmp/tools/team_chest_textures.py`
+(vanilla obsidian, gold bands, the front split red and blue); the maces' from `wintersmp/tools/mace_textures.py` (the
+vanilla mace's head recoloured).
+
+GameTests (`WinterTests`): teams' scoreboard colours, tags and friendly fire, moving a leader, the stash shared by a
+team and not the other, saved and loaded; team chat only with a team. The auction: no opening without leaders, one at a
+time, only leaders bid, the opening price, no outbidding yourself, the minimum raise, the most a team can bid, a late
+bid's clock, the highest bid winning and paying, an offline player told later, no bids going to the smaller team, a full
+team unable to bid. Combat: a wild creature's hit isn't PvP, a player's starts both timers for three minutes, an Elytra
+won't open and one gliding closes, arrows and tamed pets counted as their owners'. The lunge against Vanilla Backport's
+own code: the first jab lunges and starts the cooldown, the next doesn't, then it does again. The combat log's
+readings, a crash excusing a leave and an old one not, the last 20 kept. The season: nothing held back without one,
+day 3 with both shut, the way home open, day 4's Nether, an operator moving the End (which still waits for the teams),
+the tablet's cards, stopping it.
+
+`StageTwoTests`: betrayal windows at the set hour; no defecting without one; an offer needing the diamonds, held from
+the stash and paid on defecting; a leader unable to defect; a turncoat marked, and not defecting twice; exiling only
+your own, once a window; an exile joining the other team unmarked; the offer not taken going back; no defecting in the
+window after. King of the hill: one at a time, the ring on the tablet, scoring only alone in the ring, the win and the
+Wind Burst mace kept for an offline winner, once a season. The race: seven of eight not enough, the whole list winning
+the Density mace; the vault built with its prize, the Breach mace by default, only its own chest ending it. The End
+waiting for the teams; the team with more damage in all (not the player with the most) claiming the egg, given to its
+top damager online; nothing counted after. Maces: a plain mace taking no enchantment, one Density mace a world, named
+maces taking Mending only, a smash starting the cooldown and the Wind Burst mace having none; The Final Verdict's rite
+registered with the altar, needing the egg, made from the three with the egg given back, once a world.
+
+## Not yet verified in play
+
+- The auction with two real leaders bidding at once, and players watching.
+- The leave announcement reaching the server before the connection closes (Disconnect, closing the game), and a
+  timeout from a real cut connection; a real crash's report on the next join.
+- A real Elytra in a real fight (the client's own check), and the lunge's feel with the cooldown.
+- Betrayal windows opening on their own at the set hour over real days, and grouped defection messages with real players.
+- King of the hill, the race and the vault with both teams playing; the vault's spot on real terrain.
+- A real dragon fight with both teams, and the egg's hand-out when it dies.
+- A named mace's smash and cooldown in a real fight, and The Final Verdict's ritual with real players.
+- The radar on a tablet in the offhand in a real game (seen only in screenshots).
+- A dedicated server with both mods and Vanilla Backport.

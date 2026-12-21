@@ -85,6 +85,8 @@ public class ForgingAltarBlockEntity extends BlockEntity {
     private @Nullable UUID forger;
     private String forgerName = "";
     private @Nullable CrownWeaponKind kind;
+    /** Another mod's rite under way instead of a weapon's forging. */
+    private com.hooman.hypercrown.quest.@Nullable AltarRite rite;
     private final List<ItemStack> offered = new ArrayList<>();
     private int ticks;
     /** When the ritual began (level game time), for the client's animation. */
@@ -118,6 +120,17 @@ public class ForgingAltarBlockEntity extends BlockEntity {
     public String forgerName() { return forgerName; }
     public @Nullable UUID forger() { return forger; }
     public @Nullable CrownWeaponKind kind() { return kind; }
+    public com.hooman.hypercrown.quest.@Nullable AltarRite rite() { return rite; }
+
+    /** What the ritual under way makes, as the altar shows it (empty: none). */
+    public ItemStack output() {
+        return kind != null ? kind.outputStack() : rite != null ? rite.preview() : ItemStack.EMPTY;
+    }
+
+    /** What the ritual under way makes, by name. */
+    private String making() {
+        return kind != null ? kind.kindName() : rite != null ? rite.name().getString() : "?";
+    }
     public List<ItemStack> offered() { return offered; }
     public int ticks() { return ticks; }
     public long start() { return start; }
@@ -374,6 +387,17 @@ public class ForgingAltarBlockEntity extends BlockEntity {
 
     /** Starts the ritual with what was set on the altar (gem, base weapon, catalyst). */
     public void begin(ServerPlayer player, CrownWeaponKind kind, List<ItemStack> items) {
+        this.rite = null;
+        start(player, kind, items);
+    }
+
+    /** Starts another mod's rite with its parts. */
+    public void beginRite(ServerPlayer player, com.hooman.hypercrown.quest.AltarRite rite, List<ItemStack> items) {
+        this.rite = rite;
+        start(player, null, items);
+    }
+
+    private void start(ServerPlayer player, @Nullable CrownWeaponKind kind, List<ItemStack> items) {
         forger = player.getUUID();
         forgerName = player.getGameProfile().getName();
         this.kind = kind;
@@ -385,10 +409,10 @@ public class ForgingAltarBlockEntity extends BlockEntity {
         changed();
         ServerLevel server = (ServerLevel) level;
         server.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("message.hypercrown.altar.ritual_begun", player.getDisplayName(),
-                kind.kindName(), worldPosition.getX() + ", " + worldPosition.getZ()).withStyle(ChatFormatting.GOLD), false);
+                making(), worldPosition.getX() + ", " + worldPosition.getZ()).withStyle(ChatFormatting.GOLD), false);
         title(server, Component.translatable("title.hypercrown.forging").withStyle(ChatFormatting.GOLD),
-                Component.translatable("title.hypercrown.forging.sub", player.getDisplayName(), kind.kindName()));
-        CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.INITIATE, kind.kindName());
+                Component.translatable("title.hypercrown.forging.sub", player.getDisplayName(), making()));
+        CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.INITIATE, making());
         level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2f, 0.7f);
         level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 2f, 0.5f);
     }
@@ -435,7 +459,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
         if (t < RISE) {
             if (t % 3 == 0) level.sendParticles(ParticleTypes.ENCHANT, focus.x, focus.y - 1, focus.z, 8, 1.2, 0.6, 1.2, 0.8);
             if (t % 40 == 0) level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.2f, 0.6f + t / 400f);
-            if (t == 1) CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.HEAT_TEMPER, kind.kindName());
+            if (t == 1) CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.HEAT_TEMPER, making());
         }
         int lit = litBraziers(t);
         if (t >= RISE && t < LIGHT && (t - RISE) % LIGHT_EVERY == 0) {
@@ -467,7 +491,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
             }
         }
         if (t >= LIGHT && t < MERGE) {
-            if (t == LIGHT) CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.INCARNATE_FORM, kind.kindName());
+            if (t == LIGHT) CrownWeaponEvents.triggerEvent(CrownWeaponEvents.ForgingStage.INCARNATE_FORM, making());
             float k = (t - LIGHT) / (float) (MERGE - LIGHT);
             if (t % 2 == 0) level.sendParticles(ParticleTypes.END_ROD, focus.x, focus.y, focus.z, 2 + (int) (k * 8), 0.2, 0.2, 0.2, 0.02 + k * 0.08);
             if (t % (20 - (int) (k * 12)) == 0) {
@@ -532,6 +556,10 @@ public class ForgingAltarBlockEntity extends BlockEntity {
 
     /** The minute is up: the weapon is made, the offerings are used up, and the questline ends. */
     private void finish(ServerLevel level, ServerPlayer player) {
+        if (rite != null) {
+            finishRite(level, player);
+            return;
+        }
         CrownWeaponKind made = kind;
         MinecraftServer server = level.getServer();
         ForgedWeaponRegistry registry = ForgedWeaponRegistry.get(server);
@@ -559,13 +587,31 @@ public class ForgingAltarBlockEntity extends BlockEntity {
                 Component.translatable("message.hypercrown.weapon_forged", player.getDisplayName(), made.kindName()), false);
     }
 
+    /** Another mod's rite is done: what it makes, and what it hands back, go to the forger. */
+    private void finishRite(ServerLevel level, ServerPlayer player) {
+        com.hooman.hypercrown.quest.AltarRite done = rite;
+        List<ItemStack> parts = new ArrayList<>(offered), back = new ArrayList<>();
+        ItemStack made = done.finish(player, parts, back);
+        Component name = done.name();
+        title(level, Component.translatable("title.hypercrown.forged").withStyle(ChatFormatting.GOLD),
+                Component.translatable("title.hypercrown.forged.sub", name, player.getDisplayName()));
+        reset(level);
+        for (ItemStack stack : back) ForgingQuests.give(player, stack);
+        if (!made.isEmpty()) ForgingQuests.give(player, made);
+        Vec3 at = player.position();
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y + 1, at.z, 40, 0.3, 0.6, 0.3, 0.4);
+        level.playSound(null, worldPosition, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.2f, 1f);
+        level.getServer().getPlayerList().broadcastSystemMessage(
+                Component.translatable("message.hypercrown.rite_done", player.getDisplayName(), name), false);
+    }
+
     /** The ritual fails: the items go back to the forger (kept for them if they're offline), and everyone hears of it. */
     public void fail(ServerLevel level, @Nullable ServerPlayer player, String reason) {
         if (!busy()) return;
         MinecraftServer server = level.getServer();
         UUID owner = forger;
         String name = forgerName;
-        CrownWeaponKind was = kind;
+        String was = making();
         List<ItemStack> back = new ArrayList<>(offered);
         reset(level);
         for (ItemStack stack : back) {
@@ -577,7 +623,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
         level.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.5f, 0.6f);
         Vec3 focus = focus();
         level.sendParticles(ParticleTypes.LARGE_SMOKE, focus.x, focus.y, focus.z, 40, 0.6, 0.6, 0.6, 0.05);
-        server.getPlayerList().broadcastSystemMessage(Component.translatable(reason, name, was == null ? "?" : was.kindName())
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(reason, name, was)
                 .withStyle(ChatFormatting.RED), false);
     }
 
@@ -592,6 +638,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
         forger = null;
         forgerName = "";
         kind = null;
+        rite = null;
         offered.clear();
         ticks = 0;
         dropBar();
@@ -631,7 +678,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
 
     private void updateBar(ServerLevel level) {
         if (bar == null) {
-            bar = new ServerBossEvent(Component.translatable("bar.hypercrown.forging", kind.kindName(), forgerName),
+            bar = new ServerBossEvent(Component.translatable("bar.hypercrown.forging", making(), forgerName),
                     BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_10);
         }
         bar.setProgress(Math.min(1f, ticks / (float) RITUAL_TICKS));
@@ -669,6 +716,7 @@ public class ForgingAltarBlockEntity extends BlockEntity {
         tag.putUUID("forger", forger);
         tag.putString("forgerName", forgerName);
         if (kind != null) tag.putString("kind", kind.id());
+        if (rite != null) tag.putString("rite", rite.id());
         tag.putInt("ticks", ticks);
         tag.putLong("start", level == null ? start : level.getGameTime() - ticks);
         ListTag items = new ListTag();
@@ -684,12 +732,14 @@ public class ForgingAltarBlockEntity extends BlockEntity {
             forger = null;
             forgerName = "";
             kind = null;
+            rite = null;
             ticks = 0;
             return;
         }
         forger = tag.getUUID("forger");
         forgerName = tag.getString("forgerName");
         kind = WeaponQuest.byId(tag.getString("kind"));
+        rite = tag.contains("rite") ? com.hooman.hypercrown.quest.AltarRites.byId(tag.getString("rite")) : null;
         ticks = tag.getInt("ticks");
         start = tag.getLong("start");
         ListTag items = tag.getList("offered", Tag.TAG_COMPOUND);
