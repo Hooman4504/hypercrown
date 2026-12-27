@@ -209,8 +209,8 @@ public final class Bans {
             Ban already = data.ban(target);
             // A single item, or every item of a set or tag, already banned some other way (alone, in a set, a tag, its mod).
             List<net.minecraft.world.item.Item> covered = target.kind() == BanTarget.Kind.TAG ? target.tagItems() : target.items();
-            if (already == null && !covered.isEmpty() && covered.stream().allMatch(item -> BanBook.server().find(item) != null))
-                already = BanBook.server().find(covered.get(0));
+            if (already == null && !covered.isEmpty() && covered.stream().allMatch(item -> BanBook.server().any(item) != null))
+                already = BanBook.server().any(covered.get(0));
             if (already != null) return Component.translatable("ban.hypercrown.refuse.already_banned", name(target));
             if (!durations().contains(hours)) return Component.translatable("ban.hypercrown.refuse.duration", BanText.token(hours));
         }
@@ -226,13 +226,18 @@ public final class Bans {
 
     /** Calls a vote. Returns why it couldn't be called, or null once it is open. */
     public static @Nullable Component propose(ServerPlayer player, BanTarget target, boolean lift, int hours, String reason) {
+        return propose(player, target, lift, false, hours, reason);
+    }
+
+    /** Calls a vote: to lift a ban, or to ban it from use or ({@code craftOnly}) only from crafting. */
+    public static @Nullable Component propose(ServerPlayer player, BanTarget target, boolean lift, boolean craftOnly, int hours, String reason) {
         Component refusal = proposalRefusal(player, target, lift, hours);
         if (refusal != null) return refusal;
         MinecraftServer server = player.getServer();
         BanData data = BanData.get(server);
         long now = now();
         String why = clean(reason);
-        BanVote vote = new BanVote(data.nextVoteId++, target, lift, lift ? 0 : hours, player.getUUID(), player.getGameProfile().getName(), why,
+        BanVote vote = new BanVote(data.nextVoteId++, target, lift, craftOnly, lift ? 0 : hours, player.getUUID(), player.getGameProfile().getName(), why,
                 now, now + HypercrownConfig.BAN_VOTE_MINUTES.get() * BanText.MINUTE);
         vote.votes.put(player.getUUID(), true);
         data.votes.add(vote);
@@ -241,7 +246,8 @@ public final class Bans {
 
         MutableComponent call = lift
                 ? Component.translatable("ban.hypercrown.announce.call_lift", player.getDisplayName(), name(target))
-                : Component.translatable("ban.hypercrown.announce.call", player.getDisplayName(), name(target), BanText.length(vote.hours));
+                : Component.translatable(vote.craftOnly ? "ban.hypercrown.announce.call_craft" : "ban.hypercrown.announce.call",
+                        player.getDisplayName(), name(target), BanText.length(vote.hours));
         call.withStyle(ChatFormatting.GOLD);
         if (!why.isEmpty()) call.append(Component.literal(" \"" + why + "\"").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         MutableComponent line = Component.literal("⚖ ").withStyle(ChatFormatting.GOLD).append(call).append(Component.literal("  "))
@@ -288,14 +294,16 @@ public final class Bans {
             } else {
                 long until = vote.hours <= 0 ? 0 : now + vote.hours * BanText.HOUR;
                 data.bans.removeIf(ban -> ban.target().equals(vote.target));
-                data.bans.add(new Ban(vote.target, now, until, yes, no, "", vote.reason));
-                data.record(new BanRecord(now, vote.target, BanRecord.Outcome.BANNED, vote.hours, yes, no, vote.proposerName));
-                announce(server, Component.translatable("ban.hypercrown.announce.banned", name(vote.target), BanText.length(vote.hours), tally)
+                data.bans.add(new Ban(vote.target, now, until, yes, no, "", vote.reason, vote.craftOnly));
+                data.record(new BanRecord(now, vote.target, BanRecord.Outcome.BANNED, vote.hours, yes, no, vote.proposerName, vote.craftOnly));
+                announce(server, Component.translatable(vote.craftOnly ? "ban.hypercrown.announce.banned_craft" : "ban.hypercrown.announce.banned",
+                                name(vote.target), BanText.length(vote.hours), tally)
                         .withStyle(ChatFormatting.RED), SoundEvents.ANVIL_PLACE);
             }
         } else {
             data.retryAfter.put(vote.target.encode(), now + HypercrownConfig.BAN_RETRY_HOURS.get() * BanText.HOUR);
-            data.record(new BanRecord(now, vote.target, vote.lift ? BanRecord.Outcome.STAYS : BanRecord.Outcome.KEPT, vote.hours, yes, no, vote.proposerName));
+            data.record(new BanRecord(now, vote.target, vote.lift ? BanRecord.Outcome.STAYS : BanRecord.Outcome.KEPT, vote.hours, yes, no, vote.proposerName,
+                    vote.craftOnly));
             int cast = yes + no;
             Component why = cast < needed(online) ? Component.translatable("ban.hypercrown.failed.turnout", cast, needed(online))
                     : Component.translatable("ban.hypercrown.failed.share", Math.round(HypercrownConfig.BAN_PASS_SHARE.get() * 100));
@@ -309,6 +317,11 @@ public final class Bans {
 
     /** Bans something at once (replacing any ban on it, and calling off any vote on it). {@code hours} 0 = until lifted. */
     public static void adminBan(MinecraftServer server, BanTarget target, int hours, String reason, String by) {
+        adminBan(server, target, hours, reason, by, false);
+    }
+
+    /** As above, from use or ({@code craftOnly}) only from crafting. */
+    public static void adminBan(MinecraftServer server, BanTarget target, int hours, String reason, String by, boolean craftOnly) {
         BanData data = BanData.get(server);
         BanVote open = data.voteOn(target);
         if (open != null) {
@@ -317,9 +330,10 @@ public final class Bans {
         }
         long now = now();
         data.bans.removeIf(ban -> ban.target().equals(target));
-        data.bans.add(new Ban(target, now, hours <= 0 ? 0 : now + hours * BanText.HOUR, 0, 0, by, clean(reason)));
-        data.record(new BanRecord(now, target, BanRecord.Outcome.ADMIN_BANNED, hours, 0, 0, by));
-        announce(server, Component.translatable("ban.hypercrown.announce.admin_banned", by, name(target), BanText.length(hours)).withStyle(ChatFormatting.RED),
+        data.bans.add(new Ban(target, now, hours <= 0 ? 0 : now + hours * BanText.HOUR, 0, 0, by, clean(reason), craftOnly));
+        data.record(new BanRecord(now, target, BanRecord.Outcome.ADMIN_BANNED, hours, 0, 0, by, craftOnly));
+        announce(server, Component.translatable(craftOnly ? "ban.hypercrown.announce.admin_banned_craft" : "ban.hypercrown.announce.admin_banned",
+                        by, name(target), BanText.length(hours)).withStyle(ChatFormatting.RED),
                 SoundEvents.ANVIL_PLACE);
         rebuild(server);
         syncAll(server);
@@ -398,7 +412,8 @@ public final class Bans {
                 return made;
             });
             Component what = vote.lift ? Component.translatable("ban.hypercrown.bar.lift", name(vote.target))
-                    : Component.translatable("ban.hypercrown.bar.ban", name(vote.target), BanText.length(vote.hours));
+                    : Component.translatable(vote.craftOnly ? "ban.hypercrown.bar.ban_craft" : "ban.hypercrown.bar.ban", name(vote.target),
+                    BanText.length(vote.hours));
             bar.setName(Component.literal("⚖ ").append(what).append(Component.literal("  ·  "))
                     .append(Component.translatable("ban.hypercrown.bar.tally", vote.yes(), vote.no(), needed(server.getPlayerList().getPlayerCount())))
                     .append(Component.literal("  ·  " + BanText.left(vote.closes - now))));
@@ -425,7 +440,8 @@ public final class Bans {
         int online = server.getPlayerList().getPlayerCount();
         List<BanState.VoteView> votes = new ArrayList<>();
         for (BanVote v : data.votes)
-            votes.add(new BanState.VoteView(v.id, v.target, v.lift, v.hours, v.proposerName, v.reason, v.opened, v.closes, v.yes(), v.no(), v.voteOf(player.getUUID())));
+            votes.add(new BanState.VoteView(v.id, v.target, v.lift, v.hours, v.proposerName, v.reason, v.opened, v.closes, v.yes(), v.no(), v.voteOf(player.getUUID()),
+                    v.craftOnly));
         BanState.Rules rules = new BanState.Rules(enabled(), HypercrownConfig.BAN_VOTES.get(), HypercrownConfig.BAN_VOTE_MINUTES.get(),
                 HypercrownConfig.BAN_PASS_SHARE.get(), HypercrownConfig.BAN_MIN_VOTERS.get(), HypercrownConfig.BAN_TURNOUT_SHARE.get(),
                 HypercrownConfig.BAN_PROPOSAL_COOLDOWN_HOURS.get(), HypercrownConfig.BAN_RETRY_HOURS.get(), durations(),
@@ -452,10 +468,11 @@ public final class Bans {
     public static void handle(ServerPlayer player, BanAction action) {
         Component refusal = switch (action.kind()) {
             case VOTE -> vote(player, action.vote(), action.yes());
-            case PROPOSE, LIFT -> {
+            case PROPOSE, PROPOSE_CRAFT, LIFT -> {
                 BanTarget target = BanTarget.decode(action.target());
                 yield target == null ? Component.translatable("ban.hypercrown.refuse.unknown", action.target())
-                        : propose(player, target, action.kind() == BanAction.Kind.LIFT, action.hours(), action.reason());
+                        : propose(player, target, action.kind() == BanAction.Kind.LIFT, action.kind() == BanAction.Kind.PROPOSE_CRAFT,
+                        action.hours(), action.reason());
             }
         };
         if (refusal != null) {

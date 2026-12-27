@@ -174,4 +174,13 @@ public final class CrownTuning {
     // Time Snare (Time Quartz)
     public static final double SNARE_RADIUS = 12.0;
     public static final int SNARE_TICKS = 120;
+
+    // Star Wheel (Celestial Sapphire, move 1; ability.StarWheel, entity.StarWheelEntity). A spinning star of energy thrown
+    // STAR_RANGE blocks out (slowing as it goes, straight at first, then curving off to the right, STAR_CURVE), back to the hand in about as long again. It
+    // hits everything it passes, each once on the way out and once on the way back, for STAR_DAMAGE. Caught (the key
+    // pressed within STAR_CATCH_REACH blocks or STAR_CATCH_TICKS ticks of it reaching you, or in the STAR_LINGER ticks it
+    // waits at your hand), it goes out again twice as fast and STAR_DAMAGE_STEP times as hard, up to STAR_THROWS throws.
+    public static final double STAR_RANGE = 20, STAR_DAMAGE = 8, STAR_DAMAGE_STEP = 1.25, STAR_HIT_RADIUS = 0.8, STAR_CURVE = 0.05;
+    public static final double STAR_CATCH_REACH = 3, STAR_KNOCKBACK = 0.4, STAR_FLIGHT_BOOST = 1.0;
+    public static final int STAR_OUT_TICKS = 15, STAR_THROWS = 4, STAR_CATCH_TICKS = 5, STAR_LINGER = 5;
 }

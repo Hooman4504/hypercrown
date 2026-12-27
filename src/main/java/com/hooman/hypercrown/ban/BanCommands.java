@@ -26,8 +26,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /**
  * {@code /bans}: opens the board. {@code /bans list}, {@code /bans vote <number> yes|no},
  * {@code /bans propose item <item>|hand|tag <tag>|hotbar|mod <mod> <length> [reason]} (hotbar: the different items in the
- * hotbar, banned together as a set), {@code /bans lift item <item>|tag <tag>|mod <mod>|target "<code>" [reason]}.
- * Operators: {@code /bans admin ban|lift|cancel|close|resetcooldowns}.
+ * hotbar, banned together as a set), {@code /bans propose craft ...} (the same, banning it only from crafting: it can
+ * still be used), {@code /bans lift item <item>|tag <tag>|mod <mod>|target "<code>" [reason]}.
+ * Operators: {@code /bans admin ban|lift|cancel|close|resetcooldowns} ({@code ban craft ...} for a crafting ban).
  */
 @EventBusSubscriber(modid = HypercrownMod.MODID)
 public final class BanCommands {
@@ -70,20 +71,8 @@ public final class BanCommands {
                 .then(Commands.literal("vote").then(Commands.argument("vote", IntegerArgumentType.integer(1)).suggests(VOTES)
                         .then(Commands.literal("yes").executes(ctx -> vote(ctx, true)))
                         .then(Commands.literal("no").executes(ctx -> vote(ctx, false)))))
-                .then(Commands.literal("propose")
-                        .then(Commands.literal("item").then(Commands.argument("item", ItemArgument.item(context))
-                                .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
-                                        ctx -> BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), false))))
-                        .then(Commands.literal("hand").then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
-                                ctx -> held(ctx.getSource()), false)))
-                        .then(Commands.literal("tag").then(Commands.argument("tag", ResourceLocationArgument.id()).suggests(TAGS)
-                                .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
-                                        ctx -> BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag")), false))))
-                        .then(Commands.literal("hotbar").then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
-                                ctx -> hotbar(ctx.getSource()), false)))
-                        .then(Commands.literal("mod").then(Commands.argument("mod", StringArgumentType.word()).suggests(MODS)
-                                .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
-                                        ctx -> BanTarget.mod(StringArgumentType.getString(ctx, "mod")), false)))))
+                .then(proposeTargets(Commands.literal("propose"), context, false)
+                        .then(proposeTargets(Commands.literal("craft"), context, true)))
                 .then(Commands.literal("lift")
                         .then(Commands.literal("item").then(withReason(Commands.argument("item", ItemArgument.item(context)).suggests(BANNED_ITEMS),
                                 ctx -> BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), true)))
@@ -94,22 +83,8 @@ public final class BanCommands {
                         .then(Commands.literal("target").then(withReason(Commands.argument("target", StringArgumentType.string()).suggests(BANNED_ANY),
                                 ctx -> coded(ctx, "target"), true))))
                 .then(Commands.literal("admin").requires(s -> s.hasPermission(2))
-                        .then(Commands.literal("ban")
-                                .then(Commands.literal("item").then(Commands.argument("item", ItemArgument.item(context))
-                                        .executes(ctx -> adminBan(ctx, BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), "permanent", ""))
-                                        .then(adminLength(ctx -> BanTarget.item(ItemArgument.getItem(ctx, "item").getItem())))))
-                                .then(Commands.literal("hand")
-                                        .executes(ctx -> adminBan(ctx, held(ctx.getSource()), "permanent", ""))
-                                        .then(adminLength(ctx -> held(ctx.getSource()))))
-                                .then(Commands.literal("mod").then(Commands.argument("mod", StringArgumentType.word()).suggests(MODS)
-                                        .executes(ctx -> adminBan(ctx, BanTarget.mod(StringArgumentType.getString(ctx, "mod")), "permanent", ""))
-                                        .then(adminLength(ctx -> BanTarget.mod(StringArgumentType.getString(ctx, "mod"))))))
-                                .then(Commands.literal("tag").then(Commands.argument("tag", ResourceLocationArgument.id()).suggests(TAGS)
-                                        .executes(ctx -> adminBan(ctx, BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag")), "permanent", ""))
-                                        .then(adminLength(ctx -> BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag"))))))
-                                .then(Commands.literal("hotbar")
-                                        .executes(ctx -> adminBan(ctx, hotbar(ctx.getSource()), "permanent", ""))
-                                        .then(adminLength(ctx -> hotbar(ctx.getSource())))))
+                        .then(adminTargets(Commands.literal("ban"), context, false)
+                                .then(adminTargets(Commands.literal("craft"), context, true)))
                         .then(Commands.literal("lift")
                                 .then(Commands.literal("item").then(Commands.argument("item", ItemArgument.item(context)).suggests(BANNED_ITEMS)
                                         .executes(ctx -> adminLift(ctx, BanTarget.item(ItemArgument.getItem(ctx, "item").getItem())))))
@@ -139,22 +114,71 @@ public final class BanCommands {
                         }))));
     }
 
+    /**
+     * The things a vote can be called on, under {@code node}: an item, the held item, a tag, the hotbar's items, a mod;
+     * each then a length and an optional reason. {@code craftOnly}: a vote to ban it only from crafting.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proposeTargets(
+            com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> node, CommandBuildContext context, boolean craftOnly) {
+        return node
+                .then(Commands.literal("item").then(Commands.argument("item", ItemArgument.item(context))
+                        .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
+                                ctx -> BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), false, craftOnly))))
+                .then(Commands.literal("hand").then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
+                        ctx -> held(ctx.getSource()), false, craftOnly)))
+                .then(Commands.literal("tag").then(Commands.argument("tag", ResourceLocationArgument.id()).suggests(TAGS)
+                        .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
+                                ctx -> BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag")), false, craftOnly))))
+                .then(Commands.literal("hotbar").then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
+                        ctx -> hotbar(ctx.getSource()), false, craftOnly)))
+                .then(Commands.literal("mod").then(Commands.argument("mod", StringArgumentType.word()).suggests(MODS)
+                        .then(withReason(Commands.argument("length", StringArgumentType.word()).suggests(LENGTHS),
+                                ctx -> BanTarget.mod(StringArgumentType.getString(ctx, "mod")), false, craftOnly))));
+    }
+
+    /** What an operator can ban at once, under {@code node}, as for votes; the length (default until lifted) and reason optional. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> adminTargets(
+            com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> node, CommandBuildContext context, boolean craftOnly) {
+        return node
+                .then(Commands.literal("item").then(Commands.argument("item", ItemArgument.item(context))
+                        .executes(ctx -> adminBan(ctx, BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), "permanent", "", craftOnly))
+                        .then(adminLength(ctx -> BanTarget.item(ItemArgument.getItem(ctx, "item").getItem()), craftOnly))))
+                .then(Commands.literal("hand")
+                        .executes(ctx -> adminBan(ctx, held(ctx.getSource()), "permanent", "", craftOnly))
+                        .then(adminLength(ctx -> held(ctx.getSource()), craftOnly)))
+                .then(Commands.literal("mod").then(Commands.argument("mod", StringArgumentType.word()).suggests(MODS)
+                        .executes(ctx -> adminBan(ctx, BanTarget.mod(StringArgumentType.getString(ctx, "mod")), "permanent", "", craftOnly))
+                        .then(adminLength(ctx -> BanTarget.mod(StringArgumentType.getString(ctx, "mod")), craftOnly))))
+                .then(Commands.literal("tag").then(Commands.argument("tag", ResourceLocationArgument.id()).suggests(TAGS)
+                        .executes(ctx -> adminBan(ctx, BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag")), "permanent", "", craftOnly))
+                        .then(adminLength(ctx -> BanTarget.tag(ResourceLocationArgument.getId(ctx, "tag")), craftOnly))))
+                .then(Commands.literal("hotbar")
+                        .executes(ctx -> adminBan(ctx, hotbar(ctx.getSource()), "permanent", "", craftOnly))
+                        .then(adminLength(ctx -> hotbar(ctx.getSource()), craftOnly)));
+    }
+
     private interface Target {
         BanTarget get(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException;
     }
 
     /** {@code <argument> [reason]}, calling a vote (or, for {@code lift}, a vote to lift). */
     private static ArgumentBuilder<CommandSourceStack, ?> withReason(ArgumentBuilder<CommandSourceStack, ?> argument, Target target, boolean lift) {
-        return argument.executes(ctx -> propose(ctx, target.get(ctx), lift, ""))
-                .then(Commands.argument("reason", StringArgumentType.greedyString())
-                        .executes(ctx -> propose(ctx, target.get(ctx), lift, StringArgumentType.getString(ctx, "reason"))));
+        return withReason(argument, target, lift, false);
     }
 
-    private static ArgumentBuilder<CommandSourceStack, ?> adminLength(Target target) {
-        return Commands.argument("length", StringArgumentType.word()).suggests(ANY_LENGTH)
-                .executes(ctx -> adminBan(ctx, target.get(ctx), StringArgumentType.getString(ctx, "length"), ""))
+    private static ArgumentBuilder<CommandSourceStack, ?> withReason(ArgumentBuilder<CommandSourceStack, ?> argument, Target target, boolean lift,
+                                                                     boolean craftOnly) {
+        return argument.executes(ctx -> propose(ctx, target.get(ctx), lift, craftOnly, ""))
                 .then(Commands.argument("reason", StringArgumentType.greedyString())
-                        .executes(ctx -> adminBan(ctx, target.get(ctx), StringArgumentType.getString(ctx, "length"), StringArgumentType.getString(ctx, "reason"))));
+                        .executes(ctx -> propose(ctx, target.get(ctx), lift, craftOnly, StringArgumentType.getString(ctx, "reason"))));
+    }
+
+    private static ArgumentBuilder<CommandSourceStack, ?> adminLength(Target target, boolean craftOnly) {
+        return Commands.argument("length", StringArgumentType.word()).suggests(ANY_LENGTH)
+                .executes(ctx -> adminBan(ctx, target.get(ctx), StringArgumentType.getString(ctx, "length"), "", craftOnly))
+                .then(Commands.argument("reason", StringArgumentType.greedyString())
+                        .executes(ctx -> adminBan(ctx, target.get(ctx), StringArgumentType.getString(ctx, "length"),
+                                StringArgumentType.getString(ctx, "reason"), craftOnly)));
     }
 
     private static BanTarget held(CommandSourceStack source) throws CommandSyntaxException {
@@ -184,7 +208,8 @@ public final class BanCommands {
         return source.getTextName();
     }
 
-    private static int propose(CommandContext<CommandSourceStack> ctx, BanTarget target, boolean lift, String reason) throws CommandSyntaxException {
+    private static int propose(CommandContext<CommandSourceStack> ctx, BanTarget target, boolean lift, boolean craftOnly, String reason)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         int hours = 0;
         if (!lift) {
@@ -194,7 +219,7 @@ public final class BanCommands {
                 return 0;
             }
         }
-        Component refusal = Bans.propose(player, target, lift, hours, reason);
+        Component refusal = Bans.propose(player, target, lift, craftOnly, hours, reason);
         if (refusal != null) {
             ctx.getSource().sendFailure(refusal);
             return 0;
@@ -211,7 +236,7 @@ public final class BanCommands {
         return 1;
     }
 
-    private static int adminBan(CommandContext<CommandSourceStack> ctx, BanTarget target, String length, String reason) {
+    private static int adminBan(CommandContext<CommandSourceStack> ctx, BanTarget target, String length, String reason, boolean craftOnly) {
         int hours = BanText.parse(length);
         if (hours < 0) {
             ctx.getSource().sendFailure(Component.translatable("ban.hypercrown.refuse.duration", length));
@@ -221,7 +246,7 @@ public final class BanCommands {
             ctx.getSource().sendFailure(Component.translatable("ban.hypercrown.refuse.unknown", target.id()));
             return 0;
         }
-        Bans.adminBan(ctx.getSource().getServer(), target, hours, reason, who(ctx.getSource()));
+        Bans.adminBan(ctx.getSource().getServer(), target, hours, reason, who(ctx.getSource()), craftOnly);
         return 1;
     }
 
@@ -237,7 +262,9 @@ public final class BanCommands {
         if (data.bans().isEmpty()) source.sendSuccess(() -> Component.translatable("ban.hypercrown.list.none").withStyle(ChatFormatting.GRAY), false);
         else source.sendSuccess(() -> Component.translatable("ban.hypercrown.list.header", data.bans().size()).withStyle(ChatFormatting.GOLD), false);
         for (Ban ban : data.bans()) {
-            MutableComponent line = Component.literal(" ⛔ ").withStyle(ChatFormatting.RED).append(Bans.name(ban.target()).copy().withStyle(ChatFormatting.WHITE))
+            MutableComponent line = Component.literal(" ⛔ ").withStyle(ChatFormatting.RED).append(Bans.name(ban.target()).copy().withStyle(ChatFormatting.WHITE));
+            if (ban.craftOnly()) line.append(Component.literal(" ").append(Component.translatable("ban.hypercrown.craft_only")).withStyle(ChatFormatting.GOLD));
+            line
                     .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY)).append(BanText.remaining(ban, now).copy().withStyle(ChatFormatting.YELLOW))
                     .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY)).append(BanText.source(ban).copy().withStyle(ChatFormatting.GRAY));
             if (!ban.reason().isEmpty()) line.append(Component.literal(" \"" + ban.reason() + "\"").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
@@ -245,7 +272,8 @@ public final class BanCommands {
         }
         for (BanVote vote : data.votes()) {
             Component what = vote.lift ? Component.translatable("ban.hypercrown.bar.lift", Bans.name(vote.target))
-                    : Component.translatable("ban.hypercrown.bar.ban", Bans.name(vote.target), BanText.length(vote.hours));
+                    : Component.translatable(vote.craftOnly ? "ban.hypercrown.bar.ban_craft" : "ban.hypercrown.bar.ban", Bans.name(vote.target),
+                    BanText.length(vote.hours));
             source.sendSuccess(() -> Component.literal(" ⚖ #" + vote.id + " ").withStyle(ChatFormatting.GOLD).append(what)
                     .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("ban.hypercrown.tally", vote.yes(), vote.no()))

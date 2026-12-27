@@ -109,6 +109,9 @@ public final class CrownVisuals {
     /** A great icicle falling in Whiteout's storm (pos: where it lands; radius: 1 if it will stand as a spire, 0 if it blasts). */
     public static final int MODE_ICEFALL = 36;
 
+    /** The Energy Beam gathering before a wearer's brow (pos: where they were; tail: their entity id, the ticks to a full charge). */
+    public static final int MODE_BEAM_CHARGE = 37;
+
     public static int send(ServerPlayer caster, Ability ability, int mode, Vec3 pos, @Nullable Vec3 aux, float radius, int duration, float... tail) {
         return send(caster.serverLevel(), caster, CrownGems.source(ability), mode, pos, aux, radius, duration, tail);
     }

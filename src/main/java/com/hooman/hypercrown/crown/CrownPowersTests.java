@@ -73,7 +73,7 @@ public final class CrownPowersTests {
 
             // Locked: only the first move works.
             helper.assertTrue(CrownMoves.unlocked(crown, sapphire) == 1, "a new crown's gem had more than its first move");
-            helper.assertTrue(CrownHelper.has(player, Ability.ENERGY_BEAM), "a gem's first move needs unlocking");
+            helper.assertTrue(CrownHelper.has(player, Ability.STAR_WHEEL), "a gem's first move needs unlocking");
             helper.assertTrue(CrownHelper.locked(player, Ability.GUIDING_LIGHT) && !CrownHelper.has(player, Ability.GUIDING_LIGHT),
                     "Guiding Light worked before it was unlocked");
             ActiveAbilities.handle(player, Ability.GUIDING_LIGHT, false, false);

@@ -176,10 +176,12 @@ public final class ClientSetup {
             }
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.DIAMONDBACK).get(),
                 ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.EVENT_HORIZON).get());
-        // The Helioscope is a spyglass: held in one hand, and put to the eye while in use.
+        // The Helioscope is a spyglass: held in one hand, and put to the eye while in use or while its flare is out.
         event.registerItem(new IClientItemExtensions() {
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+                if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && com.hooman.hypercrown.client.fx.FlareState.flaring(entity))
+                    return HumanoidModel.ArmPose.SPYGLASS;
                 return entity.isUsingItem() && entity.getUsedItemHand() == hand ? HumanoidModel.ArmPose.SPYGLASS : null;
             }
         }, ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get());
@@ -333,5 +335,7 @@ public final class ClientSetup {
                 () -> new ItemStack(ModRegistries.SINGULARITY_MISSILE.get()), 24f));
         event.registerEntityRenderer(ModRegistries.HORIZON_PEARL.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModRegistries.FROST_ARROW.get(), com.hooman.hypercrown.client.weapon.FrostArrowRenderer::new);
+        // Star Wheel's star is drawn with the gem effects (client.fx.StarWheelFx), which shader packs don't paint over.
+        event.registerEntityRenderer(ModRegistries.STAR_WHEEL.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 }

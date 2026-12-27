@@ -23,9 +23,9 @@ public record BanState(long serverNow, List<Ban> bans, List<VoteView> votes, Lis
     public static final BanState NONE = new BanState(0, List.of(), List.of(), List.of(),
             new Rules(false, false, 5, 0.6, 3, 0.5, 12, 12, List.of(), false, 0, 3, false), new Me(0, 0, false), Component.empty(), false);
 
-    /** An open vote as a client sees it. {@code mine}: 1 yes, 0 no, -1 not voted. */
+    /** An open vote as a client sees it. {@code mine}: 1 yes, 0 no, -1 not voted; {@code craftOnly}: a vote on a crafting ban. */
     public record VoteView(int id, BanTarget target, boolean lift, int hours, String proposerName, String reason, long opened, long closes,
-                           int yes, int no, int mine) {}
+                           int yes, int no, int mine, boolean craftOnly) {}
 
     /**
      * The rules in force: whether bans and player votes are on, how long votes last, what they need to pass, the
@@ -58,6 +58,7 @@ public record BanState(long serverNow, List<Ban> bans, List<VoteView> votes, Lis
             buf.writeVarInt(v.yes());
             buf.writeVarInt(v.no());
             buf.writeByte(v.mine());
+            buf.writeBoolean(v.craftOnly());
         }
         buf.writeVarInt(history.size());
         for (BanRecord record : history) record.write(buf);
@@ -91,7 +92,7 @@ public record BanState(long serverNow, List<Ban> bans, List<VoteView> votes, Lis
         List<VoteView> votes = new ArrayList<>(count);
         for (int i = 0; i < count; i++)
             votes.add(new VoteView(buf.readVarInt(), BanTarget.read(buf), buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(200),
-                    buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readByte()));
+                    buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readByte(), buf.readBoolean()));
         count = Math.min(buf.readVarInt(), BanData.HISTORY * 2);
         List<BanRecord> history = new ArrayList<>(count);
         for (int i = 0; i < count; i++) history.add(BanRecord.read(buf));

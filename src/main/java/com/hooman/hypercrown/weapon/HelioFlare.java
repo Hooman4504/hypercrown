@@ -29,96 +29,144 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
- * The Helioscope's flare, on the attack button: a four-pointed star flashes at the glass, then all the stored light goes
- * at once. Where it lands it bursts (a blast and a small crater), and the ray stays on after it, much stronger than the
- * held ray: it burns through everything along its line and tunnels two blocks wide, but pours out the light so fast
- * that a full reserve lasts a second.
+ * The Helioscope's flare, on the attack button. Held, a four-pointed star grows at the glass as the flare charges; once
+ * it is full (FLARE_CHARGE ticks) the stored light goes at once, and let go sooner and nothing happens. Where it lands it
+ * bursts (a blast and a small crater), and the ray stays on after it, much stronger than the held ray: it burns through
+ * everything along its line and tunnels two blocks wide, pouring out the light so fast that a full reserve lasts
+ * FLARE_TICKS. Let go while it burns and it stops, keeping what light is left. The held ray gives way while the flare
+ * charges and fires.
  */
 public final class HelioFlare implements WeaponTasks.Task {
-    private static final Set<UUID> ACTIVE = new HashSet<>();
+    private static final Map<UUID, HelioFlare> ACTIVE = new HashMap<>();
 
     private final ServerLevel level;
     private final ServerPlayer player;
-    private final int rayTicks;
     private final GemTerrain.Session terrain;
     private final GemTargeting.BossBudget budget = new GemTargeting.BossBudget();
-    private int age;
+    private final int star;
+    private int ray, charged, rayTicks, startSun, rayAge = -1;
+    private boolean firing, done, letGo;
 
-    private HelioFlare(ServerLevel level, ServerPlayer player, int rayTicks) {
+    private HelioFlare(ServerLevel level, ServerPlayer player, int star) {
         this.level = level;
         this.player = player;
-        this.rayTicks = rayTicks;
+        this.star = star;
         this.terrain = GemTerrain.begin(level, player);
     }
 
-    /** How many ticks the flare's ray lasts on {@code sun} stored light: as long as the light does, up to FLARE_TICKS. */
+    /** How many ticks the flare's ray lasts on {@code sun} stored light: all of it, a full reserve lasting FLARE_TICKS. */
     public static int rayTicks(int sun) {
-        return Mth.clamp(Mth.positiveCeilDiv(Math.max(0, sun), WeaponTuning.FLARE_DRAIN), 0, WeaponTuning.FLARE_TICKS);
+        return sun <= 0 ? 0 : Mth.clamp(Mth.positiveCeilDiv(sun * WeaponTuning.FLARE_TICKS, WeaponTuning.SUN_MAX), 1, WeaponTuning.FLARE_TICKS);
     }
 
-    public static void start(ServerLevel level, ServerPlayer player) {
+    /** The attack button went down: the star starts to charge, if there is light to spend and the glass isn't cooling. */
+    public static void charge(ServerLevel level, ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
-        if (!(stack.getItem() instanceof HelioscopeItem) || ACTIVE.contains(player.getUUID()) || player.getCooldowns().isOnCooldown(stack.getItem())) return;
-        int sun = player.hasInfiniteMaterials() ? WeaponTuning.SUN_MAX : HelioscopeItem.sun(stack);
-        int ticks = rayTicks(sun);
-        if (ticks <= 0) return;
-        ACTIVE.add(player.getUUID());
-        player.getCooldowns().addCooldown(stack.getItem(), WeaponTuning.FLARE_WINDUP + ticks + WeaponTuning.FLARE_COOLDOWN);
-        WeaponTasks.add(new HelioFlare(level, player, ticks));
-        GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.SOLAR_OPAL, glass(player), player.getLookAngle(), 1,
-                WeaponTuning.MODE_FLARE_STAR, WeaponTuning.FLARE_WINDUP + 2, level.getRandom().nextLong(), 0, new float[]{player.getId()});
-        level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.6f, 1.8f);
-        level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 2f);
+        if (!(stack.getItem() instanceof HelioscopeItem) || ACTIVE.containsKey(player.getUUID()) || player.getCooldowns().isOnCooldown(stack.getItem())) return;
+        if (!player.hasInfiniteMaterials() && HelioscopeItem.sun(stack) <= 0) return;
+        int star = GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.SOLAR_OPAL, glass(player), player.getLookAngle(), 1,
+                WeaponTuning.MODE_FLARE_STAR, WeaponTuning.FLARE_CHARGE + 4, level.getRandom().nextLong(), 0, new float[]{player.getId()});
+        HelioFlare flare = new HelioFlare(level, player, star);
+        ACTIVE.put(player.getUUID(), flare);
+        WeaponTasks.add(flare);
+    }
+
+    /** The attack button came up: a charge goes out with nothing spent, and a burning ray stops, keeping the light left. */
+    public static void release(ServerPlayer player) {
+        HelioFlare flare = ACTIVE.get(player.getUUID());
+        if (flare == null) return;
+        if (!flare.firing) flare.stop();
+        else flare.letGo = true;
+    }
+
+    /** The Helioscope was put away, or the button let go before the client saw the flare fire: as letting go. */
+    public static void cancel(ServerPlayer player) {
+        release(player);
     }
 
     /** About where the glass is in the hand, as others see it. */
     private static Vec3 glass(ServerPlayer player) {
         Vec3 look = player.getLookAngle(), right = look.cross(new Vec3(0, 1, 0));
         right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
-        return player.getEyePosition().add(look.scale(0.6)).add(right.scale(0.3)).add(0, -0.2, 0);
+        double side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+        return player.getEyePosition().add(look.scale(0.5)).add(right.scale(0.1 * side));
+    }
+
+    private void fire() {
+        ItemStack stack = player.getMainHandItem();
+        startSun = player.hasInfiniteMaterials() ? WeaponTuning.SUN_MAX : HelioscopeItem.sun(stack);
+        rayTicks = rayTicks(startSun);
+        if (rayTicks <= 0) { stop(); return; }
+        firing = true;
+        GemVisuals.end(level, star);
+        player.getCooldowns().addCooldown(stack.getItem(), rayTicks + WeaponTuning.FLARE_COOLDOWN);
+        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModRegistries.HELIO_IGNITE.get(), SoundSource.PLAYERS, 5f, 1f);
+        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5f, 0.55f);
+    }
+
+    /** A charge let go too soon, or broken off: the star goes out and nothing is spent. */
+    private void stop() {
+        done = true;
+        ACTIVE.remove(player.getUUID(), this);
+        GemVisuals.end(level, star);
     }
 
     @Override public ServerLevel level() { return level; }
 
     @Override
     public boolean tick() {
-        age++;
-        if (!player.isAlive() || player.isRemoved() || player.level() != level || !(player.getMainHandItem().getItem() instanceof HelioscopeItem)) return finish();
-        if (age < WeaponTuning.FLARE_WINDUP) return false;
+        if (done) return true;
+        if (!player.isAlive() || player.isRemoved() || player.level() != level || !(player.getMainHandItem().getItem() instanceof HelioscopeItem)) {
+            if (firing) finish();
+            else stop();
+            return true;
+        }
+        if (!firing) {
+            if (++charged >= WeaponTuning.FLARE_CHARGE) fire();
+            return done;
+        }
+        rayAge++;
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(WeaponTuning.RAY_RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         boolean sunlit = SolarRay.sunlit(level, player);
-        int rayAge = age - WeaponTuning.FLARE_WINDUP;
         if (rayAge == 0) {
             Vec3 at = hit.getType() == HitResult.Type.MISS ? hit.getLocation() : hit.getLocation().subtract(look.scale(0.3));
             impact(level, player, at, sunlit, terrain);
-            GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.SOLAR_OPAL, eye, look, (float) WeaponTuning.RAY_RANGE,
+            ray = GemVisuals.send(level, GemVisuals.Kind.WEAPON, CatastropheGem.SOLAR_OPAL, eye, look, (float) WeaponTuning.RAY_RANGE,
                     WeaponTuning.MODE_FLARE_RAY, rayTicks, level.getRandom().nextLong(), 0, new float[]{player.getId()});
-            level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2f, 0.6f);
         }
         if (hit.getType() != HitResult.Type.MISS) tunnel(hit, look);
         if (rayAge % WeaponTuning.FLARE_INTERVAL == 0) sweep(eye, hit.getLocation(), sunlit);
-        if (rayAge % 4 == 0) level.playSound(null, BlockPos.containing(hit.getLocation()), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.2f, 0.7f);
+        if (rayAge % 6 == 0) level.playSound(null, BlockPos.containing(hit.getLocation()), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.5f, 0.6f);
         drain();
-        return rayAge + 1 >= rayTicks ? finish() : false;
+        if (rayAge + 1 >= rayTicks) finish();
+        else if (letGo) {
+            // Stopped early: the light left stays, and the glass cools from now.
+            GemVisuals.end(level, ray);
+            player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), WeaponTuning.FLARE_COOLDOWN);
+            finish();
+        }
+        return done;
     }
 
+    /** The light pours out evenly over the ray, all of it gone at the end. */
     private void drain() {
         ItemStack stack = player.getMainHandItem();
         if (player.hasInfiniteMaterials()) return;
-        stack.set(ModRegistries.SOLAR_CHARGE.get(), Math.max(0, HelioscopeItem.sun(stack) - WeaponTuning.FLARE_DRAIN));
+        int left = (int) ((long) startSun * (rayTicks - rayAge - 1) / rayTicks);
+        stack.set(ModRegistries.SOLAR_CHARGE.get(), Math.max(0, Math.min(HelioscopeItem.sun(stack), left)));
     }
 
-    private boolean finish() {
-        ACTIVE.remove(player.getUUID());
-        level.playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.2f, 1.2f);
-        return true;
+    private void finish() {
+        done = true;
+        ACTIVE.remove(player.getUUID(), this);
+        level.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.2f, 0.6f);
     }
 
     /**
@@ -225,7 +273,10 @@ public final class HelioFlare implements WeaponTasks.Task {
     }
 
     /** True while {@code player}'s flare is going: their held ray gives way to it (the glass stays at the eye). */
-    public static boolean active(UUID player) { return ACTIVE.contains(player); }
+    public static boolean active(UUID player) { return ACTIVE.containsKey(player); }
 
-    public static void forget(UUID player) { ACTIVE.remove(player); }
+    public static void forget(UUID player) {
+        HelioFlare flare = ACTIVE.remove(player);
+        if (flare != null) flare.done = true;
+    }
 }

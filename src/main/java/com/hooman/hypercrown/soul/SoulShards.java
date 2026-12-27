@@ -83,6 +83,7 @@ public final class SoulShards {
         if (!(event.getEntity() instanceof ServerPlayer victim)) return;
         Player killer = event.getSource().getEntity() instanceof Player p ? p
                 : victim.getKillCredit() instanceof Player p ? p : null;
+        if (killer instanceof com.hooman.hypercrown.bot.SparringBot) killer = null; // practice: no shard
         ItemStack shard = shardFor(victim.getServer(), victim, killer);
         if (shard.isEmpty()) return;
         ItemEntity item = new ItemEntity(victim.level(), victim.getX(), victim.getY() + 0.5, victim.getZ(), shard);

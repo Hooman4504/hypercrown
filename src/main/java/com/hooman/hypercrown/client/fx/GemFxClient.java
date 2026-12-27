@@ -54,6 +54,12 @@ public final class GemFxClient {
             oldest.remove();
         }
         EFFECTS.put(effect.id, effect);
+        // The Helioscope's flare carries its engine with it: spooling up as it charges, roaring as it burns.
+        if (effect.kind == GemVisuals.Kind.WEAPON && effect.gem == CatastropheGem.SOLAR_OPAL) {
+            int mode = Math.round(effect.radius2), holder = Math.round(effect.extra(0, -1));
+            if (mode == com.hooman.hypercrown.weapon.WeaponTuning.MODE_FLARE_STAR) FlareSound.charge(effect.id, holder);
+            else if (mode == com.hooman.hypercrown.weapon.WeaponTuning.MODE_FLARE_RAY) FlareSound.roar(effect.id, holder, effect.duration);
+        }
         // Shooting Star's glow carries the sound of the flight with it.
         if (effect.kind == GemVisuals.Kind.CROWN && Math.round(effect.extra(0, -1)) == CrownVisuals.MODE_STAR)
             StarFlightSound.start(effect.id, Math.round(effect.extra(CrownVisuals.HEADER, -1)));

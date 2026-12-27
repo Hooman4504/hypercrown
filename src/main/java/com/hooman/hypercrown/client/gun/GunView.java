@@ -81,8 +81,12 @@ public final class GunView {
     private static Gun held;
     /** When the Helioscope came out, in ticks: it twirls up into the hand. */
     private static float helioOut = -100;
-    /** When your own flare was set off, in nanoseconds; the star shows at the glass until it fires. */
-    private static long helioFlareAt;
+    /** When your own flare began to charge and when it fired, in nanoseconds (0 for not); how long its ray lasts. */
+    private static long helioChargeAt, helioFiredAt;
+    private static float helioRaySeconds;
+    /** How far the Helioscope has come to the middle of the view for a flare (0 to 1), and when that was last eased. */
+    private static float helioFocus, helioFocusNow;
+    private static long helioFocusAt;
     private static float aim, aimO, sprint, sprintO, spread, spreadO;
     // The last shot of your own.
     private static long shotAt;
@@ -439,21 +443,70 @@ public final class GunView {
         }
     }
 
-    /** Your flare was just set off: the star comes up at the glass. */
-    public static void helioFlare() {
-        helioFlareAt = System.nanoTime();
+    /** Your flare began to charge: the star comes up at the glass. */
+    public static void helioCharge() {
+        helioChargeAt = System.nanoTime();
+        helioFiredAt = 0;
     }
 
-    /** Seconds since your flare was set off; large if none lately. */
-    public static float helioFlareAge() {
-        return helioFlareAt == 0 ? 99 : age(helioFlareAt);
+    /** Your charge was let go too soon, or broken off. */
+    public static void helioCancel() {
+        helioChargeAt = 0;
     }
 
-    /** The flare's star, from 0 to 1: grows over the wind-up, flashes as the ray goes, then is gone. */
-    public static float helioStar(float age) {
-        float windup = com.hooman.hypercrown.weapon.WeaponTuning.FLARE_WINDUP / 20f;
-        if (age < windup) return 0.3f + 0.7f * smooth(age / windup);
-        return Math.max(0, 1 - (age - windup) / 0.12f) * 1.6f;
+    /** Your flare fired, its ray to last {@code rayTicks}. */
+    public static void helioFire(int rayTicks) {
+        helioChargeAt = 0;
+        helioFiredAt = System.nanoTime();
+        helioRaySeconds = rayTicks / 20f;
+    }
+
+    public static boolean helioCharging() { return helioChargeAt != 0; }
+
+    /** True while your flare's ray burns. */
+    public static boolean helioBurning() { return helioFiredAt != 0 && helioFireAge() < helioRaySeconds; }
+
+    /** You let go while the ray burned: it stops now. */
+    public static void helioStop() {
+        helioRaySeconds = Math.min(helioRaySeconds, helioFireAge());
+    }
+
+    /** How full your flare's charge is, 0 to 1. */
+    public static float helioCharge01() {
+        return helioChargeAt == 0 ? 0 : Mth.clamp(age(helioChargeAt) / (com.hooman.hypercrown.weapon.WeaponTuning.FLARE_CHARGE / 20f), 0, 1);
+    }
+
+    /** Seconds since your flare fired; large if none lately. */
+    public static float helioFireAge() {
+        return helioFiredAt == 0 ? 99 : age(helioFiredAt);
+    }
+
+    /** How strong your flare's ray is now (0 to 1): on as it fires, easing off over its last moments. */
+    public static float helioBurn() {
+        float age = helioFireAge();
+        if (age >= helioRaySeconds + 0.15f) return 0;
+        return Math.min(1, age / 0.08f) * Mth.clamp((helioRaySeconds + 0.15f - age) / 0.4f, 0, 1);
+    }
+
+    /** True while your flare charges or fires: the held ray gives way, and from the hip the glass comes to the middle. */
+    public static boolean helioFlaring() {
+        return helioChargeAt != 0 || helioFireAge() < helioRaySeconds + 0.15f;
+    }
+
+    /** The flare's star, from 0: it grows as the charge fills; as the flare fires it flashes past 1 and is gone. */
+    public static float helioStar() {
+        if (helioChargeAt != 0) return 0.2f + 0.8f * smooth(helioCharge01());
+        return Math.max(0, 1 - helioFireAge() / 0.15f) * 1.7f;
+    }
+
+    /** Eases how far the glass has come to the middle for a flare, each frame. */
+    private static float helioFocus() {
+        long now = System.nanoTime();
+        float dt = helioFocusAt == 0 ? 0 : Math.min(0.1f, (now - helioFocusAt) / 1e9f);
+        helioFocusAt = now;
+        float target = helioFlaring() ? 1 : 0;
+        helioFocus += (target - helioFocus) * Math.min(1, dt * (target > helioFocus ? 9 : 5));
+        return helioFocusNow = smooth(helioFocus);
     }
 
     /**
@@ -461,7 +514,7 @@ public final class GunView {
      * gold at the tips.
      */
     private static void star(VertexConsumer out, Matrix4f m, Vector3f c, float size, float alpha, float spin) {
-        Vector3f front = new Vector3f(c).add(0, 0, 0.01f);
+        Vector3f front = c;
         for (int i = 0; i < 4; i++) {
             float angle = spin + i * Mth.HALF_PI, dx = Mth.cos(angle), dy = Mth.sin(angle);
             float w = size * 0.13f;
@@ -476,6 +529,130 @@ public final class GunView {
                     new Vector3f(front).add(Mth.cos(a0) * core, Mth.sin(a0) * core, 0), 1, 1, 1, alpha, 1, 0.85f, 0.45f, 0);
         }
     }
+
+    /**
+     * The flare's plume on the spyglass, in the hand's view: as if a rocket engine burned straight at the glass from just
+     * beyond it, its flame splashing on the glass and curling round the frame's edges back toward you. {@code c} is the
+     * middle of the glass and {@code toGlass} the spyglass's own frame, both in the hand's view.
+     */
+    private static void plume(VertexConsumer out, Matrix4f m, Matrix4f toGlass, Vector3f c, float burn, float time) {
+        if (burn <= 0.002f) return;
+        Vector3f ax = toGlass.transformDirection(new Vector3f(1, 0, 0), new Vector3f());
+        Vector3f ay = toGlass.transformDirection(new Vector3f(0, 1, 0), new Vector3f());
+        Vector3f nz = toGlass.transformDirection(new Vector3f(0, 0, 1), new Vector3f());
+        float unit = ax.length();
+        ax.normalize();
+        ay.normalize();
+        nz.normalize();
+        if (nz.dot(c) < 0) nz.negate(); // away from the eye
+        float half = HELIO_FRAME_HALF_MODEL * unit, reach = half * 2.2f;
+        Vector3f nozzle = new Vector3f(nz).mul(reach).add(c);
+        int streams = 22, segs = 10;
+        for (int i = 0; i < streams; i++) {
+            float theta = Mth.TWO_PI * (i + 0.5f) / streams + 0.05f * Mth.sin(time * 0.3f + i);
+            float cos = Mth.cos(theta), sin = Mth.sin(theta);
+            float edge = half / Math.max(Math.abs(cos), Math.abs(sin));
+            float wobble = 0.8f + 0.2f * Mth.sin(time * (0.9f + 0.07f * i) + i * 2.1f);
+            // Each tongue curls the same way round as it leaves the frame, by a little more or less.
+            float swirl = (0.5f + 0.35f * Mth.sin(i * 1.7f + time * 0.2f)) * wobble;
+            Vector3f u = new Vector3f(ax).mul(cos).add(ay.x * sin, ay.y * sin, ay.z * sin);
+            // From just off the nozzle, past the frame's edge just in front of it, then out and a little back.
+            Vector3f p0 = new Vector3f(u).mul(half * 0.1f).add(nozzle);
+            Vector3f p1 = new Vector3f(u).mul(edge * 1.1f).add(c).add(nz.x * half * 0.3f, nz.y * half * 0.3f, nz.z * half * 0.3f);
+            float back = reach * 0.3f * wobble;
+            Vector3f p2 = new Vector3f(u).mul(edge * (1.45f + 0.35f * wobble)).add(c).sub(nz.x * back, nz.y * back, nz.z * back);
+            Vector3f prev = null, prevSide = null;
+            float[] prevColor = null;
+            for (int k = 0; k <= segs; k++) {
+                float s = k / (float) segs, r = 1 - s;
+                Vector3f p = new Vector3f(p0).mul(r * r).add(new Vector3f(p1).mul(2 * r * s)).add(new Vector3f(p2).mul(s * s));
+                // Curled about the glass's middle, more the further out it is.
+                float curl = swirl * Math.max(0, s - 0.4f) * Math.max(0, s - 0.4f) * 2.5f;
+                p.sub(c).rotateAxis(curl, nz.x, nz.y, nz.z).add(c);
+                Vector3f tangent = prev == null ? new Vector3f(p1).sub(p0) : new Vector3f(p).sub(prev);
+                Vector3f side = tangent.cross(p, new Vector3f());
+                if (side.lengthSquared() < 1e-12f) side.set(ax);
+                side.normalize().mul(half * (0.07f + 0.2f * Mth.sin(Mth.PI * Math.min(1, s * 1.1f))) * (0.8f + 0.2f * wobble));
+                float flick = 0.65f + 0.35f * Mth.sin(s * 11 - time * 1.6f + i * 2.3f);
+                float alpha = 0.8f * burn * (float) Math.pow(1 - s, 0.9) * flick;
+                // A white-gold root where it strikes the glass, orange round the frame, deep red at the tips.
+                float[] color = s < 0.25f ? new float[]{1, 0.92f - 0.6f * s, 0.6f - 1.4f * s, alpha}
+                        : new float[]{1, Math.max(0.22f, 0.77f - 0.75f * (s - 0.25f)), Math.max(0.04f, 0.25f - 0.3f * (s - 0.25f)), alpha};
+                if (prev != null)
+                    quad(out, m, new Vector3f(prev).sub(prevSide), new Vector3f(prev).add(prevSide), new Vector3f(p).add(side), new Vector3f(p).sub(side),
+                            prevColor[0], prevColor[1], prevColor[2], prevColor[3], color[0], color[1], color[2], color[3]);
+                prev = p;
+                prevSide = side;
+                prevColor = color;
+            }
+        }
+        // The engine's light through the glass: the glass itself glows white-gold.
+        Vector3f heart = new Vector3f(nz).mul(-0.004f).add(c);
+        float core = half * (0.85f + 0.06f * Mth.sin(time * 3.7f));
+        Vector3f r = new Vector3f(ax), up = new Vector3f(ay);
+        for (int s = 0; s < 16; s++) {
+            float a0 = Mth.TWO_PI * s / 16, a1 = Mth.TWO_PI * (s + 1) / 16;
+            Vector3f e0 = new Vector3f(r).mul(Mth.cos(a0) * core).add(up.x * Mth.sin(a0) * core, up.y * Mth.sin(a0) * core, up.z * Mth.sin(a0) * core).add(heart);
+            Vector3f e1 = new Vector3f(r).mul(Mth.cos(a1) * core).add(up.x * Mth.sin(a1) * core, up.y * Mth.sin(a1) * core, up.z * Mth.sin(a1) * core).add(heart);
+            quad(out, m, heart, heart, e1, e0, 1, 0.97f, 0.85f, 0.55f * burn, 1, 0.7f, 0.25f, 0);
+        }
+    }
+
+    /** A point on the spyglass's glass, {@code x} and {@code y} pixels from its middle, on the face at {@code z}. */
+    private static Vector3f onGlass(float x, float y, float z) {
+        return model(new Vector3f(8 + x, 13 + y, z));
+    }
+
+    /**
+     * The stored light on the glass itself, as on the scope's diamond: a thin square bar a little in from the gold, filling
+     * clockwise from the corner that stands at the top when it is aimed, over a faint track.
+     */
+    private static void fluxBar(VertexConsumer out, Matrix4f m, float z, float sun, float alpha) {
+        float outer = 4.2f, inner = 3.75f;
+        float[] track = {1, 0.7f, 0.2f, 0.2f * alpha}, fill = {1, 0.72f, 0.18f, 0.9f * alpha};
+        for (int side = 0; side < 4; side++) {
+            band(out, m, z, side, 0, 1, outer, inner, track);
+            float from = side / 4f, part = Mth.clamp((sun - from) * 4, 0, 1);
+            if (part > 0) band(out, m, z, side, 0, part, outer, inner, fill);
+        }
+    }
+
+    /**
+     * Part of one side of the flux bar, {@code a} to {@code b} of the way along it. The sides run clockwise from the
+     * corner at the top when aimed: down the right edge, along the bottom, up the left, along the top.
+     */
+    private static void band(VertexConsumer out, Matrix4f m, float z, int side, float a, float b, float outer, float inner, float[] c) {
+        float len = 2 * outer, s0 = outer - a * len, s1 = outer - b * len;
+        Vector3f p0, p1, p2, p3;
+        switch (side) {
+            case 0 -> { p0 = onGlass(inner, s0, z); p1 = onGlass(outer, s0, z); p2 = onGlass(outer, s1, z); p3 = onGlass(inner, s1, z); }
+            case 1 -> { p0 = onGlass(s0, -inner, z); p1 = onGlass(s0, -outer, z); p2 = onGlass(s1, -outer, z); p3 = onGlass(s1, -inner, z); }
+            case 2 -> { p0 = onGlass(-inner, -s0, z); p1 = onGlass(-outer, -s0, z); p2 = onGlass(-outer, -s1, z); p3 = onGlass(-inner, -s1, z); }
+            default -> { p0 = onGlass(-s0, inner, z); p1 = onGlass(-s0, outer, z); p2 = onGlass(-s1, outer, z); p3 = onGlass(-s1, inner, z); }
+        }
+        quad(out, m, p0, p1, p2, p3, c[0], c[1], c[2], c[3], c[0], c[1], c[2], c[3]);
+    }
+
+    /**
+     * The flare's sight on the glass: a chevron toward each corner, pointing out from the middle, which with the glass at
+     * 45 degrees stand above, below and to either side of where it will land. Each is a corner of a square, its arms
+     * running along the glass's edges.
+     */
+    private static void sightChevrons(VertexConsumer out, Matrix4f m, float z, float alpha, float time) {
+        float a = 3.1f, arm = 1.7f, t = 0.42f, h = t / 2;
+        float lit = alpha * (0.85f + 0.15f * Mth.sin(time * 0.6f));
+        for (int i = 0; i < 4; i++) {
+            float sx = i == 0 || i == 3 ? 1 : -1, sy = i < 2 ? 1 : -1;
+            // One arm back along x from the point, the other back along y, meeting at it without overlapping.
+            quad(out, m, onGlass(sx * (a - arm), sy * (a - h), z), onGlass(sx * (a + h), sy * (a - h), z),
+                    onGlass(sx * (a + h), sy * (a + h), z), onGlass(sx * (a - arm), sy * (a + h), z), 1, 1, 1, lit, 1, 1, 1, lit);
+            quad(out, m, onGlass(sx * (a - h), sy * (a - arm), z), onGlass(sx * (a + h), sy * (a - arm), z),
+                    onGlass(sx * (a + h), sy * (a - h), z), onGlass(sx * (a - h), sy * (a - h), z), 1, 1, 1, lit, 1, 1, 1, lit);
+        }
+    }
+
+    /** Half the spyglass frame's width, in the model's own units (6 pixels). */
+    private static final float HELIO_FRAME_HALF_MODEL = 6 / 16f;
 
     /** How long the Helioscope's twirl takes as it comes out, in ticks: two turns lying flat, then rising into the hold. */
     private static final float HELIO_TWIRL = 26;
@@ -503,13 +680,26 @@ public final class GunView {
                 OverlayTexture.NO_OVERLAY, player.getId());
         HAND.set(pose.last().pose());
         handFrame = frame;
-        pose.popPose();
-        float star = helioStar(helioFlareAge());
-        if (star > 0) {
-            Vector3f c = toGlass.transformPosition(model(gun.sight), new Vector3f());
-            float flicker = 0.9f + 0.1f * Mth.sin(player.tickCount * 2.3f + partial);
-            star(glow(buffers), pose.last().pose(), c, 0.12f * star * flicker, Math.min(1, star), 0.06f * (player.tickCount + partial));
+        // On the glass itself: the stored light as a bar round its edge, and while a flare is out, the sight's chevrons.
+        float shown = 1 - scopeAlpha(partial);
+        if (shown > 0) {
+            float face = toGlass.transformPosition(model(new Vector3f(8, 13, 7.8f)), new Vector3f()).length()
+                    < toGlass.transformPosition(model(new Vector3f(8, 13, 8.2f)), new Vector3f()).length() ? 7.77f : 8.23f;
+            VertexConsumer light = glow(buffers);
+            fluxBar(light, pose.last().pose(), face, com.hooman.hypercrown.item.weapon.HelioscopeItem.sun(stack) / (float) com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX, shown);
+            if (helioFocusNow > 0.01f) sightChevrons(light, pose.last().pose(), face, helioFocusNow * shown, player.tickCount + partial);
         }
+        pose.popPose();
+        Vector3f glass = toGlass.transformPosition(model(gun.sight), new Vector3f());
+        float star = helioStar();
+        if (star > 0) {
+            // Held off the glass toward the eye, so the frame never cuts into it.
+            Vector3f c = new Vector3f(glass).mul(0.86f);
+            float flicker = 0.9f + 0.1f * Mth.sin(player.tickCount * 2.3f + partial);
+            star(glow(buffers), pose.last().pose(), c, 0.11f * star * flicker, Math.min(1, star), 0.06f * (player.tickCount + partial));
+        }
+        float burn = helioBurn();
+        if (burn > 0) plume(glow(buffers), pose.last().pose(), toGlass, glass, burn * (1 - scopeAlpha(partial)), player.tickCount + partial);
         PlayerRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer r ? r : null;
         if (renderer != null && !player.isInvisible()) {
             Vector3f grip = toGlass.transformPosition(model(gun.rightGrip), new Vector3f());
@@ -526,18 +716,25 @@ public final class GunView {
      */
     private static void helioTransform(PoseStack pose, LocalPlayer player, float side, float partial, float equip) {
         Gun gun = Gun.HELIOSCOPE;
-        float a = aim(partial), loose = 1 - a;
+        float aimed = aim(partial);
+        // A flare from the hip brings the glass to the middle of the view at 45 degrees, as far off as it was: a sight.
+        float focus = helioFocus();
+        float a = Math.max(aimed, focus), loose = 1 - a;
         float time = player.tickCount + partial;
         float twirl = Mth.clamp((ticks + partial - helioOut) / HELIO_TWIRL, 0, 1);
         // Two turns over the first three quarters, slowing to a stop, while it lies flat; then it stands up.
         float spun = Mth.clamp(twirl / 0.75f, 0, 1);
         float spin = (1 - spun) * (1 - spun) * (1 - spun);
         float flat = (1 - smooth((twirl - 0.62f) / 0.38f)) * (1 - a);
-        Vector3f at = mirror(gun.hip, side).lerp(gun.ads, a);
+        Vector3f centre = new Vector3f(0, 0, gun.hip.z).lerp(gun.ads, aimed);
+        Vector3f at = mirror(gun.hip, side).lerp(centre, a);
         float walk = player.walkDist + (player.walkDist - player.walkDistO) * partial;
         float bob = Mth.lerp(partial, player.oBob, player.bob);
         float phase = walk * Mth.PI;
         at.add(Mth.sin(phase) * bob * 0.1f * loose, -Math.abs(Mth.cos(phase)) * bob * 0.1f * loose + Mth.sin(time * 0.07f) * 0.004f * loose, 0);
+        // The flare's ray shakes it.
+        float burn = helioBurn();
+        if (burn > 0) at.add(Mth.sin(time * 5.1f) * 0.004f * burn, Mth.sin(time * 6.7f + 1) * 0.004f * burn, 0);
         float yawLag = Mth.clamp(Mth.wrapDegrees(player.getViewYRot(partial) - Mth.lerp(partial, player.yBobO, player.yBob)), -25, 25);
         float pitchLag = Mth.clamp(player.getViewXRot(partial) - Mth.lerp(partial, player.xBobO, player.xBob), -25, 25);
         at.add(-yawLag * 0.0025f * loose, pitchLag * 0.002f * loose, 0);
@@ -783,7 +980,8 @@ public final class GunView {
         buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         // The Diamondback's fire control brings its own reticle.
         if (gun != null && gun != Gun.DIAMONDBACK) {
-            float shown = 1 - Mth.clamp(aim(partial) * 1.8f, 0, 1);
+            // The Helioscope's glass is the sight while a flare is out.
+            float shown = 1 - Mth.clamp(Math.max(aim(partial), gun == Gun.HELIOSCOPE && helioFlaring() ? 1 : 0) * 1.8f, 0, 1);
             if (shown > 0) crosshair(m, cx, cy, Mth.lerp(partial, spreadO, spread), shown);
             float cooling = player.getCooldowns().getCooldownPercent(player.getMainHandItem().getItem(), partial);
             if (cooling > 0 && shown > 0) ring(m, cx, cy, 10, 11.5f, 1 - cooling, withAlpha(0xFFFFFFFF, 0.75f * shown));

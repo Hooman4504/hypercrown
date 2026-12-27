@@ -136,5 +136,32 @@
         "name": "hypercrown:altar_charge"
       }
     ]
+  },
+  "helio.charge": {
+    "subtitle": "subtitles.hypercrown.helio_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_charge",
+        "stream": false
+      }
+    ]
+  },
+  "helio.ignite": {
+    "subtitle": "subtitles.hypercrown.helio_ignite",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_ignite",
+        "stream": false
+      }
+    ]
+  },
+  "helio.roar": {
+    "subtitle": "subtitles.hypercrown.helio_roar",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_roar",
+        "stream": false
+      }
+    ]
   }
 }

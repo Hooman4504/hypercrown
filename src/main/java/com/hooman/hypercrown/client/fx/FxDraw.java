@@ -496,6 +496,31 @@ final class FxDraw implements IceSink {
         vertex(vc, a.x + side.x, a.y + side.y, a.z + side.z, uStart, 1, color, al);
     }
 
+    /**
+     * Like {@link #beam}, but {@code widthA} wide at {@code a} and {@code widthB} at {@code b}, each end turned to the
+     * camera on its own, so pieces laid end to end join without a step.
+     */
+    void taperedBeam(FxLayer layer, Vec3 a, Vec3 b, double widthA, double widthB, float[] color, float alpha, float uStart, float uEnd) {
+        if (alpha <= 0.002f) return;
+        Vec3 axis = b.subtract(a);
+        if (axis.lengthSqr() < 1e-6) return;
+        Vec3 sa = sideAt(axis, a).scale(widthA * 0.5), sb = sideAt(axis, b).scale(widthB * 0.5);
+        VertexConsumer vc = buffer(layer);
+        float al = glow(layer, alpha);
+        vertex(vc, a.x - sa.x, a.y - sa.y, a.z - sa.z, uStart, 0, color, al);
+        vertex(vc, b.x - sb.x, b.y - sb.y, b.z - sb.z, uEnd, 0, color, al);
+        vertex(vc, b.x + sb.x, b.y + sb.y, b.z + sb.z, uEnd, 1, color, al);
+        vertex(vc, a.x + sa.x, a.y + sa.y, a.z + sa.z, uStart, 1, color, al);
+    }
+
+    /** Across a beam along {@code axis} at {@code at}, square to the line to the camera. */
+    private Vec3 sideAt(Vec3 axis, Vec3 at) {
+        Vec3 side = axis.cross(new Vec3(camX - at.x, camY - at.y, camZ - at.z));
+        if (side.lengthSqr() < 1e-9) side = axis.cross(new Vec3(0, 1, 0));
+        if (side.lengthSqr() < 1e-9) side = new Vec3(1, 0, 0);
+        return side.normalize();
+    }
+
     /** Jagged lightning between two points, deterministic from the seed and re-rolled every few ticks. */
     void lightning(Vec3 a, Vec3 b, long seed, double width, float[] color, float alpha, int detailSteps) {
         int steps = Math.max(3, Math.round(detailSteps * Math.max(0.5f, detail)));

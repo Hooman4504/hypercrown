@@ -20,7 +20,11 @@ import java.util.List;
 public final class ModNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("13");
+        PayloadRegistrar r = event.registrar("14");
+        r.playToClient(FightReportPayload.TYPE, FightReportPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (!com.hooman.hypercrown.client.ReplayGuard.inReplay())
+                com.hooman.hypercrown.client.FightReportScreen.open(com.hooman.hypercrown.bot.FightReport.load(p.report()));
+        }));
         // Screens the server opens stay shut in a replay (see ReplayGuard): nobody is there to answer them.
         r.playToClient(CrownMapPayload.TYPE, CrownMapPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (!com.hooman.hypercrown.client.ReplayGuard.inReplay()) com.hooman.hypercrown.client.map.CrownMapScreen.open(p);

@@ -62,7 +62,7 @@ public final class ActiveAbilities {
         CrownPlayerData data = CrownHelper.data(p);
         // Only the moves of the gem the crown is switched to are on its keys.
         if (!CrownHelper.onActiveGem(p, ability)) {
-            if (ability == Ability.ENERGY_BEAM) data.beamChargeStart = -1;
+            if (ability == Ability.ENERGY_BEAM) dropBeamCharge(p);
             if (ability == Ability.BACKBLAST) RubyMoves.takeCharge(p, 0);
             return;
         }
@@ -79,7 +79,7 @@ public final class ActiveAbilities {
             return;
         }
         if (Shadowstalk.phased(p)) {
-            if (ability == Ability.ENERGY_BEAM) data.beamChargeStart = -1;
+            if (ability == Ability.ENERGY_BEAM) dropBeamCharge(p);
             if (ability == Ability.BACKBLAST) RubyMoves.takeCharge(p, 0);
             if (!released) p.displayClientMessage(Component.translatable("message.hypercrown.shadowstalk.busy"), true);
             return;
@@ -114,6 +114,17 @@ public final class ActiveAbilities {
                 markUsed(p, data, ability);
                 flareAura(p, ability);
                 ModNetwork.syncTo(p);
+            }
+            return;
+        }
+        // Star Wheel's key throws the star, or catches it coming back and throws it again; the cooldown starts when the
+        // run of throws ends (StarWheel).
+        if (ability == Ability.STAR_WHEEL) {
+            if (released) return;
+            StarWheel.Result result = StarWheel.use(p, data, now);
+            if (result == StarWheel.Result.THROWN) {
+                markUsed(p, data, ability);
+                flareAura(p, ability);
             }
             return;
         }
@@ -708,23 +719,38 @@ public final class ActiveAbilities {
         ModNetwork.syncTo(p);
     }
 
-    // ---------- Energy Beam (Celestial Sapphire): press = start charge, release = fire (charge timed server-side) ----------
+    // ---------- Energy Beam (Thunder Diamond): press = start charge, release = fire (charge timed server-side) ----------
+
+    /** The charge each wearer is showing (its visual's id), ended when they let go or the charge is dropped. */
+    private static final java.util.Map<java.util.UUID, Integer> BEAM_CHARGE = new java.util.HashMap<>();
+
+    /** Lets go of an Energy Beam being charged, without firing it. */
+    public static void dropBeamCharge(ServerPlayer p) {
+        CrownHelper.data(p).beamChargeStart = -1;
+        Integer visual = BEAM_CHARGE.remove(p.getUUID());
+        if (visual != null) com.hooman.hypercrown.gem.GemVisuals.end(p.serverLevel(), visual);
+    }
     private static void handleBeam(ServerPlayer p, CrownPlayerData d, long now, boolean released) {
         if (!released) {
             long left = d.remaining(Ability.ENERGY_BEAM, now);
             if (left > 0) {
                 p.displayClientMessage(Component.translatable("message.hypercrown.cooldown",
                         Component.translatable(Ability.ENERGY_BEAM.langKey()), CrownHelper.timeLeft(left)), true);
-                d.beamChargeStart = -1;
+                dropBeamCharge(p);
                 return;
             }
+            dropBeamCharge(p);
             d.beamChargeStart = now;
+            // Everyone near sees it gather before the wearer's brow, and hears it crackle.
+            BEAM_CHARGE.put(p.getUUID(), CrownVisuals.send(p, Ability.ENERGY_BEAM, CrownVisuals.MODE_BEAM_CHARGE, p.position(), null, 1,
+                    20 * 60, p.getId(), CrownTuning.BEAM_CHARGE_TICKS));
             p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1f, 1.5f);
+            p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.45f, 1.8f);
             return;
         }
         if (d.beamChargeStart < 0) return;
         float charge = Mth.clamp((now - d.beamChargeStart) / (float) CrownTuning.BEAM_CHARGE_TICKS, 0.2f, 1f); // full charge in 2 s
-        d.beamChargeStart = -1;
+        dropBeamCharge(p);
         fireBeam(p, charge);
         d.startCooldown(Ability.ENERGY_BEAM, now, cooldown(p, Ability.ENERGY_BEAM));
         markUsed(p, d, Ability.ENERGY_BEAM);
@@ -768,6 +794,7 @@ public final class ActiveAbilities {
         CrownVisuals.send(p, Ability.ENERGY_BEAM, CrownVisuals.MODE_BEAM, muzzle, end.subtract(muzzle), (float) radius, 26, charge, (float) blast);
         if (charge >= 0.999f) com.hooman.hypercrown.gem.GemActivationHandler.requestShake(p, 8, 0.6f);
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1f, 1.2f);
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.6f + 0.6f * charge, 1.6f);
         level.playSound(null, end.x, end.y, end.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.2f + charge, 1.3f);
     }
 
@@ -800,6 +827,7 @@ public final class ActiveAbilities {
     // ---------- Advancements ----------
     private static void markUsed(ServerPlayer p, CrownPlayerData d, Ability a) {
         award(p, "use_" + a.key());
+        com.hooman.hypercrown.bot.FightTracker.move(p, a);
         // On the Hyperswap slot, the aura worn is the gem's whose move was used last.
         if (CrownHelper.isHypercrown(p)) com.hooman.hypercrown.crown.Hyperswap.used(CrownHelper.wornCrown(p), a);
         d.usedMask |= 1L << a.ordinal();

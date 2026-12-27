@@ -29,6 +29,8 @@ public final class CrownMoves {
         later(CatastropheGem.CELESTIAL_SAPPHIRE, Ability.GUIDING_LIGHT, Ability.SHOOTING_STAR, Ability.TRUE_ORBITAL);
         later(CatastropheGem.FROST_TOPAZ, Ability.ZERO_HOOK, Ability.GLACIATE, Ability.WHITEOUT);
         later(CatastropheGem.APOCALYPTIC_RUBY, Ability.THIRD_LAW, Ability.LIFTOFF, null); // ATOMIC to come
+        // The Energy Beam was the Celestial Sapphire's first move; it is the Thunder Diamond's second now.
+        later(CatastropheGem.THUNDER_DIAMOND, Ability.ENERGY_BEAM, null, null);
     }
 
     private static void later(CatastropheGem gem, @Nullable Ability second, @Nullable Ability third, @Nullable Ability fourth) {

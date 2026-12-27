@@ -47,11 +47,12 @@ class Weapon:
         for mat, i in self.index.items():
             r, g, b, *rest = self.palette[mat]
             grain = rest[0] if rest else 0.06
+            alpha = rest[1] if len(rest) > 1 else 255  # a fifth number makes a material see-through
             for py in range(CELL):
                 for px in range(CELL):
                     shade = 1.06 - 0.12 * py / (CELL - 1) + rng.uniform(-grain, grain)
                     image.putpixel(((i % GRID) * CELL + px, (i // GRID) * CELL + py),
-                                   (min(255, int(r * shade)), min(255, int(g * shade)), min(255, int(b * shade)), 255))
+                                   (min(255, int(r * shade)), min(255, int(g * shade)), min(255, int(b * shade)), alpha))
         return image
 
     def model(self):
@@ -342,7 +343,7 @@ def helioscope():
     # as they are wide, and the handle and its pommel are turned 45 degrees about their length. HELIO_* in client/gun
     # follow the frame and the grip.
     w = Weapon("helioscope", {
-        "gold": (244, 196, 88), "glass": (214, 230, 236, 0.02), "handle": (84, 52, 30),
+        "gold": (244, 196, 88), "glass": (214, 230, 236, 0.02, 70), "handle": (84, 52, 30),
     }, (8, 1.5, 8), hand=0.9)
     w.box(2, 17.5, 7.25, 14, 19, 8.75, "gold")
     w.box(2, 7, 7.25, 14, 8.5, 8.75, "gold")

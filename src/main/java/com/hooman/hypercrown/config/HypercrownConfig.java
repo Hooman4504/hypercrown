@@ -77,6 +77,8 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.EnumValue<TerrainDamageMode> TERRAIN_DAMAGE_MODE;
     public static final ModConfigSpec.BooleanValue BANS, BAN_VOTES, BAN_ALLOW_MODS, BAN_VOTE_ON_ADMIN_BANS, BAN_EXEMPT_CREATIVE,
             DEATH_DROPS_RESISTANT, DEATH_DROPS_GATHER, CRAFTED_BY;
+    public static final ModConfigSpec.BooleanValue BOT_TERRAIN_DAMAGE;
+    public static final ModConfigSpec.IntValue BOT_MAX;
     public static final ModConfigSpec.IntValue BAN_VOTE_MINUTES, BAN_MIN_VOTERS, BAN_PROPOSAL_COOLDOWN_HOURS, BAN_RETRY_HOURS,
             BAN_MAX_OPEN_VOTES, BAN_MIN_PLAYTIME_MINUTES, DEATH_DROPS_MINUTES;
     public static final ModConfigSpec.DoubleValue BAN_PASS_SHARE, BAN_TURNOUT_SHARE;
@@ -228,6 +230,7 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.LIFTOFF, b.comment("Counted from when the target is marked; nothing in reach costs nothing.").defineInRange("liftoff", 60, 0, 3600));
         COOLDOWN.put(Ability.PERMAFROST, b.comment("The Permafrost Bow, counted from when the bow is gone.").defineInRange("permafrost", 20, 0, 3600));
         COOLDOWN.put(Ability.CORONA, b.defineInRange("corona", 40, 0, 3600));
+        COOLDOWN.put(Ability.STAR_WHEEL, b.comment("Star Wheel, counted from when its run of throws ends.").defineInRange("star_wheel", 10, 0, 3600));
         COOLDOWN_SHADOWSTALK_FALLBACK = b.comment("Shadowstalk's shortest cooldown, after a moment in the shadows; it grows to",
                 "tuning.shadowstalk.cooldownMaxSeconds for a stay of the full length. Counted from when Shadowstalk ends.").defineInRange("shadowstalk", 600, 0, 7200);
         COOLDOWN.put(Ability.SHADOWSTALK, COOLDOWN_SHADOWSTALK_FALLBACK);
@@ -263,7 +266,9 @@ public final class HypercrownConfig {
         IFRAME_TICKS = b.comment("Hypercrown invulnerability after being hurt, in ticks").defineInRange("invincibilityTicks", 40, 0, 400);
         BLINK_RANGE = b.comment("How far Blink reaches, in blocks").defineInRange("blinkDistance", 32, 1, 128);
         BEAM_RANGE = b.comment("How far the Energy Beam reaches, in blocks").defineInRange("energyBeamRange", 64, 1, 128);
-        BEAM_DAMAGE = b.comment("Energy Beam damage along its line at full charge and full resonance").defineInRange("energyBeamDamage", 90.0, 0.0, 10000.0);
+        BEAM_DAMAGE = b.comment("Energy Beam (the Thunder Diamond's second move) damage along its line at full charge and full resonance.",
+                "A new key since it moved from the Celestial Sapphire and was cut from 90, so old configs take the new number.")
+                .defineInRange("thunderBeamDamage", 25.0, 0.0, 10000.0);
         b.comment("Shadowstalk (the Shadow Amethyst's second move): unseen, flying through blocks, unable to touch anything.").push("shadowstalk");
         SHADOWSTALK_SECONDS = b.comment("The longest a wearer can stay in the shadows, in seconds.").defineInRange("seconds", 180, 5, 1800);
         SHADOWSTALK_COOLDOWN_MAX = b.comment("The cooldown after a stay of the full length, in seconds (a short stay gets cooldowns.shadowstalk;",
@@ -457,6 +462,12 @@ public final class HypercrownConfig {
                 "pieces with no heir wait for a later Bequest.").defineInRange("bequestMinPlayers", 2, 1, 1000);
         REGALIA_REPAIR_NETHERITE = b.comment("Netherite ingots to mend one piece of the Old King's Regalia at an anvil.").defineInRange("regaliaRepairNetherite", 4, 1, 64);
         REGALIA_REPAIR_LEVELS = b.comment("Levels to mend one piece of the Old King's Regalia.").defineInRange("regaliaRepairLevels", 20, 0, 1000);
+        b.pop();
+
+        b.comment("Sparring bots (/hypercrown bot): practice opponents that fight like players, with a Hypercrown.").push("sparringBots");
+        BOT_TERRAIN_DAMAGE = b.comment("Whether a sparring bot's crown moves can change blocks (craters and the like), under the same rules as a player's.",
+                "false: they never do, so practice leaves the ground as it was.").define("terrainDamage", false);
+        BOT_MAX = b.comment("The most sparring bots there can be at once.").defineInRange("maxBots", 4, 1, 32);
         b.pop();
 
         b.comment("Bans: players vote to ban an item, a tag's items, a set of items, or a whole mod, for a while. A banned thing can't be used at all: not",

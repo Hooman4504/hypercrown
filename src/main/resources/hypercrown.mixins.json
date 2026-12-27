@@ -11,6 +11,9 @@
     "LivingEntityMixin",
     "MaceItemMixin",
     "PlayerMixin",
+    "ResultSlotMixin",
+    "ServerSwingMixin",
+    "ServerPlayerAccessor",
     "ServerPlayerMixin",
     "SmithingMenuMixin"
   ],

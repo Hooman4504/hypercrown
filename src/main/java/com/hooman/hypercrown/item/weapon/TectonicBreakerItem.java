@@ -65,7 +65,12 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
         BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(reach)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS) return InteractionResultHolder.pass(stack);
-        if (!player.isShiftKeyDown()) launch(player, look);
+        // One launch each time off the ground: slams in the air after it still hit, but lift no one (slamming again and
+        // again on the way down kept a wielder up for good).
+        if (!player.isShiftKeyDown() && !LAUNCHED.contains(player)) {
+            launch(player, look);
+            if (!grounded(player)) LAUNCHED.add(player);
+        }
         player.getCooldowns().addCooldown(this, WeaponTuning.SLAM_COOLDOWN);
         if (level instanceof ServerLevel server && player instanceof ServerPlayer user) {
             TectonicSlam.groundSlam(server, user, hit.getLocation());
@@ -73,6 +78,25 @@ public final class TectonicBreakerItem extends MaceItem implements ForgedWeapon 
         }
         player.swing(hand);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /** Players who have launched since they last stood on something (on each side, each its own player object). */
+    private static final java.util.Set<Player> LAUNCHED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** On the ground, in water or lava, or on a ladder or vine: where a slam may lift them again. */
+    static boolean grounded(Player player) {
+        return player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable() || player.getAbilities().flying;
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        super.inventoryTick(stack, level, entity, slot, selected);
+        if (entity instanceof Player player && grounded(player)) LAUNCHED.remove(player);
+    }
+
+    /** Whether {@code player} has used up their launch until they land (for tests). */
+    public static boolean launched(Player player) {
+        return LAUNCHED.contains(player);
     }
 
     /** Thrown up, and back from the blow as far as it was aimed sideways; runs on both sides so the jump is felt at once. */

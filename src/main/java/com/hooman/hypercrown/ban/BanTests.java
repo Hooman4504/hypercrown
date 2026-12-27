@@ -208,7 +208,16 @@ public final class BanTests {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TNT));
             var place = NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, floor,
                     new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false)));
-            helper.assertTrue(place.getUseItem() == TriState.FALSE, "banned TNT could be placed");
+            helper.assertTrue(place.isCanceled() && place.getUseItem() == TriState.FALSE, "banned TNT could be placed");
+            // Nor put into a block that takes items (a flower pot here), though the block's empty-handed use is still allowed.
+            BlockPos pot = helper.absolutePos(new BlockPos(1, 1, 2));
+            helper.getLevel().setBlockAndUpdate(pot, net.minecraft.world.level.block.Blocks.FLOWER_POT.defaultBlockState());
+            Bans.adminBan(server, BanTarget.item(Items.POPPY), 0, "", "test");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.POPPY));
+            var potted = NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, pot,
+                    new BlockHitResult(Vec3.atCenterOf(pot), Direction.UP, pot, false)));
+            helper.assertTrue(potted.isCanceled() && helper.getLevel().getBlockState(pot).is(net.minecraft.world.level.block.Blocks.FLOWER_POT),
+                    "a banned poppy went into a flower pot");
 
             Husk husk = helper.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(2, 1, 2));
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.MACE));
@@ -233,6 +242,51 @@ public final class BanTests {
         helper.succeed();
     }
 
+    /**
+     * A crafting ban: the thing can still be used, but can't be taken from a crafting grid's result (creative players
+     * aren't held to it), and isn't a ban on use; lifting it lets it be crafted again.
+     */
+    @GameTest(template = "test_floor", batch = "bans_craft")
+    public static void craftingBansStopCraftingNotUse(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        clear(server);
+        try {
+            Bans.adminBan(server, BanTarget.item(Items.GOLDEN_APPLE), 0, "", "test", true);
+            helper.assertTrue(BanBook.server().find(new ItemStack(Items.GOLDEN_APPLE)) == null, "a crafting ban stopped use");
+            helper.assertTrue(BanBook.server().craftBan(new ItemStack(Items.GOLDEN_APPLE)) != null, "the crafting ban isn't there");
+            helper.assertTrue(BanBook.server().craftBan(new ItemStack(Items.BREAD)) == null, "something not banned is banned from crafting");
+
+            ServerPlayer player = player(helper, "ban_crafter");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            helper.assertFalse(NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickItem(player, InteractionHand.MAIN_HAND)).isCanceled(),
+                    "an apple banned only from crafting couldn't be eaten");
+
+            // The inventory's crafting result: not to be taken while banned from crafting.
+            var result = player.inventoryMenu.getSlot(net.minecraft.world.inventory.InventoryMenu.RESULT_SLOT);
+            helper.assertTrue(result instanceof net.minecraft.world.inventory.ResultSlot, "slot 0 isn't the crafting result");
+            result.set(new ItemStack(Items.GOLDEN_APPLE));
+            helper.assertFalse(result.mayPickup(player), "an apple banned from crafting could be taken from the crafting grid");
+            result.set(new ItemStack(Items.BREAD));
+            helper.assertTrue(result.mayPickup(player), "bread couldn't be taken from the crafting grid");
+            result.set(new ItemStack(Items.GOLDEN_APPLE));
+            player.setGameMode(GameType.CREATIVE);
+            helper.assertTrue(result.mayPickup(player), "a creative player was held to a crafting ban");
+            player.setGameMode(GameType.SURVIVAL);
+
+            // Lifted, it can be crafted again.
+            helper.assertTrue(Bans.adminLift(server, BanTarget.item(Items.GOLDEN_APPLE), "test"), "the crafting ban couldn't be lifted");
+            helper.assertTrue(result.mayPickup(player), "a lifted crafting ban still stopped crafting");
+            result.set(ItemStack.EMPTY);
+
+            // Saved and loaded, it is still a crafting ban.
+            Ban saved = Ban.load(new Ban(BanTarget.item(Items.TNT), 1, 0, 0, 0, "test", "", true).save());
+            helper.assertTrue(saved != null && saved.craftOnly(), "a crafting ban didn't survive saving");
+        } finally {
+            clear(server);
+        }
+        helper.succeed();
+    }
+
     /** A banned gem is off everywhere: both its forms, in a worn crown, and set in a weapon; lifting it turns it back on. */
     @GameTest(template = "test_floor", batch = "bans_gems")
     public static void bannedGemsAreOffEverywhere(GameTestHelper helper) {
@@ -250,7 +304,7 @@ public final class BanTests {
             Bans.adminBan(server, BanTarget.item(ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(CatastropheGem.CELESTIAL_SAPPHIRE).get()), 24, "", "test");
             helper.assertTrue(BanBook.server().find(CatastropheGem.CELESTIAL_SAPPHIRE.stack()) != null, "banning the enhanced form didn't ban the gem");
             helper.assertFalse(CrownHelper.has(player, Ability.FLIGHT), "a crown still gives a banned gem's passive");
-            helper.assertFalse(CrownHelper.has(player, Ability.ENERGY_BEAM), "a crown still gives a banned gem's move");
+            helper.assertFalse(CrownHelper.has(player, Ability.STAR_WHEEL), "a crown still gives a banned gem's move");
             helper.assertFalse(GemSocketEvents.procAllowed(player, sword), "a banned gem set in a weapon still works");
 
             Bans.adminLift(server, BanTarget.item(ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(CatastropheGem.CELESTIAL_SAPPHIRE).get()), "test");

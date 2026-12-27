@@ -24,7 +24,9 @@ public enum Ability {
     // Ultimates (a gem's fourth move, where it is one)
     HYPERWARP(true), TRUE_ORBITAL(true),
     // More moves beyond each gem's first
-    GUIDING_LIGHT(true), ZERO_HOOK(true), GLACIATE(true), WHITEOUT(true), THIRD_LAW(true), LIFTOFF(true);
+    GUIDING_LIGHT(true), ZERO_HOOK(true), GLACIATE(true), WHITEOUT(true), THIRD_LAW(true), LIFTOFF(true),
+    // The Celestial Sapphire's first move since the Energy Beam went to the Thunder Diamond
+    STAR_WHEEL(true);
     // NOTE: CrownPlayerData.usedMask keeps a bit per ability in a long: past 64 abilities it needs more.
 
     public final boolean active;

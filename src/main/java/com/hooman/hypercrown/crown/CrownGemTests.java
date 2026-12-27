@@ -93,11 +93,11 @@ public final class CrownGemTests {
         ItemStack crown = crown();
         try {
             player.setItemSlot(EquipmentSlot.HEAD, crown);
-            helper.assertFalse(CrownHelper.has(player, Ability.FLIGHT) || CrownHelper.has(player, Ability.ENERGY_BEAM), "a crown with no gems has powers");
+            helper.assertFalse(CrownHelper.has(player, Ability.FLIGHT) || CrownHelper.has(player, Ability.STAR_WHEEL), "a crown with no gems has powers");
             helper.assertTrue(CrownHelper.power(player) == 0, "a crown with no gems has strength");
 
             CrownGems.add(crown, CatastropheGem.CELESTIAL_SAPPHIRE, false);
-            helper.assertTrue(CrownHelper.has(player, Ability.FLIGHT) && CrownHelper.has(player, Ability.ENERGY_BEAM), "the Celestial Sapphire's powers are missing");
+            helper.assertTrue(CrownHelper.has(player, Ability.FLIGHT) && CrownHelper.has(player, Ability.STAR_WHEEL), "the Celestial Sapphire's powers are missing");
             helper.assertFalse(CrownHelper.has(player, Ability.BLINK) || CrownHelper.has(player, Ability.DAMAGE_REDUCTION), "a gem gave another gem's powers");
             helper.assertTrue(Math.abs(CrownHelper.power(player) - 0.55 * HypercrownConfig.POWER_SCALE.get()) < 1e-9, "one gem is not 55% strength");
             helper.assertTrue("message.hypercrown.crown.gem_already_set".equals(CrownGems.refusal(crown, CatastropheGem.CELESTIAL_SAPPHIRE)), "a gem could be set twice");
@@ -256,7 +256,7 @@ public final class CrownGemTests {
             ItemStack crown = crown(CatastropheGem.CELESTIAL_SAPPHIRE, CatastropheGem.VOID_EMERALD, CatastropheGem.TIME_QUARTZ);
             player.setItemSlot(EquipmentSlot.HEAD, crown);
             helper.assertTrue(CrownGems.active(crown).gem() == CatastropheGem.CELESTIAL_SAPPHIRE, "a crown is not first switched to its first gem");
-            helper.assertTrue(CrownHelper.onActiveGem(player, Ability.ENERGY_BEAM) && !CrownHelper.onActiveGem(player, Ability.BLINK),
+            helper.assertTrue(CrownHelper.onActiveGem(player, Ability.STAR_WHEEL) && !CrownHelper.onActiveGem(player, Ability.BLINK),
                     "the moves on the crown's keys are not the active gem's");
             helper.assertTrue(CrownHelper.has(player, Ability.INVINCIBILITY_FRAMES), "another gem's passive stopped while the crown was switched away");
 
@@ -299,7 +299,8 @@ public final class CrownGemTests {
                             : gem == CatastropheGem.FROST_TOPAZ && i == 2 ? Ability.GLACIATE
                             : gem == CatastropheGem.FROST_TOPAZ && i == 3 ? Ability.WHITEOUT
                             : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 1 ? Ability.THIRD_LAW
-                            : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 2 ? Ability.LIFTOFF : null;
+                            : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 2 ? Ability.LIFTOFF
+                            : gem == CatastropheGem.THUNDER_DIAMOND && i == 1 ? Ability.ENERGY_BEAM : null;
                     helper.assertTrue(CrownMoves.move(gem, i) == expected, gem + "'s move " + (i + 1) + " is " + CrownMoves.move(gem, i));
                 }
                 helper.assertTrue(CrownMoves.slotOf(CrownGems.grant(gem).active()) == 0, gem + "'s ability is not on the first move key");
@@ -380,7 +381,7 @@ public final class CrownGemTests {
         helper.succeed();
     }
 
-    /** The Energy Beam pierces what stands on its line, and what stands by its end takes a share. */
+    /** The Energy Beam (the Thunder Diamond's second move) pierces what stands on its line, and what stands by its end takes a share. */
     @GameTest(template = "test_floor", batch = "crown_abilities", timeoutTicks = 200)
     public static void energyBeamPiercesAndBursts(GameTestHelper helper) {
         // A full charge is faked by starting it a charge's length ago, which needs the clock to be past that (on a server
@@ -394,7 +395,9 @@ public final class CrownGemTests {
         CrownPlayerData data = CrownHelper.data(player);
         List<Husk> husks = new java.util.ArrayList<>();
         try {
-            player.setItemSlot(EquipmentSlot.HEAD, crown(CatastropheGem.CELESTIAL_SAPPHIRE));
+            ItemStack thunder = crown(CatastropheGem.THUNDER_DIAMOND);
+            CrownMoves.unlockAll(thunder);
+            player.setItemSlot(EquipmentSlot.HEAD, thunder);
             double eye = player.getEyeHeight() - 1;
             Husk first = husk(helper, player, 5), second = husk(helper, player, 12);
             husks.add(first);

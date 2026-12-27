@@ -445,8 +445,10 @@ public final class ManualBook {
             case PHASE_DASH -> new Object[]{trim(CrownTuning.DASH_LENGTH), trim(CrownTuning.DASH_DAMAGE), trim(CrownTuning.DASH_BLIND_TICKS / 20.0)};
             case ANCHOR -> new Object[]{trim(CrownTuning.ANCHOR_QUAKE_DAMAGE), trim(CrownTuning.ANCHOR_QUAKE_RADIUS), minutes(HypercrownConfig.ESCAPE_LOCK_SECONDS)};
             case TIME_SNARE -> new Object[]{trim(CrownTuning.SNARE_RADIUS), trim(CrownTuning.SNARE_TICKS / 20.0)};
-            case ENERGY_BEAM -> new Object[]{trim(CrownTuning.BEAM_CHARGE_TICKS / 20.0), config(HypercrownConfig.BEAM_DAMAGE, 90), config(HypercrownConfig.BEAM_RANGE, 64),
+            case ENERGY_BEAM -> new Object[]{trim(CrownTuning.BEAM_CHARGE_TICKS / 20.0), config(HypercrownConfig.BEAM_DAMAGE, 25), config(HypercrownConfig.BEAM_RANGE, 64),
                     trim(CrownTuning.BEAM_BLAST_SHARE * 100), trim(CrownTuning.BEAM_BLAST_RADIUS)};
+            case STAR_WHEEL -> new Object[]{trim(CrownTuning.STAR_RANGE), trim(CrownTuning.STAR_DAMAGE), trim((CrownTuning.STAR_DAMAGE_STEP - 1) * 100),
+                    CrownTuning.STAR_THROWS};
             case CHAIN_LIGHTNING -> new Object[]{trim(CrownTuning.CHAIN_DAMAGE), CrownTuning.CHAIN_TARGETS, trim((1 - CrownTuning.CHAIN_FALLOFF) * 100),
                     trim(CrownTuning.CHAIN_RANGE), trim(CrownTuning.CHAIN_JUMP)};
             case WEATHER_CONTROL -> new Object[]{CrownTuning.TEMPEST_STRIKES, trim(CrownTuning.TEMPEST_RADIUS), trim(CrownTuning.TEMPEST_DAMAGE)};

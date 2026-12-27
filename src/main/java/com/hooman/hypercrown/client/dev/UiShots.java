@@ -676,25 +676,26 @@ public final class UiShots {
                 step("gun_helio_burn", mc -> {}, 1);
                 act(mc -> server(mc, player -> player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(),
                         com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX)), 2);
-                act(mc -> mc.options.keyAttack.setDown(true), 1);
-                act(mc -> mc.options.keyAttack.setDown(false), 3);
+                act(mc -> mc.options.keyAttack.setDown(true), 10);
+                step("gun_helio_flare_charging", mc -> {}, 1);
+                act(mc -> {}, 8);
                 step("gun_helio_flare_star", mc -> {}, 1);
                 act(mc -> {}, 4);
                 step("gun_helio_flare_burst", mc -> {}, 1);
-                act(mc -> {}, 6);
+                act(mc -> {}, 8);
                 step("gun_helio_flare_ray", mc -> {}, 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 50);
                 act(mc -> { mc.options.keyUse.setDown(false); mc.player.setXRot(0); }, 100);
                 // From the hip, seen from in front.
                 act(mc -> server(mc, player -> {
                     player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
                     player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(), com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX);
                 }), 4);
-                act(mc -> mc.options.keyAttack.setDown(true), 1);
-                act(mc -> mc.options.keyAttack.setDown(false), 4);
+                act(mc -> mc.options.keyAttack.setDown(true), 14);
                 step("gun_helio_flare_hip_star", mc -> {}, 1);
-                act(mc -> {}, 9);
+                act(mc -> {}, 16);
                 step("gun_helio_flare_hip", mc -> {}, 1);
-                act(mc -> {}, 60);
+                act(mc -> mc.options.keyAttack.setDown(false), 90);
                 act(mc -> server(mc, player -> {
                     player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
                     player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(), com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX);
@@ -708,17 +709,17 @@ public final class UiShots {
                     fixedCamera(mc, stand, at.add(right.scale(-8)).add(look.scale(1)).add(0, 1.2, 0), at.add(look.scale(4)).add(0, 1, 0));
                 }, 6);
                 act(mc -> { if (mc.level.getEntity(stand[0]) != null) mc.setCameraEntity(mc.level.getEntity(stand[0])); mc.options.hideGui = true; }, 4);
-                act(mc -> mc.options.keyAttack.setDown(true), 1);
-                act(mc -> mc.options.keyAttack.setDown(false), 4);
+                act(mc -> mc.options.keyAttack.setDown(true), 14);
                 step("gun_helio_flare_third_star", mc -> {}, 1);
-                act(mc -> {}, 9);
+                act(mc -> {}, 16);
                 step("gun_helio_flare_third", mc -> {}, 1);
+                act(mc -> mc.options.keyAttack.setDown(false), 2);
                 act(mc -> {
                     mc.setCameraEntity(mc.player);
                     mc.options.hideGui = false;
                     mc.player.setXRot(0);
                     server(mc, player -> { var camera = player.serverLevel().getEntity(stand[0]); if (camera != null) camera.discard(); });
-                }, 60);
+                }, 90);
                 act(mc -> server(mc, player -> player.getMainHandItem().set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(),
                         com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX)), 2);
                 act(mc -> mc.options.keyUse.setDown(true), 1);
@@ -3002,6 +3003,16 @@ public final class UiShots {
      * tooltip over the atelier's gem strip, and the wings spread while gliding with all ten gems.
      */
     /** Runs a sequence of shots: the first sets something off, the rest wait to the given ticks after it. */
+    /** Like {@link #sequence}, but {@code camera} is put back before every frame (something may have taken it). */
+    private static void watched(String prefix, Consumer<Minecraft> camera, int... ticks) {
+        for (int i = 0; i < ticks.length; i++) {
+            int wait = i == 0 ? ticks[0] : ticks[i] - ticks[i - 1];
+            act(camera, Math.max(1, wait - 1));
+            step(prefix + String.format("%02d", ticks[i]), camera, 1);
+        }
+        act(mc -> {}, 20);
+    }
+
     private static void sequence(String prefix, Consumer<Minecraft> fire, int... ticks) {
         for (int i = 0; i < ticks.length; i++) {
             int wait = i == 0 ? ticks[0] : ticks[i] - ticks[i - 1];
@@ -3076,6 +3087,418 @@ public final class UiShots {
     }
 
     /** The ruby's crown moves played for real, seen from the side: Backblast (a full charge), Third Law (fast), Liftoff on husks. */
+    /**
+     * The sparring fixes of Dec 27: an elytra bot taking off against a player (its doings logged with [sparfix]), a bot
+     * stepping round a cobweb, the Solar Opal's sunburst on a crouching head and one looking down, and Whiteout keeping a
+     * player in colour (run it with Iris and a pack in run-uishots too, for the pack's path).
+     */
+    private static void sparFixShots() {
+        double[] o = new double[3];
+        int[] stand = new int[1];
+        Consumer<Minecraft> watch = mc -> {
+            var camera = mc.level.getEntity(stand[0]);
+            if (camera != null) mc.setCameraEntity(camera);
+        };
+        Consumer<Minecraft> log = mc -> server(mc, player -> {
+            for (var bot : com.hooman.hypercrown.bot.SparringBots.all())
+                com.hooman.hypercrown.HypercrownMod.LOGGER.info("[sparfix] t={} {} doing={} flying={} ground={} y={} dist={} chest={}", player.level().getGameTime(),
+                        bot.getGameProfile().getName(), bot.doing(), bot.isFallFlying(), bot.onGround(), String.format("%.1f", bot.getY() - o[1]),
+                        String.format("%.1f", bot.distanceTo(player)), bot.getItemBySlot(EquipmentSlot.CHEST).getItem());
+        });
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.hideGui = true;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            o[0] = mc.player.getBlockX() + 0.5 + 400; o[1] = mc.player.getY(); o[2] = mc.player.getBlockZ() + 0.5;
+            server(mc, player -> {
+                var level = player.serverLevel();
+                player.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, player.getServer());
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+                level.setDayTime(6000);
+                player.connection.teleport(o[0], o[1] + 40, o[2], 0, 0);
+            });
+        }, 40);
+        // A flat stone floor to fight on, open sky above.
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(o[0]), (int) Math.floor(o[2]));
+            o[1] = top;
+            var base = net.minecraft.core.BlockPos.containing(o[0], top - 1, o[2]);
+            for (int x = -24; x <= 24; x++)
+                for (int z = -24; z <= 24; z++) {
+                    level.setBlock(base.offset(x, 0, z), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                    for (int y = 1; y < 30; y++) level.setBlock(base.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 20 * 600, 4, false, false));
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 20 * 600, 4, false, false));
+            player.connection.teleport(o[0], o[1], o[2], 0, 0);
+        }), 30);
+        // An elytra bot, as it would be spawned beside you, fighting you.
+        act(mc -> {
+            server(mc, player -> com.hooman.hypercrown.bot.SparringBots.spawn(player.serverLevel(), new Vec3(o[0], o[1], o[2] + 4), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.ELYTRA, List.of(), null, player));
+            fixedCamera(mc, stand, new Vec3(o[0] + 16, o[1] + 4, o[2] - 10), new Vec3(o[0], o[1] + 10, o[2] + 4));
+        }, 5);
+        for (int i = 0; i < 80; i++) act(i % 2 == 0 ? watch.andThen(log) : watch, 5);
+        watched("sparfix_elytra_", watch.andThen(log), 10, 30, 50, 70, 90, 110, 130, 150);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            server(mc, player -> { for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot); });
+        }, 10);
+        // A sword bot coming at you through a gap beside a cobweb: it steps round it, and leaves it.
+        act(mc -> {
+            server(mc, player -> {
+                var level = player.serverLevel();
+                player.connection.teleport(o[0], o[1], o[2], 180, 0);
+                var web = net.minecraft.core.BlockPos.containing(o[0], o[1], o[2] + 5);
+                level.setBlock(web, net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState(), 2);
+                level.setBlock(web.above(), net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState(), 2);
+                com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0], o[1], o[2] + 10), 180,
+                        com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.SWORD_NOSHIELD, List.of(), null, player);
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] + 9, o[1] + 3, o[2] + 5), new Vec3(o[0], o[1] + 1, o[2] + 5));
+        }, 5);
+        watched("sparfix_web_", watch.andThen(log), 10, 20, 30, 45, 60);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            server(mc, player -> {
+                com.hooman.hypercrown.HypercrownMod.LOGGER.info("[sparfix] web still there: {}", player.level().getBlockState(
+                        net.minecraft.core.BlockPos.containing(o[0], o[1], o[2] + 5)).is(net.minecraft.world.level.block.Blocks.COBWEB));
+                for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+                player.level().setBlock(net.minecraft.core.BlockPos.containing(o[0], o[1], o[2] + 5), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                player.level().setBlock(net.minecraft.core.BlockPos.containing(o[0], o[1] + 1, o[2] + 5), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            });
+        }, 10);
+        // The Solar Opal's sunburst: standing, crouching, looking down, looking up.
+        act(mc -> {
+            crownWith(mc, List.of(CatastropheGem.SOLAR_OPAL), com.hooman.hypercrown.crown.CrownStyle.DEFAULT.withBlades(0));
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        }, 30);
+        java.util.function.BiConsumer<Float, Float> look = (yaw, pitch) -> {
+            var p = Minecraft.getInstance().player;
+            p.setYRot(yaw); p.yRotO = yaw; p.setXRot(pitch); p.xRotO = pitch;
+        };
+        step("sparfix_solar_standing", mc -> look.accept(0f, 0f), 6);
+        step("sparfix_solar_crouching", mc -> { look.accept(0f, 0f); mc.options.keyShift.setDown(true); }, 10);
+        step("sparfix_solar_down", mc -> { mc.options.keyShift.setDown(false); look.accept(0f, 70f); }, 10);
+        act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), 3);
+        step("sparfix_solar_up_front", mc -> look.accept(0f, -60f), 6);
+        step("sparfix_solar_crouching_front", mc -> { look.accept(0f, 0f); mc.options.keyShift.setDown(true); }, 10);
+        act(mc -> {
+            mc.options.keyShift.setDown(false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            crownWith(mc, List.of(CatastropheGem.SOLAR_OPAL), com.hooman.hypercrown.crown.CrownStyle.DEFAULT.withGemAura(false).withBlades(0));
+        }, 5);
+        // Whiteout: a stand-in wearer behind us calls it; a bot ahead stays in colour.
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            player.connection.teleport(o[0], o[1], o[2], 0, 8);
+            var bot = com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0] + 1, o[1], o[2] + 6), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.ALL_ROUND, List.of(), null, null);
+            bot.setPassive(true);
+            var far = com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0] - 3, o[1], o[2] + 22), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.SWORD, List.of(), null, null);
+            far.setPassive(true);
+            var fake = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Stormcaller"));
+            fake.moveTo(o[0], o[1], o[2] - 6, 0, 0);
+            ItemStack crown = new ItemStack(ModRegistries.HYPERCROWN.get());
+            com.hooman.hypercrown.crown.CrownGems.add(crown, CatastropheGem.FROST_TOPAZ, false);
+            com.hooman.hypercrown.crown.CrownMoves.unlockAll(crown);
+            com.hooman.hypercrown.crown.CrownGems.select(crown, CatastropheGem.FROST_TOPAZ);
+            fake.setItemSlot(EquipmentSlot.HEAD, crown);
+            com.hooman.hypercrown.ability.Whiteout.use(fake);
+        }), 1);
+        step("sparfix_whiteout_inside", mc -> look.accept(0f, 8f), 80);
+        step("sparfix_whiteout_inside_2", mc -> look.accept(10f, 4f), 20);
+        act(mc -> server(mc, player -> { for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot); }), 5);
+    }
+
+    /**
+     * Star Wheel: thrown at a still bot ten blocks off and caught each time it comes back, all four throws, seen from the
+     * side and as its thrower sees it (the ring that says a catch will take); then a bot wearing the Thunder Diamond
+     * charging the Energy Beam, as anyone near sees it, and firing it.
+     */
+    /** Runs {@code each} every tick for {@code length} ticks, with a shot (named by its tick) at each of {@code shots}. */
+    private static void everyTick(String prefix, Consumer<Minecraft> each, int length, int... shots) {
+        java.util.Set<Integer> at = new java.util.HashSet<>();
+        for (int shot : shots) at.add(shot);
+        for (int t = 1; t <= length; t++) {
+            if (at.contains(t)) step(prefix + String.format("%02d", t), each, 1);
+            else act(each, 1);
+        }
+    }
+
+    private static void starWheelShots() {
+        double[] o = new double[3];
+        int[] stand = new int[1];
+        Consumer<Minecraft> watch = mc -> {
+            var camera = mc.level.getEntity(stand[0]);
+            if (camera != null) mc.setCameraEntity(camera);
+        };
+        // Catches the star whenever it can, as a quick thrower would (it runs on the server each frame it is called).
+        Consumer<Minecraft> catcher = mc -> server(mc, player -> {
+            var star = com.hooman.hypercrown.ability.StarWheel.star(player);
+            if (star != null && star.catchable(player)) {
+                com.hooman.hypercrown.HypercrownMod.LOGGER.info("[starwheel] caught throw {}", star.throwNumber());
+                com.hooman.hypercrown.ability.ActiveAbilities.handle(player, com.hooman.hypercrown.ability.Ability.STAR_WHEEL, false, false);
+            }
+        });
+        Consumer<Minecraft> throwIt = mc -> server(mc, player -> {
+            var data = com.hooman.hypercrown.ability.CrownHelper.data(player);
+            data.startCooldown(com.hooman.hypercrown.ability.Ability.STAR_WHEEL, 0, 0);
+            player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            player.setYRot(0); player.setXRot(0);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(player, com.hooman.hypercrown.ability.Ability.STAR_WHEEL, false, false);
+        });
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.hideGui = true;
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            o[0] = mc.player.getBlockX() + 0.5 + 600; o[1] = mc.player.getY(); o[2] = mc.player.getBlockZ() + 0.5;
+            server(mc, player -> {
+                var level = player.serverLevel();
+                player.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, player.getServer());
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+                level.setDayTime(13000);
+                player.connection.teleport(o[0], o[1] + 40, o[2], 0, 0);
+            });
+        }, 40);
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(o[0]), (int) Math.floor(o[2]));
+            o[1] = top;
+            var base = net.minecraft.core.BlockPos.containing(o[0], top - 1, o[2]);
+            for (int x = -20; x <= 20; x++)
+                for (int z = -12; z <= 30; z++) {
+                    level.setBlock(base.offset(x, 0, z), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                    for (int y = 1; y < 16; y++) level.setBlock(base.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 20 * 600, 4, false, false));
+            player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            var bot = com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0], o[1], o[2] + 10), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.SWORD, List.of(), null, null);
+            bot.setPassive(true);
+        }), 30);
+        act(mc -> crownWith(mc, List.of(CatastropheGem.CELESTIAL_SAPPHIRE), com.hooman.hypercrown.crown.CrownStyle.DEFAULT.withBlades(0)), 30);
+        // From the side: the throw out, the turn, back to the hand, and the faster throws after each catch.
+        act(mc -> fixedCamera(mc, stand, new Vec3(o[0] + 11, o[1] + 2, o[2] + 6), new Vec3(o[0], o[1] + 1.3, o[2] + 7)), 5);
+        act(watch.andThen(throwIt), 1);
+        everyTick("starwheel_side_", watch.andThen(catcher), 52, 3, 6, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 50);
+        act(mc -> mc.setCameraEntity(mc.player), 60);
+        // As its thrower sees it: out, coming back with the ring that says a catch will take, waiting at the hand.
+        act(mc -> mc.options.hideGui = false, 1);
+        act(throwIt, 1);
+        step("starwheel_first_04", mc -> {}, 3);
+        step("starwheel_first_10", mc -> {}, 6);
+        step("starwheel_first_18", mc -> {}, 8);
+        step("starwheel_first_24", mc -> {}, 6);
+        step("starwheel_first_27", mc -> {}, 3);
+        step("starwheel_first_31", mc -> {}, 4);
+        act(mc -> {}, 30);
+        // Thrown and caught at the last moment, three times over, as its thrower sees it: the fourth throw's whiter star.
+        act(throwIt, 1);
+        everyTick("starwheel_run_", catcher, 56, 8, 26, 34, 40, 44, 48, 52);
+        act(mc -> {
+            mc.options.hideGui = true;
+            server(mc, player -> { for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot); });
+        }, 30);
+        // The Energy Beam on the Thunder Diamond: a bot wearing it charges, and everyone near sees the lightning gather.
+        int[] charger = new int[1];
+        act(mc -> server(mc, player -> {
+            var level = player.serverLevel();
+            player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            var bot = com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0] + 2, o[1], o[2] + 8), 160,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.SWORD, List.of(CatastropheGem.THUNDER_DIAMOND), null, null);
+            bot.setPassive(true);
+            charger[0] = bot.getId();
+        }), 30);
+        act(mc -> fixedCamera(mc, stand, new Vec3(o[0] - 3, o[1] + 1, o[2] + 3), new Vec3(o[0] + 2, o[1] + 1.6, o[2] + 8)), 5);
+        act(watch.andThen(mc -> server(mc, player -> {
+            var bot = (ServerPlayer) player.serverLevel().getEntity(charger[0]);
+            bot.setYRot(160); bot.setYHeadRot(160); bot.setXRot(-5);
+            var data = com.hooman.hypercrown.ability.CrownHelper.data(bot);
+            data.startCooldown(com.hooman.hypercrown.ability.Ability.ENERGY_BEAM, 0, 0);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(bot, com.hooman.hypercrown.ability.Ability.ENERGY_BEAM, false, false);
+        })), 1);
+        watched("starwheel_beamcharge_", watch, 6, 16, 28, 40);
+        act(watch.andThen(mc -> server(mc, player -> {
+            var bot = (ServerPlayer) player.serverLevel().getEntity(charger[0]);
+            com.hooman.hypercrown.ability.ActiveAbilities.handle(bot, com.hooman.hypercrown.ability.Ability.ENERGY_BEAM, false, true);
+        })), 1);
+        watched("starwheel_beam_", watch, 2, 6, 12);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            mc.options.hideGui = false;
+            server(mc, player -> { for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot); });
+        }, 10);
+    }
+
+    private static void botShots() {
+        double[] o = new double[3];
+        int[] stand = new int[1];
+        Consumer<Minecraft> watch = mc -> {
+            var camera = mc.level.getEntity(stand[0]);
+            if (camera != null) mc.setCameraEntity(camera);
+        };
+        act(mc -> {
+            mc.player.closeContainer();
+            mc.setScreen(null);
+            scale(mc, 2);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            o[0] = mc.player.getX(); o[1] = mc.player.getY(); o[2] = mc.player.getZ();
+            server(mc, player -> {
+                player.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                player.serverLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, player.getServer());
+                player.serverLevel().setDayTime(6000);
+                player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            });
+        }, 30);
+        // Up close: a bot with the Apocalyptic Ruby and the all-round kit, its name over its head.
+        act(mc -> server(mc, player -> {
+            var bot = com.hooman.hypercrown.bot.SparringBots.spawn(player.serverLevel(), new Vec3(o[0], o[1], o[2] + 3.2), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.ALL_ROUND, List.of(CatastropheGem.APOCALYPTIC_RUBY), null, null);
+            bot.setPassive(true);
+            bot.getInventory().selected = 0;
+        }), 30);
+        step("bots_closeup", mc -> {}, 5);
+        act(mc -> server(mc, player -> {
+            for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+        }), 5);
+        // A duel: Apocalyptic Ruby against Frost Topaz, both pro, watched from the side.
+        act(mc -> {
+            server(mc, player -> {
+                var level = player.serverLevel();
+                Vec3 a = new Vec3(o[0] - 5, o[1], o[2] + 12), b = new Vec3(o[0] + 5, o[1], o[2] + 12);
+                var first = com.hooman.hypercrown.bot.SparringBots.spawn(level, a, -90, com.hooman.hypercrown.bot.BotSkill.PRO,
+                        com.hooman.hypercrown.bot.BotKit.ALL_ROUND, List.of(CatastropheGem.APOCALYPTIC_RUBY), null, null);
+                var second = com.hooman.hypercrown.bot.SparringBots.spawn(level, b, 90, com.hooman.hypercrown.bot.BotSkill.PRO,
+                        com.hooman.hypercrown.bot.BotKit.ALL_ROUND, List.of(CatastropheGem.FROST_TOPAZ), null, first);
+                first.setTarget(second);
+            });
+            fixedCamera(mc, stand, new Vec3(o[0], o[1] + 4, o[2] - 2), new Vec3(o[0], o[1] + 1, o[2] + 12));
+        }, 5);
+        act(watch, 5);
+        sequence("bots_duel_", mc -> {}, 15, 40, 70, 100, 140, 180, 240, 300, 380, 460);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            server(mc, player -> {
+                for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+            });
+        }, 10);
+        // One fighting you (in survival, in netherite): coming in, then at it.
+        act(mc -> server(mc, player -> {
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.connection.teleport(o[0], o[1], o[2], 0, 0);
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
+            player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS));
+            player.setHealth(player.getMaxHealth());
+            player.getInventory().selected = 0;
+            player.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            com.hooman.hypercrown.bot.SparringBots.spawn(player.serverLevel(), new Vec3(o[0], o[1], o[2] + 10), 180,
+                    com.hooman.hypercrown.bot.BotSkill.NORMAL, com.hooman.hypercrown.bot.BotKit.SWORD, List.of(), null, player);
+        }), 5);
+        sequence("bots_fight_", mc -> {}, 10, 25, 45, 70);
+        // Swing back at it now and then (from the game, as a player does: misses count), for the report.
+        for (int i = 0; i < 10; i++) act(mc -> {
+            for (var e : mc.level.players()) {
+                if (e == mc.player || mc.player.distanceTo(e) > 3.2) continue;
+                mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, e.getEyePosition());
+                mc.gameMode.attack(mc.player, e);
+            }
+            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        }, 14);
+        // Eat a golden apple mid-round, from the game (this once disconnected singleplayer: the client fired the tracker).
+        act(mc -> {
+            server(mc, player -> player.getInventory().setItem(1, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 4)));
+            mc.player.getInventory().selected = 1;
+        }, 3);
+        act(mc -> mc.options.keyUse.setDown(true), 40);
+        act(mc -> {
+            mc.options.keyUse.setDown(false);
+            mc.player.getInventory().selected = 0;
+        }, 5);
+        step("bots_ate", mc -> {}, 2);
+        // The round ended early: the summary in chat, then the report.
+        act(mc -> server(mc, player -> player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "hypercrown bot report")), 15);
+        act(mc -> mc.setScreen(null), 5);
+        step("bots_summary", mc -> {}, 5);
+        act(mc -> server(mc, player -> player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "fightreport")), 15);
+        step("bots_report", mc -> {}, 5);
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+                player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                player.setHealth(player.getMaxHealth());
+            });
+        }, 10);
+        // A TNT carter on a husk: rail, cart, flaming arrow. Watched from the side.
+        int[] dummy = new int[1];
+        act(mc -> {
+            server(mc, player -> {
+                var level = player.serverLevel();
+                var husk = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                husk.moveTo(o[0] + 2, o[1], o[2] + 12, -90, 0);
+                husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+                husk.goalSelector.removeAllGoals(g -> true);
+                husk.targetSelector.removeAllGoals(g -> true);
+                husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400);
+                husk.setHealth(400);
+                level.addFreshEntity(husk);
+                dummy[0] = husk.getId();
+                com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0] - 2, o[1], o[2] + 12), -90, com.hooman.hypercrown.bot.BotSkill.PRO,
+                        com.hooman.hypercrown.bot.BotKit.CART, List.of(), null, husk);
+            });
+            fixedCamera(mc, stand, new Vec3(o[0], o[1] + 3, o[2] + 3), new Vec3(o[0], o[1] + 0.5, o[2] + 12));
+        }, 5);
+        act(watch, 5);
+        watched("bots_cart_", watch, 10, 30, 50, 70, 90, 110, 130, 160, 190, 220);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            server(mc, player -> {
+                for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+                var husk = player.serverLevel().getEntity(dummy[0]);
+                if (husk != null) husk.discard();
+            });
+        }, 10);
+        // An elytra macer: up, round, and down onto a husk. Watched from well back.
+        act(mc -> {
+            server(mc, player -> {
+                var level = player.serverLevel();
+                var husk = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                husk.moveTo(o[0], o[1], o[2] + 16, 180, 0);
+                husk.goalSelector.removeAllGoals(g -> true);
+                husk.targetSelector.removeAllGoals(g -> true);
+                husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400);
+                husk.setHealth(400);
+                level.addFreshEntity(husk);
+                dummy[0] = husk.getId();
+                com.hooman.hypercrown.bot.SparringBots.spawn(level, new Vec3(o[0], o[1], o[2] + 8), 0, com.hooman.hypercrown.bot.BotSkill.PRO,
+                        com.hooman.hypercrown.bot.BotKit.ELYTRA, List.of(), null, husk);
+            });
+            fixedCamera(mc, stand, new Vec3(o[0] + 14, o[1] + 6, o[2] - 4), new Vec3(o[0], o[1] + 9, o[2] + 14));
+        }, 5);
+        act(watch, 5);
+        watched("bots_elytra_", watch, 10, 20, 30, 40, 50, 60, 70, 80, 95, 115);
+        act(mc -> {
+            mc.setCameraEntity(mc.player);
+            server(mc, player -> {
+                for (var bot : com.hooman.hypercrown.bot.SparringBots.all()) com.hooman.hypercrown.bot.SparringBots.remove(bot);
+                var husk = player.serverLevel().getEntity(dummy[0]);
+                if (husk != null) husk.discard();
+            });
+        }, 10);
+    }
+
     private static void rubyMovesShots() {
         double[] o = new double[3];
         int[] stand = new int[1];
@@ -3675,6 +4098,10 @@ public final class UiShots {
                         net.minecraft.world.item.Items.ARROW)), 24, "melee-only event", "Server");
                 com.hooman.hypercrown.ban.Bans.propose(player, com.hooman.hypercrown.ban.BanTarget.item(net.minecraft.world.item.Items.MACE), false, 24, "one-shots everyone");
                 com.hooman.hypercrown.ban.Bans.propose(player, com.hooman.hypercrown.ban.BanTarget.item(net.minecraft.world.item.Items.END_CRYSTAL), true, 0, "it was fun");
+                // Crafting bans: these can still be used, but not crafted; and a vote on one.
+                com.hooman.hypercrown.ban.Bans.adminBan(server, com.hooman.hypercrown.ban.BanTarget.item(net.minecraft.world.item.Items.GOLDEN_APPLE), 72, "too many in the economy", "Server", true);
+                com.hooman.hypercrown.ban.Bans.adminBan(server, com.hooman.hypercrown.ban.BanTarget.item(net.minecraft.world.item.Items.CRAFTING_TABLE), 0, "", "Server", true);
+                com.hooman.hypercrown.ban.Bans.propose(player, com.hooman.hypercrown.ban.BanTarget.item(net.minecraft.world.item.Items.TNT), false, true, 24, "keep the old stock, stop new");
                 player.getInventory().items.clear(); // the crown stays on, so the gem bar shows its banned gem
                 player.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.TRIDENT));
                 player.getInventory().setItem(1, new ItemStack(net.minecraft.world.item.Items.MACE));
@@ -3699,6 +4126,28 @@ public final class UiShots {
         step("bans_board_scale3", mc -> com.hooman.hypercrown.client.BanBoardScreen.open(), 15);
         act(mc -> { mc.setScreen(null); scale(mc, 2); }, 5);
         step("bans_inventory", mc -> mc.setScreen(new InventoryScreen(mc.player)), 10);
+        // Four planks in the inventory's grid: a crafting table, banned from crafting, waits in the result with the cross.
+        act(mc -> mc.setScreen(null), 3);
+        act(mc -> server(mc, player -> {
+            for (int i = 1; i <= 4; i++) player.inventoryMenu.getSlot(i).set(new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS));
+            player.inventoryMenu.slotsChanged(player.inventoryMenu.getCraftSlots());
+            player.inventoryMenu.broadcastChanges();
+        }), 5);
+        step("bans_craft_result", mc -> mc.setScreen(new InventoryScreen(mc.player)), 10);
+        act(mc -> {
+            mc.setScreen(null);
+            server(mc, player -> {
+                for (int i = 1; i <= 4; i++) player.inventoryMenu.getSlot(i).set(ItemStack.EMPTY);
+                player.inventoryMenu.slotsChanged(player.inventoryMenu.getCraftSlots());
+            });
+        }, 5);
+        step("bans_tooltip_craft", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(6), 8 + 6 * 18 + 8, 142 + 8)), 10);
+        act(mc -> mc.setScreen(null), 3);
+        step("bans_board_craft", mc -> {
+            com.hooman.hypercrown.client.BanBoardScreen.previewCraftOnly(true);
+            com.hooman.hypercrown.client.BanBoardScreen.open();
+        }, 15);
+        act(mc -> com.hooman.hypercrown.client.BanBoardScreen.previewCraftOnly(false), 2);
         step("bans_tooltip_banned", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(3), 8 + 3 * 18 + 8, 142 + 8)), 10);
         step("bans_tooltip_vote", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(1), 8 + 18 + 8, 142 + 8)), 10);
         step("bans_tooltip_crafted", mc -> mc.setScreen(new TooltipPreview(mc.player.getInventory().getItem(4), 8 + 4 * 18 + 8, 142 + 8)), 10);
@@ -3790,6 +4239,11 @@ public final class UiShots {
         }
         // -Dhypercrown.uiShotsOnly=rubycloud: a large ruby blast's mushroom cloud over its life, and a large jet side on.
         // -Dhypercrown.uiShotsOnly=rubymoves: the ruby's crown moves played for real (Backblast, Third Law, Liftoff).
+        // -Dhypercrown.uiShotsOnly=bots: a sparring bot up close, two bots duelling, and one fighting you.
+        if (only.equals("bots")) {
+            botShots();
+            return;
+        }
         if (only.equals("rubymoves")) {
             rubyMovesShots();
             return;
@@ -3879,6 +4333,18 @@ public final class UiShots {
         // (the wall of the storm), as its own wearer sees it, the icefall, and its end.
         if (only.equals("whiteout")) {
             whiteoutShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=sparfix: the sparring fixes of Dec 27 (an elytra bot fighting you, cobwebs, the Solar
+        // Opal's sunburst on the head, Whiteout keeping players in colour).
+        if (only.equals("sparfix")) {
+            sparFixShots();
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=starwheel: the Celestial Sapphire's Star Wheel thrown and caught (seen from the side and as
+        // its thrower sees it), and the Energy Beam on the Thunder Diamond: another wearer's charge, seen, and its beam.
+        if (only.equals("starwheel")) {
+            starWheelShots();
             return;
         }
         // -Dhypercrown.uiShotsOnly=ice: the Frost Topaz's ice (client.fx.IceFx) on its own: a cluster near and far, by day,

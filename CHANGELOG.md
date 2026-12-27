@@ -12,6 +12,45 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
+- **Star Wheel** (the Celestial Sapphire's new first move): throws a spinning star of energy 20 blocks out where you
+  look; it curves round and comes back to your hand, hitting everything it passes once each way for 8. Press again as it
+  reaches you (a white ring shows when the catch will take) to catch it and throw it again, twice as fast and 25%
+  harder, up to four throws; miss and it fades. The 10 s cooldown starts when the run ends. With Guiding Light on it
+  homes on the creature the light picks out; thrown while a shooting star it keeps your flight speed, and each catch
+  is a burst of speed. Everyone sees and hears it. Bots throw it and catch it as well as their skill allows.
+- **The Energy Beam is the Thunder Diamond's** second move now (a Crown Upgrader unlocks it), in Thunder blue with
+  lightning along it. Its full charge does 25 (was 90; new config key `thunderBeamDamage`). Other players now see the
+  charge too: lightning crawling in onto a point of light before the wearer's brow, with a rising crackle.
+- Developer tools: a workspace save is sent compressed, so it no longer nears the packet limit as moves are added.
+- **Sparring bots** (operators: `/hypercrown bot spawn [kit] [gems] [skill]`, `duel`, `remove`, `list`): practice
+  opponents that move and fight like a skilled PvP player, and wear a Hypercrown and use its moves. A bot is a real
+  player body played by the server, so crits, sprint resets, shields, axes, knockback and every crown move work on it,
+  and from it, exactly as they do between people. It strafes, W-taps and jump-crits, blocks and disables shields,
+  water-clutches long falls, eats golden apples, pops a totem, pearls in, mace-smashes off a wind charge and shoots its
+  crossbow. Kits: all_round, sword, sword_noshield, swap (attribute swapping), cart (TNT carting), elytra (elytra
+  macing), mace, crossbow, or a copy of your gear. Skill: easy, normal, hard or pro. It isn't online (no tab list,
+  votes or crown pause), drops nothing, and its moves and carts leave the ground alone. It sticks to its sword and
+  takes out its axe only against a raised shield; the swap and all_round kits hit with the sword's speed and the
+  mace's Breach by swapping on the tick they hit. The cart kit lays a rail at your feet, sets a TNT cart on it and
+  lights it with a flame arrow; the elytra kit rockets up, dives and smashes, its chestplate swapped on for the fall.
+  It steps round cobwebs (cutting only the one it is caught in, or one that has kept it from you a while), walks
+  back for its clutch water if knocked away from it, and under Slow Falling it no longer tries mace smashes.
+- **Fixed**: the Tectonic Breaker could keep its wielder in the air for good by slamming again and again on the way
+  down; it now lifts once each time you leave the ground (a ground slam, then one in the air), and further slams hit
+  without lifting until you land. Whiteout washed other players out along with everything else for anyone running a
+  shader pack; they now stay in colour under a pack too. The Solar Opal aura's sunburst now stays behind the head when
+  crouching or looking up or down.
+- **Fight reports**: after each round with a sparring bot you get a summary in chat with a **[Report]** button (or
+  `/fightreport`, or end the round early with `/hypercrown bot report`). The report shows you and the bot side by side
+  (hits, damage, crits, sprint hits, charge, missed swings, combos, shields, crown moves, items, fall and blast damage),
+  your health over time with every hit, crit, move and item marked, how far apart you fought, and a few plain tips on
+  what went wrong and one on what went well.
+- **Crafting bans**: a second kind of ban, where the thing can still be used but no one can craft it. Its result
+  can't be taken from a crafting grid or made by a smithing upgrade, and only there does it get the red cross. Call a
+  vote with the Ban board's new "Ban crafting" switch or `/bans propose craft ...`; operators use
+  `/bans admin ban craft ...`. Crafting bans show in amber on the board, with their own announcements, bar and tooltip.
+- **Fixed:** a banned item could still be put into a block that takes items (a flower pot, campfire, lectern, jukebox
+  or shelf). A chest or door still opens while holding something banned.
 - **Winter SMP**, the server's own mod, is now built beside Hypercrown from this repository (`wintersmp/`; its own
   changelog is `wintersmp/CHANGELOG.md`). For it, other mods can add cards to the Tracker Tablet's screen, worked out
   for whoever is looking, and hold their own rituals at the Forging Altar (Winter SMP's Final Verdict is one).
@@ -212,10 +251,19 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
   square bar round the glass. Others see it held at your side and put to your eye like a spyglass. When drawn, it
   spins twice lying almost flat in your hand, like a twirled knife, then stands up into the hold, nearly upright;
   it turns to 45 degrees as you aim.
-- **The Helioscope's flare.** Left click (from the hip or through the glass) lets all its stored light go at once: a
-  four-pointed star flashes at the glass, then a blast where it lands (18 within 4 blocks, with a small crater and
-  fire) and a thick ray that follows your aim for as long as the light lasts (up to a second at full), burning
-  everything along it for 12 every 0.2 s and tunnelling two blocks wide. All x1.5 in sunlight; 4 s cooldown after.
+- **The Helioscope's flare.** Hold left click (from the hip or through the glass) and a four-pointed star charges at
+  the glass; once it is full (1 s) all the stored light goes at once (let go sooner and nothing happens). A blast
+  where it lands (18 within 4 blocks, with a small crater and fire), then a thick ray that follows your aim while you
+  hold on, for as long as the light lasts (up to 3 s at full), burning everything along it for 12 every 0.2 s and
+  tunnelling two blocks wide; let go to stop it and keep the light left. All x1.5 in sunlight; 4 s cooldown after.
+  From the hip the spyglass comes to the middle of your view at 45 degrees with chevrons in its corners as a sight; in
+  third person it is put to the eye. Scoped in, the held ray pauses for it. While it burns a rocket's plume wraps the
+  spyglass, curling round its frame, and it sounds like a rocket: spooling up as it charges, a blast as it fires and
+  a roar while the ray lasts.
+- **The Helioscope's glass is see-through**, with its stored light shown on it as a thin gold bar round the edge.
+- **The Helioscope's rays are drawn anew**: a white-hot core in layers going gold, orange and red toward the edge,
+  swelling where they leave the glass. The flare's ray is much thicker.
+- **Fixed:** a second beam always rose straight up from the Helioscope in third person.
 - **A hotter Helioscope ray.** It now does 4 to 12, burns a 3x3 spot about twice as fast, and turns stone to magma
   on the way through. Others see it thicker, with smoke, sparks and a glowing scorch where it lands.
 - **Falling into a black hole.** Get close enough to one and it no longer fills your eyes: your view closes to a

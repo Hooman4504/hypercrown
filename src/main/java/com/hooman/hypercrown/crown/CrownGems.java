@@ -41,7 +41,7 @@ public final class CrownGems {
     private static final Map<Ability, CatastropheGem> SOURCE = new EnumMap<>(Ability.class);
 
     static {
-        grant(CatastropheGem.CELESTIAL_SAPPHIRE, Ability.ENERGY_BEAM, Ability.FLIGHT);
+        grant(CatastropheGem.CELESTIAL_SAPPHIRE, Ability.STAR_WHEEL, Ability.FLIGHT);
         grant(CatastropheGem.APOCALYPTIC_RUBY, Ability.BACKBLAST, Ability.ELEMENTAL_IMMUNITY, Ability.WEAPON_MASTERY);
         grant(CatastropheGem.VOID_EMERALD, Ability.BLINK, Ability.INSTANT_KILL, Ability.INSTANT_MINING);
         grant(CatastropheGem.THUNDER_DIAMOND, Ability.CHAIN_LIGHTNING, Ability.CRITICAL_MASTERY);

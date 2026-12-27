@@ -1,5 +1,6 @@
 package com.hooman.hypercrown.client.weapon;
 
+import com.hooman.hypercrown.client.gun.GunView;
 import com.hooman.hypercrown.HypercrownMod;
 import com.hooman.hypercrown.entity.SingularityMissile;
 import com.hooman.hypercrown.event.WeaponProcRules;
@@ -144,11 +145,24 @@ public final class WeaponClient {
             triggerHeld = false;
             send(WeaponInputPayload.Action.RAIL_CANCEL);
         }
-        // The Helioscope's flare goes on the press, from the hip or through the glass.
-        if (stack.getItem() instanceof HelioscopeItem && (down || attackPressed) && !attackWasDown
+        // The Helioscope's flare, from the hip or through the glass: held, it charges and fires once full; let go while
+        // charging and it goes out, while burning and the ray stops.
+        boolean helio = stack.getItem() instanceof HelioscopeItem;
+        if (helio && (down || attackPressed) && !attackWasDown && !GunView.helioFlaring()
                 && !player.getCooldowns().isOnCooldown(stack.getItem()) && (HelioscopeItem.sun(stack) > 0 || player.hasInfiniteMaterials())) {
             send(WeaponInputPayload.Action.HELIO_FLARE);
-            com.hooman.hypercrown.client.gun.GunView.helioFlare();
+            GunView.helioCharge();
+        } else if (GunView.helioCharging()) {
+            if (!helio || !down) {
+                send(WeaponInputPayload.Action.HELIO_FLARE_CANCEL);
+                GunView.helioCancel();
+            } else if (GunView.helioCharge01() >= 1) {
+                GunView.helioFire(com.hooman.hypercrown.weapon.HelioFlare.rayTicks(player.hasInfiniteMaterials()
+                        ? com.hooman.hypercrown.weapon.WeaponTuning.SUN_MAX : HelioscopeItem.sun(stack)));
+            }
+        } else if (GunView.helioBurning() && (!helio || !down)) {
+            send(WeaponInputPayload.Action.HELIO_FLARE_RELEASE);
+            GunView.helioStop();
         }
         attackPressed = false;
         attackWasDown = down;

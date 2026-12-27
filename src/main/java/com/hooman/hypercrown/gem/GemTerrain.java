@@ -181,7 +181,8 @@ public final class GemTerrain {
             this.level = level;
             this.user = user == null ? null : user.getUUID();
             this.protection = new GemProtection(level, user);
-            this.enabled = mayAlterTerrain(level);
+            this.enabled = mayAlterTerrain(level) && (!(user instanceof com.hooman.hypercrown.bot.SparringBot)
+                    || HypercrownConfig.BOT_TERRAIN_DAMAGE.get());
             this.remaining = HypercrownConfig.MAX_BLOCKS_PER_ACTIVATION.get();
         }
 

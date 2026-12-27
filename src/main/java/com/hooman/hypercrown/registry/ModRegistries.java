@@ -53,6 +53,12 @@ public final class ModRegistries {
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HELIO_CHARGE = SOUND_EVENTS.register("helio.charge",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HELIO_IGNITE = SOUND_EVENTS.register("helio.ignite",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HELIO_ROAR = SOUND_EVENTS.register("helio.roar",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_FLIGHT = SOUND_EVENTS.register("missile.flight",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> MISSILE_LAUNCH = SOUND_EVENTS.register("missile.launch",
@@ -291,6 +297,11 @@ public final class ModRegistries {
             ENTITY_TYPES.register("singularity_missile", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.SingularityMissile>of(com.hooman.hypercrown.entity.SingularityMissile::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).build("singularity_missile"));
+    /** Star Wheel's spinning star (see entity.StarWheelEntity): its flight is the server's, sent every tick. */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.StarWheelEntity>> STAR_WHEEL =
+            ENTITY_TYPES.register("star_wheel", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<com.hooman.hypercrown.entity.StarWheelEntity>of(com.hooman.hypercrown.entity.StarWheelEntity::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.6f, 0.6f).clientTrackingRange(8).updateInterval(1).noSave().build("star_wheel"));
     /** An Ender Pearl fired from the Event Horizon (see entity.HorizonPearl). */
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.HorizonPearl>> HORIZON_PEARL =
             ENTITY_TYPES.register("horizon_pearl", () -> net.minecraft.world.entity.EntityType.Builder

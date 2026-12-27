@@ -1,5 +1,6 @@
 package com.hooman.hypercrown.client.weapon;
 
+import com.hooman.hypercrown.client.gun.GunView;
 import com.hooman.hypercrown.client.fx.GemFxRenderer;
 import com.hooman.hypercrown.config.HypercrownConfig;
 import com.hooman.hypercrown.item.weapon.DiamondbackItem;
@@ -341,6 +342,9 @@ public final class WeaponHud {
         begin();
         Matrix4f m = g.pose().last().pose();
         diamond(m, cx, cy, frame, Math.max(w, h) * 2f, 0, 1, 0xC0120A04);
+        // The flare's plume curls out from under the frame, so it goes before it.
+        float burn = GunView.helioBurn();
+        if (burn > 0) plume(m, cx, cy, frame, h, burn, time);
         diamond(m, cx, cy, 0, glass, 0, 1, 0x16FFE0A0);
         diamond(m, cx, cy, glass, frame, 0, 1, 0xFFD8A640);
         diamond(m, cx, cy, frame - 1.5f, frame, 0, 1, 0xFFFFE292);
@@ -353,9 +357,9 @@ public final class WeaponHud {
             ring(m, cx, cy, d, d + 7, a - 3, a + 3, withAlpha(GOLD, 0.5f + 0.5f * focus), 2);
         }
         diamond(m, cx, cy, 8 - 4 * focus, 9.5f - 4 * focus, 0, 1, GOLD);
-        // A flare: the star comes up in the middle of the glass, and the glass whitens as the ray goes.
-        float flareAge = com.hooman.hypercrown.client.gun.GunView.helioFlareAge();
-        float star = com.hooman.hypercrown.client.gun.GunView.helioStar(flareAge);
+        // A flare: the star comes up in the middle of the glass as it charges, the glass whitens as it fires, and while
+        // the ray burns its plume curls out round the frame on every side.
+        float star = GunView.helioStar();
         if (star > 0) {
             float size = glass * 0.55f * star, half = size * 0.12f;
             for (int i = 0; i < 4; i++) {
@@ -367,8 +371,9 @@ public final class WeaponHud {
             }
             ring(m, cx, cy, 0, size * 0.2f, 0, 360, withAlpha(0xFFFFF4D0, Math.min(1, star)), 16);
         }
-        float burst = flareAge - WeaponTuning.FLARE_WINDUP / 20f;
-        if (burst > 0 && burst < 0.3f) diamond(m, cx, cy, 0, glass, 0, 1, withAlpha(0xFFFFF0C8, 0.75f * (1 - burst / 0.3f)));
+        float fired = GunView.helioFireAge();
+        if (fired < 0.3f) diamond(m, cx, cy, 0, glass, 0, 1, withAlpha(0xFFFFF0C8, 0.75f * (1 - fired / 0.3f)));
+        if (burn > 0) diamond(m, cx, cy, 0, glass, 0, 1, withAlpha(0xFFFFE8B0, 0.22f * burn));
         end();
 
         Font font = mc.font;
@@ -388,6 +393,45 @@ public final class WeaponHud {
     }
 
     /** The band between two diamonds round (cx, cy), from {@code from} to {@code to} of the way round (0 to 1). */
+    /**
+     * The flare's plume as seen through the glass: flames licking out from every side of the frame and curling away,
+     * white-gold at the frame, orange to nothing at their tips. {@code frame} is the frame's outer size and {@code h}
+     * the screen's height.
+     */
+    private static void plume(Matrix4f m, float cx, float cy, float frame, float h, float burn, float time) {
+        int streams = 14, segs = 12;
+        for (int i = 0; i < streams; i++) {
+            // Uneven tongues: each its own length, lean and flicker.
+            float jitter = (float) (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1;
+            float theta = (float) (Math.PI * 2 * (i + 0.5 * jitter) / streams);
+            float cos = (float) Math.cos(theta), sin = (float) Math.sin(theta);
+            float base = frame / (Math.abs(cos) + Math.abs(sin));
+            float wobble = 0.75f + 0.25f * (float) Math.sin(time * (0.8f + 0.05f * i) + i * 1.7f);
+            float flick = 0.5f + 0.5f * (float) Math.sin(time * (1.3f + 0.4f * jitter) + i * 2.7f);
+            float length = h * (0.2f + 0.25f * jitter + 0.1f * flick) * burn, swirl = (0.3f + 0.3f * jitter) * wobble;
+            float px = 0, py = 0, pw = 0;
+            int pc = 0;
+            for (int k = 0; k <= segs; k++) {
+                float s = k / (float) segs;
+                float a = theta + swirl * s * s, r = base - 6 + length * s;
+                float x = cx + (float) Math.cos(a) * r, y = cy + (float) Math.sin(a) * r;
+                float width = (16 + 14 * jitter) * (1 - s) * (float) Math.sqrt(Math.min(1, s * 3 + 0.35f)) * (0.6f + 0.4f * wobble) + 0.5f;
+                float alpha = 0.85f * burn * (1 - s * s) * (0.6f + 0.4f * (float) Math.sin(s * 9 - time * 1.5f + i * 1.3f));
+                int color = withAlpha(s < 0.15f ? 0xFFFFE6A0 : s < 0.45f ? 0xFFFFA238 : s < 0.75f ? 0xFFFF6A18 : 0xFFD8300C, alpha);
+                // Square across the flame's way.
+                float nx = -(float) Math.sin(a), ny = (float) Math.cos(a);
+                if (k > 0) {
+                    float pnx = -(float) Math.sin(theta + swirl * (s - 1f / segs) * (s - 1f / segs)), pny = (float) Math.cos(theta + swirl * (s - 1f / segs) * (s - 1f / segs));
+                    buffer.addVertex(m, px - pnx * pw, py - pny * pw, 0).setColor(pc);
+                    buffer.addVertex(m, px + pnx * pw, py + pny * pw, 0).setColor(pc);
+                    buffer.addVertex(m, x + nx * width, y + ny * width, 0).setColor(color);
+                    buffer.addVertex(m, x - nx * width, y - ny * width, 0).setColor(color);
+                }
+                px = x; py = y; pw = width; pc = color;
+            }
+        }
+    }
+
     private static void diamond(Matrix4f m, float cx, float cy, float inner, float outer, float from, float to, int color) {
         float a = from;
         while (a < to - 1e-4f) {

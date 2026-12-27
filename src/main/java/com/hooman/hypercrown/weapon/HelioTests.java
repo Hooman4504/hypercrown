@@ -30,6 +30,36 @@ public final class HelioTests {
         helper.succeed();
     }
 
+    /** Let go before the star is full and nothing is spent; held, it fires once full; let go while it burns and it stops. */
+    @GameTest(template = "test_floor", timeoutTicks = 140)
+    public static void theFlareFiresOnAFullChargeAndStopsOnLettingGo(GameTestHelper helper) {
+        net.minecraft.server.level.ServerPlayer player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("helio-test".getBytes()), "helio_test"));
+        player.moveTo(helper.absoluteVec(new Vec3(1.5, 2, 1.5)));
+        player.setXRot(-60);
+        net.minecraft.world.item.ItemStack glass = new net.minecraft.world.item.ItemStack(com.hooman.hypercrown.registry.ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.HELIOSCOPE).get());
+        glass.set(com.hooman.hypercrown.registry.ModRegistries.SOLAR_CHARGE.get(), WeaponTuning.SUN_MAX);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, glass);
+        HelioFlare.charge(helper.getLevel(), player);
+        helper.assertTrue(HelioFlare.active(player.getUUID()), "pressing should start a charge");
+        helper.runAfterDelay(5, () -> {
+            HelioFlare.release(player);
+            helper.assertTrue(!HelioFlare.active(player.getUUID()), "letting go early should put the star out");
+            helper.assertTrue(!player.getCooldowns().isOnCooldown(glass.getItem()), "letting go early shouldn't cool the glass");
+            helper.assertTrue(com.hooman.hypercrown.item.weapon.HelioscopeItem.sun(player.getMainHandItem()) == WeaponTuning.SUN_MAX, "letting go early shouldn't spend light");
+            HelioFlare.charge(helper.getLevel(), player);
+        });
+        helper.runAfterDelay(7 + WeaponTuning.FLARE_CHARGE, () ->
+                helper.assertTrue(player.getCooldowns().isOnCooldown(glass.getItem()), "a full charge should fire by itself"));
+        helper.runAfterDelay(7 + WeaponTuning.FLARE_CHARGE + 20, () -> HelioFlare.release(player));
+        helper.runAfterDelay(10 + WeaponTuning.FLARE_CHARGE + 20, () -> {
+            helper.assertTrue(!HelioFlare.active(player.getUUID()), "letting go should stop the ray");
+            int left = com.hooman.hypercrown.item.weapon.HelioscopeItem.sun(player.getMainHandItem());
+            helper.assertTrue(left > 0 && left < WeaponTuning.SUN_MAX, "stopping early should keep the light left, left " + left);
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = "test_floor")
     public static void theRaysBurnSquareToTheFace(GameTestHelper helper) {
         BlockPos hit = new BlockPos(10, 64, 10);

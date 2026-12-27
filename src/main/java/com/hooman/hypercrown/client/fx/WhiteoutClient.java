@@ -85,9 +85,13 @@ public final class WhiteoutClient {
     /**
      * Players stay in colour in the white: once the picture has been washed out ({@link GemFxPost}), every other player in
      * sight is drawn again over it, as they were (the world's depth is still there, so a wall still hides them; the fog
-     * still takes them far off). Their effects and ice are not drawn again.
+     * still takes them far off). Their effects, ice and shadows are not drawn again.
+     *
+     * <p>Under a shader pack the game's own entity shaders are the pack's to replace, and what they drew went nowhere to
+     * be seen; there each player is drawn with their own textures through a plain textured shader that no pack touches
+     * ({@link GemFxRenderTypes#repaint}), unlit, fading as the storm's fog would take them.
      */
-    static void repaintPlayers(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+    static void repaintPlayers(net.neoforged.neoforge.client.event.RenderLevelStageEvent event, boolean overPack) {
         if (whiteness < 0.05f) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -96,12 +100,15 @@ public final class WhiteoutClient {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var dispatcher = mc.getEntityRenderDispatcher();
         var buffers = mc.renderBuffers().bufferSource();
+        if (overPack) mc.getMainRenderTarget().bindWrite(true);
         org.joml.Matrix4fStack view = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
         view.pushMatrix();
         view.mul(event.getModelViewMatrix());
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
         com.mojang.blaze3d.systems.RenderSystem.backupProjectionMatrix();
         com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
+        boolean shadows = mc.options.entityShadows().get(); // what the level set it to this frame
+        dispatcher.setRenderShadow(false);
         IceWeapons.repainting = true;
         try {
             com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
@@ -111,16 +118,105 @@ public final class WhiteoutClient {
                 double x = net.minecraft.util.Mth.lerp(partial, player.xOld, player.getX()) - eye.x;
                 double y = net.minecraft.util.Mth.lerp(partial, player.yOld, player.getY()) - eye.y;
                 double z = net.minecraft.util.Mth.lerp(partial, player.zOld, player.getZ()) - eye.z;
-                dispatcher.render(player, x, y, z, net.minecraft.util.Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, buffers,
+                net.minecraft.client.renderer.MultiBufferSource into = buffers;
+                if (overPack) {
+                    // Whole out to half the fog's reach, gone just past it (the storm's fog starts at the eye, which would leave
+                    // even someone next to you see-through).
+                    float seen = 1 - smoothstep(Math.max(fogNear, fogFar * 0.5f), fogFar * 1.1f, (float) Math.sqrt(x * x + y * y + z * z));
+                    if (seen < 0.02f) continue;
+                    into = plain(buffers, seen);
+                    if (into == null) break; // the textures can't be read here: as it was before, players washed out
+                }
+                dispatcher.render(player, x, y, z, net.minecraft.util.Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, into,
                         dispatcher.getPackedLightCoords(player, partial));
             }
             buffers.endBatch();
         } finally {
             IceWeapons.repainting = false;
+            dispatcher.setRenderShadow(shadows);
             com.mojang.blaze3d.systems.RenderSystem.restoreProjectionMatrix();
             view.popMatrix();
             com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
         }
+    }
+
+    /** Where the storm's fog starts and where it is whole, as last set ({@link #onFog}). */
+    private static float fogNear = 0, fogFar = 64;
+
+    private static float smoothstep(float from, float to, float x) {
+        if (to <= from) return x < from ? 0 : 1;
+        float t = Mth.clamp((x - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * {@code buffers} with every textured type a renderer asks for swapped for the plain one with the same texture, its
+     * vertices' alpha scaled by {@code alpha}; untextured types and glints draw nothing. Null if render types can't be read.
+     */
+    private static net.minecraft.client.renderer.MultiBufferSource plain(net.minecraft.client.renderer.MultiBufferSource buffers, float alpha) {
+        if (!reachTextures()) return null;
+        return type -> {
+            net.minecraft.resources.ResourceLocation texture = texture(type);
+            if (texture == null || type.toString().contains("glint")) return NOTHING;
+            return new Faded(buffers.getBuffer(GemFxRenderTypes.repaint(texture)), alpha);
+        };
+    }
+
+    private static java.lang.reflect.Method compositeState, cutoutTexture;
+    private static java.lang.reflect.Field textureState;
+    private static Class<?> compositeType;
+    private static boolean texturesTried;
+
+    /** Render types keep their texture to themselves; it is read by name once (the game runs with these names). */
+    private static boolean reachTextures() {
+        if (texturesTried) return compositeState != null;
+        texturesTried = true;
+        try {
+            compositeType = Class.forName("net.minecraft.client.renderer.RenderType$CompositeRenderType");
+            java.lang.reflect.Method state = compositeType.getDeclaredMethod("state");
+            state.setAccessible(true);
+            java.lang.reflect.Field field = Class.forName("net.minecraft.client.renderer.RenderType$CompositeState").getDeclaredField("textureState");
+            field.setAccessible(true);
+            java.lang.reflect.Method cutout = Class.forName("net.minecraft.client.renderer.RenderStateShard$EmptyTextureStateShard").getDeclaredMethod("cutoutTexture");
+            cutout.setAccessible(true);
+            compositeState = state;
+            textureState = field;
+            cutoutTexture = cutout;
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            HypercrownMod.LOGGER.warn("Whiteout can't keep players in colour under a shader pack: {}", e.toString());
+            return false;
+        }
+    }
+
+    private static net.minecraft.resources.ResourceLocation texture(net.minecraft.client.renderer.RenderType type) {
+        if (!compositeType.isInstance(type)) return null;
+        try {
+            Object shard = textureState.get(compositeState.invoke(type));
+            return ((java.util.Optional<?>) cutoutTexture.invoke(shard)).map(t -> (net.minecraft.resources.ResourceLocation) t).orElse(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Takes vertices and keeps none. */
+    private static final com.mojang.blaze3d.vertex.VertexConsumer NOTHING = new com.mojang.blaze3d.vertex.VertexConsumer() {
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) { return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { return this; }
+    };
+
+    /** Passes vertices on with their alpha scaled. */
+    private record Faded(com.mojang.blaze3d.vertex.VertexConsumer inner, float alpha) implements com.mojang.blaze3d.vertex.VertexConsumer {
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) { inner.addVertex(x, y, z); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { inner.setColor(r, g, b, Math.round(a * alpha)); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { inner.setUv(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { inner.setUv1(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { inner.setUv2(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { inner.setNormal(x, y, z); return this; }
     }
 
     /** A storm's strength {@code age} ticks in: gathering over its first ticks, full, then clearing after its end. */
@@ -136,6 +232,10 @@ public final class WhiteoutClient {
         double far = seesThrough ? FOG_WEARER : FOG_NEAR;
         event.setFarPlaneDistance((float) Mth.lerp(inside, event.getFarPlaneDistance(), far));
         event.setNearPlaneDistance((float) Mth.lerp(inside, event.getNearPlaneDistance(), seesThrough ? far * 0.3 : -4));
+        if (event.getMode() == net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) {
+            fogNear = event.getNearPlaneDistance();
+            fogFar = event.getFarPlaneDistance();
+        }
         event.setCanceled(true);
     }
 
