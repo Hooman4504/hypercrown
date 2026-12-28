@@ -1,7 +1,7 @@
 package com.hooman.wintersmp.mixin.client;
 
 import com.hooman.wintersmp.client.DivineScene;
-import com.hooman.wintersmp.honored.Manifestation;
+
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.core.component.DataComponents;
@@ -21,8 +21,8 @@ abstract class DivineTrimMixin {
     private ItemStack wintersmp$trim(ItemStack real, com.mojang.blaze3d.vertex.PoseStack pose,
             net.minecraft.client.renderer.MultiBufferSource buffers, LivingEntity wearer, EquipmentSlot slot) {
         if (!(wearer instanceof Player p) || !DivineScene.shown(p) || real.is(Items.ELYTRA)) return real;
-        int stage=Manifestation.form(DivineScene.tick());
-        if (stage==3 && (!(real.getItem() instanceof ArmorItem armor) || !armor.getMaterial().equals(ArmorMaterials.NETHERITE))) return real;
+
+        if (DivineScene.tick()>=com.hooman.wintersmp.honored.Manifestation.END && (!(real.getItem() instanceof ArmorItem armor) || !armor.getMaterial().equals(ArmorMaterials.NETHERITE))) return real;
         var item=switch(slot) {
             case HEAD -> Items.NETHERITE_HELMET;
             case CHEST -> Items.NETHERITE_CHESTPLATE;
@@ -32,12 +32,7 @@ abstract class DivineTrimMixin {
         };
         if(item==Items.AIR) return real;
         var stack=real.is(item)?real.copy():new ItemStack(item);
-        var material=switch(stage) {
-            case 0 -> TrimMaterials.NETHERITE;
-            case 1 -> TrimMaterials.QUARTZ;
-            case 2 -> TrimMaterials.REDSTONE;
-            default -> TrimMaterials.GOLD;
-        };
+        var material=TrimMaterials.GOLD;
         var pattern=slot==EquipmentSlot.CHEST || slot==EquipmentSlot.FEET ? TrimPatterns.SILENCE : TrimPatterns.FLOW;
         var registry=p.registryAccess();
         stack.set(DataComponents.TRIM,new ArmorTrim(registry.holderOrThrow(material),registry.holderOrThrow(pattern)));

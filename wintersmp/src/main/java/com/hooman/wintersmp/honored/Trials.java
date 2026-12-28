@@ -45,9 +45,24 @@ final class Trials {
         GemActivationHandler.cancel(p);
         Entry entry = new Entry(UUID.randomUUID(),gem.copy());
         d.season = CrownWorldData.get(p.server).season();
+        entry.oathUntil=p.server.getTickCount()+495;
+        // Retire this identity now. A saved creative copy must stay invalid even
+        // while the only real gem is held outside Hypercrown's inventory audit.
+        GemDuplicates.spend(p.server,gem);
         d.quests.put(p.getUUID(),entry);
-        p.getInventory().setItem(p.getInventory().selected, token(entry,0));
+        p.getInventory().setItem(p.getInventory().selected, token(entry));
+        p.getInventory().setChanged();
         d.setDirty();
+        // A visual projection only. The inventory swap above is the sole reward.
+        var eye=p.getEyePosition();
+        var forward=net.minecraft.world.phys.Vec3.directionFromRotation(0,p.getYRot());
+        var center=eye.add(forward.scale(2.6)).add(0,-.15,0);
+        var hit=p.serverLevel().clip(new net.minecraft.world.level.ClipContext(eye,center,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+        if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
+            center=eye.lerp(hit.getLocation(),.76);
+        com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.OATH,
+                eye,center,Item.getId(gem.getItem()));
         return null;
     }
 
@@ -56,8 +71,8 @@ final class Trials {
         return stack;
     }
 
-    static ItemStack token(Entry q, int form) {
-        return mark(new ItemStack(WinterRegistries.DIVINITY.get(form).get()),q);
+    static ItemStack token(Entry q) {
+        return mark(new ItemStack(WinterRegistries.DIVINITAS.get()),q);
     }
 
     static boolean belongs(ItemStack stack, Entry q) {
@@ -121,7 +136,16 @@ final class Trials {
             d.phase = Phase.READY;
             d.packingUntil = System.currentTimeMillis() + 15*60_000L;
             broadcast(p.server,"blessed");
-            d.quests.forEach((id,other) -> { if (!id.equals(d.chosen)) d.returns.put(id,other.original); });
+            d.quests.forEach((id,other) -> {
+                if(id.equals(d.chosen)) return;
+                var refund=other.original.copy();
+                // Preserve every gameplay component. Stamp the refund once, before queuing it,
+                // so a full inventory or reconnect can't produce a second valid identity.
+                GemDuplicates.spend(p.server,refund);
+                refund.remove(com.hooman.hypercrown.registry.ModRegistries.GEM_IDENTITY.get());
+                GemDuplicates.stamp(p.server,refund);
+                d.returns.put(id,refund);
+            });
             d.quests.keySet().removeIf(id -> !id.equals(d.chosen));
         } else {
             if (!pay(inv,switch (q.trials) { case 0 -> CALL; case 1 -> WORLD; default -> SACRIFICE; })) return "price";

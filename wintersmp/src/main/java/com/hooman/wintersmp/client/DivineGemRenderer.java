@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -18,15 +17,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-/**
- * The original files include a non-square render and two opaque, white-backed sprites.
- * Sample them directly, outside the item atlas. Only the mesh follows the artwork's outer
- * contour. The original pixels, including light highlights inside the gems, stay untouched.
- */
+/** Preserve the original gold artwork, cutting only the outer white margin from its two faces. */
 final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
     private static DivineGemRenderer renderer;
     private ResourceManager resources;
@@ -42,22 +35,21 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private record Strip(int left, int right, int top, int bottom) {}
 
-    private static boolean background(int rgba, boolean dark) {
-        if (rgba >>> 24 == 0) return true;
-        if (!dark) return (rgba & 0xffffff) == 0xffffff;
-        return (rgba & 255) < 32 && ((rgba >> 8) & 255) < 32 && ((rgba >> 16) & 255) < 32;
+    private static boolean background(int rgba) {
+        return rgba >>> 24 == 0 || (rgba & 0xffffff) == 0xffffff;
     }
 
     private record Edge(int x,int y,int dx,int dy) {}
-    private record Mesh(int width,int height,List<Strip> strips,List<Edge> edges) {}
-    private final Map<ResourceLocation,Mesh> models=new HashMap<>();
-    private static final int N=64;
+    private record Mesh(List<Strip> strips,List<Edge> edges) {}
+    private static final ResourceLocation GOLD=WinterSmp.id("textures/divine/gems/divinitas.png");
+    private Mesh mesh;
+    // The supplied 250px image is a 22 by 22 pixel sprite with three cells of margin.
+    // Align faces and edges on the same grid so the white backing cannot bleed through.
+    private static final int N=22;
 
     private Mesh outline(ResourceLocation texture) {
         try(var source=resources.open(texture); NativeImage image=NativeImage.read(source)) {
             int w=image.getWidth(),h=image.getHeight();
-            boolean alpha=image.getPixelRGBA(0,0)>>>24==0;
-            boolean dark=(image.getPixelRGBA(0,0)&255)<32;
             boolean[][] solid=new boolean[N+2][N+2];
             var strips=new ArrayList<Strip>();
             var edges=new ArrayList<Edge>();
@@ -65,27 +57,14 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
                 int left=N,right=-1;
                 for(int x=0;x<N;x++) {
                     int pixel=image.getPixelRGBA((2*x+1)*w/(2*N),(2*y+1)*h/(2*N));
-                    if(alpha ? pixel>>>24>=128 : !background(pixel,dark)) {
-                        solid[y+1][x+1]=true;
+                    if(!background(pixel)) {
                         left=Math.min(left,x);
                         right=x;
                     }
                 }
-                if(!alpha && right>=left) java.util.Arrays.fill(solid[y+1],left+1,right+2,true);
-            }
-            // Keep full resolution on the two faces. Use sampled texels to wrap the perimeter.
-            if(alpha) strips.add(new Strip(0,w,0,h));
-            else for(int y=0;y<h;y++) {
-                int l=0,r=w;
-                while(l<r && background(image.getPixelRGBA(l,y),dark)) l++;
-                while(r>l && background(image.getPixelRGBA(r-1,y),dark)) r--;
-                if(l==r) continue;
-                int top=y;
-                if(!strips.isEmpty()) {
-                    var prev=strips.getLast();
-                    if(prev.left==l && prev.right==r && prev.bottom==y) top=strips.removeLast().top;
-                }
-                strips.add(new Strip(l,r,top,y+1));
+                if(right<left) continue;
+                java.util.Arrays.fill(solid[y+1],left+1,right+2,true);
+                strips.add(new Strip(left,right+1,y,y+1));
             }
             for(int y=1;y<=N;y++) for(int x=1;x<=N;x++) if(solid[y][x]) {
                 if(!solid[y][x-1]) edges.add(new Edge(x-1,y-1,-1,0));
@@ -93,10 +72,29 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
                 if(!solid[y-1][x]) edges.add(new Edge(x-1,y-1,0,-1));
                 if(!solid[y+1][x]) edges.add(new Edge(x-1,y-1,0,1));
             }
-            return new Mesh(w,h,strips,edges);
+            return new Mesh(strips,edges);
         } catch(IOException e) {
             WinterSmp.LOGGER.warn("Could not read gem {}",texture,e);
-            return new Mesh(1,1,List.of(new Strip(0,1,0,1)),List.of());
+            return new Mesh(List.of(new Strip(0,N,0,N)),List.of());
+        }
+    }
+
+    // The long axis runs along the diagonal. Cut the four ends and the two
+    // long shoulders toward a raised table, mirrored on the reverse face.
+    private static float depth(int x,int y) {
+        int end=Math.min(Math.min(x-3,19-x),Math.min(y-3,19-y));
+        float flank=(8-Math.abs(x+y-22))*.7071f;
+        return .065f+.004f*Math.clamp(Math.min(end,flank),0f,3f);
+    }
+
+    private static void facet(VertexConsumer out,PoseStack pose,int x,int y,int side,int light) {
+        float a=depth(x,y),b=depth(x+1,y),c=depth(x,y+1),d=depth(x+1,y+1);
+        float nx=(a+c-b-d)*N*.5f,ny=(c+d-a-b)*N*.5f;
+        float length=(float)Math.sqrt(nx*nx+ny*ny+1);
+        for(int i=0;i<4;i++) {
+            float u=(x+(i<2?0:1))/(float)N,v=(y+(i==0||i==3?0:1))/(float)N;
+            float h=switch(i){case 0->a; case 1->c; case 2->d; default->b;};
+            point(out,pose,u-.5f,.5f-v,side*h,(x+.5f)/N,(y+.5f)/N,light,nx/length,ny/length,side/length);
         }
     }
 
@@ -104,21 +102,27 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
                                        int light, int overlay) {
         if (resources != Minecraft.getInstance().getResourceManager()) {
             resources = Minecraft.getInstance().getResourceManager();
-            models.clear();
+            mesh=null;
         }
-        String name = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        ResourceLocation file = WinterSmp.id("textures/divine/gems/" + name + ".png");
-        Mesh mesh = models.computeIfAbsent(file,this::outline);
+        if(mesh==null) mesh=outline(GOLD);
+        var file=GOLD;
         boolean gui=display==ItemDisplayContext.GUI;
         var out=buffers.getBuffer(gui?RenderType.entityTranslucentEmissive(file):RenderType.entityCutoutNoCull(file));
-        int brightness=gui?LightTexture.FULL_BRIGHT:light;
-        float w=mesh.width/(float)Math.max(mesh.width,mesh.height);
-        float h=mesh.height/(float)Math.max(mesh.width,mesh.height);
+        int brightness=gui?LightTexture.FULL_BRIGHT:LightTexture.pack(Math.max(13,LightTexture.block(light)),LightTexture.sky(light));
         for(Strip strip:mesh.strips) {
-            for(int side=1;side>=(gui?1:-1);side-=2) for(int i=0;i<4;i++) {
-                float u=(i<2?strip.left:strip.right)/(float)mesh.width;
-                float v=(i==0||i==3?strip.top:strip.bottom)/(float)mesh.height;
-                point(out,pose,(u-.5f)*w,(.5f-v)*h,gui?0:side*.0625f,u,v,brightness,0,0,side);
+            if(!gui) {
+                for(int x=strip.left;x<strip.right;x++) {
+                    facet(out,pose,x,strip.top,1,brightness);
+                    facet(out,pose,x,strip.top,-1,brightness);
+                }
+                continue;
+            }
+            for(int i=0;i<4;i++) {
+                float u=(i<2?strip.left:strip.right)/(float)N;
+                float v=(i==0||i==3?strip.top:strip.bottom)/(float)N;
+                float texU=u+(i<2?1:-1)/250f;
+                float texV=v+(i==0||i==3?1:-1)/250f;
+                point(out,pose,u-.5f,.5f-v,0,texU,texV,brightness,0,0,1);
             }
         }
         if(gui) return;
@@ -128,15 +132,16 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
                 float along=(i<2?-1f:1f)/(2*N);
                 float x=u-.5f+e.dx/(2f*N)+along*e.dy;
                 float y=.5f-v-e.dy/(2f*N)+along*e.dx;
-                point(out,pose,x*w,y*h,i==0||i==3?.0625f:-.0625f,u,v,brightness,e.dx,-e.dy,0);
+                float z=depth(Math.round((x+.5f)*N),Math.round((.5f-y)*N));
+                point(out,pose,x,y,i==0||i==3?z:-z,u,v,brightness,e.dx,-e.dy,0);
             }
         }
     }
 
     private static void point(VertexConsumer out,PoseStack pose,float x,float y,float z,float u,float v,
-                              int light,int nx,int ny,int nz) {
+                              int light,float nx,float ny,float nz) {
         out.addVertex(pose.last().pose(),.5f+x,.5f+y,.5f+z)
-                .setColor(nz==0?0xffd5d5d5:-1).setUv(u,v)
+                .setColor(nz==0?0xffb9aba2:-1).setUv(u,v)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose.last(),nx,ny,nz);
     }
 }

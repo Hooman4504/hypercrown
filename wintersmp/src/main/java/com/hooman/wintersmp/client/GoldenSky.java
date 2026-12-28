@@ -1,0 +1,124 @@
+package com.hooman.wintersmp.client;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/** Crack a shallow vault into irregular panes once, then light it from the oath outward. */
+final class GoldenSky {
+    private GoldenSky() {}
+    private record Edge(Vec3 a,Vec3 b,Vec3 seed) {}
+    private static final List<Edge> EDGES=cracks();
+    private static final int[] LIGHTS={0xff7750,0xffe082,0x74dfff,0xffc027,0x96ffce,0xff9ee0,0xc5abff};
+    private static final Vec3 UP=new Vec3(0,1,0);
+    private static Vec3 dome(Vec3 v) {
+        return v.add(0,7.8-.014*v.lengthSqr(),0);
+    }
+    private static List<Edge> cracks() {
+        var random=new Random(43);
+        var seeds=new ArrayList<Vec3>();
+        for(int x=-9;x<=9;x++) for(int z=-9;z<=9;z++)
+            seeds.add(new Vec3((x+random.nextDouble()*.92)*2.25,0,(z+random.nextDouble()*.92)*2.25));
+        var result=new ArrayList<Edge>();
+        for(Vec3 seed:seeds) {
+            if(seed.length()>20) continue;
+            var polygon=List.of(seed.add(-4,0,-4),seed.add(4,0,-4),seed.add(4,0,4),seed.add(-4,0,4));
+            for(var neighbor:seeds) {
+                if(seed==neighbor || seed.distanceToSqr(neighbor)>55) continue;
+                Vec3 mid=seed.lerp(neighbor,.5),normal=neighbor.subtract(seed);
+                List<Vec3> cut=new ArrayList<>();
+                Vec3 prev=polygon.getLast();
+                double a=prev.subtract(mid).dot(normal);
+                for(Vec3 next:polygon) {
+                    double b=next.subtract(mid).dot(normal);
+                    if((a<=0)!=(b<=0)) cut.add(prev.lerp(next,a/(a-b)));
+                    if(b<=0) cut.add(next);
+                    prev=next;
+                    a=b;
+                }
+                polygon=cut;
+            }
+            Vec3 last=polygon.getLast();
+            for(var v:polygon) {
+                result.add(new Edge(dome(last),dome(v),dome(seed)));
+                last=v;
+            }
+        }
+        return result;
+    }
+
+    private static void point(VertexConsumer out,Vec3 p,int color,double alpha) {
+        out.addVertex((float)p.x,(float)p.y,(float)p.z).setColor(((int)alpha<<24)|color);
+    }
+    private static void stripe(VertexConsumer out,Vec3 a,Vec3 b,Vec3 w,int color,double opacity) {
+        point(out,a.subtract(w),color,opacity);
+        point(out,b.subtract(w),color,opacity);
+        point(out,b.add(w),color,opacity);
+        point(out,a.add(w),color,opacity);
+    }
+
+    static void draw(VertexConsumer out,Vec3 eye,Vec3 focus,double t) {
+        Vec3 axis=focus.subtract(eye).multiply(1,0,1).normalize();
+        Vec3 left=axis.cross(UP).normalize();
+        double fade=Math.clamp((232-t)/12,0,1);
+        if(fade<=0) return;
+        Vec3 origin=eye.add(axis.scale(3));
+        for(var edge:EDGES) {
+            double f=fade*Math.clamp((t*2.1-edge.seed.horizontalDistance())*.5,0,1);
+            if(f<=0) continue;
+            Vec3 offset=origin.add(0,Math.max(0,t-208)*.012*edge.seed.x,0);
+            Vec3 a=offset.add(edge.a),b=offset.add(edge.b),mid=offset.add(edge.seed);
+            double shine=.83+.17*Math.sin(t*.11+edge.seed.x*.55+edge.seed.z*.32);
+            point(out,a,0xffad1c,219*f);
+            point(out,b,0xffad1c,219*f);
+            point(out,mid,0x592008,186*f);
+            point(out,mid,0x592008,186*f);
+            Vec3 side=UP.cross(b.subtract(a)).normalize();
+            a=a.add(0,-.08,0);
+            b=b.add(0,-.08,0);
+            stripe(out,a,b,side.scale(.17),0xffb112,65*f*shine);
+            stripe(out,a,b,side.scale(.074),0xffda4c,146*f*shine);
+            stripe(out,a,b,side.scale(.049),0xfffbdc,247*f*shine);
+        }
+
+        double form=Math.clamp((t-15)/19,0,1)*Math.clamp((222-t)/24,0,1);
+        if(form<=0) return;
+        Vec3 core=eye.add(axis.scale(4.8)).add(0,.74+Math.sin(t*.06)*.09,0);
+        double spread=form*(1+Math.max(0,t-195)*.13);
+        for(int i=0;i<7;i++) {
+            double tilt=i*Math.PI/7;
+            Vec3 plane=left.scale(Math.cos(tilt)).add(UP.scale(Math.sin(tilt)));
+            Vec3 normal=UP.scale(Math.cos(tilt)).subtract(left.scale(Math.sin(tilt)));
+            for(int j=0;j<64;j++) {
+                double a=i*2.4+(t-j*.42)*(.042+i*.004);
+                Vec3 pos=core.add(plane.scale(Math.cos(a)*1.15*spread))
+                        .add(normal.scale(Math.sin(a)*.65*spread)).add(axis.scale(Math.sin(a)*spread*.93));
+                double q=1-j/64.;
+                int color=LIGHTS[i];
+                stripe(out,pos.subtract(left.scale(.041*q)),pos.add(left.scale(.041*q)),UP.scale(.041*q),color,230*q*form);
+                if(j==0) {
+                    star(out,pos,left,.26,color,form);
+                    star(out,pos.add(axis.scale(-.02)),left,.1,0xffffff,form);
+                }
+            }
+        }
+        for(int i=0;i<112;i++) {
+            double angle=i*2.4+t*.05;
+            double r=(.32+.16*Math.sin(i*17.5+t*.057))*form;
+            Vec3 p=core.add(left.scale(r*Math.sin(angle))).add(UP.scale(r*Math.cos(angle)));
+            stripe(out,p.subtract(left.scale(.014)),p.add(left.scale(.014)),UP.scale(.017),
+                    i%3==0?0xffbe37:0xffffff,208*form);
+        }
+        star(out,core,left,.64,0xffffff,form);
+    }
+
+    private static void star(VertexConsumer out,Vec3 p,Vec3 left,double size,int color,double fade) {
+        for(int i=12;i>=1;i--) {
+            double l=size*i/12., w=size*.12/i;
+            stripe(out,p.subtract(left.scale(l)),p.add(left.scale(l)),UP.scale(w),color,175*fade);
+            stripe(out,p.subtract(UP.scale(l*1.35)),p.add(UP.scale(l*1.35)),left.scale(w),color,175*fade);
+        }
+    }
+}

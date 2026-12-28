@@ -98,6 +98,9 @@ public final class DivineTests {
             h.assertTrue("not_ready".equals(Honored.start(b,loaded)),"only the chosen player can call the stars");
             Honored.reconcile(b,loaded);
             Honored.reconcile(b,loaded);
+            h.assertTrue(!GemDuplicates.verified(server,original) && GemDuplicates.verified(server,b.getMainHandItem())
+                    && !GemDuplicates.sameGem(original,b.getMainHandItem()),"only the refund is spendable");
+            original.set(ModRegistries.GEM_IDENTITY.get(),b.getMainHandItem().get(ModRegistries.GEM_IDENTITY.get()));
             h.assertTrue(ItemStack.isSameItemSameComponents(original,b.getMainHandItem())
                     && b.getInventory().countItem(original.getItem())==1,"exact gem returned once");
             Teams.assign(server,p.getUUID(),"divine_first",TeamId.BLUE);
@@ -105,8 +108,34 @@ public final class DivineTests {
             d.altar=d.shrine;
             d.tick=END-1;
             h.assertTrue(!Honored.awaken(p,d,101) && Teams.of(p)!=null,"no early activation");
+            var previous=new ItemStack(Items.DIAMOND_HELMET);
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,previous);
             d.tick=END;
+            var packed=new java.util.ArrayList<Integer>();
+            for(int i=0;i<36;i++) if(inv.getItem(i).isEmpty()) {
+                packed.add(i);
+                inv.setItem(i,new ItemStack(Items.STONE));
+            }
+            inv.setItem(packed.getFirst(),ItemStack.EMPTY);
+            h.assertTrue(!Honored.awaken(p,d,101) && d.phase==DivineData.Phase.CEREMONY
+                    && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)==previous,
+                    "one slot cannot hold both sword and old helmet");
+            for(int i:packed) inv.setItem(i,ItemStack.EMPTY);
             h.assertTrue(Honored.awaken(p,d,101) && !Honored.awaken(p,d,102),"one awakening");
+            h.assertTrue(inv.items.contains(previous),"original helmet preserved");
+            for(var slot:DivineArmor.SLOTS) {
+                var piece=p.getItemBySlot(slot);
+                var r=p.registryAccess();
+                var ench=piece.getEnchantments();
+                h.assertTrue(ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION))==4
+                        && ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING))==1
+                        && ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING))==3
+                        && ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.THORNS))==0
+                        && piece.get(net.minecraft.core.component.DataComponents.TRIM).material().is(net.minecraft.world.item.armortrim.TrimMaterials.GOLD),
+                        "gold armor and enchants "+slot);
+            }
+            h.assertTrue(inv.getItem(0)==token && inv.countItem(WinterRegistries.DIVINITAS.get())==1,
+                    "awakening keeps the same gem");
             h.assertTrue(Teams.of(p)==null && p.getMainHandItem().is(WinterRegistries.MANDATE.get()),"team exit and sword");
             h.assertTrue(inv.countItem(Items.MACE)==1 && d.until==101+48L*3600000,"gear and hunt time");
             h.assertTrue(CrownContest.excluded(p),"no crown inheritance");
@@ -128,7 +157,7 @@ public final class DivineTests {
             Honored.end(server,d);
             Honored.reconcile(p,d);
             h.assertTrue(!CrownContest.excluded(p) && inv.countItem(WinterRegistries.MANDATE.get())==1
-                    && inv.countItem(WinterRegistries.DIVINITY.get(3).get())==0,"permanent reward only");
+                    && inv.countItem(WinterRegistries.DIVINITAS.get())==0,"permanent reward only");
         } finally {
             d.quests.clear(); d.returns.clear(); d.rewards.clear(); d.shrine=null; d.chosen=null; d.altar=null;
             d.phase=DivineData.Phase.OPEN; d.weakened=false; d.tick=0; d.season=0; d.until=0;
@@ -164,6 +193,99 @@ public final class DivineTests {
     }
 
     @GameTest(template="test_floor",batch="winter_divine")
+    public static void singleDivinitas(GameTestHelper h) {
+        var p=candidate(h,"gold_test");
+        var inv=p.getInventory();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        var gem=WinterRegistries.DIVINITAS.get();
+        var token=Trials.token(q);
+        for(String name:java.util.List.of("sealed_divinity","unawakened_divinity","divine_destruction")) {
+            var data=(CompoundTag)token.save(p.server.registryAccess());
+            data.putString("id","wintersmp:"+name);
+            var restored=ItemStack.parseOptional(p.server.registryAccess(),data);
+            h.assertTrue(ItemStack.isSameItemSameComponents(restored,token),"legacy gem binding "+name);
+        }
+        inv.setItem(0,token.copyWithCount(2));
+        p.getEnderChestInventory().setItem(3,token.copy());
+        inv.setItem(9,token.copy());
+        inv.setItem(40,Trials.token(new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY)));
+        Honored.reconcileGem(p,q,true);
+        h.assertTrue(p.getEnderChestInventory().getItem(3).isEmpty(),"stale private storage copy");
+        h.assertTrue(inv.countItem(gem)==1 && inv.getItem(0).is(gem),"one valid gem across inventory and offhand");
+        inv.setItem(0,ItemStack.EMPTY);
+        for(int i=0;i<12;i++) Honored.reconcileGem(p,q,false);
+        h.assertTrue(inv.countItem(gem)==0,"no recovery mid-move");
+        for(int i=0;i<36;i++) inv.setItem(i,new ItemStack(Items.STONE,64));
+        Honored.reconcileGem(p,q,true);
+        h.assertTrue(q.pendingGem && inv.countItem(Items.STONE)==36*64,"no overwrites");
+        inv.setItem(12,ItemStack.EMPTY);
+        Honored.reconcileGem(p,q,false);
+        Honored.reconcileGem(p,q,true);
+        h.assertTrue(inv.countItem(gem)==1 && Trials.belongs(inv.getItem(12),q) && !q.pendingGem,"recover once");
+        p.containerMenu.setCarried(token.copy());
+        Honored.reconcileGem(p,null,true);
+        h.assertTrue(inv.countItem(gem)==0 && p.containerMenu.getCarried().isEmpty(),"remove expired copies");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void sapphireOath(GameTestHelper h) {
+        var p=candidate(h,"sun_sapphire");
+        var d=new DivineData();
+        d.shrine=p.blockPosition();
+        var gem=CatastropheGem.CELESTIAL_SAPPHIRE.stack();
+        gem.set(ModRegistries.OWNER.get(),new CrownOwner(p.getUUID(),p.getGameProfile().getName()));
+        GemDuplicates.stamp(p.server,gem);
+        var inv=p.getInventory();
+        inv.setItem(0,gem);
+        inv.setItem(1,ItemStack.EMPTY);
+        h.assertTrue("mace".equals(Trials.begin(p,d)) && inv.getItem(0)==gem && d.quests.isEmpty(),"failed oath mutated inventory");
+        inv.setItem(1,new ItemStack(Items.MACE));
+        h.assertTrue(Trials.begin(p,d)==null && Trials.begin(p,d)!=null,"sapphire oath must commit once");
+        var q=d.quests.get(p.getUUID());
+        h.assertTrue(!GemDuplicates.verified(p.server,gem),"surrendered copy still usable");
+        h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
+                && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(0),q),"sapphire exchanged once");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void moveBalance(GameTestHelper h) {
+        var p=candidate(h,"sun_test");
+        var d=new DivineData();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.quests.put(p.getUUID(),q);
+        d.chosen=p.getUUID();
+        d.until=System.currentTimeMillis()+60000;
+        p.getInventory().setItem(40,Trials.token(q));
+        h.assertTrue(!DivineMoves.equipped(p,d),"no powers in trials");
+        d.phase=DivineData.Phase.HUNT;
+        h.assertTrue(DivineMoves.equipped(p,d),"bound offhand");
+        p.setOnGround(true);
+        p.setShiftKeyDown(false);
+        d.slamming=d.airborne=true;
+        d.landingEnd=p.server.getTickCount()+10;
+        d.chainReady=System.currentTimeMillis()+10000;
+        DivineMoves.tick(p,d);
+        h.assertTrue(!d.slamming && d.landingEnd==0 && d.reboundEnd==0 && d.pulseReady==0
+                && d.chainReady>System.currentTimeMillis(),"standing slam ends without bounce or refund");
+        p.getInventory().setItem(40,Trials.token(new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY)));
+        h.assertTrue(!DivineMoves.equipped(p,d),"foreign gem");
+        h.assertTrue(DivineMoves.reboundFall(11,65,65)==0 && DivineMoves.reboundFall(16,65,60)==5,
+                "rebound removes only its own fall height");
+        d.chainReady=12345678;
+        d.secondReady=98765432;
+        d.wardReady=87654321;
+        d.wardEnd=15;
+        var saved=DivineData.load(d.save(new CompoundTag(),p.server.registryAccess()),p.server.registryAccess());
+        h.assertTrue(saved.chainReady==d.chainReady && saved.secondReady==d.secondReady && saved.wardReady==d.wardReady && saved.wardEnd==0,"cooldowns persist without guard");
+        DivineRules.weaken(d);
+        h.assertTrue(DivineMoves.range(d)==12 && DivineMoves.chainSeconds(d)==18 && DivineMoves.wardSeconds(d)==30,
+                "weaker kit after death");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
     public static void controlledLift(GameTestHelper h) {
         var p=candidate(h,"lift_test");
         var before=p.getGravity();
@@ -187,10 +309,8 @@ public final class DivineTests {
 
     @GameTest(template="test_floor",batch="winter_divine")
     public static void sharedTimeline(GameTestHelper h) {
-        h.assertTrue(surface(GATHER)==0 && surface(GATHER+20)==1 && surface(GATHER+40)==3
-                && surface(GATHER+60)==2,"black white gold red");
         h.assertTrue(form(WHITE-1)==0 && form(WHITE)==1 && form(RED)==2 && form(TRIGGER)==2
-                && form(END)==3,"only gold after phrase");
+                && form(END)==3,"gold trim after phrase");
         h.assertTrue(line(TRIGGER)==20 && line(GATHER-1)==-1,"speech cues");
         h.assertTrue(GATHER==6000 && line(LIFT)==12 && END-GATHER==1000,"five minutes and timed lift");
         int tick = GATHER;

@@ -38,6 +38,7 @@ public final class DivineScene {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.hideGui) DivineEffects.overlay(g);
         if (scene == null || mc.player == null || mc.options.hideGui) return;
         int t = tick();
         if (t >= END + 80) return;

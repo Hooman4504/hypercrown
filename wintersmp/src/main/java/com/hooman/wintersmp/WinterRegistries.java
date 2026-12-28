@@ -30,11 +30,9 @@ public final class WinterRegistries {
                     .sound(SoundType.STONE).lightLevel(state -> 5)));
     public static final DeferredItem<BlockItem> TEAM_CHEST_ITEM = ITEMS.registerSimpleBlockItem(TEAM_CHEST);
 
-    public static final java.util.List<DeferredItem<com.hooman.wintersmp.honored.DivinityItem>> DIVINITY = java.util.stream.Stream.of(
-            "sealed_divinity", "unawakened_divinity", "divine_destruction", "divinitas")
-            .map(id -> ITEMS.register(id, () -> new com.hooman.wintersmp.honored.DivinityItem(
-                    props().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC))))
-            .toList();
+    public static final DeferredItem<com.hooman.wintersmp.honored.DivinityItem> DIVINITAS =
+            ITEMS.register("divinitas", () -> new com.hooman.wintersmp.honored.DivinityItem(
+                    props().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
 
     public static final DeferredItem<Item> FRAGMENT = ITEMS.registerSimpleItem("divine_fragment", props().fireResistant());
     public static final DeferredItem<net.minecraft.world.item.SwordItem> MANDATE = ITEMS.register("heavens_mandate",
@@ -69,6 +67,9 @@ public final class WinterRegistries {
 
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);
+        // Resolve pre-.3 saves to the same item without replacing the stack or its quest binding.
+        for (String old : java.util.List.of("sealed_divinity","unawakened_divinity","divine_destruction"))
+            ITEMS.addAlias(WinterSmp.id(old), WinterSmp.id("divinitas"));
         ITEMS.register(modBus);
         TABS.register(modBus);
     }

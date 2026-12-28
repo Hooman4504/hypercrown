@@ -58,6 +58,40 @@ public final class WinterClient {
         return (int) Math.max(0, lungeUntil - Combat.ClientClock.now());
     }
 
+    @SubscribeEvent public static void chainClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        var p=net.minecraft.client.Minecraft.getInstance().player;
+        if(event.isAttack() && p!=null && DivineScene.shown(p)
+                && DivineScene.tick()>=com.hooman.wintersmp.honored.Manifestation.END
+                && (p.getMainHandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())
+                  || p.getMainHandItem().isEmpty() && p.getOffhandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get()))) {
+            event.setCanceled(true);
+            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(false));
+        }
+    }
+
+    private static boolean chainDown,wardDown;
+    private static boolean move(net.minecraft.client.KeyMapping key,boolean down,boolean parry) {
+        boolean pressed=false;
+        while(key.consumeClick()) pressed=true;
+        if(pressed && !down)
+            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(parry));
+        return key.isDown();
+    }
+
+    // Route the existing, rebindable Hypercrown move keys before the normal gem handler.
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
+    public static void divineKeys(ClientTickEvent.Post event) {
+        var mc=Minecraft.getInstance();
+        var p=mc.player;
+        if(p==null || mc.screen!=null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END
+                || !p.isHolding(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())) {
+            chainDown=wardDown=false;
+            return;
+        }
+        chainDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_1,chainDown,false);
+        wardDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_4,wardDown,true);
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         while (JournalScreen.KEY.consumeClick()) {
@@ -116,7 +150,7 @@ public final class WinterClient {
                     return DivineGemRenderer.get();
                 }
             };
-            for (var gem : com.hooman.wintersmp.WinterRegistries.DIVINITY) event.registerItem(renderer,gem.get());
+            event.registerItem(renderer,com.hooman.wintersmp.WinterRegistries.DIVINITAS.get());
         }
 
         @SubscribeEvent

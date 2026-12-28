@@ -41,14 +41,15 @@ public final class Journal {
         var inv=p.getInventory();
         String route=route(p,d.shrine,"Shrine");
         if (d.phase==Phase.READY && p.getUUID().equals(d.chosen))
-            return new JournalPage(5,"The Awakening","Pack up, then call everyone from the Forging Altar. Keep one slot free. You will return to its center after five minutes.",
+            return new JournalPage(5,"The Awakening","Pack up, then call everyone from the Forging Altar. Free up to five slots for gear. You will return to its center after five minutes.",
                     "+Packing   "+time(d.packingUntil),route(p,WeaponQuestData.get(p.server).altar(),"Forging Altar"),7);
         if (d.phase==Phase.CEREMONY)
             return new JournalPage(5,"The Assembly","Gather at the altar. Everyone within nine blocks is protected during the speech.",
                     "+Begins in "+Math.max(0,(Manifestation.GATHER-d.tick+19)/20)+"s",route(p,d.altar,"Altar"),0);
         if (d.phase==Phase.HUNT)
-            return new JournalPage(5,"The Hunt",q==null?"The Honored One has awakened.":Honored.msg("pulse",DivineRules.radius(d),DivineRules.cooldown(d)).getString(),
-                    "+Minutes left  "+Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),"The balance hangs by a thread.",0);
+            return new JournalPage(5,"The Hunt",q==null?"The Honored One has awakened.":DivineMoves.instructions(d),
+                    "+Minutes left  "+Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000)
+                            +(q==null?"":DivineMoves.timers(d)),q==null?"The balance hangs by a thread.":"Offhand + sneak for Haste II and melee pull.",0);
         if (d.phase!=Phase.OPEN) return new JournalPage(5,"The Honored One","The trials have closed.","","",0);
         if(q==null) {
             boolean mace=inv.items.stream().anyMatch(s->s.getItem() instanceof MaceItem)||p.getOffhandItem().getItem() instanceof MaceItem;
@@ -98,10 +99,8 @@ public final class Journal {
                 case 8 -> { DivineArena.reset(p.server,d,true); yield null; }
                 default -> Trials.offer(p,d);
             };
-            if(error==null) {
-                if(action!=1) return;
-                view=page(p,d);
-            } else view=new JournalPage(view.stage(),view.title(),Honored.msg(error).getString(),view.tasks(),view.route(),view.action());
+            if(error==null) return;
+            view=new JournalPage(view.stage(),view.title(),Honored.msg(error).getString(),view.tasks(),view.route(),view.action());
         }
         PacketDistributor.sendToPlayer(p,view);
     }

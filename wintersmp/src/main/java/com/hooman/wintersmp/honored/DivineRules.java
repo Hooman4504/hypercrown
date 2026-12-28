@@ -50,21 +50,23 @@ public final class DivineRules {
             return;
         }
         long now=System.currentTimeMillis();
-        if (!d.host(p.getUUID()) || now>=d.until || !s.is(WinterRegistries.DIVINITY.get(3).get())) return;
-        if (now<d.pulseReady) {
-            p.displayClientMessage(msg("cooldown",(d.pulseReady-now+999)/1000),true);
-            return;
-        }
+        if (!d.host(p.getUUID()) || now>=d.until || !s.is(WinterRegistries.DIVINITAS.get())) return;
+        DivineMoves.cast(p,p.isShiftKeyDown());
+    }
+
+    static void slam(ServerPlayer p,DivineData d) {
+        long now=System.currentTimeMillis();
+        com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.SLAM,p.position(),p.position());
         int r=radius(d);
-        d.pulseReady=now+1000L*cooldown(d);
+
         d.setDirty();
-        p.getCooldowns().addCooldown(s.getItem(),cooldown(d)*20);
+
         for (LivingEntity target : p.serverLevel().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(r))) {
-            if (target==p || !target.isAlive() || target.isSpectator() || target.distanceToSqr(p)>r*r
+            if (target==p || p.isAlliedTo(target) || !target.isAlive() || target.isSpectator() || target.distanceToSqr(p)>r*r
                     || !p.hasLineOfSight(target) || !target.isPushable()) continue;
             if (target instanceof ServerPlayer foe && (foe.isCreative() || !p.server.isPvpAllowed() || !p.canHarmPlayer(foe))) continue;
             if (target instanceof ServerPlayer foe) com.hooman.wintersmp.combat.Combat.tag(p,foe);
-            target.knockback(.85, p.getX()-target.getX(),p.getZ()-target.getZ());
+            target.setDeltaMovement(0,d.weakened?.8:1.38,0);
             target.hurtMarked=true;
         }
         for (int i=0;i<48;i++) {
@@ -91,6 +93,7 @@ public final class DivineRules {
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
+        if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
         reconcile(p,d);
         if (d.phase==Phase.OPEN) {
             DivineShrine.find(p.server.overworld(),d);
@@ -107,6 +110,7 @@ public final class DivineRules {
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
+        if (p.getUUID().equals(d.chosen)) d.clearMoves();
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
     }
@@ -123,6 +127,7 @@ public final class DivineRules {
         var d=DivineData.get(e.getEntity().getServer());
         if (DivineArena.guard(e.getEntity())) DivineArena.killed(e.getEntity(),e.getSource().getEntity(),d);
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (p.getUUID().equals(d.chosen)) d.clearMoves();
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
         if (d.phase==Phase.HUNT && p.getUUID().equals(d.chosen)) {
@@ -149,13 +154,40 @@ public final class DivineRules {
     }
 
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) reconcile(p,DivineData.get(p.server));
+        if (e.getEntity() instanceof ServerPlayer p) {
+            var d=DivineData.get(p.server);
+            if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
+            reconcile(p,d);
+        }
+    }
+
+    public static void creativeClosed(ServerPlayer p) {
+        if(p.isCreative() && p.isAlive())
+            reconcileGem(p,DivineData.get(p.server).quests.get(p.getUUID()),true);
+    }
+
+    // A creative move can send the destination before clearing the old slot. Keep the
+    // destination, even if it is later in the inventory. Only accept this player's token.
+    public static boolean creativeGem(ServerPlayer p,int slot,ItemStack stack) {
+        if(!(stack.getItem() instanceof DivinityItem)) return true;
+        var q=DivineData.get(p.server).quests.get(p.getUUID());
+        if(!p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
+                || stack.getCount()!=1 || p.containerMenu!=p.inventoryMenu
+                || !ItemStack.isSameItemSameComponents(stack,Trials.token(q))) return false;
+        var inv=p.getInventory();
+        int target=p.inventoryMenu.getSlot(slot).getContainerSlot();
+        for(int i=0;i<inv.getContainerSize();i++)
+            if(i!=target && inv.getItem(i).getItem() instanceof DivinityItem) inv.setItem(i,ItemStack.EMPTY);
+        q.pendingGem=false;
+        return true;
     }
 
     @SubscribeEvent public static void toss(ItemTossEvent e) {
         if (e.getPlayer() instanceof ServerPlayer p && bound(e.getEntity().getItem())) {
             e.setCanceled(true);
-            p.getInventory().add(e.getEntity().getItem());
+            if(e.getEntity().getItem().getItem() instanceof DivinityItem)
+                reconcileGem(p,DivineData.get(p.server).quests.get(p.getUUID()),true);
+            else p.getInventory().add(e.getEntity().getItem());
         }
     }
 
@@ -169,7 +201,12 @@ public final class DivineRules {
     }
 
     @SubscribeEvent public static void entity(PlayerInteractEvent.EntityInteract e) {
-        if(e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
+        if(e.getItemStack().getItem() instanceof DivinityItem
+                || e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
+    }
+
+    @SubscribeEvent public static void entityAt(PlayerInteractEvent.EntityInteractSpecific e) {
+        if(e.getItemStack().getItem() instanceof DivinityItem) e.setCanceled(true);
     }
 
     /** Shift-use the actual hidden shrine with the token (or a mace at Final Judgement). */

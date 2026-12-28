@@ -23,31 +23,59 @@ def save(im, name, handheld=False):
              "textures":{"layer0": "wintersmp:item/" + name}}
     (ROOT / "models/item" / (name + ".json")).write_text(json.dumps(model, indent=2) + "\n")
 
-im = Image.new("RGBA",(32,32))
-d = ImageDraw.Draw(im)
-p = palette(3)
-d.polygon([(7,20),(24,3),(31,0),(28,8),(12,24)],"#29162b")
-d.polygon([(9,20),(25,4),(29,2),(27,7),(12,22)],p[4])
-d.polygon([(10,20),(25,5),(28,3),(12,22)],"#fffce1")
-d.line((12,21,26,7),"#c6701c")
-d.line((12,19,22,9),"#ffffff")
-d.line((2,29,12,19),"#29192c",5)
-d.line((2,29,12,19),p[2],3)
-d.line((2,29,12,19),"#602235")
-for a in [3,5,7]:
-    d.line((a-1,30-a,a+1,32-a),p[5])
-d.rectangle((0,27,4,31),outline=p[0],fill=p[4])
-d.point((2,29),p[7])
-for k in [0,1]:
-    def point(x,y):
-        return (31-y,31-x) if k else (x,y)
-    d.polygon([point(*v) for v in [(11,23),(5,20),(3,14),(4,10),(6,15),(10,17),(12,13),(12,20)]],p[0])
-    d.line([point(*v) for v in [(4,13),(6,18),(10,20),(11,16)]],p[4],2)
-    d.line([point(*v) for v in [(5,15),(7,18),(10,19)]],p[6])
-d.polygon([(7,21),(11,17),(14,20),(10,24)],p[1])
-d.polygon([(8,21),(11,18),(13,20),(10,23)],p[5])
-d.line((10,21,11,20),"#ffffff",2)
-save(im,"heavens_mandate",True)
+
+def mandate_model():
+    # A dark wrapped hilt, splayed gold quillons and a raised star set into both faces.
+    elements=[]
+    colors=dict(ink='blackstone',wrap='netherite_block',brass='orange_terracotta',
+                gold='gold_block',ivory='quartz_block_side',sun='white_concrete',amber='yellow_concrete')
+    def box(x,y,w,h,z,key):
+        lo,hi=8-z,8+z
+        faces={side:dict(texture='#'+key,uv=[2,2,12,13]) for side in ('north','south','east','west','up','down')}
+        elements.append({'from':[8+x-w/2,y,lo],'to':[8+x+w/2,y+h,hi],
+                         'rotation':dict(origin=[8,8,8],axis='z',angle=-45),'faces':faces})
+    box(0,-2,1.2,5.6,.54,'ink')
+    for i in range(5): box(0,-1.1+i*.78,1.26,.36,.58,'wrap')
+    box(0,-2,1.85,.94,.69,'brass')
+    box(0,-1.83,1.55,.65,.76,'gold')
+    box(0,-2.37,.88,.88,.79,'gold')
+    box(0,-2.14,.49,.5,.84,'ivory')
+    # Progressively narrower stepped tip. Each layer is a solid ridge.
+    for i,(y,w,h) in enumerate([(3,2.88,11.8),(14.8,2.18,1.4),(16.2,1.46,1.22),(17.42,.73,.95)]):
+        box(0,y,w,h,.26,'brass')
+        box(0,y,w-.22,h,.33,'gold')
+        if i<3:
+            box(0,y,w-.82,h,.39,'ivory')
+            box(-.16,y,.36,h,.43,'sun')
+        if i<2: box(.39,y,.29,h,.46,'amber')
+    box(0,3,1.3,2.5,.48,'gold')
+    box(0,4,.72,3,.51,'brass')
+    box(0,4,.38,5,.54,'gold')
+    for side in (-1,1):
+        for x,y,w,h in [(1.55,2.56,1.75,1.24),(2.72,2.92,1.06,1.36),(3.48,3.58,.85,1.43),(3.99,4.44,.55,1.37)]:
+            box(side*x,y,w,h,.62,'brass')
+            box(side*x,y+.3,w,h-.3,.67,'gold')
+            box(side*x,y+h-.24,w,.24,.70,'ivory')
+        box(side*1.55,2.13,.51,.94,.74,'gold')
+    box(0,2,2.64,2.55,.76,'gold')
+    box(0,1.61,1.62,3.27,.79,'gold')
+    box(0,2.28,2.08,1.93,.82,'ink')
+    box(0,2.62,1.32,1.23,.86,'amber')
+    box(0,2.95,2.54,.45,.90,'ivory')
+    box(0,1.72,.44,3.36,.93,'ivory')
+    box(0,2.81,.86,.86,.96,'sun')
+    display={}
+    for side,sign in [('right',1),('left',-1)]:
+        display['firstperson_'+side+'hand']=dict(rotation=[0,-90*sign,25*sign],translation=[1.13,3.2,1.13],scale=[.68]*3)
+        display['thirdperson_'+side+'hand']=dict(rotation=[0,-90*sign,55*sign],translation=[0,4,.5],scale=[.85]*3)
+    display['ground']=dict(translation=[0,2,0],scale=[.5]*3)
+    display['fixed']=dict(rotation=[0,180,0])
+    textures={k:'minecraft:block/'+v for k,v in colors.items()}
+    textures['particle']='#gold'
+    model=dict(gui_light='front',ambientocclusion=False,textures=textures,display=display,elements=elements)
+    (ROOT/'models/item/heavens_mandate.json').write_text(json.dumps(model,separators=(',',':')).replace('},{"from"', '},\n{"from"')+'\n')
+
+mandate_model()
 # A broken, double-looped gold wire with pearl highlights.
 im = Image.new("RGBA",(24,24))
 d = ImageDraw.Draw(im)

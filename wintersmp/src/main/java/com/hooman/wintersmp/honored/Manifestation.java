@@ -33,14 +33,4 @@ public final class Manifestation {
     public static int form(int tick) {
         return tick >= END ? 3 : tick >= RED ? 2 : tick >= WHITE ? 1 : 0;
     }
-    /** Only the gem pulses through the future forms, at a slow cadence. */
-    public static int surface(int tick) {
-        if (tick < GATHER || tick >= WHITE) return form(tick);
-        return switch (((tick - GATHER) / 20) % 4) {
-            case 1 -> 1;
-            case 2 -> 3;
-            case 3 -> 2;
-            default -> 0;
-        };
-    }
 }

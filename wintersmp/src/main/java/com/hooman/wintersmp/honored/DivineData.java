@@ -19,8 +19,8 @@ final class DivineData extends SavedData {
     static final class Entry {
         final UUID run;
         final ItemStack original;
-        int trials, owed;
-        int recoverAfter; // Creative slot moves arrive in separate packets. Never persist the grace period.
+        int trials, owed, oathUntil;
+        boolean pendingGem; // Retry if the inventory was full at a safe recovery point.
         boolean explored;
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }
@@ -32,7 +32,20 @@ final class DivineData extends SavedData {
     Phase phase = Phase.OPEN;
     UUID chosen;
     int season, tick;
-    long until, pulseReady, packingUntil;
+    long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
+    // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
+    int wardEnd, landingEnd, nextInput;
+    int reboundEnd;
+    boolean bouncing;
+    double reboundY;
+    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> reboundLevel;
+    boolean reboundRequested, airborne, slamming, usedSecond;
+    net.minecraft.world.phys.Vec3 wardCenter;
+    void clearMoves() {
+        wardEnd=landingEnd=nextInput=reboundEnd=0;
+        airborne=slamming=false;
+        wardCenter=null;
+    }
     net.minecraft.world.phys.Vec3 liftFrom;
     boolean weakened, rearm;
     UUID fighter;
@@ -59,6 +72,9 @@ final class DivineData extends SavedData {
         tag.putLong("packing",packingUntil);
         tag.putLong("until",until);
         tag.putLong("pulse",pulseReady);
+        tag.putLong("chain",chainReady);
+        tag.putLong("second",secondReady);
+        tag.putLong("ward",wardReady);
         tag.putBoolean("weakened",weakened);
         tag.putBoolean("rearm",rearm);
         tag.putInt("tick",tick);
@@ -104,6 +120,9 @@ final class DivineData extends SavedData {
         d.packingUntil = tag.getLong("packing");
         d.until = tag.getLong("until");
         d.pulseReady = tag.getLong("pulse");
+        d.chainReady=tag.getLong("chain");
+        d.secondReady=tag.getLong("second");
+        d.wardReady=tag.getLong("ward");
         d.weakened = tag.getBoolean("weakened");
         d.rearm = tag.getBoolean("rearm");
         d.tick = tag.getInt("tick");
