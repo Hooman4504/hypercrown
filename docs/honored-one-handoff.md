@@ -1,6 +1,15 @@
 # Honored One handoff
 
-## Tested checkpoint
+## Winter SMP 0.2.0-honored.8
+
+Pair with Hypercrown 0.10.1-honored.1 on both sides. Start a fresh hunt to test the Solar Reliquary. Existing hunts retain their legacy equipment. Play credit starts when this version loads.
+
+- Leave one slot free at awakening. Use the Reliquary in hand to access its single server inventory. It can hold ordinary shulker boxes. Worn gear stays equipped.
+- Only an eligible PvP killer inherits Divinitas and the remaining inventory. Items already removed follow normal death rules. Other deaths keep the current holder.
+- The hunt requires 48 elapsed hours since awakening and 10 connected hours alive outside spectator mode for the current holder. AFK time counts. A transfer resets only the second clock. At completion leftover stacks are delivered as inventory space opens.
+- Server GameTests cover direct handoff, saved inventory and retirement. Still verify live PvP, full inventory, global speech, first and third person models, and chain timing with two clients. The thinner chain and oath timing are approximations.
+
+## Earlier checkpoint
 
 Branch codex/honored-one. Winter SMP 0.2.0-honored.7 with Hypercrown 0.10.1-honored.1, Minecraft 1.21.1, NeoForge 21.1.264 and Java 21. See wintersmp-design.md for setup, dependencies and controls. The local Sunline7-Playtest.zip contains the matching jars. No published release is required.
 

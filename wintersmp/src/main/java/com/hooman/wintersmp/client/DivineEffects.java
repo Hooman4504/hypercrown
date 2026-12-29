@@ -33,6 +33,8 @@ public final class DivineEffects {
     private record Cast(DivineFx fx, long born, int duration, Entity target) {}
     private static final List<Cast> active=new ArrayList<>();
     private static ClientLevel scene;
+    private static final java.util.ArrayDeque<Integer> announcements=new java.util.ArrayDeque<>();
+    private static int speaking;
 
     public static void receive(DivineFx fx) {
         var level=Minecraft.getInstance().level;
@@ -44,17 +46,12 @@ public final class DivineEffects {
             target=level.getEntity((int)fx.end().x);
             if(target==null) return;
         }
-        if(fx.kind()==COUNTER || fx.kind()==WARD)
-            for(var c:active) if(c.fx.kind()==OATH) {
-            int t=(int)(scene.getGameTime()-c.born);
-            Vec3 center=c.fx.end();
-            if(t==65 || t==167 || t==235 || t==444)
-                burst(center,t==231?2.1:1.2,false);
-            if(t<76 && t%2==0 || t>=145 && t<190 || t>228 && t<244)
-                particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*.7,-1.2,Math.sin(t*2.4)*.7),
-                    UP.scale(.11),19);
+        if(fx.kind()==OATH_LINE) {
+            announcements.addLast(303);
+            return;
         }
-        active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
+        if(fx.kind()==COUNTER || fx.kind()==WARD)
+            active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
         int duration=switch(fx.kind()) {
             case OATH -> 492;
             case CHAIN -> 15;
@@ -113,6 +110,13 @@ public final class DivineEffects {
     }
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        if(Minecraft.getInstance().isPaused()) return;
+        if(speaking>0) speaking--;
+        for(int n=announcements.size();n>0;n--) {
+            int remaining=announcements.removeFirst()-1;
+            if(remaining<=0 && speaking==0) speaking=111;
+            else announcements.addLast(Math.max(0,remaining));
+        }
         if(scene==null) return;
         if(scene!=Minecraft.getInstance().level) {
             clear();
@@ -121,12 +125,8 @@ public final class DivineEffects {
         for(var c:active) if(c.fx.kind()==OATH) {
             int t=(int)(scene.getGameTime()-c.born);
             Vec3 center=c.fx.end();
-            if(t==66 || t==144) {
-                burst(center,1.5,false);
-                scene.playLocalSound(center.x,center.y,center.z,t==66?
-                        net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME:net.minecraft.sounds.SoundEvents.TRIDENT_RETURN,
-                        net.minecraft.sounds.SoundSource.PLAYERS,.85f,1f,false);
-            }
+            // Impact peaks in the supplied 24.6-second recording, measured in 50ms frames.
+            if(t==65 || t==161 || t==215 || t==440) burst(center,t==215?2.1:1.2,false);
             if(t<150 && t%4==0) particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*1.1,-1.2,Math.sin(t*2.4)*1.1),
                     UP.scale(.075),26);
         }
@@ -134,7 +134,7 @@ public final class DivineEffects {
     }
 
     private static void clear() { active.clear(); scene=null; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); announcements.clear(); speaking=0; }
 
     private static double localOath() {
         var mc=Minecraft.getInstance();
@@ -146,16 +146,16 @@ public final class DivineEffects {
 
     @SubscribeEvent public static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
         double t=localOath();
-        if(t>=0 && t<230 && e.getItemStack().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem)
+        if(t>=0 && t<215 && e.getItemStack().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem)
             e.setCanceled(true);
     }
 
     static void overlay(net.minecraft.client.gui.GuiGraphics g) {
         double t=localOath();
-        if(t<0) return;
+        if(t<0 && speaking==0) return;
         int width=g.guiWidth(),height=g.guiHeight();
         int border=Math.max(1,width/6);
-        double glow=Math.clamp((t-73)/10,0,1)*Math.clamp((244-t)/25,0,1);
+        double glow=Math.clamp((t-73)/10,0,1)*Math.clamp((224-t)/25,0,1);
         if(glow>0) for(int y=0;y<height;y+=5) {
             double wave=.8+.12*Math.sin(y*.072+t*.09)+.08*Math.cos(y*.19-t*.05);
             for(int i=0;i<border;i+=5) {
@@ -165,15 +165,15 @@ public final class DivineEffects {
                 g.fill(width-i-5,y,width-i,y+5,color);
             }
         }
-        if(t>=235 && t<243) g.fill(0,0,width,height,((int)((243-t)*17)<<24)|0xffedb1);
-        if(t>=303 && t<414) {
+        if(t>=215 && t<223) g.fill(0,0,width,height,((int)((223-t)*17)<<24)|0xffedb1);
+        if(speaking>0) {
             String text="One among you has surrendered their power. We have heard the oath.";
             var font=Minecraft.getInstance().font;
             float scale=Math.min(1f,(width-12f)/font.width(text));
             g.pose().pushPose();
             g.pose().translate(width*.5f,height-72,0);
             g.pose().scale(scale,scale,1);
-            g.drawCenteredString(font,text.substring(0,Math.min(text.length(),(int)((t-302)*.90))),0,0,0xffffcd61);
+            g.drawCenteredString(font,text.substring(0,Math.min(text.length(),(int)((112-speaking)*.90))),0,0,0xffffcd61);
             g.pose().popPose();
         }
     }
@@ -189,13 +189,13 @@ public final class DivineEffects {
             double age=scene.getGameTime()-c.born+partial;
             boolean old=age<167;
             double scale=old ? Math.clamp((age-78)/19,0,1)*Math.clamp((167-age)/8,0,1)
-                    : Math.clamp((age-173)/14,0,1)*Math.clamp((231-age)/13,0,1);
+                    : Math.clamp((age-173)/14,0,1)*Math.clamp((215-age)/13,0,1);
             if(scale<=0) continue;
             Vec3 pos=c.fx.end().subtract(eye).add(0,.06*Math.sin(age*.12),0);
             var pose=new com.mojang.blaze3d.vertex.PoseStack();
             pose.translate(pos.x,pos.y,pos.z);
             double yaw=Math.atan2(-pos.x,-pos.z);
-            double turn=old ? (age-97)*.082 : Math.pow(Math.max(0,216-age)/40,2)*6.283;
+            double turn=old ? (age-97)*.082 : Math.pow(Math.max(0,208-age)/40,2)*6.283;
             pose.mulPose(com.mojang.math.Axis.YP.rotation((float)(yaw+turn)));
             if(!old) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(45));
             float size=(float)(scale*(old?.78:1.18));
@@ -237,8 +237,8 @@ public final class DivineEffects {
     }
 
     private static void oath(VertexConsumer out,Vec3 origin,Vec3 center,double t,int alpha,Vec3 left,Vec3 up) {
-        if(t>=235) {
-            GoldenSky.draw(out,origin,center,t-235);
+        if(t>=215) {
+            GoldenSky.draw(out,origin,center,t-215);
             return;
         }
         double radius=Math.min(1,t/15)*Math.clamp((162-t)/30,0,1);
@@ -314,10 +314,12 @@ public final class DivineEffects {
         Vec3 direction=end.subtract(start).normalize();
         double length=Math.min(60,end.distanceTo(start));
         double reach=length*Math.min(1,(age+.65)/3);
-        for(double d=.32;d<reach;d+=.055) {
+        for(double d=.40;d<reach;d+=.048) {
             Vec3 point=start.add(direction.scale(d));
-            square(out,point,left,up,.064,((int)(d*5)&1)==0?WHITE:PALE,alpha);
-            if((int)(d*18)%8==0) square(out,point,left,up,.096,GOLD,alpha);
+            double width=.019+.011*Math.min(1,d/4);
+            boolean link=Math.floorMod((int)(d*21-age*2),11)<2;
+            if(link) square(out,point,left,up,width*1.85,GOLD,alpha);
+            square(out,point,left,up,width,link?PALE:WHITE,alpha);
         }
         spear(out,start.add(direction.scale(reach)),direction,.082,alpha);
     }

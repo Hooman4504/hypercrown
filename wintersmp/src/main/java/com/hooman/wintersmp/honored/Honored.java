@@ -46,7 +46,7 @@ public final class Honored {
         var p=server.getPlayerList().getPlayer(d.chosen);
         var lines=new java.util.ArrayList<Component>();
         var spots=new java.util.ArrayList<com.hooman.hypercrown.network.TrackerPayload.Spot>();
-        lines.add(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000)));
+        lines.add(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
         if (p==null) lines.add(Component.translatable("tracker.wintersmp.offline"));
         else {
             int x=(int)com.hooman.hypercrown.event.CrownHold.rough(p.getX(),64);
@@ -84,7 +84,7 @@ public final class Honored {
         var server = p.server;
         if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.isSleeping() || Combat.inCombat(p)
                 || p.level().dimension()!=Level.OVERWORLD || hasCrown(p) || Auction.isOpen()) return "busy";
-        if (!DivineArmor.hasRoom(p)) return "space";
+        if (p.getInventory().getFreeSlot()<0) return "space";
         if (Trials.gemSlot(p.getInventory(),d.quests.get(d.chosen))<0) return "missing";
         BlockPos a = WeaponQuestData.get(server).altar();
         if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar)
@@ -175,7 +175,7 @@ public final class Honored {
         int slot = Trials.gemSlot(p.getInventory(),q);
         if (slot<0 || hasCrown(p)) return false;
         int blade = p.getInventory().getFreeSlot();
-        if (!DivineArmor.hasRoom(p)) return false;
+        if (p.getInventory().getFreeSlot()<0) return false;
         d.phase=Phase.HUNT;
         d.until=now+HUNT_MS;
         d.weakened=false;
@@ -187,11 +187,13 @@ public final class Honored {
         GemDuplicates.spend(p.server,q.original);
         Teams.assign(p.server,d.chosen,p.getGameProfile().getName(),null);
         TeamChat.setTeamMode(p,false);
-        var sword = Trials.mark(new ItemStack(WinterRegistries.MANDATE.get()),q);
+        d.vault=new ReliquaryItem.Vault(d);
+        DivineKit.fill(p,d.vault);
+        d.playedMs=d.previousSample=0;
+        d.pendingKey=false;
         int selected = p.getInventory().selected;
         p.getInventory().setItem(blade,p.getInventory().getItem(selected));
-        p.getInventory().setItem(selected,sword);
-        DivineArmor.equip(p);
+        p.getInventory().setItem(selected,ReliquaryItem.key(q));
         p.getInventory().setChanged();
         sync(d,END);
         effect(p,d,net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,.85f,.92f);
@@ -206,10 +208,45 @@ public final class Honored {
         return true;
     }
 
+    static boolean pass(ServerPlayer fallen, ServerPlayer killer, DivineData d,long now) {
+        if(d.phase!=Phase.HUNT || !d.host(fallen.getUUID()) || d.complete(now)
+                || killer==fallen || hasCrown(killer)) return false;
+        closeVault(fallen);
+        d.quests.remove(d.chosen);
+        d.chosen=killer.getUUID();
+        var q=new Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        q.trials=5;
+        q.pendingGem=true;
+        d.quests.put(d.chosen,q);
+        d.playedMs=d.previousSample=0;
+        d.pendingKey=d.vault!=null;
+        d.weakened=false;
+        d.rearm=d.vault==null;
+        d.clearMoves();
+        d.setDirty();
+        com.hooman.hypercrown.gem.GemActivationHandler.cancel(killer);
+        Teams.assign(killer.server,d.chosen,killer.getGameProfile().getName(),null);
+        TeamChat.setTeamMode(killer,false);
+        reconcileGem(fallen,null,false);
+        ReliquaryItem.reconcile(fallen,d,false);
+        reconcile(killer,d);
+        sync(d,END+100);
+        DivineMoves.status(killer,d);
+        broadcast(killer.server,"inherited",killer.getName());
+        return true;
+    }
+
+    private static void closeVault(ServerPlayer player) {
+        if(player!=null && player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu
+                && menu.getContainer() instanceof ReliquaryItem.Vault) player.closeContainer();
+    }
+
     static void end(MinecraftServer server, DivineData d) {
         if (d.phase!=Phase.HUNT) return;
         d.phase=Phase.SURVIVED;
-        d.rewards.put(d.chosen,d.quests.get(d.chosen).run);
+        closeVault(server.getPlayerList().getPlayer(d.chosen));
+        if(d.vault!=null) ReliquaryItem.retire(d);
+        else d.rewards.put(d.chosen,d.quests.get(d.chosen).run);
         d.quests.clear();
         d.setDirty();
         sync(d,CLEAR);
@@ -257,6 +294,7 @@ public final class Honored {
         var inv=p.getInventory();
         if (q!=null) Trials.deliver(p,q,d);
         reconcileGem(p,q,!p.isCreative());
+        ReliquaryItem.reconcile(p,d,!p.isCreative());
         for (int i=0;i<inv.getContainerSize();i++) {
             ItemStack s=inv.getItem(i);
             if (DivineRules.temporary(s) && !(d.phase==Phase.HUNT && Trials.belongs(s,q))) {
@@ -269,7 +307,7 @@ public final class Honored {
                 else inv.setItem(i,ItemStack.EMPTY);
             }
         }
-        if (d.phase==Phase.HUNT && id.equals(d.chosen) && d.rearm) {
+        if (d.phase==Phase.HUNT && id.equals(d.chosen) && d.vault==null && d.rearm) {
             boolean armed = false;
             for (int i=0;i<inv.getContainerSize();i++) if (DivineRules.temporary(inv.getItem(i))) armed=true;
             if (armed || (inv.getFreeSlot()>=0 && inv.add(Trials.mark(new ItemStack(WinterRegistries.MANDATE.get()),q)))) {
@@ -302,7 +340,16 @@ public final class Honored {
         MinecraftServer server=event.getServer();
         DivineData d=DivineData.get(server);
         long now=System.currentTimeMillis();
-        if (d.phase==Phase.HUNT && now>=d.until) end(server,d);
+        if (d.phase==Phase.HUNT) {
+            var holder=server.getPlayerList().getPlayer(d.chosen);
+            long sample=holder!=null && holder.isAlive() && !holder.isSpectator()?net.minecraft.Util.getMillis():0;
+            if(sample>0 && d.previousSample>0 && d.playedMs<DivineData.MIN_PLAY_MS) {
+                d.playedMs=Math.min(DivineData.MIN_PLAY_MS,d.playedMs+Math.clamp(sample-d.previousSample,0L,1000L));
+                d.setDirty();
+            }
+            d.previousSample=sample;
+            if(d.complete(now)) end(server,d);
+        }
         if(d.phase==Phase.HUNT && server.getTickCount()%20==0) {
             var player=server.getPlayerList().getPlayer(d.chosen);
             if(player!=null) DivineMoves.status(player,d);
@@ -347,9 +394,9 @@ public final class Honored {
                     cancel(server,d);
                     return;
                 }
-                if (Combat.inCombat(host) || !DivineArmor.hasRoom(host) ||
+                if (Combat.inCombat(host) || host.getInventory().getFreeSlot()<0 ||
                         Trials.gemSlot(host.getInventory(),d.quests.get(d.chosen))<0) {
-                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":!DivineArmor.hasRoom(host)?"space":"missing"));
+                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":host.getInventory().getFreeSlot()<0?"space":"missing"));
                     cancel(server,d);
                     return;
                 }
@@ -399,7 +446,8 @@ public final class Honored {
                 if(hint!=null) p.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.GOLD),true);
             }
             if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"));
-            if (q!=null || d.returns.containsKey(p.getUUID()) || d.rewards.containsKey(p.getUUID())) reconcile(p,d);
+            if (q!=null || d.leftovers.containsKey(p.getUUID()) || p.getInventory().countItem(WinterRegistries.RELIQUARY.get())>0
+                    || p.containerMenu.getCarried().getItem() instanceof ReliquaryItem || d.returns.containsKey(p.getUUID()) || d.rewards.containsKey(p.getUUID())) reconcile(p,d);
             else if(p.getInventory().countItem(WinterRegistries.DIVINITAS.get())>0
                     || p.containerMenu.getCarried().getItem() instanceof DivinityItem) reconcileGem(p,null,false);
         }

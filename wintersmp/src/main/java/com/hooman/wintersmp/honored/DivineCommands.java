@@ -83,7 +83,7 @@ public final class DivineCommands {
     private static int status(ServerPlayer p) {
         var d=DivineData.get(p.server);
         var q=d.quests.get(p.getUUID());
-        if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000)));
+        if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
         if (q==null) p.sendSystemMessage(msg(d.phase==Phase.OPEN ? "confirm" : "closed"));
         else if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("pulse", DivineRules.radius(d),DivineRules.cooldown(d)));
         else {

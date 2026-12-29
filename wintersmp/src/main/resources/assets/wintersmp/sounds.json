@@ -11,7 +11,7 @@
   },
   "divine.oath": {
     "sounds": [
-      "wintersmp:divine_oath"
+      {"name":"wintersmp:divine_oath","preload":true}
     ]
   },
   "divine.ward": {

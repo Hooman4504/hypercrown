@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** One server-confirmed cast. Clients animate its shape and particles locally. */
 public record DivineFx(int caster, int kind, Vec3 start, Vec3 end, int item) implements CustomPacketPayload {
-    public static final int CHAIN=0, SLAM=1, WARD=2, COUNTER=3, LINK=4, BIND=5, OATH=6;
+    public static final int CHAIN=0, SLAM=1, WARD=2, COUNTER=3, LINK=4, BIND=5, OATH=6, OATH_LINE=7;
     public static final Type<DivineFx> TYPE=new Type<>(WinterSmp.id("divine_fx"));
     public static final StreamCodec<RegistryFriendlyByteBuf, DivineFx> CODEC=StreamCodec.of(
             (buf,p)-> {
@@ -26,6 +26,8 @@ public record DivineFx(int caster, int kind, Vec3 start, Vec3 end, int item) imp
     }
 
     public static void send(ServerPlayer p,int kind,Vec3 start,Vec3 end,int item) {
+        // Remote recipients learn neither the candidate's identity nor their location.
+        if(kind==OATH) PacketDistributor.sendToAllPlayers(new DivineFx(0,OATH_LINE,Vec3.ZERO,Vec3.ZERO,0));
         PacketDistributor.sendToPlayersNear(p.serverLevel(),null,start.x,start.y,start.z,96,
                 new DivineFx(p.getId(),kind,start,end,item));
     }

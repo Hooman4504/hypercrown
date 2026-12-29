@@ -29,6 +29,14 @@ final class DivineData extends SavedData {
     final Map<UUID, Entry> quests = new HashMap<>();
     final Map<UUID, ItemStack> returns = new HashMap<>();
     final Map<UUID,UUID> rewards = new HashMap<>();
+    ReliquaryItem.Vault vault;
+    boolean pendingKey;
+    final Map<UUID,java.util.List<ItemStack>> leftovers=new HashMap<>();
+    long playedMs;
+    long previousSample;
+    static final long MIN_PLAY_MS=10L*3600_000;
+    boolean complete(long now) { return now>=until && playedMs>=MIN_PLAY_MS; }
+
     Phase phase = Phase.OPEN;
     UUID chosen;
     int season, tick;
@@ -71,6 +79,8 @@ final class DivineData extends SavedData {
         tag.putInt("season",season);
         tag.putLong("packing",packingUntil);
         tag.putLong("until",until);
+        tag.putLong("playedMs",playedMs);
+        ReliquaryItem.save(this,tag,provider);
         tag.putLong("pulse",pulseReady);
         tag.putLong("chain",chainReady);
         tag.putLong("second",secondReady);
@@ -119,6 +129,8 @@ final class DivineData extends SavedData {
         d.season = tag.getInt("season");
         d.packingUntil = tag.getLong("packing");
         d.until = tag.getLong("until");
+        d.playedMs = Math.clamp(tag.getLong("playedMs"),0L,MIN_PLAY_MS);
+        ReliquaryItem.load(d,tag,provider);
         d.pulseReady = tag.getLong("pulse");
         d.chainReady=tag.getLong("chain");
         d.secondReady=tag.getLong("second");

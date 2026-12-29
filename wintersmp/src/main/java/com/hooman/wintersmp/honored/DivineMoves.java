@@ -61,7 +61,7 @@ public final class DivineMoves {
 
     static boolean equipped(ServerPlayer p,DivineData d) {
         if(p==null || !p.isAlive() || p.isSpectator() || p.isSleeping() || d.phase!=DivineData.Phase.HUNT
-                || !d.host(p.getUUID()) || System.currentTimeMillis()>=d.until) return false;
+                || !d.host(p.getUUID()) || d.complete(System.currentTimeMillis())) return false;
         var q=d.quests.get(p.getUUID());
         return bound(p.getMainHandItem(),q) || bound(p.getOffhandItem(),q);
     }

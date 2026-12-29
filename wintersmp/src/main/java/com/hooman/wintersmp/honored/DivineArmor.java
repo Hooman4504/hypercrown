@@ -15,11 +15,6 @@ final class DivineArmor {
     static final List<EquipmentSlot> SLOTS=List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
-    static boolean hasRoom(ServerPlayer player) {
-        long occupied=SLOTS.stream().filter(slot->!player.getItemBySlot(slot).isEmpty()).count();
-        return player.getInventory().items.stream().filter(ItemStack::isEmpty).count()>=occupied+1;
-    }
-
     static ItemStack piece(ServerPlayer player,EquipmentSlot slot) {
         var r=player.registryAccess();
         var result=new ItemStack(switch(slot) {
@@ -43,15 +38,12 @@ final class DivineArmor {
             result.enchant(r.holderOrThrow(Enchantments.DEPTH_STRIDER),3);
             result.enchant(r.holderOrThrow(Enchantments.SOUL_SPEED),3);
         }
-        return result;
-    }
-
-    static void equip(ServerPlayer player) {
-        var inv=player.getInventory();
-        for(var slot:SLOTS) {
-            var old=player.getItemBySlot(slot);
-            if(!old.isEmpty()) inv.setItem(inv.getFreeSlot(),old);
-            player.setItemSlot(slot,piece(player,slot));
-        }
+        return DivineKit.name(result,switch(slot) {
+            case HEAD -> "Halo of the First Light";
+            case CHEST -> "Heart of the Sun";
+            case LEGS -> "Pillars of Heaven";
+            case FEET -> "Dawnstriders";
+            default -> throw new IllegalArgumentException();
+        },net.minecraft.world.item.DyeColor.YELLOW);
     }
 }

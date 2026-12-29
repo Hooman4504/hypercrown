@@ -116,15 +116,15 @@ public final class DivineTests {
                 packed.add(i);
                 inv.setItem(i,new ItemStack(Items.STONE));
             }
-            inv.setItem(packed.getFirst(),ItemStack.EMPTY);
             h.assertTrue(!Honored.awaken(p,d,101) && d.phase==DivineData.Phase.CEREMONY
                     && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)==previous,
-                    "one slot cannot hold both sword and old helmet");
-            for(int i:packed) inv.setItem(i,ItemStack.EMPTY);
+                    "full inventory");
+            inv.setItem(packed.getFirst(),ItemStack.EMPTY);
             h.assertTrue(Honored.awaken(p,d,101) && !Honored.awaken(p,d,102),"one awakening");
-            h.assertTrue(inv.items.contains(previous),"original helmet preserved");
+            for(int i:packed) if(inv.getItem(i).is(Items.STONE)) inv.setItem(i,ItemStack.EMPTY);
+            h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)==previous,"original helmet preserved");
             for(var slot:DivineArmor.SLOTS) {
-                var piece=p.getItemBySlot(slot);
+                var piece=d.vault.getItem(DivineArmor.SLOTS.indexOf(slot));
                 var r=p.registryAccess();
                 var ench=piece.getEnchantments();
                 h.assertTrue(ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION))==4
@@ -136,7 +136,7 @@ public final class DivineTests {
             }
             h.assertTrue(inv.getItem(0)==token && inv.countItem(WinterRegistries.DIVINITAS.get())==1,
                     "awakening keeps the same gem");
-            h.assertTrue(Teams.of(p)==null && p.getMainHandItem().is(WinterRegistries.MANDATE.get()),"team exit and sword");
+            h.assertTrue(Teams.of(p)==null && p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()),"team exit and kit");
             h.assertTrue(inv.countItem(Items.MACE)==1 && d.until==101+48L*3600000,"gear and hunt time");
             h.assertTrue(CrownContest.excluded(p),"no crown inheritance");
             var cards=new java.util.ArrayList<com.hooman.hypercrown.network.TrackerPayload.Card>();
@@ -145,19 +145,21 @@ public final class DivineTests {
             h.assertTrue(DivineRules.radius(d)==5 && DivineRules.cooldown(d)==30,"full power before death");
             Teams.assign(server,p.getUUID(),"divine_first",TeamId.RED);
             h.assertTrue(Teams.of(p)==null,"cannot join during hunt");
-            DivineRules.weaken(d);
-            inv.setItem(1,ItemStack.EMPTY);
-            Honored.reconcile(p,d);
-            DivineRules.weaken(d);
-            Honored.reconcile(p,d);
-            h.assertTrue(inv.countItem(WinterRegistries.MANDATE.get())==1 && DivineRules.radius(d)==3
-                    && DivineRules.cooldown(d)==60 && d.until==101+Honored.HUNT_MS,"weaker, no stacking or extra swords");
+            d.playedMs=5000;
+            var vault=d.vault;
+            vault.removeItemNoUpdate(4);
+            h.assertTrue(!d.complete(d.until) && !Honored.pass(p,p,d,105),"offline time and self kill");
+            h.assertTrue(Honored.pass(p,b,d,106) && d.vault==vault && d.playedMs==0 && d.until==101+Honored.HUNT_MS,"handoff");
+            h.assertTrue(inv.countItem(WinterRegistries.DIVINITAS.get())==0 && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1,"one owner");
+            d.playedMs=DivineData.MIN_PLAY_MS;
             var saved=DivineData.load(d.save(new CompoundTag(),server.registryAccess()),server.registryAccess());
-            h.assertTrue(saved.weakened && saved.until==d.until && saved.chosen.equals(p.getUUID()),"penalty persists on restart");
+            h.assertTrue(saved.complete(d.until) && !saved.complete(d.until-1) && saved.vault.getItem(4).isEmpty(),"both clocks and vault persist");
             Honored.end(server,d);
-            Honored.reconcile(p,d);
-            h.assertTrue(!CrownContest.excluded(p) && inv.countItem(WinterRegistries.MANDATE.get())==1
-                    && inv.countItem(WinterRegistries.DIVINITAS.get())==0,"permanent reward only");
+            Honored.reconcile(b,d);
+            Honored.reconcile(b,d);
+            h.assertTrue(b.getInventory().countItem(Items.NETHERITE_HELMET)==1 && b.getInventory().countItem(Items.NETHERITE_SWORD)==0
+                    && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==0,"deliver unclaimed items once");
+            d.playedMs=0;
         } finally {
             d.quests.clear(); d.returns.clear(); d.rewards.clear(); d.shrine=null; d.chosen=null; d.altar=null;
             d.phase=DivineData.Phase.OPEN; d.weakened=false; d.tick=0; d.season=0; d.until=0;

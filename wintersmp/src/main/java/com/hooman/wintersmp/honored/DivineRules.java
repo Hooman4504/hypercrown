@@ -36,7 +36,7 @@ public final class DivineRules {
         return s.is(WinterRegistries.MANDATE.get()) && s.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY)
                 .copyTag().hasUUID("divineRun");
     }
-    public static boolean bound(ItemStack s) { return s.getItem() instanceof DivinityItem || temporary(s); }
+    public static boolean bound(ItemStack s) { return s.getItem() instanceof DivinityItem || s.getItem() instanceof ReliquaryItem || temporary(s); }
 
     static int radius(DivineData d) { return d.weakened ? 3 : 5; }
     static int cooldown(DivineData d) { return d.weakened ? 60 : 30; }
@@ -50,7 +50,7 @@ public final class DivineRules {
             return;
         }
         long now=System.currentTimeMillis();
-        if (!d.host(p.getUUID()) || now>=d.until || !s.is(WinterRegistries.DIVINITAS.get())) return;
+        if (!d.host(p.getUUID()) || d.complete(now) || !s.is(WinterRegistries.DIVINITAS.get())) return;
         DivineMoves.cast(p,p.isShiftKeyDown());
     }
 
@@ -94,6 +94,7 @@ public final class DivineRules {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
         if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
+        ReliquaryItem.reconcile(p,d,true);
         reconcile(p,d);
         if (d.phase==Phase.OPEN) {
             DivineShrine.find(p.server.overworld(),d);
@@ -131,8 +132,12 @@ public final class DivineRules {
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
         if (d.phase==Phase.HUNT && p.getUUID().equals(d.chosen)) {
-            if (!d.weakened) broadcast(p.server,"weakened");
-            weaken(d);
+            d.previousSample=0;
+            if (e.getSource().getEntity() instanceof ServerPlayer killer && p.server.isPvpAllowed()
+                    && killer.isAlive() && !killer.isSpectator() && !killer.isCreative() && killer.canHarmPlayer(p)
+                    && !(killer instanceof net.neoforged.neoforge.common.util.FakePlayer)
+                    && Honored.pass(p,killer,d,System.currentTimeMillis())) return;
+            if(d.vault==null) weaken(d);
         }
     }
 
@@ -157,28 +162,36 @@ public final class DivineRules {
         if (e.getEntity() instanceof ServerPlayer p) {
             var d=DivineData.get(p.server);
             if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
+            ReliquaryItem.reconcile(p,d,true);
             reconcile(p,d);
         }
     }
 
     public static void creativeClosed(ServerPlayer p) {
-        if(p.isCreative() && p.isAlive())
-            reconcileGem(p,DivineData.get(p.server).quests.get(p.getUUID()),true);
+        if(p.isCreative() && p.isAlive()) {
+            var d=DivineData.get(p.server);
+            reconcileGem(p,d.quests.get(p.getUUID()),true);
+            ReliquaryItem.reconcile(p,d,true);
+        }
     }
 
     // A creative move can send the destination before clearing the old slot. Keep the
     // destination, even if it is later in the inventory. Only accept this player's token.
     public static boolean creativeGem(ServerPlayer p,int slot,ItemStack stack) {
-        if(!(stack.getItem() instanceof DivinityItem)) return true;
-        var q=DivineData.get(p.server).quests.get(p.getUUID());
+        boolean box=stack.getItem() instanceof ReliquaryItem;
+        if(!box && !(stack.getItem() instanceof DivinityItem)) return true;
+        var d=DivineData.get(p.server);
+        if(box && (d.vault==null || !d.vault.stillValid(p))) return false;
+        var q=d.quests.get(p.getUUID());
         if(!p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
                 || stack.getCount()!=1 || p.containerMenu!=p.inventoryMenu
-                || !ItemStack.isSameItemSameComponents(stack,Trials.token(q))) return false;
+                || !ItemStack.isSameItemSameComponents(stack,box?ReliquaryItem.key(q):Trials.token(q))) return false;
         var inv=p.getInventory();
         int target=p.inventoryMenu.getSlot(slot).getContainerSlot();
         for(int i=0;i<inv.getContainerSize();i++)
-            if(i!=target && inv.getItem(i).getItem() instanceof DivinityItem) inv.setItem(i,ItemStack.EMPTY);
-        q.pendingGem=false;
+            if(i!=target && inv.getItem(i).is(stack.getItem())) inv.setItem(i,ItemStack.EMPTY);
+        if(box) d.pendingKey=false;
+        else q.pendingGem=false;
         return true;
     }
 
@@ -201,12 +214,12 @@ public final class DivineRules {
     }
 
     @SubscribeEvent public static void entity(PlayerInteractEvent.EntityInteract e) {
-        if(e.getItemStack().getItem() instanceof DivinityItem
+        if(e.getItemStack().getItem() instanceof ReliquaryItem || e.getItemStack().getItem() instanceof DivinityItem
                 || e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void entityAt(PlayerInteractEvent.EntityInteractSpecific e) {
-        if(e.getItemStack().getItem() instanceof DivinityItem) e.setCanceled(true);
+        if(e.getItemStack().getItem() instanceof ReliquaryItem || e.getItemStack().getItem() instanceof DivinityItem) e.setCanceled(true);
     }
 
     /** Shift-use the actual hidden shrine with the token (or a mace at Final Judgement). */

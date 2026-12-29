@@ -155,7 +155,7 @@ public final class DivineIntegration {
     public static void check(ServerPlayer p) {
         checkGem(p);
         var d=data(p);
-        if (d.phase!=DivineData.Phase.HUNT || !p.getMainHandItem().is(WinterRegistries.MANDATE.get()))
+        if (d.phase!=DivineData.Phase.HUNT || !p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()))
             throw new IllegalStateException("Awakening did not complete");
         WinterSmp.LOGGER.info("Honored One hunt started with Heaven's Mandate");
     }

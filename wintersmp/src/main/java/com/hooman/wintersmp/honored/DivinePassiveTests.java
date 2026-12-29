@@ -33,7 +33,7 @@ public final class DivinePassiveTests {
         var d = DivineData.get(p.server);
         var phase = d.phase;
         var chosen = d.chosen;
-        long until = d.until;
+        long until = d.until, played=d.playedMs;
         var target = h.spawn(EntityType.HUSK, new BlockPos(1, 2, 2));
         target.setPos(p.getX(), p.getY(), p.getZ() + 1.5);
         try {
@@ -93,12 +93,14 @@ public final class DivinePassiveTests {
             target.knockback(.4, 0, -1);
             h.assertTrue(target.getDeltaMovement().z > 0, "reversed an unrelated ability");
             d.until = 0;
+            d.playedMs=DivineData.MIN_PLAY_MS;
             h.assertFalse(DivinePassives.active(p), "expired stance");
         } finally {
             d.quests.remove(p.getUUID());
             d.phase = phase;
             d.chosen = chosen;
             d.until = until;
+            d.playedMs=played;
             target.discard();
         }
         h.succeed();
