@@ -366,12 +366,23 @@ public final class DivineEffects {
                 case WARD -> ward(out,start,end,age,alpha);
                 case CHAIN -> {
                     var caster=scene.getEntity(c.fx.caster());
-                    var hand=caster==null?start:caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.37,0)
-                            .add(Vec3.directionFromRotation(0,caster.getYRot()+90).scale(
-                                    caster instanceof net.minecraft.world.entity.player.Player p &&
-                                    p.getOffhandItem().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem ? -.29:.29));
+                    Vec3 left=new Vec3(e.getCamera().getLeftVector());
+                    Vec3 up=new Vec3(e.getCamera().getUpVector());
+                    boolean off=caster instanceof net.minecraft.world.entity.player.Player p &&
+                            p.getOffhandItem().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem;
+                    boolean leftArm=caster instanceof net.minecraft.world.entity.LivingEntity living &&
+                            living.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
+                    int side=off!=leftArm?1:-1;
+                    Vec3 hand=start;
+                    if(caster!=null && caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
+                        hand=new Vec3(e.getCamera().getLookVector()).scale(.52)
+                                .add(left.scale(side*.505)).add(up.scale(-.245));
+                    } else if(caster!=null) {
+                        hand=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.37,0)
+                                .add(Vec3.directionFromRotation(0,caster.getYRot()-90).scale(side*.29));
+                    }
                     if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
-                    chain(out,hand,end,age,alpha,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
+                    chain(out,hand,end,age,alpha,left,up);
                 }
                 case SLAM -> ring(out,start,age,alpha);
                 case BIND -> {
@@ -524,18 +535,45 @@ public final class DivineEffects {
     private static void chain(VertexConsumer out,Vec3 start,Vec3 end,double age,int alpha,Vec3 left,Vec3 up) {
         Vec3 direction=end.subtract(start).normalize();
         double length=Math.min(60,end.distanceTo(start));
-        double extension=Math.min(1,(age+.65)/3);
-        double reel=Math.clamp((age-9)/6,0,1);
+        double extension=1-Math.pow(1-Math.clamp((age+.3)/2.4,0,1),2);
+        double reel=Math.clamp((age-8)/7,0,1);
         double reach=length*extension*(1-reel*reel);
-        if(reach<.4) return;
-        for(double d=.40;d<reach;d+=.048) {
-            Vec3 point=start.add(direction.scale(d));
-            double width=.019+.011*Math.min(1,d/4);
-            boolean link=Math.floorMod((int)(d*21-age*2),11)<2;
-            if(link) square(out,point,left,up,width*1.85,GOLD,alpha);
-            square(out,point,left,up,width,link?PALE:WHITE,alpha);
+        if(reach<.12) return;
+        Vec3 tip=start.add(direction.scale(reach));
+        Vec3 across=direction.cross(tip).normalize();
+        if(across.lengthSqr()<.001) across=right(direction);
+        // Feed links through the hand at a fixed spacing, keeping the head locked to the target.
+        // Bridge the partial link at the grip as each full link feeds out.
+        double grip=.08+(reach-.08)%.22;
+        bar(out,start.add(direction.scale(grip*.5)),direction,across,grip*.5,.02,GOLD,alpha);
+        for(int i=0;reach-i*.22>.08;i++) {
+            double distance=reach-i*.22;
+            Vec3 center=start.add(direction.scale(distance));
+            double width=(i&1)==0?.046:.019;
+            for(int sign:new int[]{-1,1}) {
+                Vec3 edge=center.add(across.scale(width*sign));
+                bar(out,edge,direction,across,.094,.014,sign>0?WHITE:GOLD,alpha);
+                Vec3 cap=center.add(direction.scale(.111*sign));
+                bar(out,cap,direction,across,.018,width,PALE,alpha);
+            }
         }
-        spear(out,start.add(direction.scale(reach)),direction,.082,alpha);
+        spear(out,tip,direction,Math.min(.082,reach*.055),alpha);
+        double hit=(age-2)/5;
+        if(hit>=0 && hit<1) {
+            for(int i=0;i<12;i++) {
+                double angle=i*Math.PI/6;
+                Vec3 ray=left.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+                Vec3 point=tip.add(ray.scale((.16+.53*hit)*(i%2==0?1:.7)));
+                square(out,point,left,up,.085*(1-hit),i%2==0?WHITE:GOLD,alpha);
+            }
+        }
+    }
+
+    private static void bar(VertexConsumer out,Vec3 center,Vec3 axis,Vec3 side,double length,double width,int color,int alpha) {
+        for(int i=0;i<4;i++) {
+            Vec3 p=center.add(axis.scale(i<2?-length:length)).add(side.scale(i==0 || i==3?-width:width));
+            out.addVertex((float)p.x,(float)p.y,(float)p.z).setColor(alpha<<24|color);
+        }
     }
 
     private static Vec3 right(Vec3 forward) {
