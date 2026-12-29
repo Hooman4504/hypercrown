@@ -147,7 +147,8 @@ public final class DivineMoves {
             d.landingEnd=p.server.getTickCount()+40;
             d.airborne=!p.onGround();
         }
-        DivineFx.send(p,DivineFx.CHAIN,eye.add(0,-.32,0),end);
+        DivineFx.send(p,DivineFx.CHAIN,eye.add(0,-.32,0),end,
+                hit instanceof EntityHitResult e ? e.getEntity().getId() : 0);
         p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.85f,1.05f);
         return true;
     }

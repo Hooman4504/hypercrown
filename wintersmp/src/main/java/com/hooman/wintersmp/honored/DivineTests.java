@@ -29,6 +29,22 @@ import static com.hooman.wintersmp.honored.Manifestation.*;
 public final class DivineTests {
     private DivineTests() {}
 
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void divinePlayTime(GameTestHelper h) {
+        var d=new DivineData();
+        d.until=100;
+        d.samplePlay(1000);
+        d.samplePlay(1050);
+        d.samplePlay(0);
+        d.samplePlay(5000000);
+        d.samplePlay(5000100);
+        h.assertTrue(d.playedMs==150 && !d.complete(5000100),"offline gap is excluded");
+        d.playedMs=DivineData.MIN_PLAY_MS-50;
+        d.samplePlay(5000200);
+        h.assertTrue(d.playedMs==DivineData.MIN_PLAY_MS && d.complete(100) && !d.complete(99),"cap and deadline");
+        h.succeed();
+    }
+
     private static ServerPlayer candidate(GameTestHelper h,String name) {
         var p=FakePlayerFactory.get(h.getLevel(),new GameProfile(UUID.randomUUID(),name));
         p.moveTo(h.absolutePos(new BlockPos(1,2,1)),0,0);
@@ -149,12 +165,25 @@ public final class DivineTests {
             var vault=d.vault;
             vault.removeItemNoUpdate(4);
             h.assertTrue(!d.complete(d.until) && !Honored.pass(p,p,d,105),"offline time and self kill");
+            b.getInventory().setItem(7,new ItemStack(ModRegistries.HYPERCROWN.get()));
+            h.assertTrue(!Honored.pass(p,b,d,106) && d.chosen.equals(p.getUUID()),"crown holder cannot inherit");
+            b.getInventory().setItem(7,ItemStack.EMPTY);
+            for(int i=0;i<36;i++) if(b.getInventory().getItem(i).isEmpty()) b.getInventory().setItem(i,new ItemStack(Items.STONE));
             h.assertTrue(Honored.pass(p,b,d,106) && d.vault==vault && d.playedMs==0 && d.until==101+Honored.HUNT_MS,"handoff");
+            h.assertTrue(d.pendingKey && d.quests.get(b.getUUID()).pendingGem,"full backpack queues both items");
+            b.getInventory().setItem(7,ItemStack.EMPTY);
+            Honored.reconcile(b,d);
+            h.assertTrue(b.getInventory().getItem(7).is(WinterRegistries.DIVINITAS.get()) && d.pendingKey,"gem first");
+            b.getInventory().setItem(8,ItemStack.EMPTY);
+            Honored.reconcile(b,d);
             h.assertTrue(inv.countItem(WinterRegistries.DIVINITAS.get())==0 && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1,"one owner");
             d.playedMs=DivineData.MIN_PLAY_MS;
             var saved=DivineData.load(d.save(new CompoundTag(),server.registryAccess()),server.registryAccess());
             h.assertTrue(saved.complete(d.until) && !saved.complete(d.until-1) && saved.vault.getItem(4).isEmpty(),"both clocks and vault persist");
             Honored.end(server,d);
+            Honored.reconcile(b,d);
+            h.assertTrue(d.leftovers.containsKey(b.getUUID()),"wait for space");
+            for(int i=0;i<36;i++) if(b.getInventory().getItem(i).is(Items.STONE)) b.getInventory().setItem(i,ItemStack.EMPTY);
             Honored.reconcile(b,d);
             Honored.reconcile(b,d);
             h.assertTrue(b.getInventory().countItem(Items.NETHERITE_HELMET)==1 && b.getInventory().countItem(Items.NETHERITE_SWORD)==0

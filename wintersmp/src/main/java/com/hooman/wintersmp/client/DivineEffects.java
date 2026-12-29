@@ -35,6 +35,10 @@ public final class DivineEffects {
     private static ClientLevel scene;
     private static final java.util.ArrayDeque<Integer> announcements=new java.util.ArrayDeque<>();
     private static int speaking;
+    private static long clock;
+    private static String message() {
+        return net.minecraft.network.chat.Component.translatable("divine.wintersmp.oath_global").getString();
+    }
 
     public static void receive(DivineFx fx) {
         var level=Minecraft.getInstance().level;
@@ -42,6 +46,7 @@ public final class DivineEffects {
         if(scene!=level) active.clear();
         scene=level;
         Entity target=null;
+        if(fx.kind()==CHAIN && fx.item()!=0) target=level.getEntity(fx.item());
         if(fx.kind()==BIND) {
             target=level.getEntity((int)fx.end().x);
             if(target==null) return;
@@ -72,7 +77,7 @@ public final class DivineEffects {
             var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(WinterSmp.id("divine."+sample));
             scene.playLocalSound(at.x,at.y,at.z,sound,net.minecraft.sounds.SoundSource.PLAYERS,1f,1f,false);
         }
-        if(duration>0) active.add(new Cast(fx,level.getGameTime(),duration,target));
+        if(duration>0) active.add(new Cast(fx,clock,duration,target));
         switch(fx.kind()) {
             case COUNTER -> burst(fx.start(),1.6,false);
             case WARD -> burst(fx.end(),.9,false);
@@ -111,11 +116,17 @@ public final class DivineEffects {
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(Minecraft.getInstance().isPaused()) return;
+        clock++;
         if(speaking>0) speaking--;
         for(int n=announcements.size();n>0;n--) {
             int remaining=announcements.removeFirst()-1;
             if(remaining<=0 && speaking==0) speaking=111;
             else announcements.addLast(Math.max(0,remaining));
+        }
+        if(speaking>0) {
+            int i=111-speaking;
+            String text=message();
+            if(i<text.length() && !Character.isWhitespace(text.charAt(i))) DivineDialogue.oathVoice();
         }
         if(scene==null) return;
         if(scene!=Minecraft.getInstance().level) {
@@ -123,14 +134,14 @@ public final class DivineEffects {
             return;
         }
         for(var c:active) if(c.fx.kind()==OATH) {
-            int t=(int)(scene.getGameTime()-c.born);
+            int t=(int)(clock-c.born);
             Vec3 center=c.fx.end();
             // Impact peaks in the supplied 24.6-second recording, measured in 50ms frames.
             if(t==65 || t==161 || t==215 || t==440) burst(center,t==215?2.1:1.2,false);
             if(t<150 && t%4==0) particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*1.1,-1.2,Math.sin(t*2.4)*1.1),
                     UP.scale(.075),26);
         }
-        active.removeIf(c -> scene.getGameTime()-c.born>=c.duration || c.target!=null && !c.target.isAlive());
+        active.removeIf(c -> clock-c.born>=c.duration || c.target!=null && !c.target.isAlive());
     }
 
     private static void clear() { active.clear(); scene=null; }
@@ -140,7 +151,7 @@ public final class DivineEffects {
         var mc=Minecraft.getInstance();
         if(mc.player!=null && scene==mc.level && scene!=null)
             for(var c:active) if(c.fx.kind()==OATH && c.fx.caster()==mc.player.getId())
-                return scene.getGameTime()-c.born;
+                return clock-c.born;
         return -1;
     }
 
@@ -167,13 +178,13 @@ public final class DivineEffects {
         }
         if(t>=215 && t<223) g.fill(0,0,width,height,((int)((223-t)*17)<<24)|0xffedb1);
         if(speaking>0) {
-            String text="One among you has surrendered their power. We have heard the oath.";
+            String text=message();
             var font=Minecraft.getInstance().font;
             float scale=Math.min(1f,(width-12f)/font.width(text));
             g.pose().pushPose();
             g.pose().translate(width*.5f,height-72,0);
             g.pose().scale(scale,scale,1);
-            g.drawCenteredString(font,text.substring(0,Math.min(text.length(),(int)((112-speaking)*.90))),0,0,0xffffcd61);
+            g.drawString(font,text.substring(0,Math.min(text.length(),112-speaking)),-font.width(text)/2,0,0xffffcd61,true);
             g.pose().popPose();
         }
     }
@@ -186,7 +197,7 @@ public final class DivineEffects {
         Vec3 eye=e.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
         for(var c:active) if(c.fx.kind()==OATH) {
-            double age=scene.getGameTime()-c.born+partial;
+            double age=clock-c.born+partial;
             boolean old=age<167;
             double scale=old ? Math.clamp((age-78)/19,0,1)*Math.clamp((167-age)/8,0,1)
                     : Math.clamp((age-173)/14,0,1)*Math.clamp((215-age)/13,0,1);
@@ -207,7 +218,7 @@ public final class DivineEffects {
         }
         var out=buffers.getBuffer(RenderType.debugQuads());
         for(var c:active) {
-            double age=scene.getGameTime()-c.born+partial;
+            double age=clock-c.born+partial;
             var start=c.fx.start().subtract(eye);
             var end=c.fx.end().subtract(eye);
             int alpha=(int)(255*Math.clamp((c.duration-age)/Math.min(5,c.duration*.25),0,1));
@@ -221,6 +232,7 @@ public final class DivineEffects {
                             .add(Vec3.directionFromRotation(0,caster.getYRot()+90).scale(
                                     caster instanceof net.minecraft.world.entity.player.Player p &&
                                     p.getOffhandItem().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem ? -.29:.29));
+                    if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
                     chain(out,hand,end,age,alpha,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 }
                 case SLAM -> ring(out,start,age,alpha);
@@ -237,6 +249,30 @@ public final class DivineEffects {
     }
 
     private static void oath(VertexConsumer out,Vec3 origin,Vec3 center,double t,int alpha,Vec3 left,Vec3 up) {
+        // The surrender rushes inward, then the replacement gem breaks into sparks.
+        if(t>=135 && t<163) {
+            double f=Math.sin(Math.PI*(t-135)/28);
+            for(int i=0;i<48;i++) {
+                double angle=i*2.39996;
+                Vec3 radial=left.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+                Vec3 across=left.scale(-Math.sin(angle)).add(up.scale(Math.cos(angle)));
+                double distance=.32+3.1*(1-((t-135+i*7)%13)/13.);
+                var p=center.add(radial.scale(distance));
+                double width=.006+.009*f;
+                Vec3 tail=p.add(radial.scale(.75*f));
+                for(var v:new Vec3[]{p.add(across.scale(width)),p.subtract(across.scale(width)),tail,tail})
+                    out.addVertex((float)v.x,(float)v.y,(float)v.z).setColor(((int)(215*f)<<24)|WHITE);
+            }
+        }
+        if(t>=193 && t<236) {
+            for(int i=0;i<128;i++) {
+                double f=(t-193-i%15)/28;
+                if(f<=0 || f>=1) continue;
+                double r=f*(1.4+1.8*Math.abs(Math.sin(i*3.78)));
+                Vec3 p=center.add(Math.cos(i*2.4)*r,Math.sin(i*2.4)*r-f*f*.65,Math.sin(i*11.7)*r);
+                square(out,p,left,up,(.035+.15*f)*(1-f*f),i%5==0?WHITE:i%2==0?PALE:GOLD,(int)(248*(1-f*f)));
+            }
+        }
         if(t>=215) {
             GoldenSky.draw(out,origin,center,t-215);
             return;
@@ -313,7 +349,10 @@ public final class DivineEffects {
     private static void chain(VertexConsumer out,Vec3 start,Vec3 end,double age,int alpha,Vec3 left,Vec3 up) {
         Vec3 direction=end.subtract(start).normalize();
         double length=Math.min(60,end.distanceTo(start));
-        double reach=length*Math.min(1,(age+.65)/3);
+        double extension=Math.min(1,(age+.65)/3);
+        double reel=Math.clamp((age-9)/6,0,1);
+        double reach=length*extension*(1-reel*reel);
+        if(reach<.4) return;
         for(double d=.40;d<reach;d+=.048) {
             Vec3 point=start.add(direction.scale(d));
             double width=.019+.011*Math.min(1,d/4);

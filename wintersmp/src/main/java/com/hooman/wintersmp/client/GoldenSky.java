@@ -86,7 +86,9 @@ final class GoldenSky {
         double form=Math.clamp((t-15)/19,0,1)*Math.clamp((222-t)/24,0,1);
         if(form<=0) return;
         Vec3 core=eye.add(axis.scale(4.8)).add(0,.74+Math.sin(t*.06)*.09,0);
-        double spread=form*(1+Math.max(0,t-195)*.13);
+        // Seven individual paths expand before the light fades.
+        double release=Math.clamp((t-175)/43,0,1);
+        double spread=form*(1+release*release*8);
         for(int i=0;i<7;i++) {
             double tilt=i*Math.PI/7;
             Vec3 plane=left.scale(Math.cos(tilt)).add(UP.scale(Math.sin(tilt)));

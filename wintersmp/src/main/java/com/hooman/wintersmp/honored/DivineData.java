@@ -35,6 +35,15 @@ final class DivineData extends SavedData {
     long playedMs;
     long previousSample;
     static final long MIN_PLAY_MS=10L*3600_000;
+    // Zero breaks the interval on logout, death or spectator mode. Never persist the monotonic sample.
+    void samplePlay(long sample) {
+        if(sample>0 && previousSample>0 && playedMs<MIN_PLAY_MS) {
+            playedMs=Math.min(MIN_PLAY_MS,playedMs+Math.clamp(sample-previousSample,0L,1000L));
+            setDirty();
+        }
+        previousSample=sample;
+    }
+
     boolean complete(long now) { return now>=until && playedMs>=MIN_PLAY_MS; }
 
     Phase phase = Phase.OPEN;

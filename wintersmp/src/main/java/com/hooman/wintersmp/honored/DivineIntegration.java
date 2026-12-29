@@ -87,6 +87,17 @@ public final class DivineIntegration {
             throw new IllegalStateException("Expected one bound Divinitas");
     }
 
+    public static void openKit(ServerPlayer p) {
+        var d=data(p);
+        var stack=p.getMainHandItem();
+        stack.use(p.level(),p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        if(!(p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu)
+                || menu.getContainer()!=d.vault || !d.vault.getItem(4).is(net.minecraft.world.item.Items.NETHERITE_SWORD)
+                || !d.vault.getItem(11).is(net.minecraft.world.item.Items.MAGENTA_SHULKER_BOX))
+            throw new IllegalStateException("Solar Reliquary did not open with its nested kit");
+        WinterSmp.LOGGER.info("Solar Reliquary opened with sword and nested kit");
+    }
+
     public static void aim(ServerPlayer p) {
         var d=data(p);
         var inv=p.getInventory();
@@ -157,6 +168,6 @@ public final class DivineIntegration {
         var d=data(p);
         if (d.phase!=DivineData.Phase.HUNT || !p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()))
             throw new IllegalStateException("Awakening did not complete");
-        WinterSmp.LOGGER.info("Honored One hunt started with Heaven's Mandate");
+        WinterSmp.LOGGER.info("Honored One hunt started with the Solar Reliquary");
     }
 }

@@ -76,6 +76,11 @@ final class DivineDialogue {
 
     private static final net.minecraft.sounds.SoundEvent VOICE=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             com.hooman.wintersmp.WinterSmp.id("divine.voice"));
+    static void oathVoice() {
+        Minecraft.getInstance().getSoundManager().play(
+                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(VOICE,1f,.22f));
+    }
+
     private static final net.minecraft.sounds.SoundEvent COMMAND=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             com.hooman.wintersmp.WinterSmp.id("divine.command"));
     // One native-speed sample per game tick, then a silent hold before the next line.

@@ -113,7 +113,15 @@ final class DivineShots {
             mc.setCameraEntity(mc.player);
             UiShots.server(mc,DivineIntegration::check);
         }, 12);
+        UiShots.step("honored_reliquary",mc -> UiShots.server(mc,DivineIntegration::openKit),15);
+        UiShots.act(mc -> mc.player.closeContainer(),10);
+        UiShots.step("honored_held",mc -> {
+            mc.player.getInventory().selected=0;
+            mc.gui.getChat().clearMessages(false);
+        },18);
+        UiShots.step("honored_f5",mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT),14);
         UiShots.act(mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             mc.player.getInventory().selected=4;
             mc.gui.getChat().clearMessages(false);
             UiShots.server(mc,DivineIntegration::aim);

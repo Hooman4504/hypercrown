@@ -111,7 +111,10 @@ public final class DivineRules {
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
-        if (p.getUUID().equals(d.chosen)) d.clearMoves();
+        if (p.getUUID().equals(d.chosen)) {
+            d.clearMoves();
+            d.samplePlay(0);
+        }
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
     }
@@ -128,11 +131,13 @@ public final class DivineRules {
         var d=DivineData.get(e.getEntity().getServer());
         if (DivineArena.guard(e.getEntity())) DivineArena.killed(e.getEntity(),e.getSource().getEntity(),d);
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
-        if (p.getUUID().equals(d.chosen)) d.clearMoves();
+        if (p.getUUID().equals(d.chosen)) {
+            d.clearMoves();
+            d.samplePlay(0);
+        }
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
         if (d.phase==Phase.HUNT && p.getUUID().equals(d.chosen)) {
-            d.previousSample=0;
             if (e.getSource().getEntity() instanceof ServerPlayer killer && p.server.isPvpAllowed()
                     && killer.isAlive() && !killer.isSpectator() && !killer.isCreative() && killer.canHarmPlayer(p)
                     && !(killer instanceof net.neoforged.neoforge.common.util.FakePlayer)

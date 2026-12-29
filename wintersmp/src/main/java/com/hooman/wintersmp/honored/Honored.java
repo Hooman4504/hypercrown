@@ -343,11 +343,7 @@ public final class Honored {
         if (d.phase==Phase.HUNT) {
             var holder=server.getPlayerList().getPlayer(d.chosen);
             long sample=holder!=null && holder.isAlive() && !holder.isSpectator()?net.minecraft.Util.getMillis():0;
-            if(sample>0 && d.previousSample>0 && d.playedMs<DivineData.MIN_PLAY_MS) {
-                d.playedMs=Math.min(DivineData.MIN_PLAY_MS,d.playedMs+Math.clamp(sample-d.previousSample,0L,1000L));
-                d.setDirty();
-            }
-            d.previousSample=sample;
+            d.samplePlay(sample);
             if(d.complete(now)) end(server,d);
         }
         if(d.phase==Phase.HUNT && server.getTickCount()%20==0) {

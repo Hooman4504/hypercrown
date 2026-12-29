@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.1
-- Winter SMP 0.2.0-honored.7
+- Winter SMP 0.2.0-honored.9
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Operator setup
@@ -28,7 +28,7 @@ Use a fresh test world and matching versions on the server and every client. Kee
 1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
 2. The first login with open trials and no saved shrine looks for a clear, flat 5 by 5 site near spawn. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
 3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
-4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with a free slot for the sword plus one per worn armor piece. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
+4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with one free slot for the Solar Reliquary. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
 
 ### How to enter
 
@@ -50,9 +50,9 @@ Each of the first four trials grants one fragment. You can put them in your Ende
 
 ### Awakening and hunt
 
-The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives one set of gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, Heaven’s Mandate appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains five nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
 
-The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The deadline uses real time, including time offline. This test version has no minimum online requirement. When time expires, the player retains the sword and loses Divinitas and the halo. An operator may put them back on a team. The next Hypercrown season reopens the race.
+The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
 
 Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's Move 1 and Move 4 bindings. Hover over Divinitas to see the bound keys. Open the journal to check cooldowns.
 
@@ -61,7 +61,7 @@ Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's 
 - **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. A normal grapple still carries fall risk.
 - **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
 
-| Test value | Before first death | After respawning |
+| Test value | Current hunts | Legacy weakened saves |
 | --- | --- | --- |
 | Slam | 5-block radius | 3-block radius |
 | Rebound cooldown | 30 seconds | 60 seconds |
@@ -69,13 +69,13 @@ Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's 
 | Ward window and cooldown | 1.5 seconds, 18 seconds | 1.5 seconds, 30 seconds |
 | Damage | None | None |
 
-Slam launches nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Further deaths do not stack the penalty. Heaven’s Mandate uses netherite sword stats. The first 20 lines use the quiet voice. Only the final two commands use the forceful voice. Both use 50 ms samples at their original pitch, with silence between lines. Beacon, breeze, trident and warden cues use the Blocks volume slider. There is no music. Live PvP balance testing is pending. No audio files required for this build.
+Slam launches nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Environmental deaths keep the holder and powers intact. Heaven’s Mandate uses netherite sword stats. The first 20 lines use the quiet voice. Only the final two commands use the forceful voice. Both use 50 ms samples at their original pitch, with silence between lines. Beacon, breeze, trident and warden cues use the Blocks volume slider. There is no music. Live PvP balance testing is pending. No audio files required for this build.
 
 ### What to playtest together
 
 - Enter with two people, leave one offline for Final Judgement, then verify the original gem is returned once. Check the team tablet during the arena and the World card after awakening.
 - Check that interrupting and restarting the ceremony keeps teams and items intact. Try a full inventory and a disconnect.
-- Fight at the last line. Compare a duel with Andrew to a coordinated three-player attack. Check line of sight behind a wall, cooldowns after reconnect and the weaker slam after dying.
+- Fight at the last line. Compare a duel with Andrew to a coordinated three-player attack. Check line of sight behind a wall, cooldowns after reconnect and inheritance with a full backpack.
 - Test a crown kill and pedestal pickup with the contest enabled. Confirm another eligible player can recover the crown.
 - Check the visuals using your real server modpack. Other protection mods can still prevent PvP. The test client did not have Sodium, Iris or Entity Model Features loaded.
 
@@ -83,7 +83,7 @@ The screenshots use a separate flat world, a creative test player, scripted aren
 
 Developer checks use `gradlew :wintersmp:runGameTestServer`, `gradlew :runGameTestServer` and
 `gradlew :wintersmp:runUiShots -PuiShotsOnly=honored`. The vanilla game test runner omits custom dimensions.
-The screenshot scenario checks the real dimension and validates arena completion, altar start and sword delivery.
+The screenshot scenario checks the real dimension and validates arena completion, altar start, kit access and chain combos.
 When creating a fresh dev profile for screenshots, set `onboardAccessibility:false` in the isolated
 `wintersmp/run-uishots/options.txt` if the client stops on first launch. Regenerate the sword and fragment with
 `python wintersmp/tools/divinity.py` and Pillow. The gold artwork in `textures/divine/gems/divinitas.png` is the supplied original.
