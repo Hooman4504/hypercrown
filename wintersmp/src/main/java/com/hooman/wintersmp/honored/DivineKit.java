@@ -34,7 +34,6 @@ final class DivineKit {
         var sword=new ItemStack(Items.NETHERITE_SWORD);
         sword.enchant(r.holderOrThrow(Enchantments.SHARPNESS),5);
         sword.enchant(r.holderOrThrow(Enchantments.SWEEPING_EDGE),3);
-        sword.enchant(r.holderOrThrow(Enchantments.KNOCKBACK),2);
         sword.enchant(r.holderOrThrow(Enchantments.FIRE_ASPECT),2);
         sword.enchant(r.holderOrThrow(Enchantments.LOOTING),3);
         sword.enchant(r.holderOrThrow(Enchantments.MENDING),1);
@@ -77,48 +76,23 @@ final class DivineKit {
     }
 
     static void fill(ServerPlayer player,SimpleContainer inventory) {
+        var r=player.registryAccess();
         int slot=0;
         for(var piece:DivineArmor.SLOTS) inventory.setItem(slot++,DivineArmor.piece(player,piece));
         inventory.setItem(4,sword(player));
         inventory.setItem(5,shield(player));
-        inventory.setItem(6,new ItemStack(Items.GOLDEN_APPLE,16));
-        inventory.setItem(7,new ItemStack(Items.ENDER_PEARL,16));
-        inventory.setItem(8,new ItemStack(Items.TOTEM_OF_UNDYING));
-        for(int i=0;i<2;i++) {
-            var mend=new ArrayList<ItemStack>();
-            row(mend,Items.EXPERIENCE_BOTTLE,27,64);
-            inventory.setItem(9+i,box(Items.LIME_SHULKER_BOX,"Restoration "+(i==0?"I":"II"),DyeColor.LIME,mend));
-        }
+        var mend=new ArrayList<ItemStack>();
+        row(mend,Items.EXPERIENCE_BOTTLE,27,64);
+        inventory.setItem(9,box(Items.LIME_SHULKER_BOX,"Restoration",DyeColor.LIME,mend));
         var pots=new ArrayList<ItemStack>();
         brew(pots,Potions.STRONG_STRENGTH,6);
         brew(pots,Potions.STRONG_SWIFTNESS,6);
         brew(pots,Potions.LONG_FIRE_RESISTANCE,3);
         brew(pots,Potions.STRONG_HEALING,9);
-        brew(pots,Potions.LONG_REGENERATION,3);
+        brew(pots,Potions.STRONG_TURTLE_MASTER,3);
         inventory.setItem(11,box(Items.MAGENTA_SHULKER_BOX,"Apothecary",DyeColor.MAGENTA,pots));
-        var movement=new ArrayList<ItemStack>();
-        row(movement,Items.ENDER_PEARL,4,16);
-        row(movement,Items.WIND_CHARGE,2,64);
-        row(movement,Items.BREEZE_ROD,1,32);
-        row(movement,Items.COBWEB,1,32);
-        row(movement,Items.WATER_BUCKET,1,1);
-        inventory.setItem(12,box(Items.LIGHT_BLUE_SHULKER_BOX,"Skyfall",DyeColor.LIGHT_BLUE,movement));
-        var reserve=new ArrayList<ItemStack>();
-        row(reserve,Items.TOTEM_OF_UNDYING,3,1);
-        row(reserve,Items.GOLDEN_APPLE,1,32);
-        row(reserve,Items.GOLDEN_CARROT,1,64);
-        row(reserve,Items.OAK_LOG,1,32);
-        row(reserve,Items.OBSIDIAN,1,32);
-        row(reserve,Items.ENDER_CHEST,1,2);
-        var pick=new ItemStack(Items.NETHERITE_PICKAXE);
-        var r=player.registryAccess();
-        pick.enchant(r.holderOrThrow(Enchantments.SILK_TOUCH),1);
-        pick.enchant(r.holderOrThrow(Enchantments.EFFICIENCY),5);
-        pick.enchant(r.holderOrThrow(Enchantments.UNBREAKING),3);
-        pick.enchant(r.holderOrThrow(Enchantments.MENDING),1);
-        reserve.add(pick);
-        inventory.setItem(13,box(Items.ORANGE_SHULKER_BOX,"Last Stand",DyeColor.ORANGE,reserve));
-
+        inventory.setItem(12,tool(player,Items.NETHERITE_AXE,"Sunbreaker"));
+        inventory.setItem(13,pick(player,true));
         var pearls=new ArrayList<ItemStack>();
         row(pearls,Items.ENDER_PEARL,27,16);
         inventory.setItem(14,box(Items.CYAN_SHULKER_BOX,"Horizon",DyeColor.CYAN,pearls));
@@ -129,7 +103,7 @@ final class DivineKit {
             row(food,Items.GOLDEN_APPLE,3,64);
             row(food,Items.GOLDEN_CARROT,3,64);
             row(lives,Items.TOTEM_OF_UNDYING,8,1);
-            row(lives,Items.EXPERIENCE_BOTTLE,1,64);
+            lives.add(com.hooman.hypercrown.relic.Artifacts.stack(com.hooman.hypercrown.relic.Artifact.THE_SECOND_OPINION));
         }
         inventory.setItem(15,box(Items.YELLOW_SHULKER_BOX,"Banquet",DyeColor.YELLOW,food));
         inventory.setItem(16,box(Items.GREEN_SHULKER_BOX,"Second Chances",DyeColor.LIME,lives));
@@ -137,41 +111,104 @@ final class DivineKit {
         row(rods,Items.BREEZE_ROD,27,64);
         inventory.setItem(17,box(Items.BLUE_SHULKER_BOX,"Gale",DyeColor.LIGHT_BLUE,rods));
         var carts=new ArrayList<ItemStack>();
-        carts.add(durable(player,Items.FLINT_AND_STEEL));
+        carts.add(name(durable(player,Items.FLINT_AND_STEEL),"First Spark",DyeColor.YELLOW));
         var crossbow=durable(player,Items.CROSSBOW);
         crossbow.enchant(r.holderOrThrow(Enchantments.QUICK_CHARGE),3);
-        carts.add(crossbow);
+        carts.add(name(crossbow,"Daybreak",DyeColor.YELLOW));
         row(carts,Items.TNT_MINECART,7,1);
         row(carts,Items.RAIL,1,64);
         var bow=durable(player,Items.BOW);
         bow.enchant(r.holderOrThrow(Enchantments.POWER),5);
         bow.enchant(r.holderOrThrow(Enchantments.FLAME),1);
-        carts.add(bow);
+        carts.add(name(bow,"Solar Flare",DyeColor.YELLOW));
         row(carts,Items.TNT_MINECART,7,1);
         row(carts,Items.ARROW,2,64);
         row(carts,Items.TNT_MINECART,7,1);
         inventory.setItem(18,box(Items.RED_SHULKER_BOX,"Siege",DyeColor.RED,carts));
         var gear=new ArrayList<ItemStack>();
-        for(var item:List.of(Items.DIAMOND_HELMET,Items.DIAMOND_CHESTPLATE,Items.DIAMOND_LEGGINGS,Items.DIAMOND_BOOTS,
-                Items.GOLDEN_APPLE,Items.DIAMOND_LEGGINGS,Items.COOKED_BEEF,Items.WIND_CHARGE,Items.WIND_CHARGE,
-                Items.DIAMOND_SWORD,Items.DIAMOND_AXE,Items.DIAMOND_PICKAXE,Items.TRIDENT,Items.MACE,Items.MACE,
-                Items.DIAMOND_SHOVEL,Items.WIND_CHARGE,Items.WIND_CHARGE,Items.DIAMOND_HOE,Items.ENDER_CHEST,
-                Items.FIREWORK_ROCKET,Items.SHIELD,Items.WATER_BUCKET,Items.ELYTRA,Items.EXPERIENCE_BOTTLE,
-                Items.EXPERIENCE_BOTTLE,Items.BREEZE_ROD)) {
-            var stack=item==Items.SHIELD?shield(player):item.getDefaultInstance();
-            if(stack.isDamageableItem() && item!=Items.SHIELD) stack=durable(player,item);
-            else stack.setCount(stack.getMaxStackSize());
-            if(item instanceof ArmorItem) stack.enchant(r.holderOrThrow(Enchantments.PROTECTION),4);
-            if(item==Items.MACE) {
-                if(gear.size()==13) stack.enchant(r.holderOrThrow(Enchantments.DENSITY),5);
-                else stack.enchant(r.holderOrThrow(Enchantments.BREACH),4);
-            }
-            gear.add(stack);
+        for(var piece:DivineArmor.SLOTS) gear.add(DivineArmor.piece(player,piece));
+        row(gear,Items.GOLDEN_APPLE,1,64);
+        gear.add(DivineArmor.piece(player,net.minecraft.world.entity.EquipmentSlot.LEGS,true));
+        row(gear,Items.COOKED_BEEF,1,64);
+        row(gear,Items.WIND_CHARGE,2,64);
+        gear.add(sword(player));
+        gear.add(tool(player,Items.NETHERITE_AXE,"Sunbreaker"));
+        gear.add(pick(player,false));
+        gear.add(trident(player));
+        for(boolean density:new boolean[]{true,false}) {
+            var mace=durable(player,Items.MACE);
+            mace.enchant(r.holderOrThrow(density?Enchantments.DENSITY:Enchantments.BREACH),density?5:4);
+            mace.enchant(r.holderOrThrow(Enchantments.WIND_BURST),2);
+            gear.add(name(mace,density?"Falling Star":"Sunder",DyeColor.YELLOW));
         }
+        gear.add(spear(player));
+        row(gear,Items.WIND_CHARGE,2,64);
+        gear.add(tool(player,Items.NETHERITE_SHOVEL,"Earthshaper"));
+        row(gear,Items.ENDER_CHEST,1,64);
+        gear.add(rockets());
+        gear.add(shield(player));
+        gear.add(new ItemStack(Items.WATER_BUCKET));
+        gear.add(wings(player));
+        row(gear,Items.EXPERIENCE_BOTTLE,2,64);
+        row(gear,Items.BREEZE_ROD,1,64);
         inventory.setItem(19,box(Items.GRAY_SHULKER_BOX,"Armory",DyeColor.WHITE,gear));
-        var wings=new ArrayList<ItemStack>();
-        row(wings,Items.FIREWORK_ROCKET,27,64);
-        wings.set(13,durable(player,Items.ELYTRA));
-        inventory.setItem(20,box(Items.WHITE_SHULKER_BOX,"Ascension",DyeColor.WHITE,wings));
+        var flight=new ArrayList<ItemStack>();
+        for(int i=0;i<27;i++) flight.add(i==13?wings(player):rockets());
+        inventory.setItem(20,box(Items.WHITE_SHULKER_BOX,"Ascension",DyeColor.WHITE,flight));
+        inventory.setItem(21,pick(player,false));
+        inventory.setItem(22,trident(player));
+        inventory.setItem(23,spear(player));
+        inventory.setItem(24,new ItemStack(Items.COBWEB,64));
+        inventory.setItem(25,new ItemStack(Items.OBSIDIAN,64));
+        inventory.setItem(6,potions(Items.RED_SHULKER_BOX,"Strength II",Potions.STRONG_STRENGTH));
+        inventory.setItem(7,potions(Items.CYAN_SHULKER_BOX,"Speed II",Potions.STRONG_SWIFTNESS));
+        inventory.setItem(8,potions(Items.GREEN_SHULKER_BOX,"Turtle Master",Potions.STRONG_TURTLE_MASTER));
+        inventory.setItem(10,potions(Items.ORANGE_SHULKER_BOX,"Fire Resistance",Potions.LONG_FIRE_RESISTANCE));
+        inventory.setItem(26,potions(Items.PINK_SHULKER_BOX,"Healing II",Potions.STRONG_HEALING));
+    }
+
+    private static ItemStack potions(Item box,String label,Holder<Potion> effect) {
+        var supplies=new ArrayList<ItemStack>();
+        brew(supplies,effect,27);
+        return box(box,label,DyeColor.YELLOW,supplies);
+    }
+
+    private static ItemStack rockets() {
+        var stack=new ItemStack(Items.FIREWORK_ROCKET,64);
+        stack.set(DataComponents.FIREWORKS,new net.minecraft.world.item.component.Fireworks(3,List.of()));
+        return stack;
+    }
+
+    private static ItemStack wings(ServerPlayer p) {
+        return name(durable(p,Items.ELYTRA),"Wings of Dawn",DyeColor.YELLOW);
+    }
+
+    private static ItemStack tool(ServerPlayer p,Item item,String label) {
+        var stack=durable(p,item);
+        stack.enchant(p.registryAccess().holderOrThrow(Enchantments.EFFICIENCY),5);
+        if(item==Items.NETHERITE_AXE) stack.enchant(p.registryAccess().holderOrThrow(Enchantments.SHARPNESS),5);
+        return name(stack,label,DyeColor.YELLOW);
+    }
+
+    private static ItemStack pick(ServerPlayer p,boolean silk) {
+        var stack=tool(p,Items.NETHERITE_PICKAXE,silk?"Quiet Light":"Vein of Gold");
+        stack.enchant(p.registryAccess().holderOrThrow(silk?Enchantments.SILK_TOUCH:Enchantments.FORTUNE),silk?1:3);
+        return stack;
+    }
+
+    private static ItemStack trident(ServerPlayer p) {
+        var stack=durable(p,Items.TRIDENT);
+        stack.enchant(p.registryAccess().holderOrThrow(Enchantments.RIPTIDE),3);
+        stack.enchant(p.registryAccess().holderOrThrow(Enchantments.IMPALING),5);
+        return name(stack,"Tempest",DyeColor.CYAN);
+    }
+
+    private static ItemStack spear(ServerPlayer p) {
+        var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("netherite_spear"));
+        var stack=durable(p,item);
+        stack.enchant(p.registryAccess().holderOrThrow(Enchantments.SHARPNESS),5);
+        stack.enchant(p.registryAccess().holderOrThrow(com.hooman.wintersmp.combat.Lunge.LUNGE),3);
+        return name(stack,"Dawnpiercer",DyeColor.YELLOW);
     }
 }

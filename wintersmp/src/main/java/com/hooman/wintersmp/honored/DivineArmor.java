@@ -16,6 +16,10 @@ final class DivineArmor {
             EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
     static ItemStack piece(ServerPlayer player,EquipmentSlot slot) {
+        return piece(player,slot,false);
+    }
+
+    static ItemStack piece(ServerPlayer player,EquipmentSlot slot,boolean blast) {
         var r=player.registryAccess();
         var result=new ItemStack(switch(slot) {
             case HEAD -> Items.NETHERITE_HELMET;
@@ -24,9 +28,9 @@ final class DivineArmor {
             case FEET -> Items.NETHERITE_BOOTS;
             default -> throw new IllegalArgumentException("Invalid armor slot");
         });
-        var pattern=slot==EquipmentSlot.CHEST || slot==EquipmentSlot.FEET ? TrimPatterns.SILENCE : TrimPatterns.FLOW;
+        var pattern=blast || slot==EquipmentSlot.CHEST || slot==EquipmentSlot.FEET ? TrimPatterns.SILENCE : TrimPatterns.FLOW;
         result.set(DataComponents.TRIM,new ArmorTrim(r.holderOrThrow(TrimMaterials.GOLD),r.holderOrThrow(pattern)));
-        result.enchant(r.holderOrThrow(Enchantments.PROTECTION),4);
+        result.enchant(r.holderOrThrow(blast?Enchantments.BLAST_PROTECTION:Enchantments.PROTECTION),4);
         result.enchant(r.holderOrThrow(Enchantments.UNBREAKING),3);
         result.enchant(r.holderOrThrow(Enchantments.MENDING),1);
         if(slot==EquipmentSlot.HEAD) {
@@ -41,7 +45,7 @@ final class DivineArmor {
         return DivineKit.name(result,switch(slot) {
             case HEAD -> "Halo of the First Light";
             case CHEST -> "Heart of the Sun";
-            case LEGS -> "Pillars of Heaven";
+            case LEGS -> blast?"Bastion of Heaven":"Pillars of Heaven";
             case FEET -> "Dawnstriders";
             default -> throw new IllegalArgumentException();
         },net.minecraft.world.item.DyeColor.YELLOW);

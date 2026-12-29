@@ -85,6 +85,7 @@ public final class GemPowers {
 
     /** The catastrophe gem in the offhand, whatever its state; null if there is none. */
     public static @Nullable Held offhand(Player player) {
+        if (player instanceof ServerPlayer serverPlayer && com.hooman.hypercrown.event.CrownContest.excluded(serverPlayer)) return null;
         ItemStack stack = player.getOffhandItem();
         if (!(stack.getItem() instanceof CatastropheGemItem item)) return null;
         return new Held(item.gem(), stack, item.isEnhanced(), GemQuality.of(stack));

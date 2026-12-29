@@ -19,13 +19,13 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
-- Hypercrown 0.10.1-honored.2
-- Winter SMP 0.2.0-honored.16
+- Hypercrown 0.10.1-honored.3
+- Winter SMP 0.2.0-honored.17
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
 
-New worlds with Vanilla Backport search for a Pale Garden within 4,096 blocks. If none is located the court uses the usual Hypercrown site with a planted pale oak border. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+New worlds center the court and world spawn at X 0, Z 0. A sloped border blends the platform into the local biome. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
 
 In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
 
@@ -37,9 +37,11 @@ Enhanced gems are placeholders. Winter SMP disables their focusing recipe and cr
 
 Start with a black banner. In the loom, apply a yellow vertical center stripe, yellow diamond, black roundel, white flower charge (flower banner pattern), then a yellow border. Craft the finished banner with a plain shield. The kit adds Mending and Unbreaking III.
 
-Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pearls, Banquet food, Second Chances 24 totems and three stacks of XP bottles, Gale breeze rods, Siege minecarts and ranged weapons, Armory backup gear, and Ascension an elytra surrounded by fireworks. Existing vaults keep their inventory.
+Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pearls, Banquet food, Second Chances 24 totems and three Second Opinions, Gale breeze rods, Siege minecarts and ranged weapons, Armory backup gear, and Ascension an elytra surrounded by fireworks. Existing vaults keep their inventory.
 
 ### Operator setup
+
+For testing after the oath, an operator with Divinitas can run /winter honored skip while the only entrant and outside the arena. This finishes the trials and starts the packing phase. Use /honored awaken at the altar to start the gathering.
 
 1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
 2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
@@ -66,7 +68,7 @@ Each of the first four trials grants one fragment. You can put them in your Ende
 
 ### Awakening and hunt
 
-The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains five nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains fourteen nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
 
 The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
 
@@ -74,7 +76,7 @@ Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's 
 
 - **Z, use, or left click with the gem in your main hand or with an empty main hand and offhand gem** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
 - **V or Shift + right click** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
-- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
+- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak at impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
 - **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
 
 | Test value | Current hunts | Legacy weakened saves |

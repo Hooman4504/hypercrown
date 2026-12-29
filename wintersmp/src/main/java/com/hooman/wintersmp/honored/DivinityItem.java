@@ -22,6 +22,6 @@ public final class DivinityItem extends Item {
                 net.minecraft.network.chat.Component.keybind("key.hypercrown.move_4")).withStyle(net.minecraft.ChatFormatting.GOLD));
     }
 
-    @Override public boolean onDroppedByPlayer(ItemStack stack, Player player) { return false; }
+    @Override public boolean onDroppedByPlayer(ItemStack stack, Player player) { return DivineRules.preventDrop(player); }
     @Override public boolean canFitInsideContainerItems() { return false; }
 }

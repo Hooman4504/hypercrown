@@ -182,6 +182,18 @@ public final class DivineTests {
             h.assertTrue(Teams.of(p)==null,"cannot join during hunt");
             d.playedMs=5000;
             var vault=d.vault;
+            h.assertTrue(!com.hooman.hypercrown.gem.StarterGems.grant(p,CatastropheGem.FROST_TOPAZ),"late starter while chosen");
+            var spare=vault.getItem(19).get(net.minecraft.core.component.DataComponents.CONTAINER).stream().toList();
+            var enchants=p.registryAccess();
+            h.assertTrue(spare.get(5).getEnchantments().getLevel(enchants.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION))==4,"blast spare");
+            h.assertTrue(spare.get(15).getEnchantments().getLevel(enchants.holderOrThrow(com.hooman.wintersmp.combat.Lunge.LUNGE))==3,"spear lunge");
+            h.assertTrue(spare.get(20).get(net.minecraft.core.component.DataComponents.FIREWORKS).flightDuration()==3,"long flight");
+            var heldKey=inv.removeItemNoUpdate(inv.findSlotMatchingItem(ReliquaryItem.key(d.quests.get(p.getUUID()))));
+            p.containerMenu.setCarried(heldKey);
+            for(int step=0;step<10;step++) ReliquaryItem.reconcile(p,d,true);
+            h.assertTrue(p.containerMenu.getCarried()==heldKey && !heldKey.isEmpty() && inv.countItem(heldKey.getItem())==0,"cursor stays stable");
+            p.containerMenu.setCarried(ItemStack.EMPTY);
+            inv.add(heldKey);
             var patterns=vault.getItem(5).get(net.minecraft.core.component.DataComponents.BANNER_PATTERNS);
             h.assertTrue(patterns!=null && patterns.layers().size()==5,"loom shield");
             for(int slot=14;slot<=20;slot++) {
@@ -214,6 +226,16 @@ public final class DivineTests {
             h.assertTrue(b.getInventory().countItem(Items.NETHERITE_HELMET)==1 && b.getInventory().countItem(Items.NETHERITE_SWORD)==0
                     && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==0,"deliver unclaimed items once");
             d.playedMs=0;
+            var solo=candidate(h,"divine_skip");
+            d.phase=DivineData.Phase.OPEN;
+            d.chosen=null;
+            d.quests.clear();
+            var entry=new DivineData.Entry(UUID.randomUUID(),solo.getMainHandItem().copy());
+            d.quests.put(solo.getUUID(),entry);
+            solo.getInventory().setItem(0,Trials.token(entry));
+            server.getCommands().performPrefixedCommand(solo.createCommandSourceStack().withPermission(2),"winter honored skip");
+            h.assertTrue(d.phase==DivineData.Phase.READY && entry.trials==5 && d.chosen.equals(solo.getUUID()),"solo skip");
+            d.packingUntil=0;
         } finally {
             d.quests.clear(); d.returns.clear(); d.rewards.clear(); d.shrine=null; d.chosen=null; d.altar=null;
             d.phase=DivineData.Phase.OPEN; d.weakened=false; d.tick=0; d.season=0; d.until=0;
@@ -326,7 +348,7 @@ public final class DivineTests {
         var far=DivineMoves.launch(new net.minecraft.world.phys.Vec3(1,0,0),40,false,false);
         var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),false);
         h.assertTrue(up.y>2.5 && far.x>3 && far.x<3.9,"long grapple launch");
-        h.assertTrue(bounce.x==-.65 && bounce.z==.35 && bounce.y>1,"directional bounce");
+        h.assertTrue(bounce.x<-.65 && bounce.z>.35 && bounce.y>1.7,"directional bounce");
         var p=candidate(h,"sun_test");
         var d=new DivineData();
         var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);

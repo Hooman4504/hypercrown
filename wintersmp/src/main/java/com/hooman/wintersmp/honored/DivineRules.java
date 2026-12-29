@@ -92,6 +92,8 @@ public final class DivineRules {
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if(p.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME))==0)
+            CrownSpawn.arrive(p);
         var d=DivineData.get(p.server);
         if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
         ReliquaryItem.reconcile(p,d,true);
@@ -175,6 +177,7 @@ public final class DivineRules {
 
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
+            if(!e.isEndConquered()) CrownSpawn.arrive(p);
             Restoration.respawned(p);
             var d=DivineData.get(p.server);
             if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
@@ -188,6 +191,7 @@ public final class DivineRules {
             var d=DivineData.get(p.server);
             reconcileGem(p,d.quests.get(p.getUUID()),true);
             ReliquaryItem.reconcile(p,d,true);
+            p.inventoryMenu.sendAllDataToRemote();
         }
     }
 
@@ -197,6 +201,10 @@ public final class DivineRules {
         boolean box=stack.getItem() instanceof ReliquaryItem;
         if(!box && !(stack.getItem() instanceof DivinityItem)) return true;
         var d=DivineData.get(p.server);
+        if(slot<0) {
+            recoverDrop(p);
+            return false;
+        }
         if(box && (d.vault==null || !d.vault.stillValid(p))) return false;
         var q=d.quests.get(p.getUUID());
         if(q==null || q.revealAt!=0 || !p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
@@ -214,10 +222,23 @@ public final class DivineRules {
     @SubscribeEvent public static void toss(ItemTossEvent e) {
         if (e.getPlayer() instanceof ServerPlayer p && bound(e.getEntity().getItem())) {
             e.setCanceled(true);
-            if(e.getEntity().getItem().getItem() instanceof DivinityItem)
-                reconcileGem(p,DivineData.get(p.server).quests.get(p.getUUID()),true);
-            else p.getInventory().add(e.getEntity().getItem());
+            var item=e.getEntity().getItem();
+            if(temporary(item)) p.getInventory().add(item);
+            else recoverDrop(p);
+
         }
+    }
+
+    public static void recoverDrop(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        reconcileGem(p,d.quests.get(p.getUUID()),true);
+        ReliquaryItem.reconcile(p,d,true);
+        p.containerMenu.sendAllDataToRemote();
+    }
+
+    public static boolean preventDrop(net.minecraft.world.entity.player.Player player) {
+        if(player instanceof ServerPlayer p) p.containerMenu.sendAllDataToRemote();
+        return false;
     }
 
     static boolean locked(ServerPlayer p) {

@@ -44,7 +44,7 @@ public final class ReliquaryItem extends Item {
     }
 
     @Override public boolean canFitInsideContainerItems() { return false; }
-    @Override public boolean onDroppedByPlayer(ItemStack stack, Player player) { return false; }
+    @Override public boolean onDroppedByPlayer(ItemStack stack, Player player) { return DivineRules.preventDrop(player); }
 
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         ItemStack stack=player.getItemInHand(hand);
@@ -75,7 +75,8 @@ public final class ReliquaryItem extends Item {
         boolean found=false;
         if(cursor.getItem() instanceof ReliquaryItem) {
             found=Trials.belongs(cursor,q);
-            p.containerMenu.setCarried(found?key(q):ItemStack.EMPTY);
+            if(!found) p.containerMenu.setCarried(ItemStack.EMPTY);
+            else if(cursor.getCount()!=1) p.containerMenu.setCarried(key(q));
         }
         for(int i=0;i<inv.getContainerSize();i++) {
             var item=inv.getItem(i);
@@ -86,6 +87,9 @@ public final class ReliquaryItem extends Item {
                 if(item.getCount()!=1) inv.setItem(i,key(q));
             }
         }
+        var chest=p.getEnderChestInventory();
+        for(int i=0;i<chest.getContainerSize();i++)
+            if(chest.getItem(i).getItem() instanceof ReliquaryItem) chest.setItem(i,ItemStack.EMPTY);
         if(q!=null && !found && (recover || d.pendingKey)) {
             int free=inv.getFreeSlot();
             if(free>=0) inv.setItem(free,key(q));

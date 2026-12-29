@@ -23,7 +23,10 @@ public abstract class DivineMenuMixin {
         boolean swap=type==ClickType.SWAP && (button==40 || button>=0 && button<9)
                 && DivineRules.bound(player.getInventory().getItem(button));
         if (carried && (!inventory || type==ClickType.QUICK_CRAFT)
-                || target && (type==ClickType.THROW || type==ClickType.QUICK_MOVE || type==ClickType.CLONE)
-                || swap && !inventory) ci.cancel();
+                || target && (type==ClickType.THROW || type==ClickType.QUICK_MOVE && menu!=player.inventoryMenu || type==ClickType.CLONE)
+                || swap && !inventory) {
+            ci.cancel();
+            if(player instanceof net.minecraft.server.level.ServerPlayer) menu.sendAllDataToRemote();
+        }
     }
 }

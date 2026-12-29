@@ -1,6 +1,5 @@
 package com.hooman.wintersmp.honored;
 
-import com.hooman.hypercrown.block.AltarStructure;
 import com.hooman.hypercrown.block.ForgingAltarBlock;
 import com.hooman.hypercrown.quest.ForgingQuests;
 import com.hooman.hypercrown.quest.WeaponQuestData;
@@ -41,20 +40,17 @@ public final class CrownSpawn {
         var data=WeaponQuestData.get(server);
         if(data.altarPlaced() || data.altar()!=null || !ForgingQuests.enabled()) return;
         ServerLevel level=server.overworld();
-        if(!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(
-                ResourceLocation.withDefaultNamespace("pale_oak_log"))) return;
-        var garden=ResourceLocation.withDefaultNamespace("pale_garden");
-        var match=level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream().noneMatch(b->b.is(garden)) ? null : level.findClosestBiome3d(b->b.is(garden),new BlockPos(0,95,0),4096,32,64);
-        // A biome search can return a distant, ungenerated chunk. Height queries there
-        // report the minimum build height until the terrain is actually available.
-        if(match!=null) level.getChunkAt(match.getFirst());
-        BlockPos floor=match==null?AltarStructure.findSite(level):
-                level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,match.getFirst()).below();
-        if(floor.getY()<level.getMinBuildHeight()) return;
-        while(floor.getY()>level.getMinBuildHeight()+1 && (level.getBlockState(floor).is(net.minecraft.tags.BlockTags.LOGS)
-                || level.getBlockState(floor).canBeReplaced())) floor=floor.below();
-        if(floor.getY()+38>=level.getMaxBuildHeight() || !level.getWorldBorder().isWithinBounds(floor)) return;
-        build(level,floor);
+        level.getChunkAt(BlockPos.ZERO);
+        BlockPos floor=surface(level,BlockPos.ZERO);
+        int height=Math.min(floor.getY(),level.getMaxBuildHeight()-39);
+        build(level,new BlockPos(0,height,0));
+    }
+
+    private static BlockPos surface(ServerLevel level,BlockPos pos) {
+        var top=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos).below();
+        while(top.getY()>level.getMinBuildHeight()+1 && level.getBlockState(top).is(net.minecraft.tags.BlockTags.LOGS))
+            top=top.below();
+        return top;
     }
 
     private static void set(ServerLevel level,BlockPos pos,Block block) {
@@ -68,17 +64,37 @@ public final class CrownSpawn {
             for(int z=(floor.getZ()-26)>>4;z<=((floor.getZ()+26)>>4);z++)
                 level.getChunk(x,z);
         var template=level.getStructureManager().get(WinterSmp.id("pale_court")).orElseThrow();
-        for(int x=-16;x<=16;x++) for(int z=-16;z<=16;z++) {
-            if(Math.hypot(x,z)>17) continue;
-            var ground=floor.offset(x,0,z);
-            int surface=level.getHeight(Heightmap.Types.MOTION_BLOCKING,x+floor.getX(),z+floor.getZ());
-            for(int y=ground.getY()+1;y<Math.min(surface,ground.getY()+37);y++)
-                set(level,ground.atY(y),Blocks.AIR);
-            for(int y=surface;y<ground.getY();y++)
-                set(level,ground.atY(y),y<ground.getY()-2?Blocks.STONE:Blocks.DIRT);
-            set(level,ground,Blocks.GRASS_BLOCK);
+        boolean island=!level.getBlockState(floor).getFluidState().isEmpty();
+        // Taper the courtyard into the local slope. Use the existing biome's surface.
+        for(int x=-26;x<=26;x++) for(int z=-26;z<=26;z++) {
+            double radius=Math.hypot(x,z);
+            if(radius>=26) continue;
+            var base=floor.offset(x,0,z);
+            var natural=surface(level,base);
+            var top=level.getBlockState(natural);
+            if(!top.getFluidState().isEmpty() && (island || radius<=17)) {
+                double angle=Math.atan2(z,x);
+                double shore=23.5+Math.sin(angle*5)+.75*Math.cos(angle*9);
+                if(radius>shore) continue;
+                int bed=level.getHeight(Heightmap.Types.OCEAN_FLOOR,base.getX(),base.getZ());
+                int beach=Math.max(floor.getY(),natural.getY());
+                for(int fill=bed;fill<beach;fill++)
+                    set(level,base.atY(fill),fill<beach-2?Blocks.STONE:Blocks.GRAVEL);
+                set(level,base.atY(beach),radius>shore-3?Blocks.SAND:Blocks.STONE);
+                continue;
+            }
+            double blend=Math.clamp((radius-17)/9,0,1);
+            double weight=blend*blend*(3-2*blend);
+            int y=(int)Math.round(floor.getY()+(natural.getY()-floor.getY())*weight);
+            if(radius>17 && y==natural.getY()) continue;
+            int ceiling=level.getHeight(Heightmap.Types.MOTION_BLOCKING,base.getX(),base.getZ());
+            for(int clear=y+1;clear<ceiling;clear++) set(level,base.atY(clear),Blocks.AIR);
+            for(int fill=natural.getY()+1;fill<y;fill++) set(level,base.atY(fill),Blocks.STONE);
+            Block cover=top.is(Blocks.SAND) || top.is(Blocks.RED_SAND) || top.is(Blocks.SNOW_BLOCK)
+                    || top.is(Blocks.STONE) ? top.getBlock() : Blocks.GRASS_BLOCK;
+            if(!top.getFluidState().isEmpty()) cover=Blocks.STONE_BRICKS;
+            set(level,base.atY(y),cover);
         }
-        plantBorder(level,floor);
         BlockPos corner=floor.offset(-16,0,-16);
         template.placeInWorld(level,corner,corner,new StructurePlaceSettings().setIgnoreEntities(true),level.random,2);
         var altar=ForgingAltarBlock.relocate(level.getServer(),floor);
@@ -125,35 +141,21 @@ public final class CrownSpawn {
         level.setBlock(stand,Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING,Direction.SOUTH)
                 .setValue(LecternBlock.HAS_BOOK,true),2);
         if(level.getBlockEntity(stand) instanceof LecternBlockEntity book) book.setBook(chronicle());
-        // Face the entrance from the approach instead of centering the spawn radius on the roof.
-        level.setDefaultSpawnPos(floor.offset(0,1,13),180f);
+        // The raised central altar occupies the first three blocks.
+        level.setDefaultSpawnPos(floor.above(4),180f);
         DivineShrine.prepare(level,DivineData.get(level.getServer()));
         WinterSmp.LOGGER.info("Pale Court at {} with upper shrine at {}",altar,top);
     }
 
-    private static void plantBorder(ServerLevel level,BlockPos floor) {
-        var registry=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
-        var log=registry.get(ResourceLocation.withDefaultNamespace("pale_oak_log"));
-        var leaves=registry.get(ResourceLocation.withDefaultNamespace("pale_oak_leaves"));
-        if(log==Blocks.AIR || !(leaves instanceof LeavesBlock)) return;
-        var canopy=leaves.defaultBlockState().setValue(LeavesBlock.PERSISTENT,true);
-        for(int i=0;i<24;i++) {
-            if(i%6==0) continue;
-            double a=Math.PI*i/12;
-            int radius=20+i%3;
-            var pos=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                    floor.offset((int)Math.round(radius*Math.cos(a)),0,(int)Math.round(radius*Math.sin(a))));
-            if(!level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.DIRT)) continue;
-            int height=6+i%4;
-            for(int y=0;y<height;y++) for(int x=0;x<=1;x++) for(int z=0;z<=1;z++) {
-                var b=pos.offset(x,y,z);
-                if(level.getBlockState(b).canBeReplaced()) set(level,b,log);
-            }
-            for(int y=-2;y<=1;y++) for(int x=-3;x<=4;x++) for(int z=-3;z<=4;z++) {
-                var b=pos.offset(x,height+y,z);
-                if(Math.hypot(x-.5,z-.5)<(y==1?2.7:4) && level.isEmptyBlock(b)) level.setBlock(b,canopy,2);
-            }
-        }
+    static void arrive(ServerPlayer player) {
+        var level=player.server.overworld();
+        if(player.level()!=level || player.getRespawnPosition()!=null) return;
+        var altar=WeaponQuestData.get(player.server).altar();
+        if(altar==null || altar.getX()!=0 || altar.getZ()!=0 || !altar.above().equals(level.getSharedSpawnPos())
+                || !level.getBlockState(altar.above(22)).is(Blocks.LODESTONE)) return;
+        var feet=altar.above();
+        if(level.isEmptyBlock(feet) && level.isEmptyBlock(feet.above()) && !level.isEmptyBlock(altar))
+            player.connection.teleport(.5,feet.getY(),.5,180,0);
     }
 
     static ItemStack chronicle() {

@@ -137,13 +137,11 @@ public final class DivineMoves {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
             d.slamming=!p.onGround() && dir.y<-.42;
-            d.reboundRequested=p.isShiftKeyDown();
             Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
             d.carry=launch.multiply(1,0,1);
             d.lastGrapplePos=p.position();
             p.setDeltaMovement(launch);
             if(d.slamming) {
-                d.reboundRequested|=p.isShiftKeyDown();
                 p.fallDistance=0;
             }
             p.hurtMarked=true;
@@ -185,9 +183,10 @@ public final class DivineMoves {
 
     static Vec3 rebound(Vec3 carry,boolean weak) {
         Vec3 flat=carry==null?Vec3.ZERO:carry.multiply(1,0,1);
-        double limit=weak?.8:1.85;
+        double limit=weak?.8:3.15;
+        if(!weak) flat=flat.scale(1.28);
         if(flat.length()>limit) flat=flat.normalize().scale(limit);
-        return flat.add(0,weak?.74:1.32,0);
+        return flat.add(0,weak?.74:1.76,0);
     }
 
     static void tick(ServerPlayer p,DivineData d) {
@@ -203,7 +202,7 @@ public final class DivineMoves {
         if(d.lastGrapplePos!=null) {
             Vec3 step=p.position().subtract(d.lastGrapplePos).multiply(1,0,1);
             if(step.lengthSqr()>16) d.carry=Vec3.ZERO;
-            else if(step.lengthSqr()>.0001 || p.horizontalCollision || descending && !p.onGround()) d.carry=step;
+            else if(!p.onGround() && (step.lengthSqr()>.0001 || p.horizontalCollision || descending)) d.carry=step;
         }
         d.lastGrapplePos=p.position();
         if(!p.onGround()) {
@@ -214,7 +213,6 @@ public final class DivineMoves {
                 p.hurtMarked=true;
             }
             if(d.slamming) {
-                d.reboundRequested|=p.isShiftKeyDown();
                 p.fallDistance=0;
             }
         } else if(d.airborne) {
@@ -223,7 +221,7 @@ public final class DivineMoves {
                 DivineRules.slam(p,d);
                 p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),SoundSource.PLAYERS,.62f,.75f);
                 d.slamming=false;
-                if(!(d.reboundRequested || p.isShiftKeyDown()) || d.pulseReady>System.currentTimeMillis()) return;
+                if(!p.isShiftKeyDown() || d.pulseReady>System.currentTimeMillis()) return;
                 d.pulseReady=System.currentTimeMillis()+1000L*DivineRules.cooldown(d);
                 d.bouncing=false;
                 d.reboundY=p.getY();

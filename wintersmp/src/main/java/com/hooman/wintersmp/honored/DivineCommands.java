@@ -46,6 +46,20 @@ public final class DivineCommands {
                 })));
         e.getDispatcher().register(literal("winter").requires(s -> s.hasPermission(2))
                 .then(literal("honored")
+                        .then(literal("skip").executes(c -> {
+                            var p=c.getSource().getPlayerOrException();
+                            var d=DivineData.get(p.server);
+                            var q=d.quests.get(p.getUUID());
+                            if(d.phase!=Phase.OPEN || q==null || q.revealAt!=0 || d.quests.size()!=1
+                                    || d.fighter!=null || Trials.gemSlot(p.getInventory(),q)<0) {
+                                c.getSource().sendFailure(Component.literal("Finish the oath first. Skip requires a solo trial outside the arena with Divinitas."));
+                                return 0;
+                            }
+                            q.owed=0;
+                            q.trials=4;
+                            Trials.select(p,d,q);
+                            return 1;
+                        }))
                         .then(literal("shrine").then(argument("pos",BlockPosArgument.blockPos()).executes(c -> {
                             var s=c.getSource();
                             var d=DivineData.get(s.getServer());

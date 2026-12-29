@@ -149,28 +149,34 @@ final class Trials {
             int count = 0;
             for (ItemStack s : inv.items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) count += s.getCount();
             if (count < 4) return "fragments";
-            for (ItemStack s : inv.items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) s.setCount(0);
-            DivineArena.reset(p.server,d,true);
-            d.chosen = p.getUUID();
-            d.phase = Phase.READY;
-            d.packingUntil = System.currentTimeMillis() + 15*60_000L;
-            broadcast(p.server,"blessed");
-            d.quests.forEach((id,other) -> {
-                if(id.equals(d.chosen)) return;
-                var refund=other.original.copy();
-                // Preserve every gameplay component. Stamp the refund once, before queuing it,
-                // so a full inventory or reconnect can't produce a second valid identity.
-                GemDuplicates.spend(p.server,refund);
-                refund.remove(com.hooman.hypercrown.registry.ModRegistries.GEM_IDENTITY.get());
-                GemDuplicates.stamp(p.server,refund);
-                d.returns.put(id,refund);
-            });
-            d.quests.keySet().removeIf(id -> !id.equals(d.chosen));
+            select(p,d,q);
+            return null;
         } else {
             if (!pay(inv,switch (q.trials) { case 0 -> CALL; case 1 -> WORLD; default -> SACRIFICE; })) return "price";
         }
         complete(p,d,q);
         return null;
+    }
+
+    static void select(ServerPlayer p,DivineData d,Entry q) {
+        for (ItemStack s : p.getInventory().items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) s.setCount(0);
+        DivineArena.reset(p.server,d,true);
+        d.chosen = p.getUUID();
+        d.phase = Phase.READY;
+        d.packingUntil = System.currentTimeMillis() + 15*60_000L;
+        broadcast(p.server,"blessed");
+        d.quests.forEach((id,other) -> {
+            if(id.equals(d.chosen)) return;
+            var refund=other.original.copy();
+            // Preserve every gameplay component. Stamp the refund once, before queuing it,
+            // so a full inventory or reconnect can't produce a second valid identity.
+            GemDuplicates.spend(p.server,refund);
+            refund.remove(com.hooman.hypercrown.registry.ModRegistries.GEM_IDENTITY.get());
+            GemDuplicates.stamp(p.server,refund);
+            d.returns.put(id,refund);
+        });
+        d.quests.keySet().removeIf(id -> !id.equals(d.chosen));
+        complete(p,d,q);
     }
 
     static void deliver(ServerPlayer p,Entry q,DivineData d) {

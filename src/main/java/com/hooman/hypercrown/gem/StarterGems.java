@@ -55,7 +55,7 @@ public final class StarterGems {
 
     /** Whether this player still has a starter gem to receive. */
     public static boolean owed(ServerPlayer player) {
-        return mode() != StarterMode.OFF && !(player instanceof FakePlayer) && !CrownWorldData.get(player.getServer()).starterGranted(player.getUUID());
+        return !com.hooman.hypercrown.event.CrownContest.excluded(player) && mode() != StarterMode.OFF && !(player instanceof FakePlayer) && !CrownWorldData.get(player.getServer()).starterGranted(player.getUUID());
     }
 
     @SubscribeEvent
@@ -163,7 +163,7 @@ public final class StarterGems {
      * waits for them. False if they already had one (or starter gems are off), in which case nothing is given.
      */
     public static boolean grant(ServerPlayer player, CatastropheGem gem) {
-        if (mode() == StarterMode.OFF) return false;
+        if (com.hooman.hypercrown.event.CrownContest.excluded(player) || mode() == StarterMode.OFF) return false;
         if (!CrownWorldData.get(player.getServer()).recordStarter(player.getUUID())) return false; // recorded first: one per player
         closed(player); // chosen: no longer kept safe
         ItemStack stack = gem.stack();

@@ -33,6 +33,7 @@ public final class GemActivationHandler {
     private GemActivationHandler() {}
 
     public static void activate(ServerPlayer player, GemActivationPayload payload) {
+        if (com.hooman.hypercrown.event.CrownContest.excluded(player)) return;
         if (!HypercrownConfig.GEMS_ENABLED.get()) {
             message(player, "message.hypercrown.gem.disabled");
             return;
@@ -144,6 +145,10 @@ public final class GemActivationHandler {
     }
 
     public static void tick(ServerPlayer player) {
+        if (CHARGING.containsKey(player.getUUID()) && com.hooman.hypercrown.event.CrownContest.excluded(player)) {
+            cancel(player);
+            return;
+        }
         Charge charge = CHARGING.get(player.getUUID());
         if (charge == null) return;
         ItemStack held = player.getItemInHand(charge.offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
