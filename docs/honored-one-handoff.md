@@ -1,6 +1,6 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.15
+## Winter SMP 0.2.0-honored.16
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.2 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
@@ -10,7 +10,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - The offering leaves the hotbar at the beginning. The gold projection rises and circles the bearer before two fractures and the shatter. The real Divinitas arrives in the offhand at tick 231. An occupied offhand moves to the old slot or a free slot. Delivery waits safely when full.
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
-- The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. The two charges, pull strength and rebound cooldown are unchanged.
+- The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
 - 21 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
 - Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
 

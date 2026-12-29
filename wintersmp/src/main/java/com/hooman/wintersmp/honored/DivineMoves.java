@@ -135,16 +135,19 @@ public final class DivineMoves {
             d.landingEnd=0;
         } else {
             Vec3 dir=end.subtract(eye).normalize();
-            double power=Math.min(d.weakened?1.1:2.15,eye.distanceTo(end)*.23);
+            double distance=eye.distanceTo(end);
             d.slamming=!p.onGround() && dir.y<-.42;
             d.reboundRequested=p.isShiftKeyDown();
-            p.setDeltaMovement(dir.x*power,d.slamming?-2.35:Math.clamp(dir.y*power+.44,-.45,1.16),dir.z*power);
+            Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
+            d.carry=launch.multiply(1,0,1);
+            d.lastGrapplePos=p.position();
+            p.setDeltaMovement(launch);
             if(d.slamming) {
                 d.reboundRequested|=p.isShiftKeyDown();
                 p.fallDistance=0;
             }
             p.hurtMarked=true;
-            d.landingEnd=p.server.getTickCount()+40;
+            d.landingEnd=p.server.getTickCount()+75;
             d.airborne=!p.onGround();
         }
         DivineFx.send(p,DivineFx.CHAIN,eye.add(0,-.32,0),end,
@@ -174,6 +177,19 @@ public final class DivineMoves {
         }
     }
 
+    static Vec3 launch(Vec3 dir,double distance,boolean weak,boolean slam) {
+        double speed=Math.min(weak?1.1:3.55,distance*.27);
+        double lift=Math.clamp(dir.y*speed+.44,-.45,weak?1.16:Math.min(2.75,Math.sqrt(.19*distance)));
+        return new Vec3(dir.x*speed,slam?-2.35:lift,dir.z*speed);
+    }
+
+    static Vec3 rebound(Vec3 carry,boolean weak) {
+        Vec3 flat=carry==null?Vec3.ZERO:carry.multiply(1,0,1);
+        double limit=weak?.8:1.85;
+        if(flat.length()>limit) flat=flat.normalize().scale(limit);
+        return flat.add(0,weak?.74:1.32,0);
+    }
+
     static void tick(ServerPlayer p,DivineData d) {
         if(!equipped(p,d)) { d.clearMoves(); return; }
         int tick=p.server.getTickCount();
@@ -182,11 +198,19 @@ public final class DivineMoves {
             d.landingEnd=0;
             return;
         }
+        // Remote players send positions. Their server velocity can be zero on the impact tick.
+        boolean descending=d.lastGrapplePos==null ? p.getDeltaMovement().y<0 : p.getY()<d.lastGrapplePos.y;
+        if(d.lastGrapplePos!=null) {
+            Vec3 step=p.position().subtract(d.lastGrapplePos).multiply(1,0,1);
+            if(step.lengthSqr()>16) d.carry=Vec3.ZERO;
+            else if(step.lengthSqr()>.0001 || p.horizontalCollision || descending && !p.onGround()) d.carry=step;
+        }
+        d.lastGrapplePos=p.position();
         if(!p.onGround()) {
             d.airborne=true;
-            if(!d.slamming && p.isShiftKeyDown() && p.getDeltaMovement().y<=0 && d.pulseReady<=System.currentTimeMillis()) {
+            if(!d.slamming && p.isShiftKeyDown() && descending && d.pulseReady<=System.currentTimeMillis()) {
                 d.slamming=true;
-                p.setDeltaMovement(p.getDeltaMovement().multiply(.7,0,.7).add(0,-2.35,0));
+                p.setDeltaMovement((d.carry==null?Vec3.ZERO:d.carry).add(0,-2.35,0));
                 p.hurtMarked=true;
             }
             if(d.slamming) {
@@ -205,7 +229,7 @@ public final class DivineMoves {
                 d.reboundY=p.getY();
                 d.reboundLevel=p.level().dimension();
                 d.reboundEnd=tick+55;
-                p.setDeltaMovement(0,d.weakened?.74:1.12,0);
+                p.setDeltaMovement(rebound(d.carry,d.weakened));
                 p.hurtMarked=true;
                 if(d.usedSecond) d.secondReady=0;
                 else d.chainReady=0;

@@ -174,6 +174,12 @@ public final class DivineIntegration {
         return e.isCanceled();
     }
 
+    public static void showShield(ServerPlayer p) {
+        var d=data(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,d.vault.removeItemNoUpdate(5));
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,0);
+    }
+
     public static void testBed(ServerPlayer p) {
         var head=data(p).altar.offset(42,3,0);
         var level=p.serverLevel();

@@ -138,6 +138,11 @@ final class DivineShots {
         UiShots.step("honored_sunline",mc -> net.minecraft.client.KeyMapping.click(
                 com.hooman.hypercrown.client.ClientSetup.MOVE_1.getKey()),4);
         UiShots.act(mc -> UiShots.server(mc,DivineIntegration::checkMoves),10);
+        UiShots.step("honored_shield",mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            UiShots.server(mc,DivineIntegration::showShield);
+        },22);
+        UiShots.act(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON),5);
         UiShots.step("honored_gems",mc -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(
                 net.minecraft.network.chat.Component.translatable("divine.wintersmp.title")) {
             @Override public void render(net.minecraft.client.gui.GuiGraphics g,int x,int y,float partial) {

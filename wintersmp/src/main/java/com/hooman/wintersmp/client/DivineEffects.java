@@ -545,19 +545,23 @@ public final class DivineEffects {
         // Feed links through the hand at a fixed spacing, keeping the head locked to the target.
         // Bridge the partial link at the grip as each full link feeds out.
         double grip=.08+(reach-.08)%.22;
-        bar(out,start.add(direction.scale(grip*.5)),direction,across,grip*.5,.02,GOLD,alpha);
+        bar(out,start.add(direction.scale(grip*.5)),direction,across,grip*.5,.009,PALE,alpha);
         for(int i=0;reach-i*.22>.08;i++) {
             double distance=reach-i*.22;
             Vec3 center=start.add(direction.scale(distance));
-            double width=(i&1)==0?.046:.019;
+            double width=(i&1)==0?.021:.009;
             for(int sign:new int[]{-1,1}) {
                 Vec3 edge=center.add(across.scale(width*sign));
-                bar(out,edge,direction,across,.094,.014,sign>0?WHITE:GOLD,alpha);
+                bar(out,edge,direction,across,.094,.008,sign>0?WHITE:GOLD,alpha);
                 Vec3 cap=center.add(direction.scale(.111*sign));
-                bar(out,cap,direction,across,.018,width,PALE,alpha);
+                bar(out,cap,direction,across,.018,width,WHITE,alpha);
             }
         }
-        spear(out,tip,direction,Math.min(.082,reach*.055),alpha);
+        // Bright pulses travel toward the hook on cast and back to the palm on retrieval.
+        double phase=(age<8?age:16-age)*.38;
+        for(double d=.35+phase%1.35;d<reach;d+=1.35)
+            square(out,start.add(direction.scale(d)),left,up,.064,WHITE,alpha);
+        spear(out,tip,direction,Math.min(.062,reach*.055),alpha);
         double hit=(age-2)/5;
         if(hit>=0 && hit<1) {
             for(int i=0;i<12;i++) {

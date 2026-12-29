@@ -182,6 +182,12 @@ public final class DivineTests {
             h.assertTrue(Teams.of(p)==null,"cannot join during hunt");
             d.playedMs=5000;
             var vault=d.vault;
+            var patterns=vault.getItem(5).get(net.minecraft.core.component.DataComponents.BANNER_PATTERNS);
+            h.assertTrue(patterns!=null && patterns.layers().size()==5,"loom shield");
+            for(int slot=14;slot<=20;slot++) {
+                var contents=vault.getItem(slot).get(net.minecraft.core.component.DataComponents.CONTAINER);
+                h.assertTrue(contents!=null && contents.stream().filter(s->!s.isEmpty()).count()==27,"supply box "+slot);
+            }
             vault.removeItemNoUpdate(4);
             h.assertTrue(!d.complete(d.until) && !Honored.pass(p,p,d,105),"offline time and self kill");
             b.getInventory().setItem(7,new ItemStack(ModRegistries.HYPERCROWN.get()));
@@ -316,6 +322,11 @@ public final class DivineTests {
 
     @GameTest(template="test_floor",batch="winter_divine")
     public static void moveBalance(GameTestHelper h) {
+        var up=DivineMoves.launch(new net.minecraft.world.phys.Vec3(0,1,0),40,false,false);
+        var far=DivineMoves.launch(new net.minecraft.world.phys.Vec3(1,0,0),40,false,false);
+        var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),false);
+        h.assertTrue(up.y>2.5 && far.x>3 && far.x<3.9,"long grapple launch");
+        h.assertTrue(bounce.x==-.65 && bounce.z==.35 && bounce.y>1,"directional bounce");
         var p=candidate(h,"sun_test");
         var d=new DivineData();
         var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);

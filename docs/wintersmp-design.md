@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.2
-- Winter SMP 0.2.0-honored.15
+- Winter SMP 0.2.0-honored.16
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
@@ -32,6 +32,12 @@ In survival, when the Honored One kills a player, vanilla handles immediate resp
 Pristine Catastrophe gems use their original art. The worn, cracked, dormant and broken states add only a fracture layer. The sacrifice starts at the actual damage tier and previews the next stages, capped at broken. Only the display copy takes those hits.
 
 Enhanced gems are placeholders. Winter SMP disables their focusing recipe and creative listing. Their item IDs stay registered for old saves.
+
+### Eclipse of Heaven
+
+Start with a black banner. In the loom, apply a yellow vertical center stripe, yellow diamond, black roundel, white flower charge (flower banner pattern), then a yellow border. Craft the finished banner with a plain shield. The kit adds Mending and Unbreaking III.
+
+Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pearls, Banquet food, Second Chances 24 totems and three stacks of XP bottles, Gale breeze rods, Siege minecarts and ranged weapons, Armory backup gear, and Ascension an elytra surrounded by fireworks. Existing vaults keep their inventory.
 
 ### Operator setup
 
@@ -68,7 +74,7 @@ Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's 
 
 - **Z, use, or left click with the gem in your main hand or with an empty main hand and offhand gem** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
 - **V or Shift + right click** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
-- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. A normal grapple still carries fall risk.
+- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
 - **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
 
 | Test value | Current hunts | Legacy weakened saves |
