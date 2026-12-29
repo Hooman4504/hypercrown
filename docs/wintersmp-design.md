@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.1
-- Winter SMP 0.2.0-honored.11
+- Winter SMP 0.2.0-honored.12
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Operator setup
@@ -34,7 +34,7 @@ Use a fresh test world and matching versions on the server and every client. Kee
 
 Carry any mace, including a plain one. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
 
-The hotbar slot empties as soon as the oath begins. The gold impact awards Divinitas after 215 server ticks (10.75 seconds at 20 TPS). If the original slot fills up, the game looks for another empty slot and retries until one is free. The opening heartbeat and brief gold flash follow the Damage Tilt setting. Set it to zero to disable them. The Divine Powers appear under a golden sky. Nearby players can see the exchange and hear the supplied effects. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
+The hotbar slot empties as soon as the oath begins. The gold impact awards Divinitas after 215 server ticks (10.75 seconds at 20 TPS). If the original slot fills up, the game looks for another empty slot and retries until one is free. The heartbeat after the old gem shatters and the brief gold flash follow the Damage Tilt setting. Set it to zero to disable them. The Divine Powers appear under a golden sky. Nearby players can see the exchange and hear the supplied effects. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
 
 Open the journal with J, use the divine gem before the hunt, or right-click the shrine center. Green counts are ready. Orange counts show what you still need. Stand within four blocks of the shrine to submit offerings from your inventory or hotbar. The journal shows a snapshot when opened. Each trial broadcasts its number anonymously.
 

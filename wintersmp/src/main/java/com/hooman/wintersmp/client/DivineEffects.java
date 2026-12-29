@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ItemParticleOption;
 import org.joml.Vector3f;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -117,15 +118,31 @@ public final class DivineEffects {
     }
 
     // Low-frequency beats in divine_oath. The pulse tightens as the beam breaks.
-    private static final int[] HEARTBEATS={4,22,35,45,55};
+    private static final int FIRST_CRACK=126, SECOND_CRACK=145, SHATTER=161;
+    private static final int[] HEARTBEATS={SHATTER,SHATTER+18,SHATTER+31,SHATTER+41,SHATTER+51};
     private static final DustParticleOptions GOLD_DUST =
             new DustParticleOptions(new Vector3f(1f,.72f,.21f),.95f);
 
     private static void oathImpact(Cast cast,int tick) {
-        if(tick!=67 && tick!=161 && tick!=OATH_REVEAL) return;
-        Vec3 center=cast.fx.end();
-        Vec3 forward=center.subtract(cast.fx.start()).multiply(1,0,1).normalize();
+        Vec3 forward=cast.fx.end().subtract(cast.fx.start()).multiply(1,0,1).normalize();
         Vec3 side=forward.cross(UP);
+        if(tick==FIRST_CRACK || tick==SECOND_CRACK || tick==SHATTER) {
+            var original=new ItemParticleOption(ParticleTypes.ITEM,
+                    net.minecraft.world.item.Item.byId(cast.fx.item()).getDefaultInstance());
+            int fragments=tick==SHATTER?32:5;
+            for(int i=0;i<fragments;i++) {
+                double angle=i*2.39996;
+                Vec3 direction=side.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
+                particle(original,cast.fx.end(),direction.scale(tick==SHATTER?.22:.08),8+i%4);
+            }
+        }
+        if(tick>SHATTER && tick<OATH_REVEAL && tick%2==0) {
+            Vec3 gem=orbit(cast,tick,1f);
+            particle(ParticleTypes.END_ROD,gem,UP.scale(.012),9);
+            particle(GOLD_DUST,gem,UP.scale(.008),10);
+        }
+        if(tick!=67 && tick!=SHATTER && tick!=OATH_REVEAL) return;
+        Vec3 center=tick==OATH_REVEAL?orbit(cast,tick,1f):cast.fx.end();
         boolean reveal=tick==OATH_REVEAL;
         int spokes=reveal?40:22;
         for(int i=0;i<spokes;i++) {
@@ -243,6 +260,35 @@ public final class DivineEffects {
         }
     }
 
+    private static Vec3 orbit(Cast cast,double tick,float partial) {
+        var player=scene.getEntity(cast.fx.caster());
+        if(player==null) return cast.fx.end();
+        Vec3 body=player.getPosition(partial).add(0,player.getBbHeight()*.72,0);
+        Vec3 facing=cast.fx.end().subtract(cast.fx.start()).multiply(1,0,1).normalize();
+        Vec3 side=facing.cross(UP);
+        double progress=Math.clamp((tick-SHATTER)/(OATH_REVEAL-SHATTER),0,1);
+        double angle=2*Math.PI*(.38*progress+.75*progress*progress);
+        double radius=2.15-.87*progress*progress;
+        Vec3 point=body.add(facing.scale(Math.cos(angle)*radius))
+                .add(side.scale(Math.sin(angle)*radius)).add(0,.28*Math.sin(angle),0);
+        double join=Math.min(1,progress*8);
+        return cast.fx.end().lerp(point,join);
+    }
+
+    private static final double[][] CRACK_MAIN={{-.14,.28},{-.08,.16},{-.125,.075},{.035,.015},{0,-.075},{.13,-.23}};
+    private static final double[][] CRACK_BRANCH={{.035,.015},{.095,.105},{.195,.13}};
+    private static final double[][] CRACK_LOWER={{0,-.075},{-.11,-.115},{-.17,-.20}};
+
+    private static void crack(VertexConsumer out, Vec3 pos, Vec3 right, Vec3 up, double[][] points,int tint) {
+        for(int i=1;i<points.length;i++) {
+            Vec3 start=pos.add(right.scale(points[i-1][0])).add(up.scale(points[i-1][1]));
+            Vec3 end=pos.add(right.scale(points[i][0])).add(up.scale(points[i][1]));
+            Vec3 width=right.scale(.010);
+            for(var point:new Vec3[]{start.subtract(width),start.add(width),end.add(width),end.subtract(width)})
+                out.addVertex((float)point.x,(float)point.y,(float)point.z).setColor(tint);
+        }
+    }
+
     @SubscribeEvent public static void draw(RenderLevelStageEvent e) {
         if(active.isEmpty() || e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var mc=Minecraft.getInstance();
@@ -252,15 +298,15 @@ public final class DivineEffects {
         var buffers=mc.renderBuffers().bufferSource();
         for(var c:active) if(c.fx.kind()==OATH) {
             double age=clock-c.born+partial;
-            boolean old=age<167;
-            double scale=old ? Math.clamp((age-78)/19,0,1)*Math.clamp((167-age)/8,0,1)
-                    : Math.clamp((age-173)/14,0,1)*Math.clamp((OATH_REVEAL-age)/13,0,1);
+            boolean old=age<SHATTER;
+            double scale=old ? Math.clamp((age-78)/19,0,1)
+                    : Math.clamp((age-SHATTER+1)/7,0,1)*Math.clamp((OATH_REVEAL-age)/4,0,1);
             if(scale<=0) continue;
-            Vec3 pos=c.fx.end().subtract(eye).add(0,.06*Math.sin(age*.12),0);
+            Vec3 pos=(old?c.fx.end():orbit(c,age,partial)).subtract(eye).add(0,.06*Math.sin(age*.12),0);
             var pose=new com.mojang.blaze3d.vertex.PoseStack();
             pose.translate(pos.x,pos.y,pos.z);
             double yaw=Math.atan2(-pos.x,-pos.z);
-            double turn=old ? (age-97)*.082 : Math.pow(Math.max(0,208-age)/40,2)*6.283;
+            double turn=old ? (age-97)*.082*Math.clamp((FIRST_CRACK-age)/13,0,1) : (age-SHATTER)*.21;
             pose.mulPose(com.mojang.math.Axis.YP.rotation((float)(yaw+turn)));
             if(!old) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(45));
             float size=(float)(scale*(old?.78:1.18));
@@ -278,7 +324,20 @@ public final class DivineEffects {
             int alpha=(int)(255*Math.clamp((c.duration-age)/Math.min(5,c.duration*.25),0,1));
             if(alpha<=0) continue;
             switch(c.fx.kind()) {
-                case OATH -> oath(out,start,end,age,alpha,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
+                case OATH -> {
+                    Vec3 left=new Vec3(e.getCamera().getLeftVector());
+                    Vec3 up=new Vec3(e.getCamera().getUpVector());
+                    oath(out,start,end,age,alpha,left,up);
+                    if(age>=FIRST_CRACK && age<SHATTER) {
+                        Vec3 face=end.scale(1-.095/Math.max(.095,end.length())).add(0,.06*Math.sin(age*.12),0);
+                        int tint=age-FIRST_CRACK<3 || age>=SECOND_CRACK && age-SECOND_CRACK<3 ? 0xffffebc1 : 0xff5a2414;
+                        crack(out,face,left,up,CRACK_MAIN,tint);
+                        if(age>=SECOND_CRACK) {
+                            crack(out,face,left,up,CRACK_BRANCH,tint);
+                            crack(out,face,left,up,CRACK_LOWER,tint);
+                        }
+                    }
+                }
                 case WARD -> ward(out,start,end,age,alpha);
                 case CHAIN -> {
                     var caster=scene.getEntity(c.fx.caster());
@@ -303,7 +362,7 @@ public final class DivineEffects {
     }
 
     private static void oath(VertexConsumer out,Vec3 origin,Vec3 center,double t,int alpha,Vec3 left,Vec3 up) {
-        // The surrender rushes inward, then the replacement gem breaks into sparks.
+        // The light converges as cracks spread through the surrendered gem.
         if(t>=135 && t<163) {
             double f=Math.sin(Math.PI*(t-135)/28);
             for(int i=0;i<48;i++) {
