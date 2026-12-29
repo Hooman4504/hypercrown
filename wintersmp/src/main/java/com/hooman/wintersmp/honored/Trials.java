@@ -178,6 +178,7 @@ final class Trials {
     static void select(ServerPlayer p,DivineData d,Entry q) {
         for (ItemStack s : p.getInventory().items) if (s.is(WinterRegistries.FRAGMENT.get()) && belongs(s,q)) s.setCount(0);
         DivineArena.reset(p.server,d,true);
+        d.previousHolder=null; d.returnOfferUntil=0;
         d.chosen = p.getUUID();
         d.phase = Phase.READY;
         d.packingUntil = System.currentTimeMillis() + 15*60_000L;

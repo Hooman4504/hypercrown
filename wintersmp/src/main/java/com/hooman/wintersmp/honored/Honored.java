@@ -213,6 +213,8 @@ public final class Honored {
                 || killer==fallen || hasCrown(killer)) return false;
         closeVault(fallen);
         d.quests.remove(d.chosen);
+        d.previousHolder=fallen.getUUID();
+        d.returnOfferUntil=0;
         d.chosen=killer.getUUID();
         var q=new Entry(UUID.randomUUID(),ItemStack.EMPTY);
         q.trials=5;
@@ -431,6 +433,7 @@ public final class Honored {
         }
         if (d.finished() && d.season!=CrownWorldData.get(server).season()) {
             d.phase=Phase.OPEN;
+            d.previousHolder=null; d.returnOfferUntil=0;
             d.chosen=null;
             d.setDirty();
         }

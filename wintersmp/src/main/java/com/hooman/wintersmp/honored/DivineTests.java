@@ -216,6 +216,7 @@ public final class DivineTests {
             h.assertTrue(inv.countItem(WinterRegistries.DIVINITAS.get())==0 && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1,"one owner");
             d.playedMs=DivineData.MIN_PLAY_MS;
             var saved=DivineData.load(d.save(new CompoundTag(),server.registryAccess()),server.registryAccess());
+            h.assertTrue(p.getUUID().equals(saved.previousHolder) && saved.returnOfferUntil==0,"previous bearer persists without an active offer");
             h.assertTrue(saved.complete(d.until) && !saved.complete(d.until-1) && saved.vault.getItem(4).isEmpty(),"both clocks and vault persist");
             Honored.end(server,d);
             Honored.reconcile(b,d);
@@ -343,6 +344,25 @@ public final class DivineTests {
         h.assertTrue(inv.getItem(0).is(Items.STONE) && inv.getItem(4).is(Items.SHIELD) && Trials.belongs(inv.getItem(40),entry),"preserve replacement");
         h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
                 && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(40),q),"sapphire exchanged once");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void giftDelivery(GameTestHelper h) {
+        var a=candidate(h,"gift_sender");
+        var b=candidate(h,"gift_receiver");
+        var inv=b.getInventory();
+        a.getInventory().setItem(0,new ItemStack(Items.DIAMOND,5));
+        h.assertTrue(Gifts.offer(a,b)==1,"gift offer");
+        for(int i=0;i<36;i++) inv.setItem(i,new ItemStack(Items.STONE));
+        h.assertTrue(Gifts.accept(a,b)==0 && a.getMainHandItem().getCount()==5,"full recipient keeps sender stack");
+        inv.setItem(3,ItemStack.EMPTY);
+        a.getMainHandItem().shrink(1);
+        h.assertTrue(Gifts.accept(a,b)==0,"changed stack rejected");
+        h.assertTrue(Gifts.offer(a,b)==1 && Gifts.accept(a,b)==1 && Gifts.accept(a,b)==0
+                && a.getMainHandItem().isEmpty() && inv.getItem(3).getCount()==4,"single delivery");
+        a.getInventory().setItem(0,new ItemStack(WinterRegistries.DIVINITAS.get()));
+        h.assertTrue(Gifts.offer(a,b)==0,"bound gem excluded");
         h.succeed();
     }
 

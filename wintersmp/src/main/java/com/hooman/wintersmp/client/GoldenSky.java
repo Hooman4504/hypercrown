@@ -4,35 +4,35 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
-/** Crack a shallow vault into irregular panes once, then light it from the oath outward. */
+
+/** Divide a full sphere into irregular panes once, then light it from the oath outward. */
 final class GoldenSky {
     private GoldenSky() {}
     private record Edge(Vec3 a,Vec3 b,Vec3 seed) {}
     private static final List<Edge> EDGES=cracks();
     private static final int[] LIGHTS={0xff7750,0xffe082,0x74dfff,0xffc027,0x96ffce,0xff9ee0,0xc5abff};
     private static final Vec3 UP=new Vec3(0,1,0);
-    private static Vec3 dome(Vec3 v) {
-        return v.add(0,7.8-.014*v.lengthSqr(),0);
-    }
+    private static final double RADIUS=48;
+    // Spherical Voronoi cells: clip a tangent polygon against neighboring bisectors.
     private static List<Edge> cracks() {
-        var random=new Random(43);
         var seeds=new ArrayList<Vec3>();
-        for(int x=-9;x<=9;x++) for(int z=-9;z<=9;z++)
-            seeds.add(new Vec3((x+random.nextDouble()*.92)*2.25,0,(z+random.nextDouble()*.92)*2.25));
         var result=new ArrayList<Edge>();
+        for(int i=0;i<512;i++) {
+            double y=1-(i+.5)/256, r=Math.sqrt(1-y*y), theta=i*2.39996323;
+            seeds.add(new Vec3(r*Math.cos(theta),y,r*Math.sin(theta)));
+        }
         for(Vec3 seed:seeds) {
-            if(seed.length()>20) continue;
-            var polygon=List.of(seed.add(-4,0,-4),seed.add(4,0,-4),seed.add(4,0,4),seed.add(-4,0,4));
-            for(var neighbor:seeds) {
-                if(seed==neighbor || seed.distanceToSqr(neighbor)>55) continue;
-                Vec3 mid=seed.lerp(neighbor,.5),normal=neighbor.subtract(seed);
+            Vec3 u=seed.cross(new Vec3(0,1,0)).normalize().scale(.3), v=seed.cross(u);
+            var polygon=List.of(seed.add(u).add(v),seed.subtract(u).add(v),
+                    seed.subtract(u).subtract(v),seed.add(u).subtract(v));
+            for(Vec3 other:seeds) {
+                if(seed==other || seed.distanceToSqr(other)>.16) continue;
+                Vec3 n=other.subtract(seed), prev=polygon.getLast();
+                double a=prev.dot(n);
                 List<Vec3> cut=new ArrayList<>();
-                Vec3 prev=polygon.getLast();
-                double a=prev.subtract(mid).dot(normal);
                 for(Vec3 next:polygon) {
-                    double b=next.subtract(mid).dot(normal);
+                    double b=next.dot(n);
                     if((a<=0)!=(b<=0)) cut.add(prev.lerp(next,a/(a-b)));
                     if(b<=0) cut.add(next);
                     prev=next;
@@ -40,10 +40,11 @@ final class GoldenSky {
                 }
                 polygon=cut;
             }
-            Vec3 last=polygon.getLast();
-            for(var v:polygon) {
-                result.add(new Edge(dome(last),dome(v),dome(seed)));
-                last=v;
+            Vec3 last=polygon.getLast().normalize().scale(RADIUS);
+            for(Vec3 point:polygon) {
+                Vec3 end=point.normalize().scale(RADIUS);
+                result.add(new Edge(last,end,seed.scale(RADIUS)));
+                last=end;
             }
         }
         return result;
@@ -64,9 +65,9 @@ final class GoldenSky {
         Vec3 left=axis.cross(UP).normalize();
         double fade=Math.clamp((222-t)/5,0,1);
         if(fade<=0) return;
-        Vec3 origin=eye.add(axis.scale(3));
+        Vec3 origin=eye;
         for(var edge:EDGES) {
-            double distance=edge.seed.horizontalDistance();
+            double distance=Math.acos(edge.seed.y/RADIUS)*20/Math.PI;
             double rim=Math.min(t*1.4,(222-t)*1.25);
             double f=fade*Math.clamp((rim-distance)*.8,0,1);
             if(f<=0) continue;
@@ -77,9 +78,9 @@ final class GoldenSky {
             point(out,b,0xffad1c,219*f);
             point(out,mid,0x592008,120*f);
             point(out,mid,0x592008,120*f);
-            Vec3 side=UP.cross(b.subtract(a)).normalize();
-            a=a.add(0,-.08,0);
-            b=b.add(0,-.08,0);
+            Vec3 side=edge.seed.cross(b.subtract(a)).normalize().scale(2.5);
+            a=a.subtract(edge.a.scale(.002));
+            b=b.subtract(edge.b.scale(.002));
             stripe(out,a,b,side.scale(.17),0xffb112,65*f*shine);
             stripe(out,a,b,side.scale(.074),0xffda4c,170*f*shine);
             stripe(out,a,b,side.scale(.049),0xfffbdc,Math.min(255,247*f*shine));

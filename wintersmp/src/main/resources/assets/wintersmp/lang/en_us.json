@@ -63,6 +63,7 @@
   "item.wintersmp.divine_reliquary": "Divine Reliquary",
   "divine.wintersmp.oath_wait": "The Divine Powers are weighing your oath. Keep one slot free.",
   "divine.wintersmp.oath_global": "One among you has surrendered their power. We bestow Divinitas.",
+  "divine.wintersmp.victory": "Divine Judgement  •  %s defeated %s.",
   "divine.wintersmp.inherited": "%s has inherited Divinitas.",
   "divine.wintersmp.space": "Keep Divinitas and free one slot for the Reliquary.",
   "divine.wintersmp.survived": "The hunt is over. Make room for the remaining supplies.",

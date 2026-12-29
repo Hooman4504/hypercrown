@@ -49,7 +49,8 @@ final class DivineData extends SavedData {
     boolean complete(long now) { return now>=until && playedMs>=MIN_PLAY_MS; }
 
     Phase phase = Phase.OPEN;
-    UUID chosen;
+    UUID chosen, previousHolder;
+    int returnOfferUntil;
     int season, tick;
     long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
     // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
@@ -93,6 +94,7 @@ final class DivineData extends SavedData {
         if (shrine != null) tag.putLong("shrine",shrine.asLong());
         if (altar != null) tag.putLong("altar",altar.asLong());
         if (chosen != null) tag.putUUID("chosen",chosen);
+        if (previousHolder != null) tag.putUUID("previousHolder",previousHolder);
         tag.putString("phase",phase.name());
         tag.putInt("season",season);
         tag.putLong("packing",packingUntil);
@@ -145,6 +147,7 @@ final class DivineData extends SavedData {
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
         if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
         if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");
+        if (tag.hasUUID("previousHolder")) d.previousHolder = tag.getUUID("previousHolder");
         if (tag.contains("phase")) d.phase = Phase.valueOf(tag.getString("phase"));
         d.season = tag.getInt("season");
         d.packingUntil = tag.getLong("packing");

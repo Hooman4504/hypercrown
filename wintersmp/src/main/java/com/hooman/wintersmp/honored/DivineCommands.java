@@ -19,6 +19,7 @@ public final class DivineCommands {
     private DivineCommands() {}
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
+        Gifts.register(e);
         e.getDispatcher().register(literal("honored")
                 .executes(c -> status(c.getSource().getPlayerOrException()))
                 .then(literal("begin").executes(c -> Trials.hasMace(c.getSource().getPlayerOrException()) ? reply(c.getSource(),null,"confirm") : 0)
@@ -27,6 +28,8 @@ public final class DivineCommands {
                             if (!Trials.hasMace(p)) return 0;
                             return reply(c.getSource(),Trials.begin(p,DivineData.get(p.server)),"stage.0");
                         })))
+                .then(literal("return").executes(c -> DivineRules.offerReturn(c.getSource().getPlayerOrException())))
+                .then(literal("reclaim").executes(c -> DivineRules.reclaim(c.getSource().getPlayerOrException())))
                 .then(literal("awaken").executes(c -> {
                     var p=c.getSource().getPlayerOrException();
                     return reply(c.getSource(),start(p, DivineData.get(p.server)),null);
@@ -73,7 +76,9 @@ public final class DivineCommands {
                             d.setDirty();
                             return reply(s,null,"site");
                         })))
-                        .then(literal("awaken").executes(c -> {
+                        .then(literal("return").executes(c -> DivineRules.offerReturn(c.getSource().getPlayerOrException())))
+                .then(literal("reclaim").executes(c -> DivineRules.reclaim(c.getSource().getPlayerOrException())))
+                .then(literal("awaken").executes(c -> {
                             var s=c.getSource();
                             return reply(s,start(s.getPlayerOrException(),DivineData.get(s.getServer())),null);
                         }))

@@ -116,6 +116,7 @@ public final class DivineRules {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
         if (p.getUUID().equals(d.chosen)) {
+            d.returnOfferUntil=0;
             d.clearMoves();
             d.samplePlay(0);
         }
@@ -145,7 +146,11 @@ public final class DivineRules {
         var d=DivineData.get(e.getEntity().getServer());
         if (DivineArena.guard(e.getEntity())) DivineArena.killed(e.getEntity(),e.getSource().getEntity(),d);
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if(d.phase==Phase.HUNT && e.getSource().getEntity() instanceof ServerPlayer victor
+                && victor!=p && d.host(victor.getUUID()) && !d.complete(System.currentTimeMillis()))
+            broadcast(p.server,"victory",victor.getName(),p.getName());
         if (p.getUUID().equals(d.chosen)) {
+            d.returnOfferUntil=0;
             d.clearMoves();
             d.samplePlay(0);
         }
@@ -238,8 +243,40 @@ public final class DivineRules {
         p.containerMenu.sendAllDataToRemote();
     }
 
+    private static boolean canReturn(ServerPlayer a, ServerPlayer b) {
+        return a!=null && b!=null && a.isAlive() && b.isAlive() && !a.isSpectator() && !b.isSpectator()
+                && !com.hooman.wintersmp.combat.Combat.inCombat(a) && !com.hooman.wintersmp.combat.Combat.inCombat(b) && !Honored.hasCrown(b);
+    }
+
+    static int offerReturn(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        if(d.phase!=Phase.HUNT || !d.host(p.getUUID())) return 0;
+        var old=d.previousHolder==null?null:p.server.getPlayerList().getPlayer(d.previousHolder);
+        if(!canReturn(p,old)) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Previous bearer must be eligible and online. Both must be out of combat."),true);
+            return 0;
+        }
+        if(d.returnOfferUntil>p.server.getTickCount()) return 0;
+        d.returnOfferUntil=p.server.getTickCount()+400;
+        old.sendSystemMessage(net.minecraft.network.chat.Component.literal("Reclaim Divinitas and the Reliquary? /honored reclaim within 20s. You leave your team and restart the 10-hour play requirement."));
+        p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Return offered for 20 seconds. You keep both items until accepted."));
+        return 1;
+    }
+
+    static int reclaim(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        var holder=d.chosen==null?null:p.server.getPlayerList().getPlayer(d.chosen);
+        if(d.phase==Phase.HUNT && p.getUUID().equals(d.previousHolder) && d.returnOfferUntil>p.server.getTickCount()
+                && canReturn(holder,p) && Honored.pass(holder,p,d,System.currentTimeMillis())) return 1;
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal("No valid return offer. Check combat timers."),true);
+        return 0;
+    }
+
     public static boolean preventDrop(net.minecraft.world.entity.player.Player player) {
-        if(player instanceof ServerPlayer p) p.containerMenu.sendAllDataToRemote();
+        if(player instanceof ServerPlayer p) {
+            p.containerMenu.sendAllDataToRemote();
+            if(p.isShiftKeyDown()) offerReturn(p);
+        }
         return false;
     }
 
