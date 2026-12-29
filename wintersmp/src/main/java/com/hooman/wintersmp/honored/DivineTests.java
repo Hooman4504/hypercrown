@@ -75,6 +75,7 @@ public final class DivineTests {
             h.assertTrue(CrownContest.excluded(p) && CrownContest.excluded(b),"the crown is forbidden");
             h.assertTrue(Trials.begin(p,d)!=null,"no double entry");
             var inv=p.getInventory();
+            Trials.reveal(p,d,d.quests.get(p.getUUID()),Long.MAX_VALUE);
             h.assertTrue(Journal.page(p,d).action()==2,"first offering at shrine");
             var token=p.getMainHandItem().copy();
             p.containerMenu.setCarried(token);
@@ -275,8 +276,22 @@ public final class DivineTests {
         h.assertTrue(Trials.begin(p,d)==null && Trials.begin(p,d)!=null,"sapphire oath must commit once");
         var q=d.quests.get(p.getUUID());
         h.assertTrue(!GemDuplicates.verified(p.server,gem),"surrendered copy still usable");
+        var saved=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+        var entry=saved.quests.get(p.getUUID());
+        h.assertTrue(entry.revealAt==p.server.overworld().getGameTime()+215,"reveal survives restart");
+        Honored.reconcile(p,saved);
+        Honored.reconcileGem(p,entry,true);
+        Trials.reveal(p,saved,entry,entry.revealAt-1);
+        h.assertTrue(inv.getItem(0).isEmpty() && inv.countItem(WinterRegistries.DIVINITAS.get())==0,"no premature gem");
+        for(int i=0;i<36;i++) if(inv.getItem(i).isEmpty()) inv.setItem(i,new ItemStack(Items.STONE));
+        Trials.reveal(p,saved,entry,entry.revealAt);
+        h.assertTrue(entry.revealAt!=0 && inv.getItem(0).is(Items.STONE),"full inventory waits");
+        inv.setItem(4,ItemStack.EMPTY);
+        Trials.reveal(p,saved,entry,entry.revealAt);
+        Trials.reveal(p,saved,entry,Long.MAX_VALUE);
+        h.assertTrue(inv.getItem(0).is(Items.STONE) && Trials.belongs(inv.getItem(4),entry),"preserve replacement");
         h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
-                && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(0),q),"sapphire exchanged once");
+                && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(4),q),"sapphire exchanged once");
         h.succeed();
     }
 

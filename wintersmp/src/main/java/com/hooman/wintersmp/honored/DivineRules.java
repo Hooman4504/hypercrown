@@ -188,7 +188,7 @@ public final class DivineRules {
         var d=DivineData.get(p.server);
         if(box && (d.vault==null || !d.vault.stillValid(p))) return false;
         var q=d.quests.get(p.getUUID());
-        if(!p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
+        if(q==null || q.revealAt!=0 || !p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
                 || stack.getCount()!=1 || p.containerMenu!=p.inventoryMenu
                 || !ItemStack.isSameItemSameComponents(stack,box?ReliquaryItem.key(q):Trials.token(q))) return false;
         var inv=p.getInventory();

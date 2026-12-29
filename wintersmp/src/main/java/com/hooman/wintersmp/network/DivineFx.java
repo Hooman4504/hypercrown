@@ -10,6 +10,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** One server-confirmed cast. Clients animate its shape and particles locally. */
 public record DivineFx(int caster, int kind, Vec3 start, Vec3 end, int item) implements CustomPacketPayload {
+    public static final int OATH_REVEAL=215;
     public static final int CHAIN=0, SLAM=1, WARD=2, COUNTER=3, LINK=4, BIND=5, OATH=6, OATH_LINE=7;
     public static final Type<DivineFx> TYPE=new Type<>(WinterSmp.id("divine_fx"));
     public static final StreamCodec<RegistryFriendlyByteBuf, DivineFx> CODEC=StreamCodec.of(

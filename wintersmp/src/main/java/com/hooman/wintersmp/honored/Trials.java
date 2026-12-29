@@ -50,10 +50,12 @@ final class Trials {
         // while the only real gem is held outside Hypercrown's inventory audit.
         GemDuplicates.spend(p.server,gem);
         d.quests.put(p.getUUID(),entry);
-        p.getInventory().setItem(p.getInventory().selected, token(entry));
+        entry.offeringSlot=p.getInventory().selected;
+        entry.revealAt=p.server.overworld().getGameTime()+com.hooman.wintersmp.network.DivineFx.OATH_REVEAL;
+        p.getInventory().setItem(entry.offeringSlot,ItemStack.EMPTY);
         p.getInventory().setChanged();
         d.setDirty();
-        // A visual projection only. The inventory swap above is the sole reward.
+        // The client only projects the gems. The server delivers the real token on impact.
         var eye=p.getEyePosition();
         var forward=net.minecraft.world.phys.Vec3.directionFromRotation(0,p.getYRot());
         var center=eye.add(forward.scale(2.6)).add(0,-.15,0);
@@ -64,6 +66,17 @@ final class Trials {
         com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.OATH,
                 eye,center,Item.getId(gem.getItem()));
         return null;
+    }
+
+    static void reveal(ServerPlayer p,DivineData d,Entry q,long now) {
+        if(q.revealAt==0 || now<q.revealAt) return;
+        var inv=p.getInventory();
+        int slot=inv.getItem(q.offeringSlot).isEmpty()?q.offeringSlot:inv.getFreeSlot();
+        if(slot<0) return;
+        inv.setItem(slot,token(q));
+        q.revealAt=0;
+        q.pendingGem=false;
+        d.setDirty();
     }
 
     static ItemStack mark(ItemStack stack, Entry q) {
@@ -121,6 +134,7 @@ final class Trials {
         if (!near(p,d)) return "shrine";
         if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p)) return "busy";
         Inventory inv = p.getInventory();
+        if (q.revealAt!=0) return "oath_wait";
         if (gemSlot(inv,q) < 0) return "missing";
         if (q.trials == 2) return DivineArena.enter(p,d);
         if (q.trials == 1 && !q.explored) return "explore";

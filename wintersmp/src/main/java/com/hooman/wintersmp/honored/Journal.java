@@ -60,6 +60,8 @@ public final class Journal {
         }
         if (p.getUUID().equals(d.fighter)) return new JournalPage(2,"Trial of Strength","Defeat five sentinels, the guardian and the champion. Leaving resets this attempt.",
                 "+Defeated  "+d.kills+"/7\n+Time   "+time(d.arenaDeadline),"Victory returns you to the shrine.",8);
+        if(q.revealAt!=0) return new JournalPage(0,"The Oath","Your offering has been accepted.",
+                "","Keep one slot free for Divinitas.",0);
         int t=q.trials;
         var tasks=new ArrayList<String>();
         String note="Bring these items to the shrine. Only items in your main inventory and hotbar count.";

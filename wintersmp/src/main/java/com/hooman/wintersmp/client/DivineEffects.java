@@ -114,6 +114,40 @@ public final class DivineEffects {
         }
     }
 
+    // Low-frequency beats in divine_oath. The pulse tightens as the beam breaks.
+    private static final int[] HEARTBEATS={4,22,35,45,55};
+    private static void oathImpact(Cast cast,int t) {
+        Vec3 center=cast.fx.end();
+        Vec3 forward=center.subtract(cast.fx.start()).multiply(1,0,1).normalize();
+        Vec3 side=forward.cross(UP);
+        for(int beat:HEARTBEATS) if(t==beat) {
+            var caster=scene.getEntity(cast.fx.caster());
+            if(caster==null) return;
+            Vec3 heart=caster.position().add(0,caster.getBbHeight()*.65,0).add(forward.scale(.44));
+            for(int i=0;i<18;i++) {
+                double a=i*2*Math.PI/18;
+                Vec3 v=side.scale(Math.cos(a)).add(UP.scale(Math.sin(a)));
+                particle(ParticleTypes.CRIMSON_SPORE,heart.add(v.scale(.16)),v.scale(.044),10);
+            }
+        }
+        if(t!=67 && t!=161 && t!=OATH_REVEAL) return;
+        boolean gold=t==OATH_REVEAL;
+        int count=gold?104:60;
+        for(int i=0;i<count;i++) {
+            double angle=2*Math.PI*i/count;
+            Vec3 radial=side.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
+            double speed=(gold?.28:.17)*(.55+.45*scene.random.nextDouble());
+            Vec3 velocity=radial.scale(speed).add(forward.scale((scene.random.nextDouble()-.5)*.19));
+            particle(gold?ParticleTypes.TOTEM_OF_UNDYING:ParticleTypes.CRIT,center,velocity,13+i%12);
+            if(i%2==0) {
+                Vec3 ring=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
+                particle(gold?ParticleTypes.END_ROD:ParticleTypes.FIREWORK,center.add(ring.scale(.25)),
+                        ring.scale(.19).add(0,.02,0),12);
+            }
+            if(!gold && i%3==0) particle(ParticleTypes.DAMAGE_INDICATOR,center,velocity.scale(.65),9);
+        }
+    }
+
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(Minecraft.getInstance().isPaused()) return;
         clock++;
@@ -136,6 +170,7 @@ public final class DivineEffects {
         for(var c:active) if(c.fx.kind()==OATH) {
             int t=(int)(clock-c.born);
             Vec3 center=c.fx.end();
+            oathImpact(c,t);
             // Impact peaks in the supplied 24.6-second recording, measured in 50ms frames.
             if(t==65 || t==161 || t==215 || t==440) burst(center,t==215?2.1:1.2,false);
             if(t<150 && t%4==0) particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*1.1,-1.2,Math.sin(t*2.4)*1.1),
@@ -157,8 +192,39 @@ public final class DivineEffects {
 
     @SubscribeEvent public static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
         double t=localOath();
-        if(t>=0 && t<215 && e.getItemStack().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem)
+        if(t>=0 && t<OATH_REVEAL && e.getItemStack().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem)
             e.setCanceled(true);
+    }
+
+    private static void heartbeat(net.minecraft.client.gui.GuiGraphics g,int w,int h,double t) {
+        if(t<0 || t>OATH_REVEAL+8) return;
+        double intensity=0;
+        for(int beat:HEARTBEATS) {
+            double dt=t-beat;
+            if(dt>=0 && dt<9) intensity=Math.max(intensity,Math.pow(1-dt/9,2));
+        }
+        // Respect the player's damage effect setting. Keep the centre readable.
+        double strength=Minecraft.getInstance().options.damageTiltStrength().get();
+        if(strength<=0) return;
+        if(intensity>0) {
+            g.fill(0,0,w,h,((int)(38*intensity*strength)<<24)|0xc00918);
+            for(int i=0;i<18;i++) {
+                int x=w*i/72,y=h*i/72,x1=w*(i+1)/72,y1=h*(i+1)/72;
+                int color=((int)(148*intensity*strength*Math.pow(1-i/18.,2))<<24)|0xaf0016;
+                g.fill(x,y,x1,h-y,color);
+                g.fill(w-x1,y,w-x,h-y,color);
+                g.fill(x1,y,w-x1,y1,color);
+                g.fill(x1,h-y1,w-x1,h-y,color);
+            }
+        }
+        // Two short exposure frames on each major hit, never a repeating strobe.
+        for(int hit:new int[]{67,161,OATH_REVEAL}) {
+            double age=t-hit;
+            if(age<0 || age>=5) continue;
+            int tint=hit==OATH_REVEAL?0xffdd76:0xd40924;
+            g.fill(0,0,w,h,age<1?((int)(166*strength)<<24)|0x100212:
+                    ((int)(100*strength*(5-age)/4)<<24)|tint);
+        }
     }
 
     static void overlay(net.minecraft.client.gui.GuiGraphics g) {
@@ -176,7 +242,7 @@ public final class DivineEffects {
                 g.fill(width-i-5,y,width-i,y+5,color);
             }
         }
-        if(t>=215 && t<223) g.fill(0,0,width,height,((int)((223-t)*17)<<24)|0xffedb1);
+        heartbeat(g,width,height,t);
         if(speaking>0) {
             String text=message();
             var font=Minecraft.getInstance().font;
@@ -200,7 +266,7 @@ public final class DivineEffects {
             double age=clock-c.born+partial;
             boolean old=age<167;
             double scale=old ? Math.clamp((age-78)/19,0,1)*Math.clamp((167-age)/8,0,1)
-                    : Math.clamp((age-173)/14,0,1)*Math.clamp((215-age)/13,0,1);
+                    : Math.clamp((age-173)/14,0,1)*Math.clamp((OATH_REVEAL-age)/13,0,1);
             if(scale<=0) continue;
             Vec3 pos=c.fx.end().subtract(eye).add(0,.06*Math.sin(age*.12),0);
             var pose=new com.mojang.blaze3d.vertex.PoseStack();
@@ -273,8 +339,8 @@ public final class DivineEffects {
                 square(out,p,left,up,(.035+.15*f)*(1-f*f),i%5==0?WHITE:i%2==0?PALE:GOLD,(int)(248*(1-f*f)));
             }
         }
-        if(t>=215) {
-            GoldenSky.draw(out,origin,center,t-215);
+        if(t>=OATH_REVEAL) {
+            GoldenSky.draw(out,origin,center,t-OATH_REVEAL);
             return;
         }
         double radius=Math.min(1,t/15)*Math.clamp((162-t)/30,0,1);

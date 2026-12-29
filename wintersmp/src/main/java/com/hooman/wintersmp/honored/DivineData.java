@@ -20,6 +20,8 @@ final class DivineData extends SavedData {
         final UUID run;
         final ItemStack original;
         int trials, owed, oathUntil;
+        long revealAt;
+        int offeringSlot;
         boolean pendingGem; // Retry if the inventory was full at a safe recovery point.
         boolean explored;
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
@@ -109,6 +111,8 @@ final class DivineData extends SavedData {
             one.putUUID("id",id);
             one.putUUID("run",q.run);
             one.putInt("trials",q.trials);
+            one.putLong("revealAt",q.revealAt);
+            one.putInt("offeringSlot",q.offeringSlot);
             one.putInt("owed",q.owed);
             one.putBoolean("explored",q.explored);
             one.put("original",q.original.saveOptional(provider));
@@ -157,6 +161,8 @@ final class DivineData extends SavedData {
             CompoundTag one = (CompoundTag)row;
             Entry q = new Entry(one.getUUID("run"),ItemStack.parseOptional(provider,one.getCompound("original")));
             q.trials = one.getInt("trials");
+            q.revealAt=one.getLong("revealAt");
+            q.offeringSlot=Math.clamp(one.getInt("offeringSlot"),0,8);
             q.owed = one.getInt("owed");
             q.explored = one.getBoolean("explored");
             d.quests.put(one.getUUID("id"),q);

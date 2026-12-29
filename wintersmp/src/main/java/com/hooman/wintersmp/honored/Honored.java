@@ -258,6 +258,7 @@ public final class Honored {
     // Creative's cursor lives only on the client. An empty slot during a drag is not a lost gem.
     // Only recover there after the inventory closes, on login or on respawn, never on a timer.
     static void reconcileGem(ServerPlayer p,Entry q,boolean recover) {
+        if(q!=null && q.revealAt!=0) q=null;
         var inv=p.getInventory();
         var cursor=p.containerMenu.getCarried();
         boolean found=false;
@@ -292,7 +293,10 @@ public final class Honored {
         UUID id=p.getUUID();
         Entry q=d.quests.get(id);
         var inv=p.getInventory();
-        if (q!=null) Trials.deliver(p,q,d);
+        if (q!=null) {
+            Trials.deliver(p,q,d);
+            if(q.revealAt!=0 && p.isAlive()) Trials.reveal(p,d,q,p.server.overworld().getGameTime());
+        }
         reconcileGem(p,q,!p.isCreative());
         ReliquaryItem.reconcile(p,d,!p.isCreative());
         for (int i=0;i<inv.getContainerSize();i++) {
