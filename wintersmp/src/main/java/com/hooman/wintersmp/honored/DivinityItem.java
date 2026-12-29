@@ -17,9 +17,8 @@ public final class DivinityItem extends Item {
 
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,
             java.util.List<net.minecraft.network.chat.Component> lines,net.minecraft.world.item.TooltipFlag flag) {
-        lines.add(net.minecraft.network.chat.Component.translatable("divine.wintersmp.moves",
-                net.minecraft.network.chat.Component.keybind("key.hypercrown.move_1"),
-                net.minecraft.network.chat.Component.keybind("key.hypercrown.move_4")).withStyle(net.minecraft.ChatFormatting.GOLD));
+        lines.add(net.minecraft.network.chat.Component.translatable("divine.wintersmp.moves")
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
     }
 
     @Override public boolean onDroppedByPlayer(ItemStack stack, Player player) { return DivineRules.preventDrop(player); }

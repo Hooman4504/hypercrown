@@ -135,9 +135,12 @@ final class DivineShots {
             mc.gui.getChat().clearMessages(false);
             UiShots.server(mc,DivineIntegration::aim);
         },90);
-        UiShots.step("honored_sunline",mc -> net.minecraft.client.KeyMapping.click(
-                com.hooman.hypercrown.client.ClientSetup.MOVE_1.getKey()),4);
-        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::checkMoves),10);
+        UiShots.step("honored_sunline",mc -> mc.options.keyUse.setDown(true),4);
+        UiShots.act(mc -> {},9);
+        UiShots.act(mc -> {
+            mc.options.keyUse.setDown(false);
+            UiShots.server(mc,DivineIntegration::checkMoves);
+        },10);
         UiShots.step("honored_shield",mc -> {
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
             UiShots.server(mc,DivineIntegration::showShield);

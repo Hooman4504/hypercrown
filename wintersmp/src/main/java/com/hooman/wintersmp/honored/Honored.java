@@ -356,7 +356,7 @@ public final class Honored {
         }
         if(d.phase==Phase.HUNT && d.reboundEnd!=0)
             DivineMoves.rebound(server.getPlayerList().getPlayer(d.chosen),d);
-        if (d.phase==Phase.HUNT && (d.wardEnd!=0 || d.landingEnd!=0))
+        if (d.phase==Phase.HUNT && (d.wardEnd!=0 || d.landingEnd!=0 || d.anchorEnd!=0))
             DivineMoves.tick(server.getPlayerList().getPlayer(d.chosen),d);
         if (d.phase==Phase.READY && d.packingUntil>0 && now>=d.packingUntil) {
             var chosen=server.getPlayerList().getPlayer(d.chosen);

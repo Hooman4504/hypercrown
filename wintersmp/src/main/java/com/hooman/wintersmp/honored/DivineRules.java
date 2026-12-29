@@ -51,7 +51,7 @@ public final class DivineRules {
         }
         long now=System.currentTimeMillis();
         if (!d.host(p.getUUID()) || d.complete(now) || !s.is(WinterRegistries.DIVINITAS.get())) return;
-        DivineMoves.cast(p,p.isShiftKeyDown());
+        DivineMoves.cast(p,false);
     }
 
     static void slam(ServerPlayer p,DivineData d) {
@@ -66,6 +66,11 @@ public final class DivineRules {
                     || !p.hasLineOfSight(target) || !target.isPushable()) continue;
             if (target instanceof ServerPlayer foe && (foe.isCreative() || !p.server.isPvpAllowed() || !p.canHarmPlayer(foe))) continue;
             if (target instanceof ServerPlayer foe) com.hooman.wintersmp.combat.Combat.tag(p,foe);
+            double distance=target.distanceTo(p);
+            float damage=(float)(6-4*distance/r);
+            if(!target.hurt(p.damageSources().playerAttack(p),damage)) continue;
+            if(distance<=2.5 && target instanceof ServerPlayer victim)
+                victim.getCooldowns().addCooldown(net.minecraft.world.item.Items.WIND_CHARGE,100);
             target.setDeltaMovement(0,d.weakened?.8:1.38,0);
             target.hurtMarked=true;
         }
@@ -302,10 +307,10 @@ public final class DivineRules {
 
     @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e) {
         if (e.getPlayer().level().dimension()==DivineArena.KEY) e.setCanceled(true);
-        if(e.getPlayer() instanceof ServerPlayer p && p.level().dimension()==Level.OVERWORLD && !p.isCreative()) {
+        if(e.getPlayer() instanceof ServerPlayer p && p.level().dimension()==Level.OVERWORLD && !p.hasPermissions(2)) {
             var altar=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
             if(altar!=null && (e.getPos().equals(altar.above(22)) || e.getPos().equals(altar.above(23))
-                    || e.getPos().equals(altar.offset(-3,-2,6))) && p.level().getBlockState(altar.above(22))
+                    || e.getPos().equals(altar.offset(-2,22,0))) && p.level().getBlockState(altar.above(22))
                     .is(net.minecraft.world.level.block.Blocks.LODESTONE)) e.setCanceled(true);
         }
     }

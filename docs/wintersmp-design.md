@@ -20,12 +20,12 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.3
-- Winter SMP 0.2.0-honored.17
+- Winter SMP 0.2.0-honored.18
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
 
-New worlds center the court and world spawn at X 0, Z 0. A sloped border blends the platform into the local biome. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+New worlds center the court and world spawn at X 0, Z 0. A sloped border blends the platform into the local biome. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. The lectern beside the upper shrine tells the story. The 40-block spawn radius allows PvP and protects the court from building, fire, liquids, explosions and pistons. Operators can build and break blocks. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
 
 In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
 
@@ -72,20 +72,13 @@ The anonymous summons gives witnesses five minutes to reach spawn. During the 50
 
 The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
 
-Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's Move 1 and Move 4 bindings. Hover over Divinitas to see the bound keys. Open the journal to check cooldowns.
+During the hunt, release the mouse button between casts. Both abilities share a 0.4-second input delay.
 
-- **Z, use, or left click with the gem in your main hand or with an empty main hand and offhand gem** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
-- **V or Shift + right click** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
-- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak at impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
-- **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
-
-| Test value | Current hunts | Legacy weakened saves |
-| --- | --- | --- |
-| Slam | 5-block radius | 3-block radius |
-| Rebound cooldown | 30 seconds | 60 seconds |
-| Sunline range and cooldown | 56 blocks, 10 seconds | 12 blocks, 18 seconds |
-| Ward window and cooldown | 1.5 seconds, 18 seconds | 1.5 seconds, 30 seconds |
-| Damage | None | None |
+- **Right-click Divinitas** to fire Sunline. The two charges recover separately every 10 seconds. Each chain deals two hearts through armor and pulls the enemy toward you. Aim at terrain within 56 blocks to grapple. An empty miss spends no charge. A usable item in the main hand can take priority over an offhand gem.
+- **Shift + left-click** with Divinitas in your main hand to raise Gilded Ward. With the gem in your offhand, aim at open air so you can still mine and attack while crouching. The frontal parry lasts one second and has a 25-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
+- A successful counter heals 2.5 hearts and grants Speed III for eight seconds and Weaving for 15 seconds. With space overhead, a star appears for 12 seconds. Aim up and right-click to spend one chain on that anchor.
+- **Slam** by grappling downward while airborne or sneaking during descent. Impact deals up to three hearts before armor within five blocks, decreasing with distance. Wind charges go on cooldown for five seconds within 2.5 blocks. Hold sneak on impact to rebound with momentum and refund a chain once every 30 seconds.
+- **Offhand passives** grant half a block of extra melee reach, 70% fall damage reduction and 10% less armor wear on average. Hits extend an already disabled shield by half a second up to two extra seconds per disable. Crouching grants Haste II and reverses melee knockback, including mace hits.
 
 Slam launches nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Environmental deaths keep the holder and powers intact. Heaven’s Mandate uses netherite sword stats. The first 20 lines use the quiet voice. Only the final two commands use the forceful voice. Both use 50 ms samples at their original pitch, with silence between lines. Beacon, breeze, trident and warden cues use the Blocks volume slider. There is no music. Live PvP balance testing is pending. No audio files required for this build.
 

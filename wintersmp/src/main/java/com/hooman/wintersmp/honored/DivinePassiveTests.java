@@ -57,6 +57,11 @@ public final class DivinePassiveTests {
             float normal = p.getDigSpeed(stone, p.blockPosition());
             var pre = new PlayerTickEvent.Pre(p);
             p.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 200, 0));
+            DivinePassives.reach(pre);
+            h.assertTrue(Math.abs(p.entityInteractionRange()-3.5)<.01,"offhand reach");
+            var fall=new net.neoforged.neoforge.event.entity.living.LivingFallEvent(p,15,1);
+            DivinePassives.fall(fall);
+            h.assertTrue(Math.abs(fall.getDamageMultiplier()-.3)<.001,"feathered fall");
             DivinePassives.haste(pre);
             var effect = p.getEffect(MobEffects.DIG_SPEED);
             h.assertTrue(effect != null && effect.getAmplifier() == 1 && effect.getDuration() == 2,
@@ -95,6 +100,8 @@ public final class DivinePassiveTests {
             d.until = 0;
             d.playedMs=DivineData.MIN_PLAY_MS;
             h.assertFalse(DivinePassives.active(p), "expired stance");
+            DivinePassives.reach(pre);
+            h.assertTrue(Math.abs(p.entityInteractionRange()-3)<.01,"reach expired");
         } finally {
             d.quests.remove(p.getUUID());
             d.phase = phase;

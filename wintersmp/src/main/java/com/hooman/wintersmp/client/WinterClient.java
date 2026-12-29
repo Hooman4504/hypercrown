@@ -58,42 +58,32 @@ public final class WinterClient {
         return (int) Math.max(0, lungeUntil - Combat.ClientClock.now());
     }
 
+    private static boolean useHeld,attackHeld;
+
     @SubscribeEvent public static void chainClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
-        var p=net.minecraft.client.Minecraft.getInstance().player;
-        if(event.isAttack() && p!=null && DivineScene.shown(p)
-                && DivineScene.tick()>=com.hooman.wintersmp.honored.Manifestation.END
-                && (p.getMainHandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())
-                  || p.getMainHandItem().isEmpty() && p.getOffhandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get()))) {
-            event.setCanceled(true);
-            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(false));
-        }
-    }
-
-    private static boolean chainDown,wardDown;
-    private static boolean move(net.minecraft.client.KeyMapping key,boolean down,boolean parry) {
-        boolean pressed=false;
-        while(key.consumeClick()) pressed=true;
-        if(pressed && !down)
-            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(parry));
-        return key.isDown();
-    }
-
-    // Route the existing, rebindable Hypercrown move keys before the normal gem handler.
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
-    public static void divineKeys(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if(p==null || mc.screen!=null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END
-                || !p.isHolding(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())) {
-            chainDown=wardDown=false;
+        if(p==null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END) return;
+        var gem=com.hooman.wintersmp.WinterRegistries.DIVINITAS.get();
+        if(event.isUseItem() && p.getItemInHand(event.getHand()).is(gem)) {
+            if(useHeld) event.setCanceled(true);
+            useHeld=true;
             return;
         }
-        chainDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_1,chainDown,false);
-        wardDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_4,wardDown,true);
+        if(!event.isAttack() || !p.isShiftKeyDown()) return;
+        boolean air=mc.hitResult==null || mc.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS;
+        if(p.getMainHandItem().is(gem) || air && p.getOffhandItem().is(gem)) {
+            event.setCanceled(true);
+            if(!attackHeld) PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(true));
+            attackHeld=true;
+        }
     }
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
+        var options=Minecraft.getInstance().options;
+        if(!options.keyUse.isDown()) useHeld=false;
+        if(!options.keyAttack.isDown()) attackHeld=false;
         while (JournalScreen.KEY.consumeClick()) {
             if (Minecraft.getInstance().screen==null && Minecraft.getInstance().player!=null) JournalScreen.request(0);
         }
@@ -146,6 +136,14 @@ public final class WinterClient {
         @SubscribeEvent
         public static void onGemRenderer(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
             var renderer = new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+                @Override public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose,
+                        net.minecraft.client.player.LocalPlayer player,net.minecraft.world.entity.HumanoidArm arm,
+                        net.minecraft.world.item.ItemStack stack,float partial,float equip,float swing) {
+                    // Vanilla's resting hand offset, independent of attack strength and swing.
+                    pose.translate(arm==net.minecraft.world.entity.HumanoidArm.RIGHT?.56f:-.56f,-.52f,-.72f);
+                    return true;
+                }
+
                 @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
                     return DivineGemRenderer.get();
                 }

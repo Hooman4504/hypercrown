@@ -23,6 +23,12 @@ public final class DivineIntegration {
         var a=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
         if(a==null || !p.level().getBlockState(a.above(22)).is(net.minecraft.world.level.block.Blocks.LODESTONE))
             throw new IllegalStateException("Pale Court missing");
+        var spawn=p.serverLevel().getSharedSpawnPos();
+        if(!CourtProtection.inside(p.serverLevel(),spawn.east(40)) || CourtProtection.inside(p.serverLevel(),spawn.east(41))
+                || !(p.level().getBlockEntity(a.offset(-2,22,0)) instanceof net.minecraft.world.level.block.entity.LecternBlockEntity book)
+                || book.getBook().isEmpty()) throw new IllegalStateException("Spawn boundary or chronicle missing");
+        if(p.serverLevel().setBlockAndUpdate(spawn.above(36),net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState()))
+            throw new IllegalStateException("Lava entered protected spawn");
         p.connection.teleport(a.getX()+.5,a.getY()+14,a.getZ()+36,180,4);
     }
 
@@ -112,6 +118,7 @@ public final class DivineIntegration {
         var gem=inv.getItem(0);
         inv.setItem(0,ItemStack.EMPTY);
         inv.setItem(40,gem);
+        inv.setItem(4,new ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
         var a=d.altar;
         p.connection.teleport(a.getX()+.5,a.getY()+2,a.getZ()+.5,0,0);
         p.setDeltaMovement(0,0,0);
@@ -129,6 +136,9 @@ public final class DivineIntegration {
         var zombie=p.serverLevel().getEntitiesOfClass(Zombie.class,p.getBoundingBox().inflate(12),z->z.hasCustomName() && z.getName().getString().equals("Sunline test")).getFirst();
         if(zombie.getZ()>=p.getZ()+6.95 || d.chainReady<=System.currentTimeMillis())
             throw new IllegalStateException("No Sunline pull, distance "+(zombie.getZ()-p.getZ())+", cooldown "+d.chainReady);
+        if(Math.abs(zombie.getHealth()-(zombie.getMaxHealth()-4))>.01)
+            throw new IllegalStateException("Chain did not deal two hearts");
+        if(d.secondReady>System.currentTimeMillis()) throw new IllegalStateException("Holding use spent both chains");
         long ready=d.chainReady;
         zombie.moveTo(p.getX(),p.getY(),p.getZ()+6);
         d.nextInput=0;
@@ -140,12 +150,15 @@ public final class DivineIntegration {
         if(d.chainReady!=ready || d.secondReady!=second) throw new IllegalStateException("Third chain bypassed cooldown");
         d.nextInput=0;
         DivineMoves.cast(p,true);
+        if(d.nextInput!=p.server.getTickCount()+8) throw new IllegalStateException("Shared cast delay missing");
         if(d.wardEnd<=p.server.getTickCount()) throw new IllegalStateException("No ward");
         zombie.moveTo(p.getX(),p.getY(),p.getZ()-2);
         if(blocked(p,zombie)) throw new IllegalStateException("Rear hit parried");
         zombie.moveTo(p.getX(),p.getY(),p.getZ()+2);
-        if(!blocked(p,zombie) || blocked(p,zombie) || d.chainReady!=ready-4000)
+        if(!blocked(p,zombie) || blocked(p,zombie) || d.chainReady!=ready || d.wardReady<=System.currentTimeMillis())
             throw new IllegalStateException("Parry did not consume exactly one hit");
+        if(d.anchor==null || !p.hasEffect(net.minecraft.world.effect.MobEffects.WEAVING))
+            throw new IllegalStateException("Missing parry reward");
         zombie.discard();
         d.chainReady=d.nextInput=0;
         // The court has a roof. Test the miss above the upper shrine.

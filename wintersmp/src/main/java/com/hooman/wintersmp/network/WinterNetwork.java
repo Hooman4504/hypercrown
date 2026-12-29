@@ -19,8 +19,8 @@ public final class WinterNetwork {
         r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineHud.receive(p)));
         r.playToServer(DivineMove.TYPE, DivineMove.CODEC, (move, ctx) -> ctx.enqueueWork(() -> {
-            if(ctx.player() instanceof ServerPlayer p)
-                com.hooman.wintersmp.honored.DivineMoves.cast(p,move.parry());
+            if(ctx.player() instanceof ServerPlayer p && move.parry() && p.isShiftKeyDown())
+                com.hooman.wintersmp.honored.DivineMoves.cast(p,true);
         }));
         r.playToClient(JournalPage.TYPE, JournalPage.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.JournalScreen.show(p)));

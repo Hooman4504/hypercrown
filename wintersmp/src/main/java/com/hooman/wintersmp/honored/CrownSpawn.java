@@ -38,7 +38,24 @@ public final class CrownSpawn {
         if(net.neoforged.neoforge.gametest.GameTestHooks.isGametestServer()) return;
         var server=event.getServer();
         var data=WeaponQuestData.get(server);
-        if(data.altarPlaced() || data.altar()!=null || !ForgingQuests.enabled()) return;
+        if(data.altar()!=null) {
+            var altar=data.altar();
+            var world=server.overworld();
+            var old=altar.offset(-3,-2,6);
+            var dest=altar.offset(-2,22,0);
+            if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
+                    && world.getBlockEntity(old) instanceof LecternBlockEntity lectern
+                    && world.isEmptyBlock(dest)) {
+                var book=lectern.getBook();
+                if(book.isEmpty() || ItemStack.isSameItemSameComponents(book,chronicle())) {
+                    placeBook(world,dest);
+                    lectern.clearContent();
+                    world.removeBlock(old,false);
+                }
+            }
+            return;
+        }
+        if(data.altarPlaced() || !ForgingQuests.enabled()) return;
         ServerLevel level=server.overworld();
         level.getChunkAt(BlockPos.ZERO);
         BlockPos floor=surface(level,BlockPos.ZERO);
@@ -136,11 +153,18 @@ public final class CrownSpawn {
         }
         set(level,floor.offset(5,24,-3),Blocks.CALCITE);
         set(level,floor.offset(4,24,-3),Blocks.CALCITE);
-        var stand=floor.offset(-3,1,6);
+        placeBook(level,top.west(2));
+        finishCourt(level,floor,altar,top);
+    }
+
+    private static void placeBook(ServerLevel level,BlockPos stand) {
         set(level,stand.below(),Blocks.CHISELED_POLISHED_BLACKSTONE);
         level.setBlock(stand,Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING,Direction.SOUTH)
                 .setValue(LecternBlock.HAS_BOOK,true),2);
         if(level.getBlockEntity(stand) instanceof LecternBlockEntity book) book.setBook(chronicle());
+    }
+
+    private static void finishCourt(ServerLevel level,BlockPos floor,BlockPos altar,BlockPos top) {
         // The raised central altar occupies the first three blocks.
         level.setDefaultSpawnPos(floor.above(4),180f);
         DivineShrine.prepare(level,DivineData.get(level.getServer()));
@@ -164,7 +188,7 @@ public final class CrownSpawn {
                 "Keepers of the Crown",0,List.of(
                 Filterable.passThrough(Component.literal("Kasen watched two banners rise beneath one Crown. Each swore to end the war. Each reached for the same throne.")),
                 Filterable.passThrough(Component.literal("A mace may draw divine eyes. It promises no throne. A star guides the chosen to a shrine. Five trials measure the bearer.")),
-                Filterable.passThrough(Component.literal("Surrender the old gem to awaken a new power. Above the court, follow the pale stones behind the pillars. One must walk alone."))),true));
+                Filterable.passThrough(Component.literal("Surrender the old gem to awaken a new power. The shrine beside these pages answers to the chosen. One must walk alone."))),true));
         return book;
     }
 
@@ -179,7 +203,7 @@ public final class CrownSpawn {
     static boolean interact(ServerPlayer p,BlockPos pos) {
         var altar=WeaponQuestData.get(p.server).altar();
         if(altar==null) return false;
-        if(pos.equals(altar.offset(-3,-2,6)) && p.level().getBlockState(pos).is(Blocks.LECTERN)) {
+        if(pos.equals(altar.offset(-2,22,0)) && p.level().getBlockState(pos).is(Blocks.LECTERN)) {
             if(p.level().getBlockEntity(pos) instanceof LecternBlockEntity lectern && lectern.getBook().isEmpty()) {
                 lectern.setBook(chronicle());
                 p.level().setBlockAndUpdate(pos,p.level().getBlockState(pos).setValue(LecternBlock.HAS_BOOK,true));

@@ -19,11 +19,57 @@ public final class DivinePassives {
     private DivinePassives() {}
 
     public static boolean active(Player player) {
-        if (!(player instanceof ServerPlayer p) || !p.isShiftKeyDown()) return false;
+        return player.isShiftKeyDown() && empowered(player);
+    }
+
+    private static boolean empowered(Player player) {
+        if (!(player instanceof ServerPlayer p)) return false;
         var gem = p.getOffhandItem();
         if (!(gem.getItem() instanceof DivinityItem) || gem.getCount() != 1) return false;
         var d = DivineData.get(p.server);
         return DivineMoves.equipped(p, d) && Trials.belongs(gem, d.quests.get(p.getUUID()));
+    }
+
+    private static final net.minecraft.resources.ResourceLocation REACH=WinterSmp.id("hauling_strike");
+
+    @SubscribeEvent public static void reach(PlayerTickEvent.Pre event) {
+        if(!(event.getEntity() instanceof ServerPlayer p)) return;
+        var range=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        if(range==null) return;
+        if(!empowered(p)) {
+            if(range.getModifier(REACH)!=null) range.removeModifier(REACH);
+        } else if(range.getModifier(REACH)==null) {
+            range.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(REACH,.5,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    @SubscribeEvent public static void fall(net.neoforged.neoforge.event.entity.living.LivingFallEvent event) {
+        if(event.getEntity() instanceof ServerPlayer p && empowered(p))
+            event.setDamageMultiplier(event.getDamageMultiplier()*.3f);
+    }
+
+    @SubscribeEvent public static void armor(net.neoforged.neoforge.event.entity.living.ArmorHurtEvent event) {
+        if(!(event.getEntity() instanceof ServerPlayer p) || !empowered(p)) return;
+        for(var slot:event.getArmorMap().keySet()) {
+            if(p.getRandom().nextFloat()<.1f) event.setNewDamage(slot,0);
+        }
+    }
+
+    // Estimate ticks left from the cooldown's linear client interpolation.
+    private static final java.util.Map<Player,Integer> shieldLimit=new java.util.WeakHashMap<>();
+    private static void extendShield(Player victim) {
+        var cd=victim.getCooldowns();
+        var shield=net.minecraft.world.item.Items.SHIELD;
+        float fraction=cd.getCooldownPercent(shield,0);
+        float step=fraction-cd.getCooldownPercent(shield,1);
+        if(step<=0) return;
+        int left=Math.round(fraction/step);
+        int cap=shieldLimit.getOrDefault(victim,0);
+        if(cap<=victim.tickCount) cap=victim.tickCount+left+40;
+        shieldLimit.put(victim,cap);
+        int duration=Math.min(left+10,cap-victim.tickCount);
+        if(duration>left) cd.addCooldown(shield,duration);
     }
 
     @SubscribeEvent
@@ -43,11 +89,15 @@ public final class DivinePassives {
     private static final ThreadLocal<Entity> PULL_TARGET = new ThreadLocal<>();
 
     public static boolean melee(Player player, Entity target, BooleanSupplier hurt) {
-        if (!active(player)) return hurt.getAsBoolean();
+        if(!empowered(player)) return hurt.getAsBoolean();
+        boolean disabled=target instanceof ServerPlayer victim &&
+                victim.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD);
         Entity previous = PULL_TARGET.get();
-        PULL_TARGET.set(target);
+        PULL_TARGET.set(active(player)?target:null);
         try {
-            return hurt.getAsBoolean();
+            boolean connected=hurt.getAsBoolean();
+            if(connected && disabled) extendShield((Player)target);
+            return connected;
         } finally {
             if (previous == null) PULL_TARGET.remove();
             else PULL_TARGET.set(previous);

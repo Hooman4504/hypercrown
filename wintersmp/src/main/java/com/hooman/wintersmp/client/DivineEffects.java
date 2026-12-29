@@ -71,7 +71,7 @@ public final class DivineEffects {
         int duration=switch(fx.kind()) {
             case OATH -> 492;
             case CHAIN -> 15;
-            case WARD -> 30;
+            case WARD -> 20;
             case SLAM -> 27;
             case BIND -> 100;
             default -> 0;

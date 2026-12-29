@@ -40,11 +40,11 @@ public final class DivineMoves {
 
     static int range(DivineData d) { return d.weakened?12:56; }
     static int chainSeconds(DivineData d) { return d.weakened?18:10; }
-    static int wardSeconds(DivineData d) { return d.weakened?30:18; }
+    static int wardSeconds(DivineData d) { return d.weakened?30:25; }
 
     static String instructions(DivineData d) {
-        return "Hold Divinitas in either hand. Move 1 pulls foes or grapples terrain ("+range(d)
-                +" blocks). Aim down in air to slam. Sneak to rebound. Sneak-use to parry.";
+        return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
+                +" blocks). Aim down in air to slam. Sneak to rebound. Shift + left-click air to parry.";
     }
 
     private static String timer(String name,long until) {
@@ -74,7 +74,7 @@ public final class DivineMoves {
         var d=DivineData.get(p.server);
         int tick=p.server.getTickCount();
         if(!equipped(p,d) || tick<d.nextInput) return;
-        d.nextInput=tick+2;
+        d.nextInput=tick+8;
         long now=System.currentTimeMillis();
         long ready=parry?d.wardReady:Math.min(d.chainReady,d.secondReady);
         if(ready>now) {
@@ -83,7 +83,7 @@ public final class DivineMoves {
         }
         if(parry) {
             d.wardReady=now+1000L*wardSeconds(d);
-            d.wardEnd=tick+30;
+            d.wardEnd=tick+20;
             d.wardCenter=p.getEyePosition().add(p.getLookAngle().scale(2.15));
             DivineFx.send(p,DivineFx.WARD,p.getEyePosition(),d.wardCenter);
             p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.32f,1.2f);
@@ -114,23 +114,29 @@ public final class DivineMoves {
         var eye=p.getEyePosition();
         var hit=WeaponTrace.look(p,eye,p.getLookAngle(),range(d),0);
         Vec3 end=hit.getLocation();
+        if(d.anchor!=null && d.anchorEnd>p.server.getTickCount() && d.anchorLevel==p.level().dimension()
+                && WeaponTrace.inCone(eye,p.getLookAngle(),d.anchor,12)
+                && eye.distanceTo(d.anchor)<=range(d)
+                && p.level().clip(new net.minecraft.world.level.ClipContext(eye,d.anchor,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS) {
+            end=d.anchor;
+            hit=new net.minecraft.world.phys.BlockHitResult(end,net.minecraft.core.Direction.DOWN,
+                    net.minecraft.core.BlockPos.containing(end),false);
+            d.anchorEnd=0;
+            d.anchor=null;
+        }
         if(hit.getType()==HitResult.Type.MISS || eye.distanceToSqr(end)<4) return false;
         if(hit instanceof EntityHitResult entity) {
             if(!(entity.getEntity() instanceof LivingEntity target) || !hostile(p,target)
                     || !target.isPushable() || !p.hasLineOfSight(target) || target.isPassenger()) return false;
             if(target instanceof ServerPlayer other) Combat.tag(p,other);
-            boolean guarded=d.wardEnd>p.server.getTickCount() && d.wardCenter!=null;
-            Vec3 pull=p.position().subtract(target.position()).multiply(1,0,1);
-            double speed=Math.min(1.55,Math.max(0,pull.length()-1.7)/(guarded?10:7))*(d.weakened?.65:1);
-            target.setDeltaMovement(pull.normalize().scale(speed).add(0,guarded?1.08:.46,0));
-            target.hurtMarked=true;
-            if(guarded) {
-                DivineFx.send(p,DivineFx.LINK,d.wardCenter,end);
-                DivineFx.send(p,DivineFx.BIND,target.position(),new Vec3(target.getId(),0,0));
-                bind(target);
-                d.wardEnd=0;
-                d.wardReady=0;
-                DivineFx.send(p,DivineFx.COUNTER,d.wardCenter,d.wardCenter);
+            var source=new net.minecraft.world.damagesource.DamageSource(p.registryAccess().holderOrThrow(CHAIN_DAMAGE),p);
+            if(target.hurt(source,4) && target.isAlive()) {
+                Vec3 pull=p.position().subtract(target.position()).multiply(1,0,1);
+                double speed=Math.min(1.55,Math.max(0,pull.length()-1.7)/7)*(d.weakened?.65:1);
+                target.setDeltaMovement(pull.normalize().scale(speed).add(0,.46,0));
+                target.hurtMarked=true;
             }
             d.landingEnd=0;
         } else {
@@ -154,24 +160,23 @@ public final class DivineMoves {
         return true;
     }
 
-    private static final net.minecraft.resources.ResourceLocation BIND_ID=WinterSmp.id("divine_bind");
-    private static final java.util.Map<LivingEntity,Integer> bindings=new java.util.WeakHashMap<>();
-    private static void bind(LivingEntity target) {
-        var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
-        if(jump==null) return;
-        jump.removeModifier(BIND_ID);
-        jump.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(BIND_ID,-1,
-                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        bindings.put(target,target.tickCount+100);
-    }
+    private static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> CHAIN_DAMAGE=
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,WinterSmp.id("sunline"));
 
-    @SubscribeEvent public static void unbind(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
-        if(!(event.getEntity() instanceof LivingEntity target) || target.level().isClientSide || bindings.isEmpty()) return;
-        Integer until=bindings.get(target);
-        if(until!=null && target.tickCount>=until) {
-            bindings.remove(target);
-            var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
-            if(jump!=null) jump.removeModifier(BIND_ID);
+    private static void anchor(ServerPlayer p,DivineData d) {
+        if(d.anchor==null) return;
+        if(d.anchorEnd<=p.server.getTickCount() || d.anchorLevel!=p.level().dimension()) {
+            d.anchorEnd=0;
+            d.anchor=null;
+            return;
+        }
+        if(p.tickCount%2!=0) return;
+        var a=d.anchor;
+        p.serverLevel().sendParticles(ParticleTypes.END_ROD,a.x,a.y,a.z,2,.06,.06,.06,0);
+        for(int i=0;i<8;i++) {
+            double angle=i*Math.PI/4+p.tickCount*.13;
+            p.serverLevel().sendParticles(ParticleTypes.WAX_ON,a.x+.65*Math.cos(angle),a.y+.25*Math.sin(angle*2),
+                    a.z+.65*Math.sin(angle),1,0,0,0,0);
         }
     }
 
@@ -192,6 +197,7 @@ public final class DivineMoves {
     static void tick(ServerPlayer p,DivineData d) {
         if(!equipped(p,d)) { d.clearMoves(); return; }
         int tick=p.server.getTickCount();
+        anchor(p,d);
         if(tick>=d.wardEnd) d.wardEnd=0;
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
             d.landingEnd=0;
@@ -256,31 +262,77 @@ public final class DivineMoves {
         } else if(d.bouncing) d.reboundEnd=0;
     }
 
-    @SubscribeEvent(priority=EventPriority.HIGH)
-    public static void parry(LivingIncomingDamageEvent e) {
-        if(!(e.getEntity() instanceof ServerPlayer p) || e.getAmount()<=0) return;
+    private static boolean counter(ServerPlayer p,LivingEntity foe,Vec3 incoming) {
         var d=DivineData.get(p.server);
-        if(d.wardEnd<=p.server.getTickCount() || !equipped(p,d)) return;
-        var hit=e.getSource();
-        if(!(hit.is(DamageTypes.PLAYER_ATTACK) || hit.is(DamageTypes.MOB_ATTACK)
-                || hit.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return;
-        if(!(hit.getDirectEntity() instanceof LivingEntity foe) || !hostile(p,foe)
-                || foe.distanceToSqr(p)>25 || !p.hasLineOfSight(foe)
-                || !WeaponTrace.inCone(p.getEyePosition(),p.getLookAngle(),foe.getEyePosition(),75)) return;
+        if(d.wardEnd<=p.server.getTickCount() || !equipped(p,d) || !hostile(p,foe)
+                || !WeaponTrace.inCone(p.getEyePosition(),p.getLookAngle(),incoming,75)) return false;
         d.wardEnd=0;
-        e.setCanceled(true);
         if(foe instanceof ServerPlayer other) Combat.tag(p,other);
         DivineFx.send(p,DivineFx.COUNTER,d.wardCenter,d.wardCenter);
         DivineFx.send(p,DivineFx.LINK,d.wardCenter,foe.getEyePosition());
-        d.wardReady=0;
-        foe.setDeltaMovement(0,d.weakened?.87:1.42,0);
-        foe.hurtMarked=true;
-        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,40,0));
-        d.chainReady=Math.max(0,d.chainReady-4000);
+        p.heal(5);
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,160,2));
+        p.addEffect(new MobEffectInstance(MobEffects.WEAVING,300));
+        var eye=p.getEyePosition();
+        var ceiling=p.level().clip(new net.minecraft.world.level.ClipContext(eye,eye.add(0,d.weakened?10:16,0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+        var point=ceiling.getLocation().add(0,-.6,0);
+        if(point.y>eye.y+2) {
+            d.anchor=point;
+            d.anchorLevel=p.level().dimension();
+            d.anchorEnd=p.server.getTickCount()+240;
+        }
         status(p,d);
         d.setDirty();
         p.serverLevel().sendParticles(ParticleTypes.END_ROD,p.getX(),p.getY()+1,p.getZ(),18,.45,.45,.45,.08);
         p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.SHIELD_BLOCK,SoundSource.PLAYERS,.85f,1.3f);
-        hint(p,"Parried  •  Speed I  •  Sunline "+Journal.time(d.chainReady));
+        hint(p,d.anchor==null?"Parried":"Parried  •  Grapple the star above");
+        return true;
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGH)
+    public static void parry(LivingIncomingDamageEvent e) {
+        if(!(e.getEntity() instanceof ServerPlayer p) || e.getAmount()<=0) return;
+        var hit=e.getSource();
+        if(!(hit.is(DamageTypes.PLAYER_ATTACK) || hit.is(DamageTypes.MOB_ATTACK)
+                || hit.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return;
+        if(!(hit.getDirectEntity() instanceof LivingEntity foe) || !p.hasLineOfSight(foe)
+                || !counter(p,foe,foe.getEyePosition())) return;
+        e.setCanceled(true);
+        var weapon=foe.getMainHandItem();
+        if(weapon.isDamageableItem()) weapon.hurtAndBreak(25,foe,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        foe.hurt(p.damageSources().thorns(p),e.getAmount());
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGH)
+    public static void projectile(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e) {
+        var shot=e.getProjectile();
+        if(!(shot.getOwner() instanceof LivingEntity foe)) return;
+        if(!(shot instanceof net.minecraft.world.entity.projectile.AbstractArrow)
+                && !(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion)) return;
+        var point=e.getRayTraceResult().getLocation();
+        if(e.getRayTraceResult() instanceof EntityHitResult hit && hit.getEntity() instanceof ServerPlayer victim) {
+            if(redirect(shot,foe,victim)) e.setCanceled(true);
+        } else if(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion) {
+            for(var victim:shot.level().getEntitiesOfClass(ServerPlayer.class,
+                    new net.minecraft.world.phys.AABB(point,point).inflate(4,2,4))) {
+                if(victim.distanceToSqr(point)<16 && redirect(shot,foe,victim)) {
+                    e.setCanceled(true);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static boolean redirect(net.minecraft.world.entity.projectile.Projectile shot,LivingEntity foe,ServerPlayer p) {
+        Vec3 incoming=p.getEyePosition().subtract(shot.getDeltaMovement());
+        if(!counter(p,foe,incoming)) return false;
+        Vec3 start=p.getEyePosition().add(p.getLookAngle().scale(.8));
+        Vec3 aim=foe.getEyePosition().subtract(start);
+        shot.setOwner(p);
+        shot.setPos(start);
+        shot.setDeltaMovement(aim.normalize().scale(Math.max(1.6,shot.getDeltaMovement().length())));
+        shot.hurtMarked=true;
+        return true;
     }
 }

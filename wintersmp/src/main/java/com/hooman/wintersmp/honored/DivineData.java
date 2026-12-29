@@ -53,6 +53,9 @@ final class DivineData extends SavedData {
     int season, tick;
     long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
     // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
+    int anchorEnd;
+    net.minecraft.world.phys.Vec3 anchor;
+    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> anchorLevel;
     int wardEnd, landingEnd, nextInput;
     int reboundEnd;
     boolean bouncing;
@@ -65,6 +68,8 @@ final class DivineData extends SavedData {
         lastGrapplePos=carry=null;
         wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=false;
+        anchorEnd=0;
+        anchor=null;
         wardCenter=null;
     }
     net.minecraft.world.phys.Vec3 liftFrom;
