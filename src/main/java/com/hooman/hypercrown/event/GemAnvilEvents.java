@@ -56,6 +56,7 @@ public final class GemAnvilEvents {
                     || com.hooman.hypercrown.gem.GemDuplicates.sameGem(left, right)) return null;
         }
         // Another player's soul shard mends one tier, for fewer levels than diamond.
+        if (GemQuality.broken(left)) return null;
         if (com.hooman.hypercrown.soul.SoulShards.mends(right, player) && GemQuality.of(left) != GemQuality.PRISTINE) {
             int tiers = Math.min(right.getCount(), GemQuality.PRISTINE.tier() - GemQuality.of(left).tier());
             ItemStack output = left.copy();

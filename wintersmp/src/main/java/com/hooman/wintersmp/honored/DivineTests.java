@@ -45,6 +45,24 @@ public final class DivineTests {
         h.succeed();
     }
 
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void fractureAndDailyHint(GameTestHelper h) {
+        var p=candidate(h,"divine_fracture");
+        var gem=p.getMainHandItem();
+        var quality=com.hooman.hypercrown.gem.GemQuality.DORMANT;
+        h.assertTrue(!Restoration.fracture(p,gem),"pristine gem was broken");
+        com.hooman.hypercrown.gem.GemQuality.set(gem,quality);
+        h.assertTrue(Restoration.fracture(p,gem) && !Restoration.fracture(p,gem),"break dormant gem once");
+        com.hooman.hypercrown.gem.GemQuality.set(gem,com.hooman.hypercrown.gem.GemQuality.PRISTINE);
+        h.assertTrue(com.hooman.hypercrown.gem.GemQuality.of(gem)==quality,"bypassed altar");
+        var restored=ItemStack.parseOptional(p.registryAccess(),(CompoundTag)gem.save(p.registryAccess()));
+        h.assertTrue(com.hooman.hypercrown.gem.GemQuality.broken(restored),"broken state lost on save");
+        var id=p.getUUID();
+        h.assertTrue(CrownSpawn.hint(id,10).equals(CrownSpawn.hint(id,10))
+                && !CrownSpawn.hint(id,10).equals(CrownSpawn.hint(id,11)),"daily clue");
+        h.succeed();
+    }
+
     private static ServerPlayer candidate(GameTestHelper h,String name) {
         var p=FakePlayerFactory.get(h.getLevel(),new GameProfile(UUID.randomUUID(),name));
         p.moveTo(h.absolutePos(new BlockPos(1,2,1)),0,0);
@@ -77,7 +95,7 @@ public final class DivineTests {
             var inv=p.getInventory();
             Trials.reveal(p,d,d.quests.get(p.getUUID()),Long.MAX_VALUE);
             h.assertTrue(Journal.page(p,d).action()==2,"first offering at shrine");
-            var token=p.getMainHandItem().copy();
+            var token=p.getOffhandItem().copy();
             p.containerMenu.setCarried(token);
             Honored.reconcile(p,d);
             h.assertTrue(Trials.gemSlot(inv,d.quests.get(p.getUUID()))<0,"no second gem while carried");
@@ -278,20 +296,21 @@ public final class DivineTests {
         h.assertTrue(!GemDuplicates.verified(p.server,gem),"surrendered copy still usable");
         var saved=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
         var entry=saved.quests.get(p.getUUID());
-        h.assertTrue(entry.revealAt==p.server.overworld().getGameTime()+215,"reveal survives restart");
+        h.assertTrue(entry.revealAt==p.server.overworld().getGameTime()+231,"reveal survives restart");
         Honored.reconcile(p,saved);
         Honored.reconcileGem(p,entry,true);
         Trials.reveal(p,saved,entry,entry.revealAt-1);
         h.assertTrue(inv.getItem(0).isEmpty() && inv.countItem(WinterRegistries.DIVINITAS.get())==0,"no premature gem");
         for(int i=0;i<36;i++) if(inv.getItem(i).isEmpty()) inv.setItem(i,new ItemStack(Items.STONE));
+        inv.setItem(40,new ItemStack(Items.SHIELD));
         Trials.reveal(p,saved,entry,entry.revealAt);
         h.assertTrue(entry.revealAt!=0 && inv.getItem(0).is(Items.STONE),"full inventory waits");
         inv.setItem(4,ItemStack.EMPTY);
         Trials.reveal(p,saved,entry,entry.revealAt);
         Trials.reveal(p,saved,entry,Long.MAX_VALUE);
-        h.assertTrue(inv.getItem(0).is(Items.STONE) && Trials.belongs(inv.getItem(4),entry),"preserve replacement");
+        h.assertTrue(inv.getItem(0).is(Items.STONE) && inv.getItem(4).is(Items.SHIELD) && Trials.belongs(inv.getItem(40),entry),"preserve replacement");
         h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
-                && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(4),q),"sapphire exchanged once");
+                && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(40),q),"sapphire exchanged once");
         h.succeed();
     }
 

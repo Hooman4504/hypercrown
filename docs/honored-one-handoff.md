@@ -1,21 +1,22 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.13
+## Winter SMP 0.2.0-honored.14
 
-Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace the previous Winter SMP jar. Pair with Hypercrown 0.10.1-honored.1 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
+Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.2 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Leave one slot free at awakening. Use the Reliquary in hand to access its single server inventory. It can hold ordinary shulker boxes. Worn gear stays equipped.
 - Only an eligible PvP killer inherits Divinitas and the remaining inventory. Items already removed follow normal death rules. Other deaths keep the current holder.
 - The hunt requires 48 elapsed hours since awakening and 10 connected hours alive outside spectator mode for the current holder. AFK time counts. A transfer resets only the second clock. At completion leftover stacks are delivered as inventory space opens.
-- The Catastrophe gem leaves the hotbar on surrender. Divinitas appears on the gold impact after 215 server ticks. The game prefers the original slot, leaves new items untouched and waits for space when full. Pending delivery survives a restart.
-- The oath includes two visible cracks before the old gem shatters, then Divinitas forms in gold sparks and circles the player. The dome opens after the impact frame. The existing heartbeat starts at the shatter, with soft red edge pulses and one brief gold flash at delivery. Set Damage Tilt to zero to disable these overlays. Nearby players see vanilla particles.
+- The offering leaves the hotbar at the beginning. The gold projection rises and circles the bearer before two fractures and the shatter. The real Divinitas arrives in the offhand at tick 231. An occupied offhand moves to the old slot or a free slot. Delivery waits safely when full.
+- The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
+- The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline follows moving targets and reels back.
-- 20 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The client scenario opened the Reliquary, rendered both hand views and exercised combat against a zombie.
+- 21 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
 - Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
 
 ## Earlier checkpoint
 
-Branch codex/honored-one. Winter SMP 0.2.0-honored.7 with Hypercrown 0.10.1-honored.1, Minecraft 1.21.1, NeoForge 21.1.264 and Java 21. See wintersmp-design.md for setup, dependencies and controls. The local Sunline7-Playtest.zip contains the matching jars. No published release is required.
+Branch codex/honored-one. Winter SMP 0.2.0-honored.7 with Hypercrown 0.10.1-honored.2, Minecraft 1.21.1, NeoForge 21.1.264 and Java 21. See wintersmp-design.md for setup, dependencies and controls. The local Sunline7-Playtest.zip contains the matching jars. No published release is required.
 
 The last run passed 19 server tests and the client scenario including creative drag, arena return, ceremony, enemy pull, parry and landing combo. Run from the repository root on Windows with a dedicated test profile and the required mods in the run directories.
 

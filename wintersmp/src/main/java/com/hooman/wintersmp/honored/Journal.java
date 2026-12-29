@@ -41,7 +41,7 @@ public final class Journal {
         var inv=p.getInventory();
         String route=route(p,d.shrine,"Shrine");
         if (d.phase==Phase.READY && p.getUUID().equals(d.chosen))
-            return new JournalPage(5,"The Awakening","Pack up, then call everyone from the Forging Altar. Free up to five slots for gear. You will return to its center after five minutes.",
+            return new JournalPage(5,"The Awakening","Pack up, then call everyone from the Forging Altar. Free one slot for the Reliquary. You will return to its center after five minutes.",
                     "+Packing   "+time(d.packingUntil),route(p,WeaponQuestData.get(p.server).altar(),"Forging Altar"),7);
         if (d.phase==Phase.CEREMONY)
             return new JournalPage(5,"The Assembly","Gather at the altar. Everyone within nine blocks is protected during the speech.",
@@ -56,7 +56,7 @@ public final class Journal {
             boolean gem=p.getMainHandItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem
                     && com.hooman.hypercrown.gem.GemBinding.ownedBy(p.getMainHandItem(),p);
             return new JournalPage(-1,"The Honored One","Five trials. One chance to stand against the Hypercrown. The first to finish Final Judgement becomes the Honored One.",
-                    count("Carry a mace",mace?1:0,1)+"\n"+count("Hold bound gem",gem?1:0,1),route,1);
+                    count("Carry a mace",mace?1:0,1)+"\n"+count("Hold bound gem",gem?1:0,1),"Read the inscription by the Forging Altar.",1);
         }
         if (p.getUUID().equals(d.fighter)) return new JournalPage(2,"Trial of Strength","Defeat five sentinels, the guardian and the champion. Leaving resets this attempt.",
                 "+Defeated  "+d.kills+"/7\n+Time   "+time(d.arenaDeadline),"Victory returns you to the shrine.",8);

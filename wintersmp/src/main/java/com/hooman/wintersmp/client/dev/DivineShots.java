@@ -32,9 +32,18 @@ final class DivineShots {
                 player.onUpdateAbilities();
                 player.getInventory().clearContent();
                 player.connection.teleport(a.getX()+.5, a.getY()+1, a.getZ()+.5, 0, 0);
-                DivineIntegration.visit(player);
+                world.setDayTime(1000);
             });
         }, 95);
+        UiShots.step("honored_court",mc -> {
+            mc.gui.getChat().clearMessages(false);
+            UiShots.server(mc,DivineIntegration::court);
+        },40);
+        UiShots.step("honored_upper",mc -> UiShots.server(mc,p->{
+            var a=WeaponQuestData.get(p.server).altar();
+            p.connection.teleport(a.getX()+.5,a.getY()+24,a.getZ()+5,180,30);
+        }),20);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::visit),30);
         // Reproduce the separate creative slot packets and hold the gem for over two seconds.
         var held=new net.minecraft.world.item.ItemStack[1];
         UiShots.act(mc -> {
@@ -145,5 +154,37 @@ final class DivineShots {
             @Override public boolean isPauseScreen() { return false; }
         }),10);
         UiShots.act(mc -> mc.setScreen(null),6);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::testReturn),65);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::testRestore),126);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::checkRestore),6);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::testBed),65);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::checkBed),6);
+        UiShots.step("honored_fractures",mc -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(
+                net.minecraft.network.chat.Component.literal("Catastrophe gems")) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g,int x,int y,float partial) {
+                g.fill(0,0,width,height,0xff171721);
+                var gems=com.hooman.hypercrown.gem.CatastropheGem.values();
+                var labels=new String[]{"Pristine","Worn","Cracked","Dormant","Broken"};
+                int size=Math.min((width-74)/gems.length,(height-48)/5);
+                int left=(width-size*gems.length+56)/2, top=(height-size*5+20)/2;
+                g.drawCenteredString(font,title,width/2,top-19,0xffffd27e);
+                for(int row=0;row<5;row++) {
+                    g.drawString(font,labels[row],left-52,top+size*row+size/2-4,0xfff8eacc);
+                    for(int col=0;col<gems.length;col++) {
+                        var stack=gems[col].stack();
+                        com.hooman.hypercrown.gem.GemQuality.set(stack,com.hooman.hypercrown.gem.GemQuality.byTier(3-row));
+                        if(row==4) net.minecraft.world.item.component.CustomData.update(
+                                net.minecraft.core.component.DataComponents.CUSTOM_DATA,stack,tag->tag.putBoolean("divineFracture",true));
+                        g.pose().pushPose();
+                        g.pose().translate(left+size*col+2,top+size*row+2,0);
+                        g.pose().scale((size-4)/16f,(size-4)/16f,1);
+                        g.renderItem(stack,0,0);
+                        g.pose().popPose();
+                    }
+                }
+            }
+            @Override public boolean isPauseScreen() { return false; }
+        }),10);
+        UiShots.act(mc -> mc.setScreen(null),5);
     }
 }

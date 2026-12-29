@@ -19,14 +19,24 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
-- Hypercrown 0.10.1-honored.1
-- Winter SMP 0.2.0-honored.13
+- Hypercrown 0.10.1-honored.2
+- Winter SMP 0.2.0-honored.14
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
+
+### Pale Court and restoration
+
+New worlds with Vanilla Backport search for a Pale Garden within 4,096 blocks. If none is located the court uses the usual Hypercrown site with a planted pale oak border. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+
+In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
+
+Pristine Catastrophe gems use their original art. The worn, cracked, dormant and broken states add only a fracture layer. The sacrifice starts at the actual damage tier and previews the next stages, capped at broken. Only the display copy takes those hits.
+
+Enhanced gems are placeholders. Winter SMP disables their focusing recipe and creative listing. Their item IDs stay registered for old saves.
 
 ### Operator setup
 
 1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
-2. The first login with open trials and no saved shrine looks for a clear, flat 5 by 5 site near spawn. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
+2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
 3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
 4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with one free slot for the Solar Reliquary. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
 
@@ -34,7 +44,7 @@ Use a fresh test world and matching versions on the server and every client. Kee
 
 Carry any mace, including a plain one. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
 
-The hotbar slot empties as soon as the oath begins. The gold impact awards Divinitas after 215 server ticks (10.75 seconds at 20 TPS). If the original slot fills up, the game looks for another empty slot and retries until one is free. The heartbeat after the old gem shatters and the brief gold flash follow the Damage Tilt setting. Set it to zero to disable them. The Divine Powers appear under a golden sky. Nearby players can see the exchange and hear the supplied effects. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
+The offering leaves the hotbar once. The early gold projection rises and circles the bearer. Two fractures precede the shatter, the Lionheart cue and a gold impact. The server places one Divinitas in the offhand at tick 231 (11.55 seconds at 20 TPS). A previous offhand item moves to the offering slot or another free slot. When storage is full the grant waits. Progress is saved across restarts. Damage Tilt controls the edge pulse and brief impact flash. Nearby players see and hear the exchange and the Divine Powers speak anonymously to everyone. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
 
 Open the journal with J, use the divine gem before the hunt, or right-click the shrine center. Green counts are ready. Orange counts show what you still need. Stand within four blocks of the shrine to submit offerings from your inventory or hotbar. The journal shows a snapshot when opened. Each trial broadcasts its number anonymously.
 

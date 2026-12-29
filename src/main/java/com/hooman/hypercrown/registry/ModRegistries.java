@@ -481,7 +481,8 @@ public final class ModRegistries {
                         out.accept(CROWN_PEDESTAL.get());
                         out.accept(GEM_RELIQUARY.get());
                         CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
-                        ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
+                        if (!net.neoforged.fml.ModList.get().isLoaded("wintersmp"))
+                            ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         CROWN_FORGED_WEAPONS.values().forEach(weapon -> out.accept(weapon.get()));
                         out.accept(SINGULARITY_MISSILE.get());
                         out.accept(SOUL_SHARD.get());

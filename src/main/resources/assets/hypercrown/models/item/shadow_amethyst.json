@@ -1,1 +1,32 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/shadow_amethyst" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hypercrown:item/shadow_amethyst"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.25
+      },
+      "model": "hypercrown:item/cracks/shadow_amethyst_worn"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.5
+      },
+      "model": "hypercrown:item/cracks/shadow_amethyst_cracked"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.75
+      },
+      "model": "hypercrown:item/cracks/shadow_amethyst_dormant"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 1.0
+      },
+      "model": "hypercrown:item/cracks/shadow_amethyst_broken"
+    }
+  ]
+}

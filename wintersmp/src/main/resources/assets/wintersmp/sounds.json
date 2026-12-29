@@ -1,4 +1,5 @@
 {
+  "divine.return": {"sounds": [{"name":"wintersmp:divine_return","preload":true}]},
   "divine.voice": {
     "sounds": [
       "wintersmp:divine_voice"

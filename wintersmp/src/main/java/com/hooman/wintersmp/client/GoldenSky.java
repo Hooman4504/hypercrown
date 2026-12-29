@@ -62,25 +62,27 @@ final class GoldenSky {
     static void draw(VertexConsumer out,Vec3 eye,Vec3 focus,double t) {
         Vec3 axis=focus.subtract(eye).multiply(1,0,1).normalize();
         Vec3 left=axis.cross(UP).normalize();
-        double fade=Math.clamp((232-t)/12,0,1);
+        double fade=Math.clamp((222-t)/5,0,1);
         if(fade<=0) return;
         Vec3 origin=eye.add(axis.scale(3));
         for(var edge:EDGES) {
-            double f=fade*Math.clamp((t*2.1-edge.seed.horizontalDistance())*.5,0,1);
+            double distance=edge.seed.horizontalDistance();
+            double rim=Math.min(t*1.4,(222-t)*1.25);
+            double f=fade*Math.clamp((rim-distance)*.8,0,1);
             if(f<=0) continue;
-            Vec3 offset=origin.add(0,Math.max(0,t-208)*.012*edge.seed.x,0);
+            Vec3 offset=origin;
             Vec3 a=offset.add(edge.a),b=offset.add(edge.b),mid=offset.add(edge.seed);
-            double shine=.83+.17*Math.sin(t*.11+edge.seed.x*.55+edge.seed.z*.32);
+            double shine=(distance>rim-2?1.22:.83)+.17*Math.sin(t*.11+edge.seed.x*.55+edge.seed.z*.32);
             point(out,a,0xffad1c,219*f);
             point(out,b,0xffad1c,219*f);
-            point(out,mid,0x592008,186*f);
-            point(out,mid,0x592008,186*f);
+            point(out,mid,0x592008,120*f);
+            point(out,mid,0x592008,120*f);
             Vec3 side=UP.cross(b.subtract(a)).normalize();
             a=a.add(0,-.08,0);
             b=b.add(0,-.08,0);
             stripe(out,a,b,side.scale(.17),0xffb112,65*f*shine);
-            stripe(out,a,b,side.scale(.074),0xffda4c,146*f*shine);
-            stripe(out,a,b,side.scale(.049),0xfffbdc,247*f*shine);
+            stripe(out,a,b,side.scale(.074),0xffda4c,170*f*shine);
+            stripe(out,a,b,side.scale(.049),0xfffbdc,Math.min(255,247*f*shine));
         }
 
         double form=Math.clamp((t-15)/19,0,1)*Math.clamp((222-t)/24,0,1);
@@ -88,7 +90,7 @@ final class GoldenSky {
         Vec3 core=eye.add(axis.scale(4.8)).add(0,.74+Math.sin(t*.06)*.09,0);
         // Seven individual paths expand before the light fades.
         double release=Math.clamp((t-175)/43,0,1);
-        double spread=form*(1+release*release*8);
+        double spread=form*(1.16+release*release*8);
         for(int i=0;i<7;i++) {
             double tilt=i*Math.PI/7;
             Vec3 plane=left.scale(Math.cos(tilt)).add(UP.scale(Math.sin(tilt)));
@@ -112,6 +114,16 @@ final class GoldenSky {
             Vec3 p=core.add(left.scale(r*Math.sin(angle))).add(UP.scale(r*Math.cos(angle)));
             stripe(out,p.subtract(left.scale(.014)),p.add(left.scale(.014)),UP.scale(.017),
                     i%3==0?0xffbe37:0xffffff,208*form);
+        }
+        for(int i=0;i<180;i++) {
+            double s=i/180.;
+            double a=t*.115+s*18.85;
+            double radius=(.1+.83*s)*form;
+            var point=core.add(left.scale(radius*Math.cos(a))).add(UP.scale(radius*Math.sin(a)))
+                    .add(axis.scale((s-.5)*1.5));
+            double size=.012+.019*(1-s);
+            stripe(out,point.subtract(left.scale(size)),point.add(left.scale(size)),UP.scale(size),
+                    i%5==0?0xffc548:0xfff7d3,215*form);
         }
         star(out,core,left,.64,0xffffff,form);
     }

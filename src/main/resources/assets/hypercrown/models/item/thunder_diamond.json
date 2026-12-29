@@ -1,1 +1,32 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/thunder_diamond" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hypercrown:item/thunder_diamond"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.25
+      },
+      "model": "hypercrown:item/cracks/thunder_diamond_worn"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.5
+      },
+      "model": "hypercrown:item/cracks/thunder_diamond_cracked"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.75
+      },
+      "model": "hypercrown:item/cracks/thunder_diamond_dormant"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 1.0
+      },
+      "model": "hypercrown:item/cracks/thunder_diamond_broken"
+    }
+  ]
+}

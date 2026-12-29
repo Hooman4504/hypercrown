@@ -40,6 +40,7 @@ final class Trials {
         if (p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof MaceItem)
                 && !(p.getOffhandItem().getItem() instanceof MaceItem)) return "mace";
         ItemStack gem = p.getMainHandItem();
+        if (com.hooman.hypercrown.gem.GemQuality.broken(gem)) return "gem";
         if (!(gem.getItem() instanceof CatastropheGemItem) || !GemBinding.ownedBy(gem,p)
                 || !GemDuplicates.verified(p.server,gem) || gem.getCount()!=1) return "gem";
         GemActivationHandler.cancel(p);
@@ -64,7 +65,7 @@ final class Trials {
         if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
             center=eye.lerp(hit.getLocation(),.76);
         com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.OATH,
-                eye,center,Item.getId(gem.getItem()));
+                eye,center,(Item.getId(gem.getItem()) << 2) | com.hooman.hypercrown.gem.GemQuality.of(gem).tier());
         return null;
     }
 
@@ -72,8 +73,12 @@ final class Trials {
         if(q.revealAt==0 || now<q.revealAt) return;
         var inv=p.getInventory();
         int slot=inv.getItem(q.offeringSlot).isEmpty()?q.offeringSlot:inv.getFreeSlot();
-        if(slot<0) return;
-        inv.setItem(slot,token(q));
+        if(!inv.getItem(40).isEmpty()) {
+            if(slot<0) return;
+            inv.setItem(slot,inv.getItem(40));
+        }
+        inv.setItem(40,token(q));
+        inv.setChanged();
         q.revealAt=0;
         q.pendingGem=false;
         d.setDirty();

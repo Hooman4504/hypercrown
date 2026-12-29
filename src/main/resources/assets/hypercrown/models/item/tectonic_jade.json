@@ -1,1 +1,32 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/tectonic_jade" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hypercrown:item/tectonic_jade"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.25
+      },
+      "model": "hypercrown:item/cracks/tectonic_jade_worn"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.5
+      },
+      "model": "hypercrown:item/cracks/tectonic_jade_cracked"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.75
+      },
+      "model": "hypercrown:item/cracks/tectonic_jade_dormant"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 1.0
+      },
+      "model": "hypercrown:item/cracks/tectonic_jade_broken"
+    }
+  ]
+}

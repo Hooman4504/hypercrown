@@ -89,7 +89,7 @@ public final class Honored {
         BlockPos a = WeaponQuestData.get(server).altar();
         if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar)
                 || altar.busy()) return "altar";
-        if (!a.closerThan(p.blockPosition(),5)) return "approach";
+        if (!a.closerThan(p.blockPosition(),5) && !CrownSpawn.atUpper(p,a)) return "approach";
         for (int y=1;y<=7;y++) if (!server.overworld().isEmptyBlock(a.above(y))) return "altar";
         p.closeContainer();
         p.stopUsingItem();
@@ -434,6 +434,7 @@ public final class Honored {
             d.chosen=null;
             d.setDirty();
         }
+        Restoration.tick(server);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!p.isAlive()) continue;
             if (p.level().dimension()==DivineArena.KEY && !p.getUUID().equals(d.fighter)) DivineArena.exit(p,d);
@@ -441,8 +442,15 @@ public final class Honored {
             if (server.getTickCount()%20==0 && q!=null && server.getTickCount()>=q.oathUntil && d.phase==Phase.OPEN) {
                 String hint=null;
                 if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);
-                else if(p.getMainHandItem().getItem() instanceof DivinityItem)
+                else if(p.getMainHandItem().getItem() instanceof DivinityItem || p.getOffhandItem().getItem() instanceof DivinityItem)
                     hint=Journal.TITLES[q.trials]+"   /   "+(Trials.near(p,d)?"Use gem for next step":Journal.route(p,d.shrine,"Shrine"));
+                if(q.revealAt!=0) hint="Free one slot to receive Divinitas.";
+                else if(d.shrine!=null && d.fighter==null && p.level().dimension()==Level.OVERWORLD && !Trials.near(p,d)) {
+                    var direction=net.minecraft.world.phys.Vec3.atCenterOf(d.shrine).subtract(p.position()).multiply(1,0,1).normalize();
+                    var star=p.getEyePosition().add(direction.scale(2.6)).add(0,.25,0);
+                    p.serverLevel().sendParticles(p,net.minecraft.core.particles.ParticleTypes.END_ROD,false,
+                            star.x,star.y,star.z,4,.04,.04,.04,.006);
+                }
                 if(hint!=null) p.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.GOLD),true);
             }
             if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"));

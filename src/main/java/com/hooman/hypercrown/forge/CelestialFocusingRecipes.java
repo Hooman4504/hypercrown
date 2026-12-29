@@ -15,7 +15,7 @@ public final class CelestialFocusingRecipes {
     private CelestialFocusingRecipes() {}
 
     public static CatastropheGem find(Container grid) {
-        if (!HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get()) return null;
+        if (net.neoforged.fml.ModList.get().isLoaded("wintersmp") || !HypercrownConfig.GEM_ENHANCEMENTS_ENABLED.get()) return null;
         if (grid.getContainerSize() != 9) return null;
         Map<CatastropheGem, Integer> gems = new EnumMap<>(CatastropheGem.class);
         int gold = 0;

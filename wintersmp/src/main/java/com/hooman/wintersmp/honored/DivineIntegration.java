@@ -18,6 +18,14 @@ public final class DivineIntegration {
         return DivineData.get(p.server);
     }
 
+    public static void court(ServerPlayer p) {
+        data(p);
+        var a=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
+        if(a==null || !p.level().getBlockState(a.above(22)).is(net.minecraft.world.level.block.Blocks.LODESTONE))
+            throw new IllegalStateException("Pale Court missing");
+        p.connection.teleport(a.getX()+.5,a.getY()+14,a.getZ()+36,180,4);
+    }
+
     public static void visit(ServerPlayer p) {
         var d=data(p);
         DivineShrine.find(p.serverLevel(),d);
@@ -140,9 +148,12 @@ public final class DivineIntegration {
             throw new IllegalStateException("Parry did not consume exactly one hit");
         zombie.discard();
         d.chainReady=d.nextInput=0;
+        // The court has a roof. Test the miss above the upper shrine.
+        p.connection.teleport(p.getX(),d.altar.getY()+37,p.getZ(),0,-90);
         p.setXRot(-90);
         DivineMoves.cast(p,false);
         if(d.chainReady!=0) throw new IllegalStateException("Miss spent cooldown");
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,35);
         p.setXRot(35);
         d.nextInput=0;
         DivineMoves.cast(p,false);
@@ -161,6 +172,79 @@ public final class DivineIntegration {
         var e=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(p,damage);
         DivineMoves.parry(e);
         return e.isCanceled();
+    }
+
+    public static void testBed(ServerPlayer p) {
+        var head=data(p).altar.offset(42,3,0);
+        var level=p.serverLevel();
+        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) {
+            var pos=head.offset(x,0,z);
+            level.setBlockAndUpdate(pos.below(),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            for(int i=0;i<3;i++) level.removeBlock(pos.above(i),false);
+        }
+        var bed=net.minecraft.world.level.block.Blocks.WHITE_BED.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.BedBlock.FACING,net.minecraft.core.Direction.NORTH);
+        level.setBlock(head.south(),bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.FOOT),2);
+        level.setBlock(head,bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD),2);
+        p.setRespawnPosition(Level.OVERWORLD,head,0,false,false);
+        testReturn(p);
+    }
+
+    public static void checkBed(ServerPlayer p) {
+        if(!p.isAlive() || !data(p).altar.offset(42,3,0).closerThan(p.blockPosition(),4))
+            throw new IllegalStateException("Bed respawn failed");
+        WinterSmp.LOGGER.info("PvP bed respawn passed");
+    }
+
+    public static void testReturn(ServerPlayer p) {
+        var d=data(p);
+        var killer=net.neoforged.neoforge.common.util.FakePlayerFactory.get(p.serverLevel(),
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(),"oath_attacker"));
+        d.quests.clear();
+        d.chosen=killer.getUUID();
+        d.quests.put(d.chosen,new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY));
+        d.clearMoves();
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().clearContent();
+        var gem=com.hooman.hypercrown.gem.CatastropheGem.FROST_TOPAZ.stack();
+        gem.set(com.hooman.hypercrown.registry.ModRegistries.OWNER.get(),
+                new com.hooman.hypercrown.item.CrownOwner(p.getUUID(),p.getGameProfile().getName()));
+        com.hooman.hypercrown.gem.GemDuplicates.stamp(p.server,gem);
+        com.hooman.hypercrown.gem.GemQuality.set(gem,com.hooman.hypercrown.gem.GemQuality.DORMANT);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,gem);
+        p.invulnerableTime=0;
+        p.hurt(p.damageSources().playerAttack(killer),1000);
+        if(p.isAlive()) throw new IllegalStateException("PvP fixture did not eliminate player");
+    }
+
+    public static void testRestore(ServerPlayer p) {
+        var d=data(p);
+        if(!p.isAlive() || p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(d.altar))>32*32)
+            throw new IllegalStateException("Fallback respawn failed");
+        var inv=p.getInventory();
+        int slot=-1;
+        for(int i=0;i<inv.getContainerSize();i++)
+            if(com.hooman.hypercrown.gem.GemQuality.broken(inv.getItem(i))) slot=i;
+        if(slot<0) throw new IllegalStateException("Dormant gem did not fracture");
+        var gem=inv.removeItemNoUpdate(slot);
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+1,d.altar.getZ()+.5,0,0);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,gem);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(net.minecraft.world.item.Items.BEACON));
+        p.setShiftKeyDown(true);
+        if(!Restoration.begin(p,d.altar)) throw new IllegalStateException("Restoration failed to start");
+        p.setShiftKeyDown(false);
+        WinterSmp.LOGGER.info("PvP fallback respawn with fractured gem passed");
+    }
+
+    public static void checkRestore(ServerPlayer p) {
+        data(p);
+        if(!p.getOffhandItem().isEmpty() || !(p.getMainHandItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem)
+                || com.hooman.hypercrown.gem.GemQuality.broken(p.getMainHandItem())
+                || com.hooman.hypercrown.gem.GemQuality.of(p.getMainHandItem())!=com.hooman.hypercrown.gem.GemQuality.PRISTINE)
+            throw new IllegalStateException("Beacon restoration did not finish");
+        WinterSmp.LOGGER.info("Beacon restoration passed");
     }
 
     public static void check(ServerPlayer p) {

@@ -1,1 +1,32 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/solar_opal" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hypercrown:item/solar_opal"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.25
+      },
+      "model": "hypercrown:item/cracks/solar_opal_worn"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.5
+      },
+      "model": "hypercrown:item/cracks/solar_opal_cracked"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.75
+      },
+      "model": "hypercrown:item/cracks/solar_opal_dormant"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 1.0
+      },
+      "model": "hypercrown:item/cracks/solar_opal_broken"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 package com.hooman.wintersmp.client;
 
+import com.hooman.hypercrown.gem.GemQuality;
+
 import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.network.DivineFx;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -53,6 +55,12 @@ public final class DivineEffects {
         if(fx.kind()==BIND) {
             target=level.getEntity((int)fx.end().x);
             if(target==null) return;
+        }
+        if(fx.kind()==RETURN) {
+            var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(WinterSmp.id("divine.return"));
+            Minecraft.getInstance().getSoundManager().play(
+                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,.75f));
+            return;
         }
         if(fx.kind()==OATH_LINE) {
             announcements.addLast(303);
@@ -118,8 +126,8 @@ public final class DivineEffects {
     }
 
     // Low-frequency beats in divine_oath. The pulse tightens as the beam breaks.
-    private static final int FIRST_CRACK=126, SECOND_CRACK=145, SHATTER=161;
-    private static final int FORM=SHATTER+4, ORBIT_START=179, ORBIT_END=209, DOME_START=OATH_REVEAL+4;
+    private static final int FIRST_CRACK=122, SECOND_CRACK=140, SHATTER=156;
+    private static final int FORM=171, ORBIT_START=0, ORBIT_END=SHATTER, IMPACT=215, DOME_START=245;
     private static final int[] HEARTBEATS={SHATTER,SHATTER+18,SHATTER+31,SHATTER+41,SHATTER+51};
     private static final DustParticleOptions GOLD_DUST =
             new DustParticleOptions(new Vector3f(1f,.72f,.21f),.95f);
@@ -129,7 +137,7 @@ public final class DivineEffects {
         Vec3 side=forward.cross(UP);
         if(tick==FIRST_CRACK || tick==SECOND_CRACK || tick==SHATTER) {
             var original=new ItemParticleOption(ParticleTypes.ITEM,
-                    net.minecraft.world.item.Item.byId(cast.fx.item()).getDefaultInstance());
+                    net.minecraft.world.item.Item.byId(cast.fx.item() >>> 2).getDefaultInstance());
             int fragments=tick==SHATTER?32:5;
             for(int i=0;i<fragments;i++) {
                 double angle=i*2.39996;
@@ -137,8 +145,8 @@ public final class DivineEffects {
                 particle(original,cast.fx.end(),direction.scale(tick==SHATTER?.22:.08),8+i%4);
             }
         }
-        if(tick>=FORM && tick<ORBIT_START && tick%2==0) {
-            double rise=(tick-FORM)/(double)(ORBIT_START-FORM);
+        if(tick>=FORM && tick<IMPACT && tick%2==0) {
+            double rise=(tick-FORM)/(double)(IMPACT-FORM);
             for(int i=0;i<12;i++) {
                 double angle=i*Math.PI/6+rise*2.7;
                 Vec3 outward=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
@@ -153,9 +161,9 @@ public final class DivineEffects {
             particle(ParticleTypes.END_ROD,gem,UP.scale(.012),9);
             particle(GOLD_DUST,gem,UP.scale(.008),10);
         }
-        if(tick!=67 && tick!=SHATTER && tick!=OATH_REVEAL) return;
-        Vec3 center=tick==OATH_REVEAL?orbit(cast,tick,1f):cast.fx.end();
-        boolean reveal=tick==OATH_REVEAL;
+        if(tick!=67 && tick!=SHATTER && tick!=IMPACT) return;
+        Vec3 center=cast.fx.end();
+        boolean reveal=tick==IMPACT;
         int spokes=reveal?40:22;
         for(int i=0;i<spokes;i++) {
             double angle=2*Math.PI*i/spokes;
@@ -237,10 +245,11 @@ public final class DivineEffects {
                 g.fill(x1,h-y1,w-x1,h-y,color);
             }
         }
-        double age=t-OATH_REVEAL;
+        double age=t-IMPACT;
         if(age>=0 && age<2) {
-            int alpha=(int)(84*strength*(1-age/2));
-            g.fill(0,0,w,h,(alpha<<24)|0xffdd76);
+            int alpha=(int)(161*strength*(1-age/2));
+            g.fill(0,0,w,h,(alpha<<24)|0xffbb38);
+            for(int y=0;y<h;y+=3) g.fill(0,y,w,y+1,((alpha/2)<<24)|0x4c2105);
         }
     }
 
@@ -250,13 +259,16 @@ public final class DivineEffects {
         int width=g.guiWidth(),height=g.guiHeight();
         int border=Math.max(1,width/6);
         double glow=Math.clamp((t-73)/10,0,1)*Math.clamp((224-t)/25,0,1);
-        if(glow>0) for(int y=0;y<height;y+=5) {
-            double wave=.8+.12*Math.sin(y*.072+t*.09)+.08*Math.cos(y*.19-t*.05);
-            for(int i=0;i<border;i+=5) {
-                double density=1-i/(double)border;
-                int color=((int)(165*glow*wave*density*density)<<24)|0xffa514;
-                g.fill(i,y,i+5,y+5,color);
-                g.fill(width-i-5,y,width-i,y+5,color);
+        if(glow>0) {
+            for(int y=0;y<height;y+=5) {
+                for(int i=0;i<border;i+=5) {
+                    double fog=.67+.16*Math.sin(y*.052+t*.089+i*.068)
+                            +.12*Math.sin(i*.14-y*.097+t*.12)+.05*Math.cos(i*.24+y*.13-t*.15);
+                    double depth=Math.max(0,1-i/(double)border+.09*Math.sin(y*.07+i*.03+t*.11));
+                    int color=((int)(192*glow*fog*depth*depth)<<24)|0xffac27;
+                    g.fill(i,y,i+5,y+5,color);
+                    g.fill(width-i-5,y,width-i,y+5,color);
+                }
             }
         }
         heartbeat(g,width,height,t);
@@ -274,31 +286,47 @@ public final class DivineEffects {
 
     private static Vec3 orbit(Cast cast,double tick,float partial) {
         var player=scene.getEntity(cast.fx.caster());
-        if(player==null || tick<=ORBIT_START || tick>=ORBIT_END) return cast.fx.end();
-        Vec3 body=player.getPosition(partial).add(0,player.getBbHeight()*.72,0);
-        Vec3 facing=cast.fx.end().subtract(cast.fx.start()).multiply(1,0,1).normalize();
+        Vec3 focus=cast.fx.end();
+        Vec3 facing=focus.subtract(cast.fx.start()).multiply(1,0,1).normalize();
         Vec3 side=facing.cross(UP);
-        double progress=(tick-ORBIT_START)/(ORBIT_END-ORBIT_START);
-        double angle=2*Math.PI*progress*(.64+.36*progress);
-        double radius=2.15-.87*progress*progress;
+        if(tick<67) {
+            double rise=Math.clamp(tick/55,0,1);
+            double radius=.34+.31*rise;
+            return focus.add(0,-1.32+rise*1.85,0)
+                    .add(side.scale(radius*Math.cos(tick*.16))).add(facing.scale(radius*Math.sin(tick*.16)));
+        }
+        Vec3 body=player==null?cast.fx.start():player.getPosition(partial).add(0,player.getBbHeight()*.82,0);
+        double progress=Math.clamp((tick-67)/(SHATTER-67),0,1);
+        double angle=2*Math.PI*(1.6*progress+1.4*progress*progress);
+        double radius=1.65+.42*Math.cos(angle*.66);
         Vec3 point=body.add(facing.scale(Math.cos(angle)*radius))
-                .add(side.scale(Math.sin(angle)*radius)).add(0,.28*Math.sin(angle),0);
-        double join=Math.min(1,Math.min(progress,1-progress)*7);
-        return cast.fx.end().lerp(point,join);
+                .add(side.scale(Math.sin(angle)*radius)).add(0,.33*Math.sin(angle*1.5),0);
+        return focus.add(0,.53,0).lerp(point,Math.min(1,progress*7));
     }
 
-    private static final double[][] CRACK_MAIN={{-.14,.28},{-.08,.16},{-.125,.075},{.035,.015},{0,-.075},{.13,-.23}};
-    private static final double[][] CRACK_BRANCH={{.035,.015},{.095,.105},{.195,.13}};
-    private static final double[][] CRACK_LOWER={{0,-.075},{-.11,-.115},{-.17,-.20}};
-
-    private static void crack(VertexConsumer out, Vec3 pos, Vec3 right, Vec3 up, double[][] points,int tint) {
-        for(int i=1;i<points.length;i++) {
-            Vec3 start=pos.add(right.scale(points[i-1][0])).add(up.scale(points[i-1][1]));
-            Vec3 end=pos.add(right.scale(points[i][0])).add(up.scale(points[i][1]));
-            Vec3 width=right.scale(.010);
-            for(var point:new Vec3[]{start.subtract(width),start.add(width),end.add(width),end.subtract(width)})
-                out.addVertex((float)point.x,(float)point.y,(float)point.z).setColor(tint);
+    private static void gem(Cast cast, double age, Vec3 pos, boolean old, double size,
+            net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers) {
+        if(size<=0) return;
+        var pose=new com.mojang.blaze3d.vertex.PoseStack();
+        pose.translate(pos.x,pos.y,pos.z);
+        double yaw=Math.atan2(-pos.x,-pos.z);
+        double turn=old?.16*Math.sin(age*.12):age<SHATTER?age*.156:.29*Math.sin((age-FORM)*.15);
+        pose.mulPose(com.mojang.math.Axis.YP.rotation((float)(yaw+turn)));
+        if(!old) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(45));
+        pose.scale((float)size,(float)size,(float)size);
+        var stack=old?net.minecraft.world.item.Item.byId(cast.fx.item() >>> 2).getDefaultInstance():
+                com.hooman.wintersmp.WinterRegistries.DIVINITAS.get().getDefaultInstance();
+        if (old) {
+            // Only mutate a disposable display stack. The low two bits carry the original tier.
+            int hits = age >= SECOND_CRACK ? 2 : age >= FIRST_CRACK ? 1 : 0;
+            int tier = (cast.fx.item() & 3) - hits;
+            GemQuality.set(stack, GemQuality.byTier(tier));
+            if (tier < 0) net.minecraft.world.item.component.CustomData.update(
+                    net.minecraft.core.component.DataComponents.CUSTOM_DATA,stack,tag -> tag.putBoolean("divineFracture",true));
         }
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack,
+                net.minecraft.world.item.ItemDisplayContext.NONE,15728880,0xA0000,pose,buffers,scene,0);
+        buffers.endBatch();
     }
 
     @SubscribeEvent public static void draw(RenderLevelStageEvent e) {
@@ -310,23 +338,17 @@ public final class DivineEffects {
         var buffers=mc.renderBuffers().bufferSource();
         for(var c:active) if(c.fx.kind()==OATH) {
             double age=clock-c.born+partial;
-            boolean old=age<SHATTER;
-            double scale=old ? Math.clamp((age-78)/19,0,1)
-                    : Math.clamp((age-FORM+1)/6,0,1)*Math.clamp((OATH_REVEAL-age)/4,0,1);
-            if(scale<=0) continue;
-            Vec3 pos=(old?c.fx.end():orbit(c,age,partial)).subtract(eye).add(0,.06*Math.sin(age*.12),0);
-            var pose=new com.mojang.blaze3d.vertex.PoseStack();
-            pose.translate(pos.x,pos.y,pos.z);
-            double yaw=Math.atan2(-pos.x,-pos.z);
-            double turn=old ? (age-97)*.082*Math.clamp((FIRST_CRACK-age)/13,0,1) : (age-SHATTER)*.21;
-            pose.mulPose(com.mojang.math.Axis.YP.rotation((float)(yaw+turn)));
-            if(!old) pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(45));
-            float size=(float)(scale*(old?.78:1.18));
-            pose.scale(size,size,size);
-            var gem=old?net.minecraft.world.item.Item.byId(c.fx.item()):com.hooman.wintersmp.WinterRegistries.DIVINITAS.get();
-            mc.getItemRenderer().renderStatic(gem.getDefaultInstance(),
-                    net.minecraft.world.item.ItemDisplayContext.NONE,15728880,0xA0000,pose,buffers,scene,0);
-            buffers.endBatch();
+            Vec3 focus=c.fx.end().subtract(eye);
+            if(age<SHATTER) {
+                double scale=.68+.22*Math.min(1,age/67);
+                gem(c,age,orbit(c,age,partial).subtract(eye),false,scale*Math.min(1,(age+1)/8),buffers);
+                double shake=Math.max(0,1-Math.min(Math.abs(age-FIRST_CRACK),Math.abs(age-SECOND_CRACK))/4);
+                gem(c,age,focus.add(.056*shake*Math.sin(age*4),.045*Math.sin(age*.12),0),true,
+                        1.05*Math.clamp((age-72)/14,0,1),buffers);
+            } else if(age>=FORM && age<OATH_REVEAL) {
+                double scale=Math.min(1,(age-FORM+1)/6)*Math.min(1,(OATH_REVEAL-age)/12);
+                gem(c,age,focus,false,scale*(1.26+.07*Math.sin(age*.37)),buffers);
+            }
         }
         var out=buffers.getBuffer(RenderType.debugQuads());
         for(var c:active) {
@@ -340,15 +362,6 @@ public final class DivineEffects {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector());
                     Vec3 up=new Vec3(e.getCamera().getUpVector());
                     oath(out,start,end,age,alpha,left,up);
-                    if(age>=FIRST_CRACK && age<SHATTER) {
-                        Vec3 face=end.scale(1-.095/Math.max(.095,end.length())).add(0,.06*Math.sin(age*.12),0);
-                        int tint=age-FIRST_CRACK<3 || age>=SECOND_CRACK && age-SECOND_CRACK<3 ? 0xffffebc1 : 0xff5a2414;
-                        crack(out,face,left,up,CRACK_MAIN,tint);
-                        if(age>=SECOND_CRACK) {
-                            crack(out,face,left,up,CRACK_BRANCH,tint);
-                            crack(out,face,left,up,CRACK_LOWER,tint);
-                        }
-                    }
                 }
                 case WARD -> ward(out,start,end,age,alpha);
                 case CHAIN -> {
@@ -374,28 +387,53 @@ public final class DivineEffects {
     }
 
     private static void oath(VertexConsumer out,Vec3 origin,Vec3 center,double t,int alpha,Vec3 left,Vec3 up) {
-        // The light converges as cracks spread through the surrendered gem.
-        if(t>=135 && t<163) {
-            double f=Math.sin(Math.PI*(t-135)/28);
-            for(int i=0;i<48;i++) {
-                double angle=i*2.39996;
+        if(t>=SHATTER && t<FORM+5) {
+            double f=(t-SHATTER)/20;
+            for(int i=0;i<8;i++) {
+                double angle=i*Math.PI/4+.15*f;
                 Vec3 radial=left.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-                Vec3 across=left.scale(-Math.sin(angle)).add(up.scale(Math.cos(angle)));
-                double distance=.32+3.1*(1-((t-135+i*7)%13)/13.);
-                var p=center.add(radial.scale(distance));
-                double width=.006+.009*f;
-                Vec3 tail=p.add(radial.scale(.75*f));
-                for(var v:new Vec3[]{p.add(across.scale(width)),p.subtract(across.scale(width)),tail,tail})
-                    out.addVertex((float)v.x,(float)v.y,(float)v.z).setColor(((int)(215*f)<<24)|WHITE);
+                for(int j=1;j<22;j++) {
+                    double r=j*(i%2==0?.062:.034)*Math.min(1,f*4);
+                    square(out,center.add(radial.scale(r)),left,up,.032,j%3==0?WHITE:PALE,(int)(255*(1-f)));
+                }
+            }
+            for(int i=0;i<26;i++) {
+                double r=f*(1.2+.7*Math.sin(i*19));
+                Vec3 point=center.add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
+                glint(out,point,left,up,(.05+.06*Math.abs(Math.sin(i)))*(1-f));
             }
         }
-        if(t>=OATH_REVEAL) {
+        if(t>=FORM && t<IMPACT) {
+            double spread=Math.min(1,(t-FORM)/7)*Math.min(1,(IMPACT-t)/5);
+            for(int i=0;i<80;i++) {
+                double angle=i*2.4+t*.041;
+                double r=spread*(.5+.62*Math.abs(Math.sin(i*31+t*.065)));
+                Vec3 point=center.add(left.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r))
+                        .add(center.normalize().scale(.48*Math.sin(i*23)));
+                if(i%8==0) glint(out,point,left,up,.067*spread);
+                else square(out,point,left,up,spread*(.034+.064*Math.abs(Math.sin(i))),i%2==0?PALE:GOLD,120);
+            }
+            if(t>=189) outline(out,center,left,up,spread);
+        }
+        if((t>=154 && t<159) || (t>=IMPACT-2 && t<IMPACT+4)) {
+            double f=t<IMPACT-2?(t-154)/5:(t-IMPACT+2)/6;
+            for(int i=0;i<39;i++) {
+                double angle=i*2.39996;
+                Vec3 dir=left.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+                Vec3 width=up.scale(Math.cos(angle)).subtract(left.scale(Math.sin(angle))).scale(.025);
+                Vec3 tip=center.add(dir.scale(.34+(1-f)*(.8+Math.abs(Math.sin(i)))));
+                Vec3 far=center.add(dir.scale(4.5));
+                for(Vec3 v:new Vec3[]{tip,far.add(width),far.subtract(width),tip})
+                    pointVertex(out,v,0xeafff3c3);
+            }
+        }
+        if(t>=IMPACT+4) {
             if(t>=DOME_START) GoldenSky.draw(out,origin,center,t-DOME_START);
             return;
         }
         double radius=Math.min(1,t/15)*Math.clamp((162-t)/30,0,1);
         if(t<78) {
-            double w=.075*Math.sin(Math.PI*t/78);
+            double w=.039*Math.sin(Math.PI*t/78);
             for(int sign=-1;sign<=1;sign+=2) for(int i=0;i<180;i++) {
                 var pos=center.add(0,i*.065-1.55,0).add(left.scale(sign*w*2*Math.sin(i*.085-t*.16)));
                 square(out,pos,left,up,w*1.6,GOLD,164);
@@ -404,7 +442,7 @@ public final class DivineEffects {
         }
         for(int k=0;k<7 && t<162;k++) for(int j=0;j<22;j++) {
             double u=t-j*.34, a=k*2*Math.PI/7+u*.055+Math.pow(Math.max(0,u-90),2)*.002;
-            double r=radius*(.91+.14*Math.sin(k*4.3));
+            double r=radius*(1.12+.14*Math.sin(k*4.3));
             Vec3 pos=center.add(Math.cos(a)*r,Math.sin(a*2+k)*.52*r-.95*Math.max(0,1-t/67),Math.sin(a)*r);
             square(out,pos,left,up,.045-j*.0018,k%2==0?PALE:GOLD,alpha*(22-j)/22);
             if(j==0) for(int i=-3;i<=3;i++) {
@@ -412,11 +450,32 @@ public final class DivineEffects {
                 square(out,pos.add(up.scale(i*.025)),left,up,.027,WHITE,alpha);
             }
         }
-        if(t>154 && t<219) for(int i=0;i<120;i++) {
-            double phase=i*2.39996;
-            double r=.95*Math.sin(Math.PI*(t-154)/65)*(.45+.55*Math.abs(Math.cos(phase*7)));
-            var p=center.add(left.scale(r*Math.sin(phase+t*.12))).add(up.scale(r*Math.cos(phase+t*.12)));
-            square(out,p,left,up,.028,i%3==0?WHITE:GOLD,alpha);
+    }
+
+    private static void pointVertex(VertexConsumer out,Vec3 pos,int color) {
+        out.addVertex((float)pos.x,(float)pos.y,(float)pos.z).setColor(color);
+    }
+
+    private static void glint(VertexConsumer out,Vec3 pos,Vec3 left,Vec3 up,double size) {
+        for(int i=-3;i<=3;i++) {
+            double width=size*(.8-.17*Math.abs(i));
+            square(out,pos.add(left.scale(size*i*.32)),left,up,width,WHITE,255);
+            square(out,pos.add(up.scale(size*i*.39)),left,up,width,WHITE,255);
+        }
+    }
+
+    private static void outline(VertexConsumer out,Vec3 center,Vec3 left,Vec3 up,double scale) {
+        for(int side=-1;side<=1;side+=2) {
+            Vec3 top=center.add(up.scale(.86*scale));
+            Vec3 corner=center.add(left.scale(.48*side*scale)).add(up.scale(.46*scale));
+            Vec3 foot=corner.add(up.scale(-.92*scale));
+            Vec3 bottom=center.add(up.scale(-.86*scale));
+            Vec3[] path={top,corner,foot,bottom};
+            for(int k=0;k<3;k++) {
+                int count=k==1?19:13;
+                for(int i=0;i<count;i++) square(out,path[k].lerp(path[k+1],i/(double)count),
+                        left,up,.034,PALE,244);
+            }
         }
     }
 

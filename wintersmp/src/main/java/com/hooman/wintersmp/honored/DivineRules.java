@@ -125,6 +125,16 @@ public final class DivineRules {
         d.setDirty();
     }
 
+    @SubscribeEvent(priority=EventPriority.LOW)
+    public static void beforeQualityLoss(LivingDeathEvent event) {
+        if(event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)
+                || !(event.getSource().getEntity() instanceof ServerPlayer attacker)
+                || victim==attacker || victim.isSpectator() || victim.isCreative()) return;
+        var d=DivineData.get(victim.server);
+        if(d.phase==Phase.HUNT && d.host(attacker.getUUID()) && !d.complete(System.currentTimeMillis()))
+            Restoration.fallen(victim);
+    }
+
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void death(LivingDeathEvent e) {
         if (e.isCanceled() || e.getEntity().level().isClientSide) return;
@@ -165,6 +175,7 @@ public final class DivineRules {
 
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
+            Restoration.respawned(p);
             var d=DivineData.get(p.server);
             if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
             ReliquaryItem.reconcile(p,d,true);
@@ -232,6 +243,11 @@ public final class DivineRules {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if(locked(p)) { e.setCanceled(true); return; }
         if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND || p.level().dimension()!=Level.OVERWORLD) return;
+        if(Restoration.begin(p,e.getPos()) || CrownSpawn.interact(p,e.getPos())) {
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            e.setCanceled(true);
+            return;
+        }
         if(!p.isShiftKeyDown()) {
             if(e.getPos().equals(DivineData.get(p.server).shrine)) {
                 e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
@@ -265,5 +281,11 @@ public final class DivineRules {
 
     @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e) {
         if (e.getPlayer().level().dimension()==DivineArena.KEY) e.setCanceled(true);
+        if(e.getPlayer() instanceof ServerPlayer p && p.level().dimension()==Level.OVERWORLD && !p.isCreative()) {
+            var altar=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
+            if(altar!=null && (e.getPos().equals(altar.above(22)) || e.getPos().equals(altar.above(23))
+                    || e.getPos().equals(altar.offset(-3,-2,6))) && p.level().getBlockState(altar.above(22))
+                    .is(net.minecraft.world.level.block.Blocks.LODESTONE)) e.setCanceled(true);
+        }
     }
 }
