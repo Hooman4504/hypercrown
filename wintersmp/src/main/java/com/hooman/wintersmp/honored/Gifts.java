@@ -13,15 +13,19 @@ import java.util.WeakHashMap;
 import static net.minecraft.commands.Commands.*;
 
 final class Gifts {
-    private record Offer(UUID recipient, ItemStack snapshot, int expires) {}
+    private record Offer(UUID id, UUID recipient, ItemStack snapshot, int expires) {}
     private static final WeakHashMap<ServerPlayer,Offer> offers=new WeakHashMap<>();
 
     static void register(RegisterCommandsEvent e) {
-        for(String name:new String[]{"gift","acceptgift"})
+        e.getDispatcher().register(literal("giftreply").then(argument("id",net.minecraft.commands.arguments.UuidArgument.uuid())
+                .then(argument("accept",com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(ctx ->
+                        reply(ctx.getSource().getPlayerOrException(),net.minecraft.commands.arguments.UuidArgument.getUuid(ctx,"id"),
+                                com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"accept"))))));
+        for(String name:new String[]{"gift","acceptgift","viewgift"})
             e.getDispatcher().register(literal(name).then(argument("player",EntityArgument.player()).executes(ctx -> {
                 var p=ctx.getSource().getPlayerOrException();
                 var other=EntityArgument.getPlayer(ctx,"player");
-                return name.equals("gift") ? offer(p,other) : accept(other,p);
+                return name.equals("gift") ? offer(p,other) : name.equals("viewgift") ? preview(other,p) : accept(other,p);
             })));
         e.getDispatcher().register(literal("cancelgift").executes(ctx -> {
             offers.remove(ctx.getSource().getPlayerOrException());
@@ -51,12 +55,35 @@ final class Gifts {
         ItemStack s=from.getMainHandItem();
         if(from==to || !ready(from) || !ready(to)) return fail(from,"Choose another player. Both must be out of combat with menus closed.");
         if(!allowed(s)) return fail(from,"Hold an ordinary vanilla item. Use /honored return for Divinitas or the Reliquary.");
-        offers.put(from,new Offer(to.getUUID(),s.copy(),from.server.getTickCount()+600));
+        offers.put(from,new Offer(UUID.randomUUID(),to.getUUID(),s.copy(),from.server.getTickCount()+600));
         String name=from.getGameProfile().getName();
         to.sendSystemMessage(Component.literal(name+" offers "+s.getCount()+" × ").append(s.getHoverName().copy())
-                .append(". /acceptgift "+name+" within 30 seconds."));
+                .append("  ").append(Component.literal("[View gift]").withStyle(style->style
+                        .withColor(net.minecraft.ChatFormatting.GOLD).withUnderlined(true)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/viewgift "+name)))));
         from.sendSystemMessage(Component.literal("Keep the stack in hand. /cancelgift withdraws the offer."));
         return 1;
+    }
+
+    private static int preview(ServerPlayer from,ServerPlayer to) {
+        Offer o=offers.get(from);
+        if(o==null || !o.recipient.equals(to.getUUID()) || o.expires<=from.server.getTickCount() || !ready(to))
+            return fail(to,"No available gift. Check your combat timer.");
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(to,new com.hooman.wintersmp.network.GiftView(
+                from.getGameProfile().getName(),o.id,o.snapshot,o.expires-from.server.getTickCount()));
+        return 1;
+    }
+
+    static int reply(ServerPlayer to,UUID id,boolean yes) {
+        for(var from:to.server.getPlayerList().getPlayers()) {
+            Offer o=offers.get(from);
+            if(o==null || !o.id.equals(id) || !o.recipient.equals(to.getUUID())) continue;
+            if(yes) return accept(from,to);
+            offers.remove(from);
+            from.sendSystemMessage(Component.literal("Gift declined."));
+            return 1;
+        }
+        return fail(to,"That offer changed or was withdrawn.");
     }
 
     static int accept(ServerPlayer from,ServerPlayer to) {

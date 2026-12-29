@@ -13,7 +13,9 @@ public final class WinterNetwork {
     private WinterNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("4");
+        PayloadRegistrar r = event.registrar("5");
+        r.playToClient(GiftView.TYPE, GiftView.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.GiftScreen.show(p)));
         r.playToClient(DivineFx.TYPE, DivineFx.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineEffects.receive(p)));
         r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
