@@ -56,8 +56,8 @@ float pfbm(vec2 p, float period) {
 float line(float d, float w, float px) {
     px = max(px, 1e-5);
     float cover = min(1.0, w / px);
-    float half = max(w, px * 0.5);
-    return cover * (1.0 - smoothstep(half - px * 0.5, half + px * 0.5, d));
+    float halfWidth = max(w, px * 0.5);
+    return cover * (1.0 - smoothstep(halfWidth - px * 0.5, halfWidth + px * 0.5, d));
 }
 // The size of a pixel on a face whose coordinates run -1..1 over the quad.
 float facePx() { return max(FW.x, FW.y) * 2.0; }

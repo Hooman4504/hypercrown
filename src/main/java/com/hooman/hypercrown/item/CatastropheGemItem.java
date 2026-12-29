@@ -30,7 +30,7 @@ public final class CatastropheGemItem extends Item {
     public CatastropheGemItem(Properties properties, CatastropheGem gem, boolean enhanced) {
         super(itemProperties(properties, gem));
         this.gem = gem;
-        this.enhanced = enhanced;
+        this.enhanced = enhanced && !net.neoforged.fml.ModList.get().isLoaded("wintersmp");
     }
 
     private static Properties itemProperties(Properties properties, CatastropheGem gem) {
@@ -184,7 +184,9 @@ public final class CatastropheGemItem extends Item {
                 .withStyle(quality.ultimate() && !com.hooman.hypercrown.gem.GemActivationHandler.spent(stack) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.DARK_GRAY));
         if (enhanced) tooltip.add(Component.translatable(gem.zoneGem() ? "tooltip.hypercrown.gem.enhanced_zone"
                 : "tooltip.hypercrown.gem.enhanced").withStyle(ChatFormatting.LIGHT_PURPLE));
-        if (quality != com.hooman.hypercrown.gem.GemQuality.PRISTINE) {
+        if (com.hooman.hypercrown.gem.GemQuality.broken(stack)) {
+            tooltip.add(Component.literal("Broken • Sneak-use at the Forging Altar with a beacon in your offhand.").withStyle(ChatFormatting.RED));
+        } else if (quality != com.hooman.hypercrown.gem.GemQuality.PRISTINE) {
             Component material = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(com.hooman.hypercrown.gem.GemQuality.REPAIR_MATERIALS)
                     .flatMap(set -> set.stream().findFirst()).map(item -> (Component) item.value().getDescription())
                     .orElse(Component.translatable("tooltip.hypercrown.gem.repair_material_none"));

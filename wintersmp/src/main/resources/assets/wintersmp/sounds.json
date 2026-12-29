@@ -1,0 +1,33 @@
+{
+  "divine.return": {"sounds": [{"name":"wintersmp:divine_return","preload":true}]},
+  "divine.voice": {
+    "sounds": [
+      "wintersmp:divine_voice"
+    ]
+  },
+  "divine.command": {
+    "sounds": [
+      "wintersmp:divine_command"
+    ]
+  },
+  "divine.oath": {
+    "sounds": [
+      {"name":"wintersmp:divine_oath","preload":true}
+    ]
+  },
+  "divine.ward": {
+    "sounds": [
+      "wintersmp:divine_ward"
+    ]
+  },
+  "divine.chain": {
+    "sounds": [
+      "wintersmp:divine_chain"
+    ]
+  },
+  "divine.impact": {
+    "sounds": [
+      "wintersmp:divine_impact"
+    ]
+  }
+}

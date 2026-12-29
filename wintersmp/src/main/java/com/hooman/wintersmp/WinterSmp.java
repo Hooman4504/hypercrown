@@ -21,6 +21,7 @@ public final class WinterSmp {
 
     public WinterSmp(IEventBus modBus, ModContainer container) {
         WinterRegistries.register(modBus);
+        com.hooman.hypercrown.event.CrownContest.excludeRole(com.hooman.wintersmp.honored.Honored::excluded);
         modBus.addListener(WinterNetwork::register);
         modBus.addListener(com.hooman.wintersmp.fairplay.FairPlay::onConfigurationTasks);
         container.registerConfig(ModConfig.Type.SERVER, WinterConfig.SPEC);

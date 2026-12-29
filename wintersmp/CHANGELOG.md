@@ -3,6 +3,55 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.7 (local test build)
+
+- Downward airborne chains slam on landing. Sneak to add a lower rebound and refund a charge when ready.
+- Extended the tether and its reach. Shift-use raises a larger ward. Adjusted both held gem angles.
+
+## 0.2.0-honored.6 (local test build)
+
+- Added a projection of the surrendered gem, a gold sky and seven Divine Powers to the oath. The audio comes from the supplied clips and Minecraft.
+- Changed the shape and shading of held Divinitas. Heaven’s Mandate has a dimensional hilt and a raised ivory blade.
+- Gold trims persist from the start of the ceremony. The winner gets one enchanted netherite set without Thorns. Previous equipment moves to inventory.
+
+## 0.2.0-honored.5 (local test build)
+
+- The oath projects gold Divinitas after a verified gem exchange. The projection cannot be picked up.
+- Added two chain charges, a ward combo, a diving slam and rebound, and a hotbar cooldown display.
+- Sneaking with offhand Divinitas grants Haste II and pulls melee targets. Updated the hand model.
+- Added checks for a failed oath, a repeated exchange and duplicate copies in private storage.
+
+## 0.2.0-honored.4 (local test build)
+
+- Added raised facets to Divinitas and changed its hand angle and lighting.
+- Added Sunline, Gilded Ward and a crouch landing combo with Divine Pulse. The hunt journal shows cooldowns.
+- Expanded the playtest with ability checks and a scripted pull against a zombie.
+
+## 0.2.0-honored.3 (local test build)
+
+- Use one gold Divinitas from the oath through the hunt. Old gem IDs resolve to Divinitas on load.
+- Preserve the same gem at awakening. Keep the existing armor trim sequence and unlock Divine Pulse during the hunt.
+- Check Creative slot moves against the player's quest. Wait for inventory close, login or respawn to replace missing gems in Creative. Remove duplicate, foreign and expired copies.
+
+## 0.2.0-honored.2 (local test build)
+
+- Added a rebindable quest journal with inventory checks, shrine directions, arena entry and awakening controls. Update both client and server.
+- Added a shrine near spawn when the terrain permits, arena progress and an assembly countdown.
+- Added depth to the four gems and adjusted their position in hand. Fixed duplicate checks while moving a gem.
+- Anchored the host during the speech and added two particle pulses around the altar.
+
+## 0.2.0-honored.1 (local test build)
+
+- Added a five-trial race, a separate Divine Arena, bound gems, four transformation stages and a manual altar event.
+- Kept the four supplied PNGs intact. A custom item model draws the gem outlines without rectangular backdrops.
+- Restored the speech's line breaks and word colours. Small text types above the hotbar with pitched speech sounds.
+- Added a packing reminder, candidate-only altar activation, five-minute summons, orbiting stars, vanilla trim visuals, halo and finale knockback.
+- Stabilized the lift and landing. The seven stars fan out around the host before converging.
+- Seven stars surround a white light. The quiet voice switches to a stronger one for the final two commands. Both use fixed-pitch excerpts from the supplied clip. The remaining cues use vanilla beacon, breeze, trident and warden events.
+- Added the hunt, the tablet card, Heaven’s Mandate, Divine Pulse and a lasting penalty after death.
+- Added an isolated screenshot scenario and tests. See the design document for provisional balance values.
+- Requires Hypercrown 0.10.1-honored.1. Music and multiplayer balance testing are pending.
+
 ## Unreleased (0.1.0)
 
 The first version: stages 1 and 2 of the plan, beside Hypercrown's balance pass.

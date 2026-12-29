@@ -72,7 +72,13 @@ public enum GemQuality {
         return tier == null ? PRISTINE : byTier(tier);
     }
 
+    public static boolean broken(ItemStack stack) {
+        var tag=stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return tag!=null && tag.copyTag().getBoolean("divineFracture");
+    }
+
     public static void set(ItemStack stack, GemQuality quality) {
+        if(broken(stack)) return;
         if (quality == PRISTINE) stack.remove(ModRegistries.GEM_QUALITY.get());
         else stack.set(ModRegistries.GEM_QUALITY.get(), quality.tier);
     }
@@ -87,7 +93,7 @@ public enum GemQuality {
     /** The anvil repair of {@code gem} using {@code materials}, or null if this is not a repair. */
     public static Repair repair(ItemStack gem, ItemStack materials) {
         GemQuality quality = of(gem);
-        if (quality == PRISTINE || materials.isEmpty() || !materials.is(REPAIR_MATERIALS)) return null;
+        if (broken(gem) || quality == PRISTINE || materials.isEmpty() || !materials.is(REPAIR_MATERIALS)) return null;
         int tiers = Math.min(materials.getCount(), PRISTINE.tier - quality.tier);
         ItemStack output = gem.copy();
         set(output, byTier(quality.tier + tiers));

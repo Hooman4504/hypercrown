@@ -14,12 +14,28 @@ public final class WinterNetwork {
     private WinterNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("1");
+        PayloadRegistrar r = event.registrar("4");
         r.configurationToClient(ModListRequestPayload.TYPE, ModListRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.reply(ModListPayload.ofThisGame()));
         r.configurationToServer(ModListPayload.TYPE, ModListPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> FairPlay.received(p, ctx)));
         r.playToServer(CameraLeftPayload.TYPE, CameraLeftPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) FairPlay.cameraLeft(player, p.blocks(), p.with());
         }));
+        r.playToClient(DivineFx.TYPE, DivineFx.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivineEffects.receive(p)));
+        r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivineHud.receive(p)));
+        r.playToServer(DivineMove.TYPE, DivineMove.CODEC, (move, ctx) -> ctx.enqueueWork(() -> {
+            if(ctx.player() instanceof ServerPlayer p)
+                com.hooman.wintersmp.honored.DivineMoves.cast(p,move.parry());
+        }));
+        r.playToClient(JournalPage.TYPE, JournalPage.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.JournalScreen.show(p)));
+        r.playToServer(JournalAction.TYPE, JournalAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player)
+                com.hooman.wintersmp.honored.Journal.act(player,p.action());
+        }));
+        r.playToClient(ManifestPayload.TYPE, ManifestPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivineScene.receive(p)));
         r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.WinterClient.combat(p)));
         r.playToClient(AuctionStatePayload.TYPE, AuctionStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

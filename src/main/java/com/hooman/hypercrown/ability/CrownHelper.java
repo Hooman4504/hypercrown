@@ -71,6 +71,7 @@ public final class CrownHelper {
     }
 
     private static boolean isCanonical(ServerPlayer serverPlayer, ItemStack crown) {
+        if (com.hooman.hypercrown.event.CrownContest.excluded(serverPlayer)) return false;
         CrownWorldData worldData = CrownWorldData.get(serverPlayer.getServer());
         CrownOwner owner = crown.get(ModRegistries.OWNER.get());
         if (owner == null || !owner.id().equals(worldData.currentOwner())) return false;
@@ -99,6 +100,7 @@ public final class CrownHelper {
      * crown still works.
      */
     public static boolean sealsGems(Player p) {
+        if (p instanceof ServerPlayer sp && com.hooman.hypercrown.event.CrownContest.excluded(sp)) return true;
         return isHypercrown(p) && isCrownActive(p);
     }
 

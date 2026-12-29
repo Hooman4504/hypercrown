@@ -287,9 +287,6 @@ public final class ManualBook {
         }
         blocks.add(heading("manual.gem.socket", CYAN));
         blocks.add(text("tooltip.hypercrown.gem.socket_power." + gem.id()));
-        blocks.add(heading("manual.gem.enhanced_socket", CYAN));
-        blocks.add(text("tooltip.hypercrown.gem.enhanced_socket_power." + gem.id()));
-        blocks.add(text(gem.zoneGem() ? "tooltip.hypercrown.gem.enhanced_zone" : "tooltip.hypercrown.gem.enhanced"));
         if (com.hooman.hypercrown.client.stand.GemStands.has(gem)) {
             blocks.add(heading("manual.gem.stand", VIOLET, tr("stand.hypercrown." + gem.id())));
             blocks.add(text("manual.stand." + gem.id()));
@@ -297,7 +294,7 @@ public final class ManualBook {
         blocks.add(heading("manual.gem.found", GOLD));
         blocks.add(text("jei.hypercrown.gem_guide.location." + gem.id()));
         return new Page("gem_" + gem.id(), tr("item.hypercrown." + gem.id()).copy().withColor(color & 0xFFFFFF), gem.stack(), blocks,
-                List.of(ModRegistries.CATASTROPHE_GEMS.get(gem).get(), ModRegistries.ENHANCED_CATASTROPHE_GEMS.get(gem).get()));
+                List.of(ModRegistries.CATASTROPHE_GEMS.get(gem).get()));
     }
 
     private static Page weaponPage(CrownWeaponKind kind) {

@@ -63,6 +63,11 @@ import java.util.UUID;
 public final class CrownContest {
     private CrownContest() {}
 
+    // Optional server-side roles that cannot inherit a crown or draw power from the gems.
+    private static java.util.function.Predicate<ServerPlayer> excluded = p -> false;
+    public static void excludeRole(java.util.function.Predicate<ServerPlayer> role) { excluded = excluded.or(role); }
+    public static boolean excluded(ServerPlayer p) { return excluded.test(p); }
+
     private static final TicketController CHUNKS = new TicketController(HypercrownMod.id("dropped_crown"));
     /** Tickets are held in this one name, so the crown's can be told apart from anything else keeping chunks loaded. */
     private static final UUID TICKET_OWNER = UUID.nameUUIDFromBytes("hypercrown:dropped_crown".getBytes());
@@ -147,6 +152,12 @@ public final class CrownContest {
     /** Called from the crown's inventory tick: a crown carried anywhere but the head is moved there. */
     public static void enforceWorn(ServerPlayer player, ItemStack crown) {
         if (!active() || player.isCreative() || player.isSpectator() || !isWorldCrown(player.getServer(), crown)) return;
+        if (excluded(player)) {
+            remove(player, crown);
+            player.drop(crown, false);
+            CrownWorldData.get(player.getServer()).resetHold();
+            return;
+        }
         if (player.getItemBySlot(EquipmentSlot.HEAD) == crown) return;
         Inventory inventory = player.getInventory();
         ItemStack old = player.getItemBySlot(EquipmentSlot.HEAD);
@@ -181,7 +192,7 @@ public final class CrownContest {
         event.getDrops().removeIf(drop -> {
             if (!isWorldCrown(server, drop.getItem())) return false;
             ServerPlayer killer = victim.getKillCredit() instanceof ServerPlayer p && p != victim && p.isAlive() && !p.hasDisconnected() ? p : null;
-            if (killer == null) {
+            if (killer == null || excluded(killer)) {
                 CrownWorldData.get(server).resetHold();
                 announce(server, "message.hypercrown.crown.fell", victim.getDisplayName());
                 return false;
@@ -201,7 +212,7 @@ public final class CrownContest {
     @SubscribeEvent
     public static void onPickup(ItemEntityPickupEvent.Pre event) {
         if (!active() || !(event.getPlayer() instanceof ServerPlayer player) || !isWorldCrown(player.getServer(), event.getItemEntity().getItem())) return;
-        if (CrownSeasons.ascending(player.getServer()) && !CrownSeasons.isAscendedWinner(player)) event.setCanPickup(TriState.FALSE);
+        if (excluded(player) || (CrownSeasons.ascending(player.getServer()) && !CrownSeasons.isAscendedWinner(player))) event.setCanPickup(TriState.FALSE);
     }
 
     @SubscribeEvent
@@ -270,7 +281,7 @@ public final class CrownContest {
     public static boolean reclaimHanging(ServerPlayer player) {
         if (!active()) return false;
         CrownWorldData world = CrownWorldData.get(player.getServer());
-        if (!player.getUUID().equals(world.hangingFor())) return false;
+        if (excluded(player) || !player.getUUID().equals(world.hangingFor())) return false;
         ServerLevel level = player.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(world.hangingDim())));
         Entity entity = level == null ? null : level.getEntity(world.hangingEntity());
         world.clearHanging();

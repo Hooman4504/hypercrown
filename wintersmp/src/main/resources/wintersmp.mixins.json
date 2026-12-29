@@ -4,6 +4,8 @@
   "package": "com.hooman.wintersmp.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "DivineMeleeMixin",
+    "DivineMenuMixin",
     "EndDragonFightMixin",
     "LungeMixin",
     "MaceItemMixin",
@@ -12,7 +14,8 @@
   ],
   "client": [
     "client.GameRendererMixin",
-    "client.MinecraftMixin"
+    "client.MinecraftMixin",
+    "client.DivineTrimMixin"
   ],
   "injectors": {
     "defaultRequire": 1

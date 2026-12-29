@@ -1,0 +1,263 @@
+package com.hooman.wintersmp.honored;
+
+import com.hooman.wintersmp.WinterRegistries;
+import com.hooman.wintersmp.WinterSmp;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import java.util.UUID;
+
+/** Dev-only setup in the screenshot tool's temporary world. No gameplay command skips the trials. */
+public final class DivineIntegration {
+    private DivineIntegration() {}
+    private static DivineData data(ServerPlayer p) {
+        if (!"honored".equals(System.getProperty("hypercrown.uiShotsOnly")) || !p.server.isSingleplayer())
+            throw new IllegalStateException("Screenshot fixture only");
+        return DivineData.get(p.server);
+    }
+
+    public static void court(ServerPlayer p) {
+        data(p);
+        var a=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
+        if(a==null || !p.level().getBlockState(a.above(22)).is(net.minecraft.world.level.block.Blocks.LODESTONE))
+            throw new IllegalStateException("Pale Court missing");
+        p.connection.teleport(a.getX()+.5,a.getY()+14,a.getZ()+36,180,4);
+    }
+
+    public static void visit(ServerPlayer p) {
+        var d=data(p);
+        DivineShrine.find(p.serverLevel(),d);
+        var b=d.shrine;
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.quests.put(p.getUUID(),q);
+        p.getInventory().setItem(0,Trials.token(q));
+        p.getInventory().setItem(1,new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT,8));
+        p.connection.teleport(b.getX()+.5,b.getY()+1.5,b.getZ()+8.5,180,12);
+    }
+
+    public static void enter(ServerPlayer p) {
+        var d=data(p);
+        p.server.setDifficulty(Difficulty.NORMAL,true);
+        d.shrine=p.blockPosition().below();
+        d.quests.get(p.getUUID()).trials=2;
+        p.getInventory().selected=2;
+        Journal.act(p,4);
+        if (p.level().dimension()!=DivineArena.KEY) throw new IllegalStateException("Journal arena entry failed");
+        p.connection.teleport(.5,82.5,5.5,180,15);
+    }
+
+    public static void wave(ServerPlayer p) {
+        data(p);
+        var mobs=p.serverLevel().getEntitiesOfClass(Zombie.class,p.getBoundingBox().inflate(32),
+                z -> DivineArena.guard(z) && z.isAlive());
+        if (mobs.isEmpty()) throw new IllegalStateException("No arena enemies");
+        WinterSmp.LOGGER.info("Divine trial, {} enemies",mobs.size());
+        for (var mob:mobs) mob.hurt(p.damageSources().playerAttack(p),500);
+    }
+
+    public static void ready(ServerPlayer p) {
+        var d=data(p);
+        var q=d.quests.get(p.getUUID());
+        if (p.level().dimension()!=Level.OVERWORLD || q.trials!=3 || d.fighter!=null)
+            throw new IllegalStateException("Arena return failed");
+        d.chosen=p.getUUID();
+        d.phase=DivineData.Phase.READY;
+        q.trials=5;
+        var inv=p.getInventory();
+        inv.armor.set(0,new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS));
+        inv.armor.set(1,new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS));
+        inv.armor.set(2,new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
+        inv.armor.set(3,new ItemStack(net.minecraft.world.item.Items.NETHERITE_HELMET));
+        String error=Honored.start(p,d);
+        if (error!=null) throw new IllegalStateException("Starting awakening: "+error);
+        WinterSmp.LOGGER.info("Arena cleared, altar ceremony started");
+    }
+
+    public static void cue(ServerPlayer p,int tick) {
+        var d=data(p);
+        checkGem(p);
+        d.tick=tick;
+        Honored.sync(d,tick);
+    }
+
+    public static void checkMoving(ServerPlayer p) {
+        data(p);
+        if(p.getInventory().countItem(WinterRegistries.DIVINITAS.get())!=0)
+            throw new IllegalStateException("Gem duplicated during creative drag");
+        WinterSmp.LOGGER.info("No duplicate during extended creative drag");
+    }
+
+    public static void checkGem(ServerPlayer p) {
+        if(p.getInventory().countItem(WinterRegistries.DIVINITAS.get())!=1
+                || Trials.gemSlot(p.getInventory(),data(p).quests.get(p.getUUID()))<0)
+            throw new IllegalStateException("Expected one bound Divinitas");
+    }
+
+    public static void openKit(ServerPlayer p) {
+        var d=data(p);
+        var stack=p.getMainHandItem();
+        stack.use(p.level(),p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        if(!(p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu)
+                || menu.getContainer()!=d.vault || !d.vault.getItem(4).is(net.minecraft.world.item.Items.NETHERITE_SWORD)
+                || !d.vault.getItem(11).is(net.minecraft.world.item.Items.MAGENTA_SHULKER_BOX))
+            throw new IllegalStateException("Solar Reliquary did not open with its nested kit");
+        WinterSmp.LOGGER.info("Solar Reliquary opened with sword and nested kit");
+    }
+
+    public static void aim(ServerPlayer p) {
+        var d=data(p);
+        var inv=p.getInventory();
+        var gem=inv.getItem(0);
+        inv.setItem(0,ItemStack.EMPTY);
+        inv.setItem(40,gem);
+        var a=d.altar;
+        p.connection.teleport(a.getX()+.5,a.getY()+2,a.getZ()+.5,0,0);
+        p.setDeltaMovement(0,0,0);
+        var zombie=new Zombie(p.serverLevel());
+        zombie.setCustomName(net.minecraft.network.chat.Component.literal("Sunline test"));
+        zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        zombie.setNoGravity(true);
+        zombie.moveTo(p.getX(),p.getY(),p.getZ()+7);
+        p.serverLevel().addFreshEntity(zombie);
+        if(!DivineMoves.equipped(p,d)) throw new IllegalStateException("Gem not equipped");
+    }
+
+    public static void checkMoves(ServerPlayer p) {
+        var d=data(p);
+        var zombie=p.serverLevel().getEntitiesOfClass(Zombie.class,p.getBoundingBox().inflate(12),z->z.hasCustomName() && z.getName().getString().equals("Sunline test")).getFirst();
+        if(zombie.getZ()>=p.getZ()+6.95 || d.chainReady<=System.currentTimeMillis())
+            throw new IllegalStateException("No Sunline pull, distance "+(zombie.getZ()-p.getZ())+", cooldown "+d.chainReady);
+        long ready=d.chainReady;
+        zombie.moveTo(p.getX(),p.getY(),p.getZ()+6);
+        d.nextInput=0;
+        DivineMoves.cast(p,false);
+        long second=d.secondReady;
+        if(d.chainReady!=ready || second<=System.currentTimeMillis()) throw new IllegalStateException("Second chain not independent");
+        d.nextInput=0;
+        DivineMoves.cast(p,false);
+        if(d.chainReady!=ready || d.secondReady!=second) throw new IllegalStateException("Third chain bypassed cooldown");
+        d.nextInput=0;
+        DivineMoves.cast(p,true);
+        if(d.wardEnd<=p.server.getTickCount()) throw new IllegalStateException("No ward");
+        zombie.moveTo(p.getX(),p.getY(),p.getZ()-2);
+        if(blocked(p,zombie)) throw new IllegalStateException("Rear hit parried");
+        zombie.moveTo(p.getX(),p.getY(),p.getZ()+2);
+        if(!blocked(p,zombie) || blocked(p,zombie) || d.chainReady!=ready-4000)
+            throw new IllegalStateException("Parry did not consume exactly one hit");
+        zombie.discard();
+        d.chainReady=d.nextInput=0;
+        // The court has a roof. Test the miss above the upper shrine.
+        p.connection.teleport(p.getX(),d.altar.getY()+37,p.getZ(),0,-90);
+        p.setXRot(-90);
+        DivineMoves.cast(p,false);
+        if(d.chainReady!=0) throw new IllegalStateException("Miss spent cooldown");
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,35);
+        p.setXRot(35);
+        d.nextInput=0;
+        DivineMoves.cast(p,false);
+        if(d.chainReady==0 || p.getDeltaMovement().z<=0) throw new IllegalStateException("No terrain grapple");
+        d.airborne=true;
+        p.setOnGround(true);
+        p.setShiftKeyDown(true);
+        DivineMoves.tick(p,d);
+        p.setShiftKeyDown(false);
+        if(d.landingEnd!=0 || d.pulseReady<=System.currentTimeMillis() || p.getDeltaMovement().y<=0 || d.chainReady!=0 || d.secondReady!=second) throw new IllegalStateException("Landing combo failed");
+        WinterSmp.LOGGER.info("Divinitas passed enemy pull, cooldown, parry direction, single hit, miss, grapple and landing combo");
+    }
+
+    private static boolean blocked(ServerPlayer p,Zombie zombie) {
+        var damage=new net.neoforged.neoforge.common.damagesource.DamageContainer(p.damageSources().mobAttack(zombie),4);
+        var e=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(p,damage);
+        DivineMoves.parry(e);
+        return e.isCanceled();
+    }
+
+    public static void showShield(ServerPlayer p) {
+        var d=data(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,d.vault.removeItemNoUpdate(5));
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,0);
+    }
+
+    public static void testBed(ServerPlayer p) {
+        var head=data(p).altar.offset(42,3,0);
+        var level=p.serverLevel();
+        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) {
+            var pos=head.offset(x,0,z);
+            level.setBlockAndUpdate(pos.below(),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            for(int i=0;i<3;i++) level.removeBlock(pos.above(i),false);
+        }
+        var bed=net.minecraft.world.level.block.Blocks.WHITE_BED.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.BedBlock.FACING,net.minecraft.core.Direction.NORTH);
+        level.setBlock(head.south(),bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.FOOT),2);
+        level.setBlock(head,bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD),2);
+        p.setRespawnPosition(Level.OVERWORLD,head,0,false,false);
+        testReturn(p);
+    }
+
+    public static void checkBed(ServerPlayer p) {
+        if(!p.isAlive() || !data(p).altar.offset(42,3,0).closerThan(p.blockPosition(),4))
+            throw new IllegalStateException("Bed respawn failed");
+        WinterSmp.LOGGER.info("PvP bed respawn passed");
+    }
+
+    public static void testReturn(ServerPlayer p) {
+        var d=data(p);
+        var killer=net.neoforged.neoforge.common.util.FakePlayerFactory.get(p.serverLevel(),
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(),"oath_attacker"));
+        d.quests.clear();
+        d.chosen=killer.getUUID();
+        d.quests.put(d.chosen,new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY));
+        d.clearMoves();
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().clearContent();
+        var gem=com.hooman.hypercrown.gem.CatastropheGem.FROST_TOPAZ.stack();
+        gem.set(com.hooman.hypercrown.registry.ModRegistries.OWNER.get(),
+                new com.hooman.hypercrown.item.CrownOwner(p.getUUID(),p.getGameProfile().getName()));
+        com.hooman.hypercrown.gem.GemDuplicates.stamp(p.server,gem);
+        com.hooman.hypercrown.gem.GemQuality.set(gem,com.hooman.hypercrown.gem.GemQuality.DORMANT);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,gem);
+        p.invulnerableTime=0;
+        p.hurt(p.damageSources().playerAttack(killer),1000);
+        if(p.isAlive()) throw new IllegalStateException("PvP fixture did not eliminate player");
+    }
+
+    public static void testRestore(ServerPlayer p) {
+        var d=data(p);
+        if(!p.isAlive() || p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(d.altar))>32*32)
+            throw new IllegalStateException("Fallback respawn failed");
+        var inv=p.getInventory();
+        int slot=-1;
+        for(int i=0;i<inv.getContainerSize();i++)
+            if(com.hooman.hypercrown.gem.GemQuality.broken(inv.getItem(i))) slot=i;
+        if(slot<0) throw new IllegalStateException("Dormant gem did not fracture");
+        var gem=inv.removeItemNoUpdate(slot);
+        p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+1,d.altar.getZ()+.5,0,0);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,gem);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(net.minecraft.world.item.Items.BEACON));
+        p.setShiftKeyDown(true);
+        if(!Restoration.begin(p,d.altar)) throw new IllegalStateException("Restoration failed to start");
+        p.setShiftKeyDown(false);
+        WinterSmp.LOGGER.info("PvP fallback respawn with fractured gem passed");
+    }
+
+    public static void checkRestore(ServerPlayer p) {
+        data(p);
+        if(!p.getOffhandItem().isEmpty() || !(p.getMainHandItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem)
+                || com.hooman.hypercrown.gem.GemQuality.broken(p.getMainHandItem())
+                || com.hooman.hypercrown.gem.GemQuality.of(p.getMainHandItem())!=com.hooman.hypercrown.gem.GemQuality.PRISTINE)
+            throw new IllegalStateException("Beacon restoration did not finish");
+        WinterSmp.LOGGER.info("Beacon restoration passed");
+    }
+
+    public static void check(ServerPlayer p) {
+        checkGem(p);
+        var d=data(p);
+        if (d.phase!=DivineData.Phase.HUNT || !p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()))
+            throw new IllegalStateException("Awakening did not complete");
+        WinterSmp.LOGGER.info("Honored One hunt started with the Solar Reliquary");
+    }
+}

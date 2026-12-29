@@ -32,6 +32,7 @@ public final class Teams {
 
     /** Puts a player on a team (or on none), off any other. */
     public static void assign(MinecraftServer server, UUID player, String name, @Nullable TeamId to) {
+        if (to != null && com.hooman.wintersmp.honored.DivineRules.independent(server,player)) return;
         WinterData data = WinterData.get(server);
         for (Team team : data.teams.values()) {
             if (team.id != to && team.members.remove(player) != null && player.equals(team.leader)) {
@@ -47,6 +48,7 @@ public final class Teams {
     /** Makes a player a team's leader (and a member of it). The budget is set the first time the team has a leader. */
     public static void lead(MinecraftServer server, UUID player, String name, TeamId id) {
         WinterData data = WinterData.get(server);
+        if (com.hooman.wintersmp.honored.DivineRules.independent(server,player)) return;
         Team team = data.team(id);
         boolean first = team.leader == null && team.budget == 0;
         assign(server, player, name, id);

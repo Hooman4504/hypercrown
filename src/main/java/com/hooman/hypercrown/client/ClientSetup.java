@@ -3,6 +3,7 @@ package com.hooman.hypercrown.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.hooman.hypercrown.HypercrownMod;
 import com.hooman.hypercrown.ability.Ability;
+import com.hooman.hypercrown.gem.GemQuality;
 import com.hooman.hypercrown.registry.ModRegistries;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.model.HumanoidModel;
@@ -236,6 +237,12 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            // All stages share the original generated sprite. Only the fracture layer changes.
+            for (var gem : ModRegistries.CATASTROPHE_GEMS.values()) {
+                net.minecraft.client.renderer.item.ItemProperties.register(gem.get(), HypercrownMod.id("fracture"),
+                        (stack, level, entity, seed) -> GemQuality.broken(stack) ? 1f
+                                : (GemQuality.PRISTINE.tier() - GemQuality.of(stack).tier()) * .25f);
+            }
             net.minecraft.client.renderer.item.ItemProperties.register(
                     ModRegistries.CROWN_FORGED_WEAPONS.get(com.hooman.hypercrown.forge.CrownWeaponKind.VOID_REAPER).get(), HypercrownMod.id("sharpened"),
                     (stack, level, entity, seed) -> com.hooman.hypercrown.item.weapon.VoidReaperItem.sharpened(stack) ? 1 : 0);

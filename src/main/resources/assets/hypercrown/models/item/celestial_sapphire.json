@@ -1,1 +1,32 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/celestial_sapphire" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hypercrown:item/celestial_sapphire"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.25
+      },
+      "model": "hypercrown:item/cracks/celestial_sapphire_worn"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.5
+      },
+      "model": "hypercrown:item/cracks/celestial_sapphire_cracked"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 0.75
+      },
+      "model": "hypercrown:item/cracks/celestial_sapphire_dormant"
+    },
+    {
+      "predicate": {
+        "hypercrown:fracture": 1.0
+      },
+      "model": "hypercrown:item/cracks/celestial_sapphire_broken"
+    }
+  ]
+}

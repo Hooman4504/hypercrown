@@ -13,6 +13,97 @@ Hypercrown loaded; `:wintersmp:runClient` and `:wintersmp:runServer` play it. It
 the GameTests' and screenshots' `mods` folders hold Vanilla Backport and its Platform library, for the spear.
 Settings are per world, in `serverconfig/wintersmp-server.toml`.
 
+## The Honored One • Divinitas playtest
+
+Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
+
+Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
+
+- Hypercrown 0.10.1-honored.2
+- Winter SMP 0.2.0-honored.16
+- Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
+
+### Pale Court and restoration
+
+New worlds with Vanilla Backport search for a Pale Garden within 4,096 blocks. If none is located the court uses the usual Hypercrown site with a planted pale oak border. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+
+In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
+
+Pristine Catastrophe gems use their original art. The worn, cracked, dormant and broken states add only a fracture layer. The sacrifice starts at the actual damage tier and previews the next stages, capped at broken. Only the display copy takes those hits.
+
+Enhanced gems are placeholders. Winter SMP disables their focusing recipe and creative listing. Their item IDs stay registered for old saves.
+
+### Eclipse of Heaven
+
+Start with a black banner. In the loom, apply a yellow vertical center stripe, yellow diamond, black roundel, white flower charge (flower banner pattern), then a yellow border. Craft the finished banner with a plain shield. The kit adds Mending and Unbreaking III.
+
+Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pearls, Banquet food, Second Chances 24 totems and three stacks of XP bottles, Gale breeze rods, Siege minecarts and ranged weapons, Armory backup gear, and Ascension an elytra surrounded by fireworks. Existing vaults keep their inventory.
+
+### Operator setup
+
+1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
+2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
+3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
+4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with one free slot for the Solar Reliquary. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
+
+### How to enter
+
+Carry any mace, including a plain one. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
+
+The offering leaves the hotbar once. The early gold projection rises and circles the bearer. Two fractures precede the shatter, the Lionheart cue and a gold impact. The server places one Divinitas in the offhand at tick 231 (11.55 seconds at 20 TPS). A previous offhand item moves to the offering slot or another free slot. When storage is full the grant waits. Progress is saved across restarts. Damage Tilt controls the edge pulse and brief impact flash. Nearby players see and hear the exchange and the Divine Powers speak anonymously to everyone. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
+
+Open the journal with J, use the divine gem before the hunt, or right-click the shrine center. Green counts are ready. Orange counts show what you still need. Stand within four blocks of the shrine to submit offerings from your inventory or hotbar. The journal shows a snapshot when opened. Each trial broadcasts its number anonymously.
+
+| Trial | What to do |
+| --- | --- |
+| I • The Call | Offer 16 amethyst shards, 8 gold ingots and 4 ender pearls. |
+| II • Trial of the World | Walk inside a naturally generated structure at least 2,000 blocks horizontally from the shrine in the Overworld. Wait for confirmation. Offer a Heart of the Sea, 8 blaze rods, a ghast tear and Dragon’s Breath. |
+| III • Trial of Strength | Select **Enter arena** at the shrine. Personally defeat five Sentinels, one Guardian and one Champion within ten minutes. The winner returns to the shrine. Choose **Forfeit attempt** in the journal to forfeit an attempt. A death, disconnect or restart also ends the attempt. |
+| IV • Trial of Sacrifice | Offer 16 diamonds, 32 gold ingots, 16 emeralds, 1 netherite ingot, 4 ghast tears and 4 echo shards. |
+| V • Final Judgement | Hold a mace and bring all four of your own Divine Fragments to the shrine. The first successful offering wins. The mace stays with you. |
+
+Each of the first four trials grants one fragment. You can put them in your Ender Chest. The server returns carried fragments on ordinary death. Don't throw them away or leave them in the arena. The mod has no recovery command for discarded fragments. The arena is one shared instance with one fighter at a time. It uses modified zombies with different gear and stats. Normal survival death rules apply to ordinary equipment.
+
+### Awakening and hunt
+
+The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains five nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+
+The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
+
+Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's Move 1 and Move 4 bindings. Hover over Divinitas to see the bound keys. Open the journal to check cooldowns.
+
+- **Z, use, or left click with the gem in your main hand or with an empty main hand and offhand gem** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
+- **V or Shift + right click** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
+- **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
+- **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
+
+| Test value | Current hunts | Legacy weakened saves |
+| --- | --- | --- |
+| Slam | 5-block radius | 3-block radius |
+| Rebound cooldown | 30 seconds | 60 seconds |
+| Sunline range and cooldown | 56 blocks, 10 seconds | 12 blocks, 18 seconds |
+| Ward window and cooldown | 1.5 seconds, 18 seconds | 1.5 seconds, 30 seconds |
+| Damage | None | None |
+
+Slam launches nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Environmental deaths keep the holder and powers intact. Heaven’s Mandate uses netherite sword stats. The first 20 lines use the quiet voice. Only the final two commands use the forceful voice. Both use 50 ms samples at their original pitch, with silence between lines. Beacon, breeze, trident and warden cues use the Blocks volume slider. There is no music. Live PvP balance testing is pending. No audio files required for this build.
+
+### What to playtest together
+
+- Enter with two people, leave one offline for Final Judgement, then verify the original gem is returned once. Check the team tablet during the arena and the World card after awakening.
+- Check that interrupting and restarting the ceremony keeps teams and items intact. Try a full inventory and a disconnect.
+- Fight at the last line. Compare a duel with Andrew to a coordinated three-player attack. Check line of sight behind a wall, cooldowns after reconnect and inheritance with a full backpack.
+- Test a crown kill and pedestal pickup with the contest enabled. Confirm another eligible player can recover the crown.
+- Check the visuals using your real server modpack. Other protection mods can still prevent PvP. The test client did not have Sodium, Iris or Entity Model Features loaded.
+
+The screenshots use a separate flat world, a creative test player, scripted arena kills and accelerated ceremony checkpoints. They verify the visuals and transitions. They cannot establish PvP balance.
+
+Developer checks use `gradlew :wintersmp:runGameTestServer`, `gradlew :runGameTestServer` and
+`gradlew :wintersmp:runUiShots -PuiShotsOnly=honored`. The vanilla game test runner omits custom dimensions.
+The screenshot scenario checks the real dimension and validates arena completion, altar start, kit access and chain combos.
+When creating a fresh dev profile for screenshots, set `onboardAccessibility:false` in the isolated
+`wintersmp/run-uishots/options.txt` if the client stops on first launch. Regenerate the sword and fragment with
+`python wintersmp/tools/divinity.py` and Pillow. The gold artwork in `textures/divine/gems/divinitas.png` is the supplied original.
+
 ## Teams
 
 Two teams, Red and Blue (operators can rename and recolour them: `/winter team name|color <team> ...`), each with a

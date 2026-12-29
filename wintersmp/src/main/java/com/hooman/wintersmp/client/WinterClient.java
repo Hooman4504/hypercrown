@@ -58,8 +58,45 @@ public final class WinterClient {
         return (int) Math.max(0, lungeUntil - Combat.ClientClock.now());
     }
 
+    @SubscribeEvent public static void chainClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        var p=net.minecraft.client.Minecraft.getInstance().player;
+        if(event.isAttack() && p!=null && DivineScene.shown(p)
+                && DivineScene.tick()>=com.hooman.wintersmp.honored.Manifestation.END
+                && (p.getMainHandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())
+                  || p.getMainHandItem().isEmpty() && p.getOffhandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get()))) {
+            event.setCanceled(true);
+            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(false));
+        }
+    }
+
+    private static boolean chainDown,wardDown;
+    private static boolean move(net.minecraft.client.KeyMapping key,boolean down,boolean parry) {
+        boolean pressed=false;
+        while(key.consumeClick()) pressed=true;
+        if(pressed && !down)
+            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(parry));
+        return key.isDown();
+    }
+
+    // Route the existing, rebindable Hypercrown move keys before the normal gem handler.
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
+    public static void divineKeys(ClientTickEvent.Post event) {
+        var mc=Minecraft.getInstance();
+        var p=mc.player;
+        if(p==null || mc.screen!=null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END
+                || !p.isHolding(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())) {
+            chainDown=wardDown=false;
+            return;
+        }
+        chainDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_1,chainDown,false);
+        wardDown=move(com.hooman.hypercrown.client.ClientSetup.MOVE_4,wardDown,true);
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
+        while (JournalScreen.KEY.consumeClick()) {
+            if (Minecraft.getInstance().screen==null && Minecraft.getInstance().player!=null) JournalScreen.request(0);
+        }
         if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) Combat.ClientClock.ticks++;
     }
 
@@ -68,6 +105,7 @@ public final class WinterClient {
         combatUntil = lungeUntil = 0;
         Combat.clientReceive(0, Combat.ClientClock.now());
         auction = null;
+        DivineScene.clear();
     }
 
     /** Mentions the newest crash report, if there is one this client hasn't mentioned yet. */
@@ -97,15 +135,29 @@ public final class WinterClient {
     @SuppressWarnings("removal")
     @EventBusSubscriber(modid = WinterSmp.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
+        @SubscribeEvent public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) {
+            e.register(JournalScreen.KEY);
+        }
         @SubscribeEvent
         public static void onSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
             com.hooman.wintersmp.client.dev.WinterShots.register();
         }
 
         @SubscribeEvent
+        public static void onGemRenderer(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+            var renderer = new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+                @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                    return DivineGemRenderer.get();
+                }
+            };
+            event.registerItem(renderer,com.hooman.wintersmp.WinterRegistries.DIVINITAS.get());
+        }
+
+        @SubscribeEvent
         public static void onGuiLayers(RegisterGuiLayersEvent event) {
             event.registerAboveAll(WinterSmp.id("combat"), CombatHud::render);
             event.registerAboveAll(WinterSmp.id("camera_lock"), CameraLock::render);
+            event.registerAboveAll(WinterSmp.id("manifest"), DivineScene::render);
         }
     }
 }
