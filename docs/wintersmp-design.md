@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.3
-- Winter SMP 0.2.0-honored.18
+- Winter SMP 0.2.0-honored.19
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
@@ -50,7 +50,7 @@ For testing after the oath, an operator with Divinitas can run /winter honored s
 
 ### How to enter
 
-Carry any mace, including a plain one. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
+The first time you carry a mace each season, you receive a private journal invitation. Keep the mace in your inventory or offhand until you take the oath. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
 
 The offering leaves the hotbar once. The early gold projection rises and circles the bearer. Two fractures precede the shatter, the Lionheart cue and a gold impact. The server places one Divinitas in the offhand at tick 231 (11.55 seconds at 20 TPS). A previous offhand item moves to the offering slot or another free slot. When storage is full the grant waits. Progress is saved across restarts. Damage Tilt controls the edge pulse and brief impact flash. Nearby players see and hear the exchange and the Divine Powers speak anonymously to everyone. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
 
@@ -75,7 +75,7 @@ The new World card on the Tracker Tablet rounds the host’s position to a 64-bl
 During the hunt, release the mouse button between casts. Both abilities share a 0.4-second input delay.
 
 - **Right-click Divinitas** to fire Sunline. The two charges recover separately every 10 seconds. Each chain deals two hearts through armor and pulls the enemy toward you. Aim at terrain within 56 blocks to grapple. An empty miss spends no charge. A usable item in the main hand can take priority over an offhand gem.
-- **Shift + left-click** with Divinitas in your main hand to raise Gilded Ward. With the gem in your offhand, aim at open air so you can still mine and attack while crouching. The frontal parry lasts one second and has a 25-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
+- **Shift + left-click** with Divinitas in either hand to raise Gilded Ward, even while targeting players, mobs or blocks. While Ward recharges, click again to mine or attack normally. The frontal parry lasts one second and has a 25-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
 - A successful counter heals 2.5 hearts and grants Speed III for eight seconds and Weaving for 15 seconds. With space overhead, a star appears for 12 seconds. Aim up and right-click to spend one chain on that anchor.
 - **Slam** by grappling downward while airborne or sneaking during descent. Impact deals up to three hearts before armor within five blocks, decreasing with distance. Wind charges go on cooldown for five seconds within 2.5 blocks. Hold sneak on impact to rebound with momentum and refund a chain once every 30 seconds.
 - **Offhand passives** grant half a block of extra melee reach, 70% fall damage reduction and 10% less armor wear on average. Hits extend an already disabled shield by half a second up to two extra seconds per disable. Crouching grants Haste II and reverses melee knockback, including mace hits.

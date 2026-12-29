@@ -82,7 +82,10 @@ public final class WinterTests {
         helper.assertTrue(vanilla.isAllowFriendlyFire(), "teammates can still hurt each other");
         helper.assertTrue(vanilla.getPlayerPrefix().getString().equals("[Red] "), "with a [Red] tag");
 
+        var oldStash = Teams.of(a).stash;
+        helper.assertTrue(oldStash.stillValid(a), "member may use stash");
         Teams.assign(server, a.getUUID(), "winter_a", TeamId.BLUE);
+        helper.assertTrue(!oldStash.stillValid(a), "team transfer invalidates old open stash");
         helper.assertTrue(data.team(TeamId.RED).leader == null && data.team(TeamId.BLUE).has(a.getUUID()), "moving the leader leaves Red leaderless");
         helper.assertTrue(server.getScoreboard().getPlayersTeam("winter_a").getName().equals("wintersmp_blue"), "and the board follows");
         Teams.assign(server, a.getUUID(), "winter_a", TeamId.RED);
@@ -123,6 +126,20 @@ public final class WinterTests {
         helper.assertTrue(Auction.putUp(server, ids[0]) == null, "pick0 goes up");
         helper.assertTrue(Auction.putUp(server, ids[1]) != null, "one at a time");
 
+        helper.assertTrue(Auction.screenBid(server, red.getUUID(), ids[1], 300) != null
+                && Auction.lot().bidder == null, "a delayed bid cannot buy another player");
+        helper.assertTrue(Auction.screenBid(server, red.getUUID(), ids[0], 300) == null, "matching screen bid");
+        data.team(TeamId.RED).budget = 50;
+        Auction.hammer(server);
+        helper.assertTrue(!data.picks.get(ids[0]).sold() && data.team(TeamId.RED).budget == 50,
+                "budget cut cancels an unaffordable sale");
+        data.team(TeamId.RED).budget = 1000;
+        Auction.putUp(server, ids[0]);
+        data.picks.get(ids[0]).value = 350;
+        Auction.changed(server);
+        helper.assertTrue(Auction.lot() == null, "repricing cancels stale lot");
+        data.picks.get(ids[0]).value = 300;
+        Auction.putUp(server, ids[0]);
         helper.assertTrue(Auction.bid(server, UUID.randomUUID(), 500) != null, "only leaders bid");
         helper.assertTrue(Auction.bid(server, red.getUUID(), 250) != null, "the first bid is at least the value");
         helper.assertTrue(Auction.bid(server, red.getUUID(), 300) == null, "red opens at 300");
@@ -154,6 +171,8 @@ public final class WinterTests {
         helper.assertTrue(Auction.maxBid(data, TeamId.RED, ids[3]) == 1000, "red's last place: it can spend everything");
         Auction.hammer(server);
         helper.assertTrue(data.picks.get(ids[3]).team == TeamId.RED, "the last one goes to the team with room");
+        Teams.assign(server, ids[0], "pick0", TeamId.RED);
+        helper.assertTrue(!data.notices.containsKey(ids[0]), "reassignment clears outdated draft notice");
         Auction.close(server);
         data.reset();
         Teams.sync(server);

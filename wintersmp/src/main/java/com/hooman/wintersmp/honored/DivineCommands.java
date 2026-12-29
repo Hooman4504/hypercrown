@@ -21,9 +21,10 @@ public final class DivineCommands {
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
         e.getDispatcher().register(literal("honored")
                 .executes(c -> status(c.getSource().getPlayerOrException()))
-                .then(literal("begin").executes(c -> reply(c.getSource(),null,"confirm"))
+                .then(literal("begin").executes(c -> Trials.hasMace(c.getSource().getPlayerOrException()) ? reply(c.getSource(),null,"confirm") : 0)
                         .then(literal("confirm").executes(c -> {
                             var p=c.getSource().getPlayerOrException();
+                            if (!Trials.hasMace(p)) return 0;
                             return reply(c.getSource(),Trials.begin(p,DivineData.get(p.server)),"stage.0");
                         })))
                 .then(literal("awaken").executes(c -> {
@@ -98,7 +99,7 @@ public final class DivineCommands {
         var d=DivineData.get(p.server);
         var q=d.quests.get(p.getUUID());
         if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
-        if (q==null && d.phase==Phase.HUNT) return 1;
+        if (q==null && (d.phase==Phase.HUNT || d.phase==Phase.OPEN && !Trials.hasMace(p))) return 1;
         if (q==null) p.sendSystemMessage(msg(d.phase==Phase.OPEN ? "confirm" : "closed"));
         else if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("pulse", DivineRules.radius(d),DivineRules.cooldown(d)));
         else {

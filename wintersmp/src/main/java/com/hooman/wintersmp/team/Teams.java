@@ -41,6 +41,7 @@ public final class Teams {
             }
         }
         if (to != null) data.team(to).members.put(player, name);
+        data.notices.remove(player);
         data.setDirty();
         sync(server);
     }
@@ -102,8 +103,14 @@ public final class Teams {
             if (player.getUUID().equals(team.leader)) team.leaderName = name;
             data.setDirty();
         }
+        WinterData.Pick entry = data.picks.get(player.getUUID());
+        if (entry != null && !name.equals(entry.name)) {
+            entry.name = name;
+            data.setDirty();
+            com.hooman.wintersmp.auction.Auction.changed(server);
+        }
         WinterData.Pick drafted = data.notices.remove(player.getUUID());
-        if (drafted != null && drafted.team != null) {
+        if (drafted != null && team != null && drafted.team == team.id) {
             data.setDirty();
             Team to = data.team(drafted.team);
             player.sendSystemMessage(drafted.price > 0

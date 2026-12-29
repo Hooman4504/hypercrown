@@ -44,7 +44,7 @@ public final class DivineMoves {
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
-                +" blocks). Aim down in air to slam. Sneak to rebound. Shift + left-click air to parry.";
+                +" blocks). Aim down in air to slam. Sneak to rebound. Shift + left-click to parry.";
     }
 
     private static String timer(String name,long until) {
@@ -142,7 +142,7 @@ public final class DivineMoves {
         } else {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
-            d.slamming=!p.onGround() && dir.y<-.42;
+            d.slamming=!p.onGround() && end.y<p.getY();
             Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
             d.carry=launch.multiply(1,0,1);
             d.lastGrapplePos=p.position();

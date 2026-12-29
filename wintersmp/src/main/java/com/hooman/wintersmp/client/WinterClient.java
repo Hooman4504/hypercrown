@@ -71,9 +71,11 @@ public final class WinterClient {
             return;
         }
         if(!event.isAttack() || !p.isShiftKeyDown()) return;
-        boolean air=mc.hitResult==null || mc.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS;
-        if(p.getMainHandItem().is(gem) || air && p.getOffhandItem().is(gem)) {
+        if(p.getMainHandItem().is(gem) || p.getOffhandItem().is(gem)) {
+            // Reserve the triggering click, but allow new melee/mining inputs during cooldown.
+            if(!attackHeld && !DivineHud.wardReady()) return;
             event.setCanceled(true);
+            event.setSwingHand(false);
             if(!attackHeld) PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(true));
             attackHeld=true;
         }

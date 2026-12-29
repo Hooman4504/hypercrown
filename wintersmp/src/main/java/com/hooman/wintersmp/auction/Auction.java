@@ -114,13 +114,13 @@ public final class Auction {
             others++;
             cheapest = Math.min(cheapest, e.getValue().value);
         }
-        int reserve = others == 0 ? 0 : Math.min(places - 1, others) * cheapest;
-        return Math.max(0, data.team(team).budget - reserve);
+        long reserve = others == 0 ? 0 : (long) Math.min(places - 1, others) * cheapest;
+        return (int) Math.max(0L, data.team(team).budget - reserve);
     }
 
     /** The least the next bid can be. */
     public static int minimumBid(Lot lot) {
-        return lot.bidder == null ? lot.value : lot.bid + WinterConfig.MIN_RAISE.get();
+        return lot.bidder == null ? lot.value : (int) Math.min(Integer.MAX_VALUE, (long) lot.bid + WinterConfig.MIN_RAISE.get());
     }
 
     /** Puts a player up. Null if it worked, otherwise why not. */
@@ -129,6 +129,8 @@ public final class Auction {
             return Component.translatable("divine.wintersmp.independent");
         WinterData data = WinterData.get(server);
         if (!open) return Component.translatable("message.wintersmp.auction_not_open");
+        for (Team team : data.teams.values()) if (team.leader == null)
+            return Component.translatable("message.wintersmp.auction_no_leader", team.label());
         if (lot != null) return Component.translatable("message.wintersmp.auction_busy", lot.name);
         WinterData.Pick pick = data.picks.get(player);
         if (pick == null) return Component.translatable("message.wintersmp.auction_no_value");
@@ -140,6 +142,12 @@ public final class Auction {
         return null;
     }
 
+    public static @Nullable Component screenBid(MinecraftServer server, UUID leader, UUID target, int amount) {
+        if (lot == null || !lot.player.equals(target))
+            return Component.translatable("message.wintersmp.auction_nothing_up");
+        return bid(server, leader, amount);
+    }
+
     /** A leader's bid. Null if it stood, otherwise why not. */
     public static @Nullable Component bid(MinecraftServer server, UUID leader, int amount) {
         WinterData data = WinterData.get(server);
@@ -149,7 +157,7 @@ public final class Auction {
         if (lot.bidder == team.id) return Component.translatable("message.wintersmp.auction_already_highest");
         if (placesLeft(data, team.id) <= 0) return Component.translatable("message.wintersmp.auction_full", team.label());
         int least = minimumBid(lot);
-        if (amount < least) return Component.translatable("message.wintersmp.auction_too_low", least);
+        if (amount < least || lot.bidder != null && (long) amount - lot.bid < WinterConfig.MIN_RAISE.get()) return Component.translatable("message.wintersmp.auction_too_low", least);
         int most = maxBid(data, team.id, lot.player);
         if (amount > most) return Component.translatable("message.wintersmp.auction_too_high", most);
         lot.bid = amount;
@@ -163,6 +171,17 @@ public final class Auction {
         return null;
     }
 
+    // A roster, price or budget edit can invalidate a previously legal bid.
+    private static boolean validLot(MinecraftServer server, Lot current) {
+        WinterData data = WinterData.get(server);
+        WinterData.Pick pick = data.picks.get(current.player);
+        return pick != null && !pick.sold() && pick.value == current.value
+                && data.ledBy(current.player) == null
+                && !com.hooman.wintersmp.honored.DivineRules.independent(server, current.player)
+                && data.teams.values().stream().allMatch(t -> t.leader != null)
+                && (current.bidder == null || current.bid <= maxBid(data, current.bidder, current.player));
+    }
+
     /** Ends the lot now: to the highest bid, or to the smaller team if no one bid. */
     public static void hammer(MinecraftServer server) {
         if (lot == null) return;
@@ -170,7 +189,7 @@ public final class Auction {
         Lot sold = lot;
         lot = null;
         WinterData.Pick pick = data.picks.get(sold.player);
-        if (pick == null || pick.sold() || com.hooman.wintersmp.honored.DivineRules.independent(server, sold.player)) {
+        if (!validLot(server, sold)) {
             changed(server);
             return;
         }
@@ -237,6 +256,7 @@ public final class Auction {
 
     /** Sends everyone watching what the auction looks like now. */
     public static void changed(MinecraftServer server) {
+        if (lot != null && !validLot(server, lot)) lot = null;
         for (ServerPlayer player : watchers(server)) PacketDistributor.sendToPlayer(player, state(player));
     }
 
@@ -266,7 +286,16 @@ public final class Auction {
                 led == null ? -1 : led.id.ordinal(), canPut, WinterConfig.MIN_RAISE.get());
     }
 
-    /** Forgets the auction (tests). */
+    @SubscribeEvent
+    public static void onStop(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        WATCHERS.remove(event.getEntity().getUUID());
+    }
+
     public static void reset() {
         open = false;
         lot = null;

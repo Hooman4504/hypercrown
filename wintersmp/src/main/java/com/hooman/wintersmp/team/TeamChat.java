@@ -94,8 +94,13 @@ public final class TeamChat {
     public static void onChat(ServerChatEvent event) {
         ServerPlayer player = event.getPlayer();
         if (!inTeamMode(player)) return;
-        if (send(player, event.getRawText())) event.setCanceled(true);
-        else TEAM_MODE.remove(player.getUUID());
+        // Never fall back to public chat for a message typed in team mode.
+        event.setCanceled(true);
+        if (!send(player, event.getRawText())) {
+            TEAM_MODE.remove(player.getUUID());
+            player.sendSystemMessage(Component.translatable("message.wintersmp.no_team"));
+            player.sendSystemMessage(Component.translatable("message.wintersmp.team_chat_off"));
+        }
     }
 
     @SubscribeEvent

@@ -439,6 +439,10 @@ public final class Honored {
             if (!p.isAlive()) continue;
             if (p.level().dimension()==DivineArena.KEY && !p.getUUID().equals(d.fighter)) DivineArena.exit(p,d);
             Entry q=d.quests.get(p.getUUID());
+            if (q==null && server.getTickCount()%10==0 && Trials.discover(p,d))
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
+                        .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
+                        .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD));
             if (server.getTickCount()%20==0 && q!=null && server.getTickCount()>=q.oathUntil && d.phase==Phase.OPEN) {
                 String hint=null;
                 if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);

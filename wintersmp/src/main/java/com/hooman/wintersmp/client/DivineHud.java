@@ -25,6 +25,10 @@ public final class DivineHud {
     private static long firstUntil, secondUntil, wardUntil;
     private static boolean received;
 
+    static boolean wardReady() {
+        return !received || Util.getMillis() >= wardUntil;
+    }
+
     public static void receive(DivineStatus status) {
         long now = Util.getMillis();
         firstUntil = now + status.firstTicks() * 50L;

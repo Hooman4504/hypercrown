@@ -105,9 +105,6 @@ public final class DivineRules {
         reconcile(p,d);
         if (d.phase==Phase.OPEN) {
             DivineShrine.find(p.server.overworld(),d);
-            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
-                    .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
-                    .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD));
         }
         if (d.phase==Phase.CEREMONY && d.tick<Manifestation.GATHER)
             p.sendSystemMessage(msg("gather",(Manifestation.GATHER-d.tick+19)/20));

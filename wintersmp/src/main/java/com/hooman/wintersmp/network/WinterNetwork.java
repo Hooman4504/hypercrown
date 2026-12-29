@@ -45,7 +45,7 @@ public final class WinterNetwork {
         r.playToServer(AuctionActionPayload.TYPE, AuctionActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer player)) return;
             Component why;
-            if (p.bid()) why = Auction.bid(player.getServer(), player.getUUID(), p.amount());
+            if (p.bid()) why = Auction.screenBid(player.getServer(), player.getUUID(), p.who(), p.amount());
             else if (com.hooman.wintersmp.WinterData.get(player.getServer()).ledBy(player.getUUID()) != null || player.hasPermissions(2))
                 why = Auction.putUp(player.getServer(), p.who());
             else why = Component.translatable("message.wintersmp.auction_not_leader");

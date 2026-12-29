@@ -37,6 +37,7 @@ public final class AuctionScreen extends Screen {
 
     @Override
     protected void init() {
+        boolean typing = amount != null && amount.isFocused();
         String typed = amount == null ? "" : amount.getValue();
         AuctionStatePayload state = WinterClient.auction;
         int cx = width / 2;
@@ -52,7 +53,7 @@ public final class AuctionScreen extends Screen {
             int x = cx - centre / 2, w = (centre - 8) / 3;
             for (int i = 0; i < bids.length; i++) {
                 int bid = bids[i];
-                addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid", bid), b -> send(true, bid, null))
+                addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid", bid), b -> send(true, bid, lot.player()))
                         .bounds(x + i * (w + 4), y, w, 20).build());
             }
             amount = new EditBox(font, x, y + 24, centre - 80, 20, Component.translatable("screen.wintersmp.amount"));
@@ -60,8 +61,9 @@ public final class AuctionScreen extends Screen {
             amount.setValue(typed);
             amount.setHint(Component.translatable("screen.wintersmp.amount").withStyle(ChatFormatting.DARK_GRAY));
             addRenderableWidget(amount);
+            if (typing) setFocused(amount);
             addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid_typed"), b -> {
-                if (!amount.getValue().isEmpty()) send(true, Integer.parseInt(amount.getValue()), null);
+                if (!amount.getValue().isEmpty()) send(true, Integer.parseInt(amount.getValue()), lot.player());
             }).bounds(x + centre - 72, y + 24, 72, 20).build());
         }
         if (state.open() && state.lot().isEmpty() && state.canPutUp()) {

@@ -135,6 +135,16 @@ final class DivineShots {
             mc.gui.getChat().clearMessages(false);
             UiShots.server(mc,DivineIntegration::aim);
         },90);
+        UiShots.act(mc -> mc.options.keyShift.setDown(true),5);
+        UiShots.act(mc -> {
+            if(!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult))
+                throw new IllegalStateException("Parry test needs a target");
+            net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+        },5);
+        UiShots.act(mc -> {
+            mc.options.keyShift.setDown(false);
+        },3);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::checkTargetParry),30);
         UiShots.step("honored_sunline",mc -> mc.options.keyUse.setDown(true),4);
         UiShots.act(mc -> {},9);
         UiShots.act(mc -> {

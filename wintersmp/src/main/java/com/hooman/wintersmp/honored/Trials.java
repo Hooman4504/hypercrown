@@ -32,13 +32,30 @@ final class Trials {
         return p.level().dimension() == Level.OVERWORLD && d.shrine != null && d.shrine.closerThan(p.blockPosition(),5);
     }
 
+    static boolean hasMace(ServerPlayer p) {
+        return p.getInventory().items.stream().anyMatch(s -> !s.isEmpty() && s.getItem() instanceof MaceItem)
+                || p.getOffhandItem().getItem() instanceof MaceItem;
+    }
+
+    static boolean discover(ServerPlayer p, DivineData d) {
+        if (d.phase!=Phase.OPEN || d.quests.containsKey(p.getUUID()) || d.returns.containsKey(p.getUUID())
+                || !p.isAlive() || p.isSpectator() || hasCrown(p) || !hasMace(p)) return false;
+        var data=p.getPersistentData();
+        String key=net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG;
+        var saved=data.getCompound(key);
+        int season=CrownWorldData.get(p.server).season();
+        if(saved.contains("wintersmp:call") && saved.getInt("wintersmp:call")==season) return false;
+        saved.putInt("wintersmp:call",season);
+        data.put(key,saved);
+        return true;
+    }
+
     static String begin(ServerPlayer p, DivineData d) {
         if (d.shrine == null) return "no_shrine";
         if (d.quests.containsKey(p.getUUID())) return "entered";
         if (d.phase != Phase.OPEN || d.returns.containsKey(p.getUUID())) return "closed";
         if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p) || hasCrown(p)) return "busy";
-        if (p.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof MaceItem)
-                && !(p.getOffhandItem().getItem() instanceof MaceItem)) return "mace";
+        if (!hasMace(p)) return "mace";
         ItemStack gem = p.getMainHandItem();
         if (com.hooman.hypercrown.gem.GemQuality.broken(gem)) return "gem";
         if (!(gem.getItem() instanceof CatastropheGemItem) || !GemBinding.ownedBy(gem,p)

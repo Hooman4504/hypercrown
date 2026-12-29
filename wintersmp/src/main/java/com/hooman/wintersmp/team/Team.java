@@ -29,7 +29,11 @@ public final class Team {
     public int budget;
     /** Everyone on the team, the leader included, by id, with the name they were last seen with. */
     public final Map<UUID, String> members = new LinkedHashMap<>();
-    public final SimpleContainer stash = new SimpleContainer(STASH_SIZE);
+    public final SimpleContainer stash = new SimpleContainer(STASH_SIZE) {
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+            return player instanceof net.minecraft.server.level.ServerPlayer server && Teams.of(server) == Team.this;
+        }
+    };
 
     private Team(TeamId id) {
         this.id = id;

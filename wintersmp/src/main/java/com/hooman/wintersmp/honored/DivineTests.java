@@ -317,6 +317,10 @@ public final class DivineTests {
         var inv=p.getInventory();
         inv.setItem(0,gem);
         inv.setItem(1,ItemStack.EMPTY);
+        h.assertTrue(!Trials.discover(p,d) && Journal.page(p,d).action()==0,"no oath or invitation before a mace");
+        inv.setItem(40,new ItemStack(Items.MACE));
+        h.assertTrue(Trials.discover(p,d) && !Trials.discover(p,d) && Journal.page(p,d).action()==1,"one private invitation for an offhand mace");
+        inv.setItem(40,ItemStack.EMPTY);
         h.assertTrue("mace".equals(Trials.begin(p,d)) && inv.getItem(0)==gem && d.quests.isEmpty(),"failed oath mutated inventory");
         inv.setItem(1,new ItemStack(Items.MACE));
         h.assertTrue(Trials.begin(p,d)==null && Trials.begin(p,d)!=null,"sapphire oath must commit once");
@@ -349,6 +353,9 @@ public final class DivineTests {
         var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),false);
         h.assertTrue(up.y>2.5 && far.x>3 && far.x<3.9,"long grapple launch");
         h.assertTrue(bounce.x<-.65 && bounce.z>.35 && bounce.y>1.7,"directional bounce");
+        double height=0;
+        for(double vy=bounce.y;vy>0;vy=(vy-.08)*.98) height+=vy;
+        h.assertTrue(height>=15 && height<=17,"vanilla rebound height: "+height);
         var p=candidate(h,"sun_test");
         var d=new DivineData();
         var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);

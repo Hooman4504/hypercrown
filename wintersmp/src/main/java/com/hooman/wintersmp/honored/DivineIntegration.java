@@ -122,13 +122,35 @@ public final class DivineIntegration {
         var a=d.altar;
         p.connection.teleport(a.getX()+.5,a.getY()+2,a.getZ()+.5,0,0);
         p.setDeltaMovement(0,0,0);
+        // Prevent daylight burning from contaminating the exact damage assertion.
+        p.serverLevel().setDayTime(13900);
         var zombie=new Zombie(p.serverLevel());
         zombie.setCustomName(net.minecraft.network.chat.Component.literal("Sunline test"));
         zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
         zombie.setNoGravity(true);
-        zombie.moveTo(p.getX(),p.getY(),p.getZ()+7);
+        zombie.moveTo(p.getX(),p.getY(),p.getZ()+2.5);
         p.serverLevel().addFreshEntity(zombie);
         if(!DivineMoves.equipped(p,d)) throw new IllegalStateException("Gem not equipped");
+    }
+
+    public static void checkTargetParry(ServerPlayer p) {
+        var d=data(p);
+        var target=p.serverLevel().getEntitiesOfClass(Zombie.class,p.getBoundingBox().inflate(5),
+                z->z.getName().getString().equals("Sunline test")).getFirst();
+        if(d.wardEnd<=p.server.getTickCount() || target.getHealth()!=target.getMaxHealth())
+            throw new IllegalStateException("Targeted offhand parry failed or swung sword");
+        WinterSmp.LOGGER.info("Targeted offhand parry raised without sword damage");
+        d.wardEnd=d.nextInput=0;
+        d.wardReady=0;
+        DivineMoves.status(p,d);
+        // Clear, level lane above the tower, away from the court's stone arches.
+        var a=d.altar.above(37);
+        for(int z=0;z<=8;z++)
+            p.serverLevel().setBlockAndUpdate(a.offset(0,-1,z),net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
+        p.connection.teleport(a.getX()+.5,a.getY(),a.getZ()+.5,0,0);
+        p.setDeltaMovement(0,0,0);
+        target.setDeltaMovement(0,0,0);
+        target.moveTo(a.getX()+.5,a.getY(),a.getZ()+7.5);
     }
 
     public static void checkMoves(ServerPlayer p) {
@@ -137,7 +159,7 @@ public final class DivineIntegration {
         if(zombie.getZ()>=p.getZ()+6.95 || d.chainReady<=System.currentTimeMillis())
             throw new IllegalStateException("No Sunline pull, distance "+(zombie.getZ()-p.getZ())+", cooldown "+d.chainReady);
         if(Math.abs(zombie.getHealth()-(zombie.getMaxHealth()-4))>.01)
-            throw new IllegalStateException("Chain did not deal two hearts");
+            throw new IllegalStateException("Chain did not deal two hearts, health "+zombie.getHealth());
         if(d.secondReady>System.currentTimeMillis()) throw new IllegalStateException("Holding use spent both chains");
         long ready=d.chainReady;
         zombie.moveTo(p.getX(),p.getY(),p.getZ()+6);
@@ -160,7 +182,11 @@ public final class DivineIntegration {
         if(d.anchor==null || !p.hasEffect(net.minecraft.world.effect.MobEffects.WEAVING))
             throw new IllegalStateException("Missing parry reward");
         zombie.discard();
+        for(int z=0;z<=8;z++) p.serverLevel().removeBlock(d.altar.offset(0,36,z),false);
         d.chainReady=d.nextInput=0;
+        // The anchor is directly above this lane. Test an empty cast after it expires.
+        d.anchor=null;
+        d.anchorEnd=0;
         // The court has a roof. Test the miss above the upper shrine.
         p.connection.teleport(p.getX(),d.altar.getY()+37,p.getZ(),0,-90);
         p.setXRot(-90);

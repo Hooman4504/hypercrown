@@ -143,6 +143,10 @@ public final class WinterCommands {
     private static int join(CommandContext<CommandSourceStack> ctx, TeamId to) throws CommandSyntaxException {
         MinecraftServer server = ctx.getSource().getServer();
         for (GameProfile profile : GameProfileArgument.getGameProfiles(ctx, "players")) {
+            if (to != null && com.hooman.wintersmp.honored.DivineRules.independent(server, profile.getId())) {
+                ctx.getSource().sendFailure(Component.translatable("divine.wintersmp.independent"));
+                continue;
+            }
             Teams.assign(server, profile.getId(), profile.getName(), to);
             WinterData.Pick pick = WinterData.get(server).picks.get(profile.getId());
             if (pick != null) { pick.team = to; pick.price = 0; }
@@ -157,6 +161,10 @@ public final class WinterCommands {
         TeamId id = team(ctx);
         GameProfile profile = one(ctx, "player");
         MinecraftServer server = ctx.getSource().getServer();
+        if (com.hooman.wintersmp.honored.DivineRules.independent(server, profile.getId())) {
+            ctx.getSource().sendFailure(Component.translatable("divine.wintersmp.independent"));
+            return 0;
+        }
         WinterData.get(server).picks.remove(profile.getId()); // leaders aren't up for auction
         Teams.lead(server, profile.getId(), profile.getName(), id);
         Auction.changed(server);
@@ -170,6 +178,7 @@ public final class WinterCommands {
         team.name = name;
         WinterData.get(server).setDirty();
         Teams.sync(server);
+        Auction.changed(server);
         return say(ctx.getSource(), "message.wintersmp.team_renamed", team.label());
     }
 
@@ -179,6 +188,7 @@ public final class WinterCommands {
         team.color = ColorArgument.getColor(ctx, "color");
         WinterData.get(server).setDirty();
         Teams.sync(server);
+        Auction.changed(server);
         return say(ctx.getSource(), "message.wintersmp.team_renamed", team.label());
     }
 
@@ -205,6 +215,7 @@ public final class WinterCommands {
         MinecraftServer server = ctx.getSource().getServer();
         WinterData data = WinterData.get(server);
         for (GameProfile profile : GameProfileArgument.getGameProfiles(ctx, "players")) {
+            data.notices.remove(profile.getId());
             if (data.picks.remove(profile.getId()) != null) say(ctx.getSource(), "message.wintersmp.value_removed", profile.getName());
         }
         data.setDirty();
