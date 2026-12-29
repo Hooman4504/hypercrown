@@ -8,6 +8,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import org.joml.Vector3f;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
@@ -116,35 +118,24 @@ public final class DivineEffects {
 
     // Low-frequency beats in divine_oath. The pulse tightens as the beam breaks.
     private static final int[] HEARTBEATS={4,22,35,45,55};
-    private static void oathImpact(Cast cast,int t) {
+    private static final DustParticleOptions GOLD_DUST =
+            new DustParticleOptions(new Vector3f(1f,.72f,.21f),.95f);
+
+    private static void oathImpact(Cast cast,int tick) {
+        if(tick!=67 && tick!=161 && tick!=OATH_REVEAL) return;
         Vec3 center=cast.fx.end();
         Vec3 forward=center.subtract(cast.fx.start()).multiply(1,0,1).normalize();
         Vec3 side=forward.cross(UP);
-        for(int beat:HEARTBEATS) if(t==beat) {
-            var caster=scene.getEntity(cast.fx.caster());
-            if(caster==null) return;
-            Vec3 heart=caster.position().add(0,caster.getBbHeight()*.65,0).add(forward.scale(.44));
-            for(int i=0;i<18;i++) {
-                double a=i*2*Math.PI/18;
-                Vec3 v=side.scale(Math.cos(a)).add(UP.scale(Math.sin(a)));
-                particle(ParticleTypes.CRIMSON_SPORE,heart.add(v.scale(.16)),v.scale(.044),10);
-            }
-        }
-        if(t!=67 && t!=161 && t!=OATH_REVEAL) return;
-        boolean gold=t==OATH_REVEAL;
-        int count=gold?104:60;
-        for(int i=0;i<count;i++) {
-            double angle=2*Math.PI*i/count;
-            Vec3 radial=side.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
-            double speed=(gold?.28:.17)*(.55+.45*scene.random.nextDouble());
-            Vec3 velocity=radial.scale(speed).add(forward.scale((scene.random.nextDouble()-.5)*.19));
-            particle(gold?ParticleTypes.TOTEM_OF_UNDYING:ParticleTypes.CRIT,center,velocity,13+i%12);
-            if(i%2==0) {
-                Vec3 ring=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
-                particle(gold?ParticleTypes.END_ROD:ParticleTypes.FIREWORK,center.add(ring.scale(.25)),
-                        ring.scale(.19).add(0,.02,0),12);
-            }
-            if(!gold && i%3==0) particle(ParticleTypes.DAMAGE_INDICATOR,center,velocity.scale(.65),9);
+        boolean reveal=tick==OATH_REVEAL;
+        int spokes=reveal?40:22;
+        for(int i=0;i<spokes;i++) {
+            double angle=2*Math.PI*i/spokes;
+            Vec3 radial=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
+            double speed=reveal?.23:.14;
+            particle(ParticleTypes.END_ROD,center.add(radial.scale(.15)),radial.scale(speed),13);
+            double lift=.48*Math.sin(angle*3+.35);
+            Vec3 spray=radial.add(UP.scale(lift)).scale(speed*(.8+scene.random.nextDouble()*.85));
+            particle(GOLD_DUST,center,spray,14+i%6);
         }
     }
 
@@ -172,7 +163,7 @@ public final class DivineEffects {
             Vec3 center=c.fx.end();
             oathImpact(c,t);
             // Impact peaks in the supplied 24.6-second recording, measured in 50ms frames.
-            if(t==65 || t==161 || t==215 || t==440) burst(center,t==215?2.1:1.2,false);
+            if(t==440) burst(center,1.2,false);
             if(t<150 && t%4==0) particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*1.1,-1.2,Math.sin(t*2.4)*1.1),
                     UP.scale(.075),26);
         }
@@ -207,23 +198,20 @@ public final class DivineEffects {
         double strength=Minecraft.getInstance().options.damageTiltStrength().get();
         if(strength<=0) return;
         if(intensity>0) {
-            g.fill(0,0,w,h,((int)(38*intensity*strength)<<24)|0xc00918);
+            g.fill(0,0,w,h,((int)(18*intensity*strength)<<24)|0xc00918);
             for(int i=0;i<18;i++) {
                 int x=w*i/72,y=h*i/72,x1=w*(i+1)/72,y1=h*(i+1)/72;
-                int color=((int)(148*intensity*strength*Math.pow(1-i/18.,2))<<24)|0xaf0016;
+                int color=((int)(106*intensity*strength*Math.pow(1-i/18.,2))<<24)|0xaf0016;
                 g.fill(x,y,x1,h-y,color);
                 g.fill(w-x1,y,w-x,h-y,color);
                 g.fill(x1,y,w-x1,y1,color);
                 g.fill(x1,h-y1,w-x1,h-y,color);
             }
         }
-        // Two short exposure frames on each major hit, never a repeating strobe.
-        for(int hit:new int[]{67,161,OATH_REVEAL}) {
-            double age=t-hit;
-            if(age<0 || age>=5) continue;
-            int tint=hit==OATH_REVEAL?0xffdd76:0xd40924;
-            g.fill(0,0,w,h,age<1?((int)(166*strength)<<24)|0x100212:
-                    ((int)(100*strength*(5-age)/4)<<24)|tint);
+        double age=t-OATH_REVEAL;
+        if(age>=0 && age<2) {
+            int alpha=(int)(84*strength*(1-age/2));
+            g.fill(0,0,w,h,(alpha<<24)|0xffdd76);
         }
     }
 
@@ -328,15 +316,6 @@ public final class DivineEffects {
                 Vec3 tail=p.add(radial.scale(.75*f));
                 for(var v:new Vec3[]{p.add(across.scale(width)),p.subtract(across.scale(width)),tail,tail})
                     out.addVertex((float)v.x,(float)v.y,(float)v.z).setColor(((int)(215*f)<<24)|WHITE);
-            }
-        }
-        if(t>=193 && t<236) {
-            for(int i=0;i<128;i++) {
-                double f=(t-193-i%15)/28;
-                if(f<=0 || f>=1) continue;
-                double r=f*(1.4+1.8*Math.abs(Math.sin(i*3.78)));
-                Vec3 p=center.add(Math.cos(i*2.4)*r,Math.sin(i*2.4)*r-f*f*.65,Math.sin(i*11.7)*r);
-                square(out,p,left,up,(.035+.15*f)*(1-f*f),i%5==0?WHITE:i%2==0?PALE:GOLD,(int)(248*(1-f*f)));
             }
         }
         if(t>=OATH_REVEAL) {
