@@ -119,6 +119,7 @@ public final class DivineEffects {
 
     // Low-frequency beats in divine_oath. The pulse tightens as the beam breaks.
     private static final int FIRST_CRACK=126, SECOND_CRACK=145, SHATTER=161;
+    private static final int FORM=SHATTER+4, ORBIT_START=179, ORBIT_END=209, DOME_START=OATH_REVEAL+4;
     private static final int[] HEARTBEATS={SHATTER,SHATTER+18,SHATTER+31,SHATTER+41,SHATTER+51};
     private static final DustParticleOptions GOLD_DUST =
             new DustParticleOptions(new Vector3f(1f,.72f,.21f),.95f);
@@ -136,7 +137,18 @@ public final class DivineEffects {
                 particle(original,cast.fx.end(),direction.scale(tick==SHATTER?.22:.08),8+i%4);
             }
         }
-        if(tick>SHATTER && tick<OATH_REVEAL && tick%2==0) {
+        if(tick>=FORM && tick<ORBIT_START && tick%2==0) {
+            double rise=(tick-FORM)/(double)(ORBIT_START-FORM);
+            for(int i=0;i<12;i++) {
+                double angle=i*Math.PI/6+rise*2.7;
+                Vec3 outward=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
+                double radius=.37+.23*Math.sin(Math.PI*rise);
+                Vec3 pos=cast.fx.end().add(outward.scale(radius)).add(0,(rise-.5)*1.2,0);
+                particle(GOLD_DUST,pos,outward.scale(.047).add(0,.044,0),10);
+                if(i%3==0) particle(ParticleTypes.END_ROD,pos,outward.scale(.085).add(0,.07,0),9);
+            }
+        }
+        if(tick>=ORBIT_START && tick<ORBIT_END && tick%2==0) {
             Vec3 gem=orbit(cast,tick,1f);
             particle(ParticleTypes.END_ROD,gem,UP.scale(.012),9);
             particle(GOLD_DUST,gem,UP.scale(.008),10);
@@ -262,16 +274,16 @@ public final class DivineEffects {
 
     private static Vec3 orbit(Cast cast,double tick,float partial) {
         var player=scene.getEntity(cast.fx.caster());
-        if(player==null) return cast.fx.end();
+        if(player==null || tick<=ORBIT_START || tick>=ORBIT_END) return cast.fx.end();
         Vec3 body=player.getPosition(partial).add(0,player.getBbHeight()*.72,0);
         Vec3 facing=cast.fx.end().subtract(cast.fx.start()).multiply(1,0,1).normalize();
         Vec3 side=facing.cross(UP);
-        double progress=Math.clamp((tick-SHATTER)/(OATH_REVEAL-SHATTER),0,1);
-        double angle=2*Math.PI*(.38*progress+.75*progress*progress);
+        double progress=(tick-ORBIT_START)/(ORBIT_END-ORBIT_START);
+        double angle=2*Math.PI*progress*(.64+.36*progress);
         double radius=2.15-.87*progress*progress;
         Vec3 point=body.add(facing.scale(Math.cos(angle)*radius))
                 .add(side.scale(Math.sin(angle)*radius)).add(0,.28*Math.sin(angle),0);
-        double join=Math.min(1,progress*8);
+        double join=Math.min(1,Math.min(progress,1-progress)*7);
         return cast.fx.end().lerp(point,join);
     }
 
@@ -300,7 +312,7 @@ public final class DivineEffects {
             double age=clock-c.born+partial;
             boolean old=age<SHATTER;
             double scale=old ? Math.clamp((age-78)/19,0,1)
-                    : Math.clamp((age-SHATTER+1)/7,0,1)*Math.clamp((OATH_REVEAL-age)/4,0,1);
+                    : Math.clamp((age-FORM+1)/6,0,1)*Math.clamp((OATH_REVEAL-age)/4,0,1);
             if(scale<=0) continue;
             Vec3 pos=(old?c.fx.end():orbit(c,age,partial)).subtract(eye).add(0,.06*Math.sin(age*.12),0);
             var pose=new com.mojang.blaze3d.vertex.PoseStack();
@@ -378,7 +390,7 @@ public final class DivineEffects {
             }
         }
         if(t>=OATH_REVEAL) {
-            GoldenSky.draw(out,origin,center,t-OATH_REVEAL);
+            if(t>=DOME_START) GoldenSky.draw(out,origin,center,t-DOME_START);
             return;
         }
         double radius=Math.min(1,t/15)*Math.clamp((162-t)/30,0,1);

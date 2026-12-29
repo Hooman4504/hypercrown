@@ -1,6 +1,6 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.12
+## Winter SMP 0.2.0-honored.13
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace the previous Winter SMP jar. Pair with Hypercrown 0.10.1-honored.1 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
@@ -8,7 +8,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace the previous Winter SMP ja
 - Only an eligible PvP killer inherits Divinitas and the remaining inventory. Items already removed follow normal death rules. Other deaths keep the current holder.
 - The hunt requires 48 elapsed hours since awakening and 10 connected hours alive outside spectator mode for the current holder. AFK time counts. A transfer resets only the second clock. At completion leftover stacks are delivered as inventory space opens.
 - The Catastrophe gem leaves the hotbar on surrender. Divinitas appears on the gold impact after 215 server ticks. The game prefers the original slot, leaves new items untouched and waits for space when full. Pending delivery survives a restart.
-- The oath includes two visible cracks before the old gem shatters, then a swift orbit of Divinitas. The existing heartbeat starts at the shatter, with soft red edge pulses and one brief gold flash at delivery. Set Damage Tilt to zero to disable these overlays. Nearby players see vanilla particles.
+- The oath includes two visible cracks before the old gem shatters, then Divinitas forms in gold sparks and circles the player. The dome opens after the impact frame. The existing heartbeat starts at the shatter, with soft red edge pulses and one brief gold flash at delivery. Set Damage Tilt to zero to disable these overlays. Nearby players see vanilla particles.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline follows moving targets and reels back.
 - 20 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The client scenario opened the Reliquary, rendered both hand views and exercised combat against a zombie.
 - Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
