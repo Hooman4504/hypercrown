@@ -121,6 +121,62 @@
       }
     ]
   },
+  "atomic.charge": {
+    "subtitle": "subtitles.hypercrown.atomic_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:atomic_charge"
+      }
+    ]
+  },
+  "atomic.blast": {
+    "subtitle": "subtitles.hypercrown.atomic_blast",
+    "sounds": [
+      {
+        "name": "hypercrown:atomic_blast"
+      }
+    ]
+  },
+  "thunder.dash": {
+    "subtitle": "subtitles.hypercrown.thunder_dash",
+    "sounds": [
+      {
+        "name": "hypercrown:thunder_dash"
+      }
+    ]
+  },
+  "thunder.zap": {
+    "subtitle": "subtitles.hypercrown.thunder_zap",
+    "sounds": [
+      {
+        "name": "hypercrown:thunder_zap"
+      }
+    ]
+  },
+  "overdrive.on": {
+    "subtitle": "subtitles.hypercrown.overdrive_on",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_on"
+      }
+    ]
+  },
+  "overdrive.charge": {
+    "subtitle": "subtitles.hypercrown.overdrive_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_charge"
+      }
+    ]
+  },
+  "overdrive.fire": {
+    "subtitle": "subtitles.hypercrown.overdrive_fire",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_fire"
+      }
+    ]
+  },
   "music.starter": {
     "sounds": [
       {

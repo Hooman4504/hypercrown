@@ -11,6 +11,7 @@
     "ServerGamePacketListenerMixin"
   ],
   "client": [
+    "client.GameRendererMixin",
     "client.MinecraftMixin"
   ],
   "injectors": {

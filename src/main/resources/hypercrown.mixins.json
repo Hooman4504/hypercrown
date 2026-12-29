@@ -8,6 +8,7 @@
     "ItemEntityAccessor",
     "ItemEntityMixin",
     "ItemStackMixin",
+    "LivingEntityAccessor",
     "LivingEntityMixin",
     "MaceItemMixin",
     "PlayerMixin",

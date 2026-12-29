@@ -67,6 +67,7 @@ public final class GemFxClient {
         if (effect.gem == CatastropheGem.APOCALYPTIC_RUBY && effect.has(GemVisuals.FLAG_BLAST) && effect.extra(0, 0) == 1
                 && Minecraft.getInstance().player != null && Math.round(effect.extra(2, -1)) == Minecraft.getInstance().player.getId())
             com.hooman.hypercrown.client.RubyGaugeHud.thirdLaw(effect.extra(3, 0), level.getGameTime());
+        ThunderClient.received(effect);
         if (effect.has(GemVisuals.FLAG_IMPACT)) GemFxPost.impactFrame(new Vec3(payload.x(), payload.y(), payload.z()), Fx.color(effect.gem));
     }
 

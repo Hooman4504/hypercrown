@@ -100,7 +100,7 @@ public final class WhiteoutClient {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var dispatcher = mc.getEntityRenderDispatcher();
         var buffers = mc.renderBuffers().bufferSource();
-        if (overPack) mc.getMainRenderTarget().bindWrite(true);
+        mc.getMainRenderTarget().bindWrite(true); // the wash's post pass leaves its own target bound
         org.joml.Matrix4fStack view = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
         view.pushMatrix();
         view.mul(event.getModelViewMatrix());
@@ -109,7 +109,19 @@ public final class WhiteoutClient {
         com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
         boolean shadows = mc.options.entityShadows().get(); // what the level set it to this frame
         dispatcher.setRenderShadow(false);
+        // Without a pack they are drawn through the game's own shaders, fogged as the storm's fog is set: from behind the
+        // eye, which would wash even someone a few blocks off half white. Theirs starts at half its reach, as under a pack.
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(), fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        if (!overPack) {
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(Math.max(fogNear, fogFar * 0.5f));
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogFar * 1.1f);
+        }
         IceWeapons.repainting = true;
+        // Drawn again over themselves, they meet their own first drawing's depth almost exactly; an animation a hair apart
+        // (EMF's run on the clock) or rounding would let the white show through in patches that flicker from frame to frame.
+        // Pulled a touch toward the eye, the second drawing always wins over the first, and a wall in front still hides them.
+        com.mojang.blaze3d.systems.RenderSystem.enablePolygonOffset();
+        com.mojang.blaze3d.systems.RenderSystem.polygonOffset(-2f, -40f);
         try {
             com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
             for (var player : mc.level.players()) {
@@ -133,6 +145,10 @@ public final class WhiteoutClient {
             buffers.endBatch();
         } finally {
             IceWeapons.repainting = false;
+            com.mojang.blaze3d.systems.RenderSystem.polygonOffset(0f, 0f);
+            com.mojang.blaze3d.systems.RenderSystem.disablePolygonOffset();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
             dispatcher.setRenderShadow(shadows);
             com.mojang.blaze3d.systems.RenderSystem.restoreProjectionMatrix();
             view.popMatrix();

@@ -621,6 +621,12 @@ public final class GemEffects {
      */
     public static int crater(ServerLevel level, GemTerrain.Session terrain, BlockPos center, int radius, boolean glassFloor,
                       int depth, long seed) {
+        return crater(level, terrain, center, radius, glassFloor ? Blocks.BLACK_STAINED_GLASS::defaultBlockState : null, depth, seed);
+    }
+
+    /** As above, the bowl's floor turned to whatever {@code floor} gives for each block of it (null: left as it is). */
+    public static int crater(ServerLevel level, GemTerrain.Session terrain, BlockPos center, int radius,
+                             @org.jetbrains.annotations.Nullable java.util.function.Supplier<net.minecraft.world.level.block.state.BlockState> floor, int depth, long seed) {
         if (!terrain.enabled() || radius <= 0) return 0;
         CraterProfile profile = new CraterProfile(radius, depth, seed);
         int reached = 0;
@@ -640,8 +646,8 @@ public final class GemEffects {
             boolean bowl = profile.inBowl(x, z) && !profile.onSpoke(x, z);
             for (int y = 0; y < columnDepth; y++) {
                 BlockPos pos = new BlockPos(top.getX(), surfaceY - y, top.getZ());
-                if (glassFloor && bowl && y == columnDepth - 1) {
-                    if (terrain.breakable(pos, 50f)) changed |= terrain.replaceSoft(pos, Blocks.BLACK_STAINED_GLASS.defaultBlockState());
+                if (floor != null && bowl && y == columnDepth - 1) {
+                    if (terrain.breakable(pos, 50f)) changed |= terrain.replaceSoft(pos, floor.get());
                 } else {
                     changed |= terrain.remove(pos, 50f, false);
                 }

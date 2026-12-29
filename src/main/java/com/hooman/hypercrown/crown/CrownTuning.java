@@ -16,9 +16,30 @@ public final class CrownTuning {
     // Blink (Void Emerald). Its range is config (blinkDistance).
     public static final double BLINK_BURST_RADIUS = 4.0, BLINK_BURST_DAMAGE = 12.0;
 
-    // Chain Lightning (Thunder Diamond)
-    public static final double CHAIN_DAMAGE = 30.0, CHAIN_FALLOFF = 0.85, CHAIN_RANGE = 28.0, CHAIN_JUMP = 10.0;
-    public static final int CHAIN_TARGETS = 6;
+    // Lightning Rush (Thunder Diamond, move 1; see ability.LightningRush): up to RUSH_DASHES dashes of RUSH_LENGTH blocks where
+    // the wearer looks, within RUSH_WINDOW ticks of the first. Whoever is within RUSH_WIDTH of the way takes RUSH_DAMAGE, and
+    // lightning leaps from each to up to RUSH_LEAPS others within RUSH_LEAP blocks, for RUSH_LEAP_DAMAGE.
+    public static final double RUSH_LENGTH = 12, RUSH_WIDTH = 1.2, RUSH_DAMAGE = 8, RUSH_LEAP = 7, RUSH_LEAP_DAMAGE = 5;
+    public static final int RUSH_DASHES = 3, RUSH_WINDOW = 80, RUSH_LEAPS = 3;
+
+    // Speedblitz (Thunder Diamond, move 3; see ability.Speedblitz). On for BLITZ_TICKS; each hit in a row on one target brings
+    // that many afterimages, striking for BLITZ_DAMAGE from ECHO_FIRST ticks on, one every ECHO_EVERY. The count is lost after
+    // BLITZ_LAPSE without a hit. Hit BLITZ_HITS is the speedblitz: BLITZ_GATHER ticks as the afterimages surround the target,
+    // BLITZ_ZAPS zaps of BLITZ_DAMAGE, one every BLITZ_ZAP_EVERY, and at BLITZ_FINISH_AT a last blow of BLITZ_LAST_DAMAGE that
+    // launches it (BLITZ_LAUNCH); the wearer comes out BLITZ_BEHIND blocks behind it.
+    public static final double BLITZ_DAMAGE = 1.5, BLITZ_LAST_DAMAGE = 8, BLITZ_LAUNCH = 0.7, BLITZ_BEHIND = 1.5;
+    public static final int BLITZ_TICKS = 240, BLITZ_HITS = 6, BLITZ_LAPSE = 60, ECHO_FIRST = 4, ECHO_EVERY = 3, BLITZ_GATHER = 6,
+            BLITZ_ZAPS = 12, BLITZ_ZAP_EVERY = 2, BLITZ_FINISH_AT = 34;
+
+    // Overdrive (Thunder Diamond, move 4, an ultimate; see ability.Overdrive). For OVERDRIVE_TICKS, within OVERDRIVE_RADIUS of the
+    // wearer, everyone else is OVERDRIVE_SLOW slower and shots not the wearer's fly at OVERDRIVE_SHOTS of their speed; the wearer
+    // moves OVERDRIVE_SPEED and attacks OVERDRIVE_ATTACK faster, and what they hit can be hurt again OVERDRIVE_HURT_TICKS later
+    // (not the usual 10). The key again: OVERCHARGE_TICKS of charging, slowing to a stop over the first OVERCHARGE_STOP_TICKS
+    // and turning at most OVERCHARGE_TURN degrees a tick, then a shot OVERCHARGE_WIDTH out from its line, up to OVERCHARGE_RANGE
+    // long (stopped by solid blocks), for tuning.overdrive.damage, that throws whoever it hits back (OVERCHARGE_SHOVE).
+    public static final double OVERDRIVE_RADIUS = 20, OVERDRIVE_SLOW = 0.35, OVERDRIVE_SHOTS = 0.5, OVERDRIVE_SPEED = 0.35, OVERDRIVE_ATTACK = 0.5;
+    public static final double OVERCHARGE_TURN = 0.9, OVERCHARGE_RANGE = 100, OVERCHARGE_WIDTH = 1.75, OVERCHARGE_SHOVE = 1.6;
+    public static final int OVERDRIVE_TICKS = 240, OVERDRIVE_HURT_TICKS = 4, OVERCHARGE_TICKS = 60, OVERCHARGE_STOP_TICKS = 16, OVERBEAM_TICKS = 56;
 
     // Whiteout (Frost Topaz, move 4, an ultimate; see ability.Whiteout): a blizzard about the wearer, moving with them,
     // WHITEOUT_RADIUS out, for WHITEOUT_TICKS (gathering over the first WHITEOUT_BUILD_TICKS). It hurts no one: inside it,
@@ -32,6 +53,17 @@ public final class CrownTuning {
     public static final double WHITEOUT_RADIUS = 48, ICEFALL_CRATER = 2.5, ICEFALL_REACH = 4, ICEFALL_SHOVE = 0.9;
     public static final int WHITEOUT_TICKS = 600, WHITEOUT_BUILD_TICKS = 60, WHITEOUT_SNOW_PER_TICK = 40, ICEFALL_INTERVAL = 20,
             ICEFALL_COUNT = 2, ICEFALL_FORM_TICKS = 8, ICEFALL_FALL_TICKS = 14, ICEFALL_SLOW_TICKS = 40, WHITEOUT_FREEZE_TICKS = 20;
+
+    // ATOMIC (Apocalyptic Ruby, move 4, an ultimate; see ability.Atomic). For ATOMIC_CHARGE_TICKS the wearer is lifted
+    // (ATOMIC_LIFT blocks a tick) and held, creatures and items within ATOMIC_PULL_RADIUS drawn in (ATOMIC_PULL a tick on the
+    // ground, ATOMIC_PULL_AIR of it in the air); then ATOMIC_HUSH_TICKS of silence, and the blast: tuning.atomic.damage within
+    // ATOMIC_CORE, fading to nothing at ATOMIC_REACH, times ATOMIC_COVER behind solid blocks outside the core, landing as its
+    // front passes. The crater is ATOMIC_CRATER blocks about its middle. After it, no crown moves for ATOMIC_SPENT_TICKS.
+    public static final double ATOMIC_CORE = 16, ATOMIC_REACH = 64, ATOMIC_COVER = 0.5, ATOMIC_FRONT_SPEED = 4, ATOMIC_SHOVE = 2.2;
+    public static final double ATOMIC_PULL_RADIUS = 32, ATOMIC_PULL = 0.05, ATOMIC_PULL_AIR = 0.22, ATOMIC_LIFT = 0.05;
+    public static final double ATOMIC_WARNED = 256, ATOMIC_TITLED = 128, ATOMIC_SEEN = 192;
+    public static final int ATOMIC_CHARGE_TICKS = 100, ATOMIC_HUSH_TICKS = 16, ATOMIC_CRATER = 12, ATOMIC_CRATER_DEPTH = 7,
+            ATOMIC_SPENT_TICKS = 600, ATOMIC_FALL_TICKS = 200, ATOMIC_VISUAL_TICKS = 1300;
 
     // Permafrost Bow (Frost Topaz, move 1; see ability.PermafrostBow): a bow of ice in the hand they hold, BOW_ARROWS arrows,
     // gone when they are spent or after BOW_TICKS (not while drawn). Let go, it shoots by how long it was held: a shot (one
@@ -175,12 +207,24 @@ public final class CrownTuning {
     public static final double SNARE_RADIUS = 12.0;
     public static final int SNARE_TICKS = 120;
 
-    // Star Wheel (Celestial Sapphire, move 1; ability.StarWheel, entity.StarWheelEntity). A spinning star of energy thrown
-    // STAR_RANGE blocks out (slowing as it goes, straight at first, then curving off to the right, STAR_CURVE), back to the hand in about as long again. It
-    // hits everything it passes, each once on the way out and once on the way back, for STAR_DAMAGE. Caught (the key
-    // pressed within STAR_CATCH_REACH blocks or STAR_CATCH_TICKS ticks of it reaching you, or in the STAR_LINGER ticks it
-    // waits at your hand), it goes out again twice as fast and STAR_DAMAGE_STEP times as hard, up to STAR_THROWS throws.
-    public static final double STAR_RANGE = 20, STAR_DAMAGE = 8, STAR_DAMAGE_STEP = 1.25, STAR_HIT_RADIUS = 0.8, STAR_CURVE = 0.05;
-    public static final double STAR_CATCH_REACH = 3, STAR_KNOCKBACK = 0.4, STAR_FLIGHT_BOOST = 1.0;
-    public static final int STAR_OUT_TICKS = 15, STAR_THROWS = 4, STAR_CATCH_TICKS = 5, STAR_LINGER = 5;
+    // Star Wheel (Celestial Sapphire, move 1; ability.StarWheel, entity.StarWheelEntity). A spinning star of energy, two
+    // blocks across (tip to tip), thrown flat STAR_RANGE blocks straight out (slowing as it goes) and straight back. What it
+    // meets (a creature or a block) it hits for STAR_DAMAGE and bounces off: going out, it goes on out the new way for the
+    // rest of its run; coming home, it keeps STAR_BOUNCE of its speed and comes round to the hand. Each creature takes it
+    // once a throw. The key pressed while it is out opens a catch window, STAR_CATCH_WINDOW ticks on the first throw and
+    // STAR_WINDOW_STEP fewer each throw after (not under STAR_WINDOW_MIN): reaching the thrower inside it, it is struck
+    // straight back out where they look, STAR_SPEED_STEP faster than the first throw per throw (1x, 1.5x, 2x, 2.5x) and
+    // STAR_DAMAGE_STEP times as hard, up to STAR_THROWS throws. A window that closes first drops it; never pressed, it
+    // waits STAR_LINGER ticks at the hand for a late press.
+    public static final double STAR_RANGE = 20, STAR_DAMAGE = 8, STAR_DAMAGE_STEP = 1.25, STAR_SPEED_STEP = 0.5, STAR_HIT_RADIUS = 1.0;
+    public static final double STAR_KNOCKBACK = 0.4, STAR_FLIGHT_BOOST = 1.0, STAR_BOUNCE = 0.75, STAR_SIZE = 1.0;
+    public static final int STAR_OUT_TICKS = 15, STAR_THROWS = 4, STAR_CATCH_WINDOW = 10, STAR_WINDOW_STEP = 2, STAR_WINDOW_MIN = 4, STAR_LINGER = 3, STAR_LIFE = 200;
+    // Thrown from a Shooting Star in flight, it is a comet instead: it takes all its thrower's speed (they stop dead in the
+    // air) and fires straight where they look at that speed plus COMET_SPEED_ADD (at least COMET_MIN_SPEED blocks a tick),
+    // never coming back. On the first creature or block it meets, or COMET_RANGE blocks out, it bursts in a shockwave
+    // COMET_REACH blocks out, hitting for COMET_DAMAGE and throwing by COMET_SHOVE (each from the first figure at a standstill
+    // to the second at the flight's top speed).
+    public static final double COMET_SPEED_ADD = 2.0, COMET_MIN_SPEED = 3.0, COMET_RANGE = 80;
+    public static final double COMET_DAMAGE_MIN = 10, COMET_DAMAGE_MAX = 22, COMET_REACH_MIN = 3, COMET_REACH_MAX = 6;
+    public static final double COMET_SHOVE_MIN = 0.9, COMET_SHOVE_MAX = 1.8;
 }

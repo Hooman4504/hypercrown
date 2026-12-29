@@ -78,6 +78,11 @@ final class BotBrain {
     private int thinkIn = 20;
     /** Ticks before it tries another TNT cart, or takes off on its elytra again. */
     private int cartIn, elytraIn;
+    /**
+     * Take-offs in a row its elytra wouldn't glide on (a server mod can forbid gliding in a fight): after two it fights
+     * on foot in its chestplate for a minute rather than shed its armour for nothing every few seconds.
+     */
+    private int elytraFails;
     @Nullable Action action;
 
     // The water clutch.
@@ -181,7 +186,9 @@ final class BotBrain {
             return start(new Cart());
         }
         // Up on its elytra, and down onto them with the mace.
+        // (Not while Winter SMP locks elytras in a fight, which it does as soon as it has hit you or been hit.)
         if (elytraIn == 0 && (dist > 6 || bot.kit == BotKit.ELYTRA) && bot.onGround() && canSmash() && !bot.isInWater() && openAbove(12)
+                && !com.hooman.hypercrown.compat.WinterSmpCompat.glideLocked(bot)
                 && (bot.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.ELYTRA) || find(s -> s.is(Items.ELYTRA)) >= 0)
                 && find(s -> s.is(Items.FIREWORK_ROCKET)) >= 0 && find(s -> s.getItem() instanceof MaceItem) >= 0 && roll(skill.items * 0.6)) {
             elytraIn = 100;
@@ -674,7 +681,7 @@ final class BotBrain {
      * lands in its chestplate; the next take-off puts the elytra back on.
      */
     private static final class ElytraDive implements Smash {
-        private int ticks, rocketIn, phase;
+        private int ticks, rocketIn, phase, flying;
         private boolean diving;
 
         @Override
@@ -692,9 +699,9 @@ final class BotBrain {
                 return true;
             }
             if (phase == 1) { // in the air: open the elytra near the top of the jump, and a rocket
-                if (bot.onGround() && ticks > 4) return false;
+                if (bot.onGround() && ticks > 4) return b.landedBack(); // came down before it could open (a jump cut short)
                 if (bot.getDeltaMovement().y > 0.05) return true;
-                if (!bot.isFallFlying() && !bot.tryToStartFallFlying()) return ticks < 20;
+                if (!bot.isFallFlying() && !bot.tryToStartFallFlying()) return ticks < 20 || b.elytraFailed();
                 b.snap(b.yawTo(target) + 90, -45);
                 b.rocket();
                 rocketIn = 22;
@@ -702,7 +709,12 @@ final class BotBrain {
                 return true;
             }
             if (phase == 2) { // flying
-                if (!bot.isFallFlying()) return !bot.onGround() && ticks < 300;
+                flying++;
+                if (!bot.isFallFlying()) {
+                    if (flying < 10) return b.elytraFailed(); // stopped as soon as it started: not let glide
+                    return !bot.onGround() && ticks < 300;
+                }
+                if (flying == 20) b.elytraFails = 0;
                 if (--rocketIn < 0 && !diving) {
                     b.rocket();
                     rocketIn = 22;
@@ -734,6 +746,20 @@ final class BotBrain {
             }
             return !bot.onGround();
         }
+    }
+
+    /** A take-off that didn't glide: its chestplate back on, and after two in a row, a minute before it tries again. False (the dive is over). */
+    boolean elytraFailed() {
+        elytraFails++;
+        elytraIn = elytraFails >= 2 ? 1200 : 100;
+        wear(Items.NETHERITE_CHESTPLATE);
+        return false;
+    }
+
+    /** A take-off that came down before the elytra could be tried: no fault of the elytra; it tries again as usual. */
+    boolean landedBack() {
+        wear(Items.NETHERITE_CHESTPLATE);
+        return false;
     }
 
     /** Puts on its elytra or its chestplate (whichever {@code item} names) from its inventory; whether it is now worn. */

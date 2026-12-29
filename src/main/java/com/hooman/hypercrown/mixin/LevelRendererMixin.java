@@ -19,4 +19,14 @@ public abstract class LevelRendererMixin {
     private boolean hypercrown$seeAsASpectator(boolean spectator) {
         return spectator || Shadowstalk.localPhased;
     }
+
+    /**
+     * No clouds while ATOMIC has the sky: they are drawn after the gem effects, so even ones far behind the mushroom cloud
+     * would show in front of it. (Before Sodium's own, which starts from the same place; missing it would harm nothing.)
+     */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "renderClouds", at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true, require = 0, order = 500)
+    private void hypercrown$atomicSky(com.mojang.blaze3d.vertex.PoseStack pose, org.joml.Matrix4f frustum, org.joml.Matrix4f projection, float partial,
+                                      double x, double y, double z, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (com.hooman.hypercrown.client.fx.AtomicClient.cloudless()) ci.cancel();
+    }
 }

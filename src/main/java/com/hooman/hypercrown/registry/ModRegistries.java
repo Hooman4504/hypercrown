@@ -86,6 +86,22 @@ public final class ModRegistries {
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> WHITEOUT_WIND = SOUND_EVENTS.register("whiteout.wind",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** ATOMIC: the charge winding up, and the blast with its long rumble. */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ATOMIC_CHARGE = SOUND_EVENTS.register("atomic.charge",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> ATOMIC_BLAST = SOUND_EVENTS.register("atomic.blast",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    /** The Thunder Diamond's moves: a dash as lightning, an afterimage's strike, Overdrive starting, and its shot charging and firing. */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> THUNDER_DASH = SOUND_EVENTS.register("thunder.dash",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> THUNDER_ZAP = SOUND_EVENTS.register("thunder.zap",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> OVERDRIVE_ON = SOUND_EVENTS.register("overdrive.on",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> OVERDRIVE_CHARGE = SOUND_EVENTS.register("overdrive.charge",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> OVERDRIVE_FIRE = SOUND_EVENTS.register("overdrive.fire",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     /** Zero Hook's chain of ice, rattling out and back. */
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HOOK_CHAIN = SOUND_EVENTS.register("hook.chain",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
@@ -301,7 +317,7 @@ public final class ModRegistries {
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.StarWheelEntity>> STAR_WHEEL =
             ENTITY_TYPES.register("star_wheel", () -> net.minecraft.world.entity.EntityType.Builder
                     .<com.hooman.hypercrown.entity.StarWheelEntity>of(com.hooman.hypercrown.entity.StarWheelEntity::new, net.minecraft.world.entity.MobCategory.MISC)
-                    .sized(0.6f, 0.6f).clientTrackingRange(8).updateInterval(1).noSave().build("star_wheel"));
+                    .sized(1.0f, 1.0f).clientTrackingRange(8).updateInterval(1).noSave().build("star_wheel"));
     /** An Ender Pearl fired from the Event Horizon (see entity.HorizonPearl). */
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<com.hooman.hypercrown.entity.HorizonPearl>> HORIZON_PEARL =
             ENTITY_TYPES.register("horizon_pearl", () -> net.minecraft.world.entity.EntityType.Builder

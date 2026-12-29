@@ -111,6 +111,24 @@ public final class CrownVisuals {
 
     /** The Energy Beam gathering before a wearer's brow (pos: where they were; tail: their entity id, the ticks to a full charge). */
     public static final int MODE_BEAM_CHARGE = 37;
+    /** ATOMIC gathering about its wearer (pos: where they are, moved as they rise; radius: how far it pulls): {@code [entity id]}. */
+    public static final int MODE_ATOMIC_CHARGE = 38;
+    /** ATOMIC going off (pos: the ground under it; radius: its reach): {@code [crater radius, how high over pos its middle is]}. */
+    public static final int MODE_ATOMIC_BLAST = 39;
+    /** A dash of Lightning Rush (pos: where from; aux: the way; radius: how wide it strikes): {@code [entity id, dashes left, ticks left for them, yaw]}. */
+    public static final int MODE_RUSH = 40;
+    /** Speedblitz switched on (pos: its wearer, moved with them): {@code [entity id]}. */
+    public static final int MODE_BLITZ = 41;
+    /** Afterimages striking a target one after another (pos: the target; radius: how far off they stand): {@code [entity id, target's id, how many]}. */
+    public static final int MODE_ECHO = 42;
+    /** The speedblitz itself (pos: the target; radius: how far off the afterimages stand): {@code [entity id, target's id]}. */
+    public static final int MODE_BLITZ_FINISH = 43;
+    /** Overdrive (pos: its wearer, moved with them; radius: how far it reaches): {@code [entity id]}. */
+    public static final int MODE_OVERDRIVE = 44;
+    /** Overdrive going into its shot (pos: its wearer; aux: where the cannon points at first; radius: the area's reach before): {@code [entity id]}. */
+    public static final int MODE_OVERCHARGE = 45;
+    /** Overdrive's shot (pos: the muzzle; aux: the beam; radius: how wide it strikes): {@code [entity id, 1 if it ends on something solid]}. */
+    public static final int MODE_OVERBEAM = 46;
 
     public static int send(ServerPlayer caster, Ability ability, int mode, Vec3 pos, @Nullable Vec3 aux, float radius, int duration, float... tail) {
         return send(caster.serverLevel(), caster, CrownGems.source(ability), mode, pos, aux, radius, duration, tail);

@@ -40,6 +40,9 @@
   "message.wintersmp.auction_placed": "No bids: %1$s goes to %2$s.",
 
   "message.wintersmp.elytra_locked": "In combat: no Elytra for %s.",
+  "message.wintersmp.truce_offer": "%s wants to call it off. Say \"mb all\" too to end the fight.",
+  "message.wintersmp.truce": "Truce with %s: you're out of combat.",
+  "message.wintersmp.truce_partly": "Truce with %1$s. Still in combat with %2$s.",
   "message.wintersmp.lunge_cooldown": "Lunge ready in %s s.",
 
   "message.wintersmp.nether_closed": "The Nether opens in %s.",
@@ -54,6 +57,17 @@
   "time.wintersmp.days_hours": "%1$s d %2$s h",
   "time.wintersmp.hours_minutes": "%1$s h %2$s min",
   "time.wintersmp.minutes": "%s min",
+
+  "message.wintersmp.blocked_mods": "This server doesn't allow these mods. Remove them to join:\n\n%s",
+  "message.wintersmp.checks": "To keep things fair, this server checks which mods you have when you join, and that your camera stays with you (no freecam).",
+  "message.wintersmp.camera_left": "Your camera has left your body",
+  "message.wintersmp.camera_left.how": "Freecam isn't allowed here. Turn it off to see again.",
+  "message.wintersmp.cam_locked": "/cam is only for operators, creative and spectators on this server.",
+  "cheatlog.wintersmp.header": "Freecam and blocked mods, newest first:",
+  "cheatlog.wintersmp.empty": "Nothing recorded.",
+  "cheatlog.wintersmp.line": "%1$s: %2$s %3$s",
+  "cheatlog.wintersmp.camera": "had their camera %s blocks away from them",
+  "cheatlog.wintersmp.mods": "tried to join with %s",
 
   "combatlog.wintersmp.header": "Players who left in combat, newest first:",
   "combatlog.wintersmp.empty": "Nobody has left in combat.",

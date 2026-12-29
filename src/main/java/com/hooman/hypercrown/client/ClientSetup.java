@@ -323,6 +323,8 @@ public final class ClientSetup {
         event.registerAbove(HypercrownMod.id("weapon_hud"), HypercrownMod.id("gun_crosshair"), com.hooman.hypercrown.client.gun.GunView::renderHud);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("hook_hold"), HookHoldHud::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("ruby_gauge"), RubyGaugeHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("thunder_hud"), ThunderHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, HypercrownMod.id("star_marker"), StarMarkerHud::render);
     }
 
     @SubscribeEvent

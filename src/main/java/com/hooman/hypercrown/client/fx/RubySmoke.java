@@ -47,6 +47,11 @@ final class RubySmoke {
     private int stepped;
     /** The mushroom cloud's air, if this blast makes one. */
     Cloud cloud;
+    /**
+     * The puffs' colours, if not the ruby's own: fresh (lit from inside), a moment later, then settling between dark and
+     * pale; and dust, fresh and settled.
+     */
+    float[][] palette;
 
     /**
      * How the air moves over a large blast, which is what makes the mushroom. The hot middle of the blast rises fastest,
@@ -174,6 +179,19 @@ final class RubySmoke {
             Vec3 at = p.prev.lerp(p.pos, Fx.clamp01(partial));
             float grow = Fx.easeOut(a / (p.dust ? 16 : p.growTicks));
             double r = p.size * (0.45 + 0.75 * grow) * (p.grounded ? 1.15 : 1);
+            if (palette != null) {
+                float[] fresh = Fx.mix(palette[0], palette[1], Fx.clamp01(a / 40));
+                float[] tinted = p.dust ? Fx.mix(palette[4], palette[5], Fx.clamp01(a / 40))
+                        : Fx.mix(fresh, Fx.mix(palette[2], palette[3], p.tone), Fx.clamp01((a - 30) / 90));
+                float solid = (p.dust ? 0.65f : 0.88f) * Fx.clamp01(a / 4) * Fx.fade((a - p.life * 0.4) / (p.life * 0.6)) * k;
+                solid *= RubyBlastPainters.nearFade(d, at, r);
+                // A soft round of cloud about each, so a big, long-lived cloud reads as one mass and not as balls.
+                d.mist(at, r * 1.75, tinted, solid, p.index + 0.002f * a, p.index);
+                d.mist(at, r * 1.3, Fx.mix(tinted, palette[3], 0.25), solid * 0.8f, -0.003f * a, p.index + 7);
+                // (Its firm heart goes first as it thins out, or old smoke would end as a sky full of bubbles.)
+                d.sphere(FxLayer.SMOKE, at, r * 0.92, false, tinted, solid * 0.9f * Fx.fade((a - 120) / 260), d.time * 0.004f + p.index, 16);
+                continue;
+            }
             float[] lit = Fx.mix(Fx.rgb(0.75, 0.3, 0.1), Fx.rgb(0.13, 0.08, 0.07), Fx.clamp01(a / 9));
             float[] color = p.dust ? Fx.mix(Fx.rgb(0.55, 0.47, 0.4), Fx.rgb(0.36, 0.33, 0.32), Fx.clamp01(a / 20))
                     : Fx.mix(lit, Fx.mix(Fx.rgb(0.3, 0.27, 0.26), Fx.rgb(0.52, 0.49, 0.47), p.tone), Fx.clamp01((a - 6) / 30));

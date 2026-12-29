@@ -212,13 +212,13 @@ public final class CrownGemTests {
             com.hooman.hypercrown.ability.PermafrostBow.end(player, com.hooman.hypercrown.ability.PermafrostBow.End.LET_GO);
             cold.discard();
 
-            // Chain Lightning: needs a target in sight, and hits it.
+            // Lightning Rush: whoever is in the way of the dash is hit.
             Husk struck = husk(helper, player, 6);
             husks.add(struck);
             before = struck.getHealth();
             CrownGems.select(crown, CatastropheGem.THUNDER_DIAMOND);
-            ActiveAbilities.handle(player, Ability.CHAIN_LIGHTNING, false, false);
-            helper.assertTrue(struck.getHealth() < before, "Chain Lightning did not hit a husk in sight");
+            ActiveAbilities.handle(player, Ability.LIGHTNING_RUSH, false, false);
+            helper.assertTrue(struck.getHealth() < before, "Lightning Rush did not hit a husk in its way");
             struck.discard();
 
             // An ability whose gem isn't in the crown does nothing.
@@ -300,7 +300,10 @@ public final class CrownGemTests {
                             : gem == CatastropheGem.FROST_TOPAZ && i == 3 ? Ability.WHITEOUT
                             : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 1 ? Ability.THIRD_LAW
                             : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 2 ? Ability.LIFTOFF
-                            : gem == CatastropheGem.THUNDER_DIAMOND && i == 1 ? Ability.ENERGY_BEAM : null;
+                            : gem == CatastropheGem.APOCALYPTIC_RUBY && i == 3 ? Ability.ATOMIC
+                            : gem == CatastropheGem.THUNDER_DIAMOND && i == 1 ? Ability.ENERGY_BEAM
+                            : gem == CatastropheGem.THUNDER_DIAMOND && i == 2 ? Ability.SPEEDBLITZ
+                            : gem == CatastropheGem.THUNDER_DIAMOND && i == 3 ? Ability.OVERDRIVE : null;
                     helper.assertTrue(CrownMoves.move(gem, i) == expected, gem + "'s move " + (i + 1) + " is " + CrownMoves.move(gem, i));
                 }
                 helper.assertTrue(CrownMoves.slotOf(CrownGems.grant(gem).active()) == 0, gem + "'s ability is not on the first move key");

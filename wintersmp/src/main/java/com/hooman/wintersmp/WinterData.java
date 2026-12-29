@@ -1,6 +1,7 @@
 package com.hooman.wintersmp;
 
 import com.hooman.wintersmp.combat.CombatLog;
+import com.hooman.wintersmp.fairplay.FairPlay;
 import com.hooman.wintersmp.team.Team;
 import com.hooman.wintersmp.team.TeamId;
 import net.minecraft.core.HolderLookup;
@@ -45,6 +46,7 @@ public final class WinterData extends SavedData {
     public long seasonStart;
     public int netherDay = WinterConfig.NETHER_DAY.getDefault(), endDay = WinterConfig.END_DAY.getDefault();
     public final Map<UUID, List<CombatLog.Entry>> combatLog = new LinkedHashMap<>();
+    public final Map<UUID, List<FairPlay.Entry>> cheatLog = new LinkedHashMap<>();
 
     private WinterData() {
         for (TeamId id : TeamId.values()) teams.put(id, Team.create(id, this::setDirty));
@@ -80,6 +82,7 @@ public final class WinterData extends SavedData {
         netherDay = WinterConfig.NETHER_DAY.get();
         endDay = WinterConfig.END_DAY.get();
         combatLog.clear();
+        cheatLog.clear();
         setDirty();
     }
 
@@ -107,6 +110,12 @@ public final class WinterData extends SavedData {
             List<CombatLog.Entry> entries = new ArrayList<>();
             for (Tag each : log.getList(key, Tag.TAG_COMPOUND)) entries.add(CombatLog.Entry.load((CompoundTag) each));
             data.combatLog.put(UUID.fromString(key), entries);
+        }
+        CompoundTag cheats = tag.getCompound("cheatLog");
+        for (String key : cheats.getAllKeys()) {
+            List<FairPlay.Entry> entries = new ArrayList<>();
+            for (Tag each : cheats.getList(key, Tag.TAG_COMPOUND)) entries.add(FairPlay.Entry.load((CompoundTag) each));
+            data.cheatLog.put(UUID.fromString(key), entries);
         }
         return data;
     }
@@ -144,6 +153,13 @@ public final class WinterData extends SavedData {
             log.put(uuid.toString(), list);
         });
         tag.put("combatLog", log);
+        CompoundTag cheats = new CompoundTag();
+        cheatLog.forEach((uuid, entries) -> {
+            ListTag list = new ListTag();
+            for (FairPlay.Entry entry : entries) list.add(entry.save());
+            cheats.put(uuid.toString(), list);
+        });
+        tag.put("cheatLog", cheats);
         return tag;
     }
 }

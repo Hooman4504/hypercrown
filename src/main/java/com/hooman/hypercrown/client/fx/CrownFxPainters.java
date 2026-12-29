@@ -54,7 +54,7 @@ final class CrownFxPainters {
             case CrownVisuals.MODE_WARP -> warp(d, e, pos, t, a, b, k, view, accents);
             case CrownVisuals.MODE_STREAK -> streak(d, e, pos, t, a, b, k);
             case CrownVisuals.MODE_NOVA -> nova(d, e, pos, age, t, a, b, k, view, accents);
-            case CrownVisuals.MODE_CHAIN -> chain(d, e, pos, age, t, a, k);
+            case CrownVisuals.MODE_CHAIN -> chain(d, e, pos, age, t, THUNDER, k);
             case CrownVisuals.MODE_SNARE -> snare(d, e, pos, t, a, b, k, view, accents);
             case CrownVisuals.MODE_PERMAFROST -> permafrost(d, e, pos, t, a, b, k);
             case CrownVisuals.MODE_CORONA -> corona(d, e, pos, age, t, a, b, k, view, accents);
@@ -76,6 +76,15 @@ final class CrownFxPainters {
             case CrownVisuals.MODE_BOW_IMPACT -> HookFxPainters.bowImpact(d, e, pos, age, k);
             case CrownVisuals.MODE_WHITEOUT -> WhiteoutFx.storm(d, e, pos, age, k);
             case CrownVisuals.MODE_ICEFALL -> WhiteoutFx.icefall(d, e, pos, age, k);
+            case CrownVisuals.MODE_ATOMIC_CHARGE -> AtomicFx.charge(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_ATOMIC_BLAST -> AtomicFx.blast(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_RUSH -> ThunderFx.rush(d, e, pos, age, t, k, accents);
+            case CrownVisuals.MODE_BLITZ -> ThunderFx.blitz(d, e, age, k);
+            case CrownVisuals.MODE_ECHO -> ThunderFx.echo(d, e, age, k);
+            case CrownVisuals.MODE_BLITZ_FINISH -> ThunderFx.finish(d, e, age, k, accents);
+            case CrownVisuals.MODE_OVERDRIVE -> ThunderFx.overdrive(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_OVERCHARGE -> ThunderFx.overcharge(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_OVERBEAM -> ThunderFx.overbeam(d, e, pos, age, t, k, accents);
             case CrownVisuals.MODE_STAR_BOOM -> StarFxPainters.boom(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_STAR_CRASH -> StarFxPainters.crash(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_WARP_CRACK -> UltimateFxPainters.crack(d, e, pos, age, a, b, k, view, accents);
@@ -561,7 +570,7 @@ final class CrownFxPainters {
         Vec3 eye = camera.getPosition();
         Minecraft mc = Minecraft.getInstance();
         for (Player player : level.players()) {
-            if (player.isInvisible() || player.isSpectator() || !CrownHelper.isHypercrown(player) || !CrownHelper.isCrownActive(player)) continue;
+            if (player.isInvisible() || ThunderClient.hidden(player) || player.isSpectator() || !CrownHelper.isHypercrown(player) || !CrownHelper.isCrownActive(player)) continue;
             Vec3 feet = player.getPosition(partial);
             if (feet.distanceToSqr(eye) > AURA_RANGE * AURA_RANGE) continue;
             ItemStack crown = CrownHelper.wornCrown(player);

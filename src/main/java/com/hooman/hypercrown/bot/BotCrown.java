@@ -22,7 +22,7 @@ import java.util.List;
  * ({@link ActiveAbilities#handle}), so every move works, costs and cools down exactly as theirs; this only picks the
  * moment, the aim and how long a key is held. Each move has a situation it is for (Liftoff on someone standing still,
  * Zero Hook to pull them in, Backblast with them behind it); moves it can't play sensibly (Shadowstalk, Shadow Summon,
- * Pocket Dimension, Hyperwarp, Shooting Star) it leaves alone, and it keeps an ultimate (Whiteout, True Orbital) until
+ * Pocket Dimension, Hyperwarp, Shooting Star) it leaves alone, and it keeps an ultimate (Whiteout, True Orbital, ATOMIC) until
  * either side is down to 60% of its health. With several gems set, it switches to one with a move
  * ready when its own are all cooling down.
  */
@@ -63,19 +63,33 @@ final class BotCrown {
      * reaction time later. Every tick.
      */
     static void catchStar(BotBrain brain, LivingEntity target) {
+        fireOverdrive(brain, target);
         var star = com.hooman.hypercrown.ability.StarWheel.star(brain.bot);
-        if (star == null || !star.catchable(brain.bot)) {
+        if (star == null || !star.windowReady()) {
             brain.starWait = -1;
             return;
         }
+        int home = star.ticksHome(brain.bot);
+        if (home < 0) return; // not yet headed home (still out, or bouncing off something)
         if (brain.starWait < 0) {
+            // How many ticks before it is back it presses: inside the window if it judges it well (worse, the slower it
+            // reacts and the faster the throw), too soon if not.
             double chance = net.minecraft.util.Mth.clamp(1 - brain.skill().reaction * star.speedFactor() / 12.0, 0, 1);
-            brain.starWait = brain.roll(chance) ? Math.min(brain.skill().reaction, 4) : Integer.MAX_VALUE;
+            int window = star.windowLength();
+            brain.starWait = brain.roll(chance) ? 2 + brain.rng.nextInt(Math.max(1, window - 3)) : window + 2 + brain.rng.nextInt(6);
         }
-        if (brain.starWait-- > 0) return;
+        if (home > brain.starWait) return;
         brain.starWait = -1;
         brain.snapAt(target.position().add(0, target.getBbHeight() * 0.6, 0));
         press(brain.bot, Ability.STAR_WHEEL);
+    }
+
+    /** Puts what is left of its Overdrive into the shot, near its end, with the target in plain sight. */
+    private static void fireOverdrive(BotBrain brain, LivingEntity target) {
+        int left = com.hooman.hypercrown.ability.Overdrive.left(brain.bot);
+        if (left <= 0 || left > 60 || !brain.sees(target)) return;
+        brain.snapAt(target.position().add(0, target.getBbHeight() * 0.6, 0));
+        press(brain.bot, Ability.OVERDRIVE);
     }
 
     private static List<Ability> ready(SparringBot bot, CatastropheGem gem, long now) {
@@ -119,6 +133,7 @@ final class BotCrown {
             }
             case THIRD_LAW -> dist > 2 && dist < 7 && sees && BotBrain.facing(bot, target, 30) && tap(brain, ability, body);
             case LIFTOFF -> dist > 5 && dist < 40 && sees && (still || brain.roll(0.3)) && tap(brain, ability, target.position());
+            case ATOMIC -> dist < 14 && tap(brain, ability, body);
             // The Frost Topaz.
             case PERMAFROST -> {
                 if (dist < 9 || !sees || brain.hotbar(s -> s.getItem() instanceof PermafrostBowItem) >= 0) yield false;
@@ -138,8 +153,12 @@ final class BotCrown {
             }
             case WHITEOUT -> dist < 16 && tap(brain, ability, body);
             // The Celestial Sapphire: Star Wheel at someone in throwing range (caught and thrown again in catchStar).
-            case STAR_WHEEL -> dist > 3 && dist < 18 && sees && tap(brain, ability, body);
-            // The Thunder Diamond.
+            // (Not while its star is out: the key then opens the catch window, which catchStar times.)
+            case STAR_WHEEL -> com.hooman.hypercrown.ability.StarWheel.star(bot) == null && dist > 3 && dist < 18 && sees && tap(brain, ability, body);
+            // The Thunder Diamond: Lightning Rush through them (again at once, while it has dashes left and they are near).
+            case LIGHTNING_RUSH -> dist > 2.5 && dist < 11 && sees && tap(brain, ability, body);
+            case SPEEDBLITZ -> dist < 5 && sees && tap(brain, ability, body);
+            case OVERDRIVE -> !com.hooman.hypercrown.ability.Overdrive.active(bot) && dist < 14 && tap(brain, ability, body);
             case ENERGY_BEAM -> dist > 4 && dist < 40 && sees
                     && brain.start(new BotBrain.Hold(() -> press(bot, ability), () -> release(bot, ability), 20 + brain.rng.nextInt(21), false, true));
             case GUIDING_LIGHT -> dist < 12 && tap(brain, ability, body);

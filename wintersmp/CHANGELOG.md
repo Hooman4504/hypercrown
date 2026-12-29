@@ -40,10 +40,18 @@ Stage 1:
   the smaller team. Players drafted while offline are told when they join.
 - **The combat timer**: hitting or being hit by another player puts both in combat for 3 minutes. No Elytra in combat
   (one gliding closes); rockets still work. A HUD left of the hotbar shows the time left.
+- **"mb all"**: when two players fighting each other both say it in chat, their fight is over and they are out of
+  combat. Hitting them again takes it back, and anyone else you are fighting still keeps you in combat.
 - **The spear's Lunge** (Vanilla Backport) can be used once every 8 seconds; between, a jab is only a jab.
 - **The combat log**: leaving in combat is recorded, not punished. `/combatlog` tells moderators how each left: on
   purpose, a crash (excused, from the crash report on their next join), a timeout, a kick, or the connection just
   closing.
+- **No freecam**: when a player's camera leaves them, their world goes black until it is back (third person is fine).
+  Not for operators, creative or spectators. Hypercrown's `/cam` is held to the same rule. `cameraLock` turns it off,
+  and `cameraLockSingleplayer` lets you try it in your own world.
+- **Blocked mods**: players with a freecam, x-ray or cheat mod can't join, and are told which to remove. The list is
+  `blockedMods`; operators may join with them. Players are told once that their mods and camera are checked.
+- **`/cheatlog`** shows operators who was caught by either. Nobody is punished automatically.
 - **The season**: `/winter season start`. The Nether opens on day 4 and the End on day 8 (real days); until then
   portals light but don't take anyone through, and say how long is left. Everyone is told when each opens.
 - **On the Tracker Tablet**: your team's card (teammates roughly where, to 32 blocks, or offline) and the season's (the

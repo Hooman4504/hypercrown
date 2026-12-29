@@ -19,24 +19,30 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * The combat timer: a player who hits or is hit by another player (arrows, tamed pets and gem moves included, by whoever
  * they belong to) is in combat for three minutes, refreshed by every hit. While it runs an Elytra won't open, and one
- * already gliding closes ({@code mixin/PlayerMixin}); leaving the game is recorded ({@link CombatLog}). Kept in memory:
- * a restart ends every fight.
+ * already gliding closes ({@code mixin/PlayerMixin}); leaving the game is recorded ({@link CombatLog}). Two players can
+ * call their fight off ({@link Truce}). Kept in memory: a restart ends every fight.
  */
 @EventBusSubscriber(modid = WinterSmp.MODID)
 public final class Combat {
     private Combat() {}
 
-    /** A fight: until when (server ticks), against whom (the last other player). */
+    /** A fight: until when (server ticks), against whom. */
     public record Fight(long until, String opponent) {}
 
-    private static final Map<UUID, Fight> FIGHTS = new HashMap<>();
+    /** Each player's fights, by opponent, the last one hit or hit by last. */
+    private static final Map<UUID, LinkedHashMap<UUID, Fight>> FIGHTS = new HashMap<>();
     /** The client's own timer, ticks left, as the server last said (for the Elytra check on the client). */
     public static volatile int clientCombatTicks;
     private static long clientUntil;
@@ -45,9 +51,46 @@ public final class Combat {
         return player.getServer().getTickCount();
     }
 
+    /** The fight that keeps this player in combat: the one with the longest left, which is with the last player. */
     public static @Nullable Fight fight(ServerPlayer player) {
-        Fight fight = FIGHTS.get(player.getUUID());
-        return fight != null && fight.until() > now(player) ? fight : null;
+        Map<UUID, Fight> fights = FIGHTS.get(player.getUUID());
+        if (fights == null) return null;
+        Fight last = null;
+        for (Fight fight : fights.values()) {
+            if (fight.until() > now(player) && (last == null || fight.until() >= last.until())) last = fight;
+        }
+        return last;
+    }
+
+    private static boolean has(UUID player, UUID opponent, long now) {
+        Map<UUID, Fight> fights = FIGHTS.get(player);
+        Fight fight = fights == null ? null : fights.get(opponent);
+        return fight != null && fight.until() > now;
+    }
+
+    /** Everyone this player is in a fight with, theirs or the other's (who may have died and come back since). */
+    static List<UUID> opponents(ServerPlayer player) {
+        UUID id = player.getUUID();
+        Set<UUID> all = new LinkedHashSet<>(FIGHTS.keySet());
+        if (FIGHTS.containsKey(id)) all.addAll(FIGHTS.get(id).keySet());
+        List<UUID> out = new ArrayList<>();
+        for (UUID other : all) {
+            if (has(id, other, now(player)) || has(other, id, now(player))) out.add(other);
+        }
+        return out;
+    }
+
+    /** Ends the fight between two players, leaving any they have with others. */
+    static void endBetween(UUID a, UUID b) {
+        drop(a, b);
+        drop(b, a);
+        Truce.withdraw(a, b);
+        Truce.withdraw(b, a);
+    }
+
+    private static void drop(UUID player, UUID opponent) {
+        Map<UUID, Fight> fights = FIGHTS.get(player);
+        if (fights != null && fights.remove(opponent) != null && fights.isEmpty()) FIGHTS.remove(player);
     }
 
     public static boolean inCombat(Player player) {
@@ -63,14 +106,20 @@ public final class Combat {
     /** Starts (or refreshes) the timer for both. */
     public static void tag(ServerPlayer a, ServerPlayer b) {
         if (a == b) return;
-        start(a, b.getGameProfile().getName());
-        start(b, a.getGameProfile().getName());
+        // A new fight: a truce offered in an old one is no part of it.
+        if (!has(a.getUUID(), b.getUUID(), now(a)) && !has(b.getUUID(), a.getUUID(), now(a))) endBetween(a.getUUID(), b.getUUID());
+        start(a, b);
+        start(b, a);
     }
 
-    private static void start(ServerPlayer player, String opponent) {
+    private static void start(ServerPlayer player, ServerPlayer opponent) {
         int ticks = WinterConfig.COMBAT_SECONDS.get() * 20;
         boolean fresh = fight(player) == null;
-        FIGHTS.put(player.getUUID(), new Fight(now(player) + ticks, opponent));
+        LinkedHashMap<UUID, Fight> fights = FIGHTS.computeIfAbsent(player.getUUID(), k -> new LinkedHashMap<>());
+        long now = now(player);
+        fights.values().removeIf(fight -> fight.until() <= now);
+        fights.remove(opponent.getUUID());
+        fights.put(opponent.getUUID(), new Fight(now + ticks, opponent.getGameProfile().getName()));
         sync(player);
         if (fresh && player.isFallFlying()) closeElytra(player);
     }
@@ -149,6 +198,7 @@ public final class Combat {
     /** Forgets every fight (tests). */
     public static void clearAll() {
         FIGHTS.clear();
+        Truce.clearAll();
     }
 
     static void forget(UUID player) {

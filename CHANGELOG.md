@@ -12,12 +12,40 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
-- **Star Wheel** (the Celestial Sapphire's new first move): throws a spinning star of energy 20 blocks out where you
-  look; it curves round and comes back to your hand, hitting everything it passes once each way for 8. Press again as it
-  reaches you (a white ring shows when the catch will take) to catch it and throw it again, twice as fast and 25%
-  harder, up to four throws; miss and it fades. The 10 s cooldown starts when the run ends. With Guiding Light on it
-  homes on the creature the light picks out; thrown while a shooting star it keeps your flight speed, and each catch
-  is a burst of speed. Everyone sees and hears it. Bots throw it and catch it as well as their skill allows.
+- **Fixed: a world from an older version could kick everyone who joined** with "Invalid player data". The Developer
+  Workshop's saved copy in the world still listed Crown Nova, which Backblast replaced, and the mod refused to read it.
+  Moves that no longer exist are now dropped from it when it loads.
+- **The Thunder Diamond has all four moves.**
+  - **Lightning Rush** (Z) replaces Chain Lightning: dash 12 blocks where you look as a bolt of lightning, up to three
+    times within 4 s. Whoever you pass through takes 8, and lightning leaps from them to up to three others for 5. It
+    needs no target. 15 s cooldown.
+  - **Speedblitz** (C): for 12 s, every hit in a row on the same target brings out afterimages of you, one more each
+    time up to five, that strike it with your weapon. The sixth hit is the speedblitz: you vanish, six afterimages zap
+    across the target again and again, and a last blow launches it as you come out behind it. Nothing can hurt you
+    during it. If they hit you back, you hit someone else, or 3 s pass without a hit, the move ends. 40 s cooldown.
+  - **Overdrive** (V), an ultimate: for 12 s everyone else within 20 blocks is 35% slower and their shots fly at half
+    speed, while you move and attack faster, eat, draw and reload twice as fast, and leave afterimages behind you.
+    Press V again before it ends to put it all into one overcharged shot: you slow to a stop, even in the air, the
+    area shrinks into you, and a cannon that turns only slowly toward where you look fires for 40. Don't press it and
+    it simply ends. 6 h cooldown.
+- **Fixed: ATOMIC could get its wearer kicked for flying** on servers that don't allow flight.
+- **Star Wheel** (the Celestial Sapphire's new first move): throws a solid, spinning four-pointed star of energy flat,
+  two blocks across with hollow curved sides and curved edges running in from its points, 20 blocks straight out where you look and straight back. What it meets, a
+  creature or a wall, it hits for 8 and bounces off, carrying on out the new way for the rest of its run before it heads
+  home; each creature takes it once a throw. Press the key while it is out to open a catch window (a ring closing in
+  front of your eyes): if the star reaches you before the window closes, you strike it straight back out where you look,
+  like a parry, half as fast again each throw (1x, 1.5x, 2x, 2.5x) and 25% harder, up to four throws. The window is
+  half a second on the first throw and two ticks shorter each throw after, since each comes back faster. Press too
+  soon and the star fizzles out in your hand. When a star's run ends (caught on its last throw, fizzled, or left too
+  long) it breaks up in a flash of light, its points flying apart as shards. Each strike back flashes a flat pixel star with four arrows round it in
+  front of you: the two spread out and drift a little way ahead at different rates while a wave of light runs out through the
+  pixels and fades. While your star is out of sight (coming back from behind you, say), a small arrow round the
+  crosshair points to it with how many blocks off it is. The 10 s cooldown starts when the run ends. With Guiding Light
+  on it homes on the creature the light picks out. **Used while flying as a shooting star, it is a comet** instead: it
+  takes all your speed (you stop dead in the air) and fires straight where you look faster for it, never coming back,
+  and bursts on the first thing it meets (or 80 blocks out) in a shockwave that hits for 10 to 22 and throws, harder
+  the faster you were flying. Everyone sees and hears it. Bots throw it and time their strikes as well as their skill
+  allows.
 - **The Energy Beam is the Thunder Diamond's** second move now (a Crown Upgrader unlocks it), in Thunder blue with
   lightning along it. Its full charge does 25 (was 90; new config key `thunderBeamDamage`). Other players now see the
   charge too: lightning crawling in onto a point of light before the wearer's brow, with a rising crackle.
@@ -39,7 +67,13 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
   down; it now lifts once each time you leave the ground (a ground slam, then one in the air), and further slams hit
   without lifting until you land. Whiteout washed other players out along with everything else for anyone running a
   shader pack; they now stay in colour under a pack too. The Solar Opal aura's sunburst now stays behind the head when
-  crouching or looking up or down.
+  crouching or looking up or down. Without a shader pack, Whiteout still washed other players (and sparring bots)
+  white for anyone running Sodium: the screen wash wrote over the world's depth there, so the players drawn back over
+  it never showed. It no longer touches the depth, and they stay in colour out to half the fog's reach, as under a
+  pack, without white patches flickering over them. Guiding Light's glow at the weapon hand now follows the hand
+  through a swing, instead of hanging at the hip. With Winter SMP installed, sparring bots no longer try their elytra while it locks
+  elytras in a fight; and a bot whose elytra won't glide for any other reason puts its chestplate back on, and after
+  two failed take-offs fights on foot for a minute instead of shedding its armour every few seconds.
 - **Fight reports**: after each round with a sparring bot you get a summary in chat with a **[Report]** button (or
   `/fightreport`, or end the round early with `/hypercrown bot report`). The report shows you and the bot side by side
   (hits, damage, crits, sprint hits, charge, missed swings, combos, shields, crown moves, items, fall and blast damage),
@@ -92,7 +126,7 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
   which aren't the gathering's. The
   manual's weapon pages and JEI list each questline. `/hypercrown altar` finds the altar; `/hypercrown altar here`
   and `/hypercrown altar place <x y z>` build it there and move spawn to it.
-- **The Apocalyptic Ruby's crown moves**, three of four (ATOMIC, its fourth, is still to be designed):
+- **The Apocalyptic Ruby's crown moves**, all four:
   - **Backblast** (Z) replaces Crown Nova. Hold to charge, up to 1 s, and let go: a wide jet of fire behind you
     throws you where you look, about 10 blocks from a tap and about 35 at full charge. Whatever the jet catches
     takes 4 to 10 damage and is knocked away. No fall damage from the launch. Cooldown 15 s. Saved Crown Nova
@@ -109,6 +143,13 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
     over steps and slopes: its edge, and just inside it a ring of eight framed segments that fill with light as the second runs out. Then it explodes:
     14 damage in the middle, half at 5 blocks, and everything in it thrown about 15 blocks up (bosses barely). It
     leaves a small crater, except in protected places. Cooldown 60 s.
+  - **ATOMIC** (V), an ultimate, in purple instead of the ruby's red and orange. For 5 s you rise off the ground while
+    everything within 32 blocks is dragged toward you, the sky turns purple and everyone within 256 blocks is warned.
+    Only killing you stops it. Then a moment of silence and white, and the blast: it kills a player in full netherite
+    within 16 blocks and fades out to 64, with solid cover halving it outside the middle. It leaves a glassy crater
+    about 24 blocks across (except in protected places, and not before the Nether opens) and a mushroom cloud that
+    stands for about a minute, with ash falling. You live, at half a heart, and for 30 s you have no crown moves and
+    no healing from the crown. Cooldown 12 hours, in real time.
 - **The Apocalyptic Ruby's blast**, ready for its new moves: its own explosion instead of vanilla's. An orange flash,
   a fireball that burns down to smoke, a shockwave racing out along the ground, rising smoke, sparks and a scorch mark.
   It has its own shake (a sharp jolt when the shockwave reaches you, then a short rumble) and a deeper, reworked

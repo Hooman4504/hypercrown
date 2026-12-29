@@ -44,7 +44,7 @@ public final class CrownGems {
         grant(CatastropheGem.CELESTIAL_SAPPHIRE, Ability.STAR_WHEEL, Ability.FLIGHT);
         grant(CatastropheGem.APOCALYPTIC_RUBY, Ability.BACKBLAST, Ability.ELEMENTAL_IMMUNITY, Ability.WEAPON_MASTERY);
         grant(CatastropheGem.VOID_EMERALD, Ability.BLINK, Ability.INSTANT_KILL, Ability.INSTANT_MINING);
-        grant(CatastropheGem.THUNDER_DIAMOND, Ability.CHAIN_LIGHTNING, Ability.CRITICAL_MASTERY);
+        grant(CatastropheGem.THUNDER_DIAMOND, Ability.LIGHTNING_RUSH, Ability.CRITICAL_MASTERY);
         grant(CatastropheGem.FROST_TOPAZ, Ability.PERMAFROST, Ability.STATUS_IMMUNITY, Ability.DAMAGE_REFLECTION);
         grant(CatastropheGem.SOLAR_OPAL, Ability.CORONA, Ability.SURVIVAL, Ability.AUTO_SMELT);
         grant(CatastropheGem.SHADOW_AMETHYST, Ability.PHASE_DASH, Ability.MOB_PACIFICATION);

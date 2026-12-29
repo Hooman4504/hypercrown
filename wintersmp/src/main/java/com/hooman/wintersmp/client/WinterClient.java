@@ -105,6 +105,7 @@ public final class WinterClient {
         @SubscribeEvent
         public static void onGuiLayers(RegisterGuiLayersEvent event) {
             event.registerAboveAll(WinterSmp.id("combat"), CombatHud::render);
+            event.registerAboveAll(WinterSmp.id("camera_lock"), CameraLock::render);
         }
     }
 }

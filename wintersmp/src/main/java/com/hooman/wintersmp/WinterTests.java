@@ -5,6 +5,7 @@ import com.hooman.wintersmp.auction.Auction;
 import com.hooman.wintersmp.combat.Combat;
 import com.hooman.wintersmp.combat.CombatLog;
 import com.hooman.wintersmp.combat.Lunge;
+import com.hooman.wintersmp.fairplay.FairPlay;
 import com.hooman.wintersmp.season.Season;
 import com.hooman.wintersmp.team.Team;
 import com.hooman.wintersmp.team.TeamChat;
@@ -232,6 +233,98 @@ public final class WinterTests {
         effects.invoke(null, helper.getLevel(), player);
         helper.assertTrue(player.getDeltaMovement().horizontalDistance() > 0.3, "once it's over, it lunges again");
         Lunge.reset(player);
+        helper.succeed();
+    }
+
+    private static void hit(ServerPlayer attacker, ServerPlayer victim) {
+        NeoForge.EVENT_BUS.post(new LivingIncomingDamageEvent(victim, new DamageContainer(victim.damageSources().playerAttack(attacker), 4)));
+    }
+
+    private static void chat(ServerPlayer player, String text) {
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.ServerChatEvent(player, text, net.minecraft.network.chat.Component.literal(text)));
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
+    public static void sayingMbAllEndsAFight(GameTestHelper helper) {
+        fresh(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer a = player(helper, "truce_a"), b = player(helper, "truce_b"), c = player(helper, "truce_c");
+        for (ServerPlayer p : new ServerPlayer[]{a, b, c}) helper.getLevel().addNewPlayer(p);
+        try {
+            // Both have to say it, in any case and among other words.
+            hit(a, b);
+            chat(a, "MB  all, gg");
+            helper.assertTrue(Combat.inCombat(a) && Combat.inCombat(b), "one player saying it ends nothing");
+            chat(b, "lmb allies");
+            helper.assertTrue(Combat.inCombat(a), "other words don't count");
+            var crown = com.hooman.hypercrown.ability.CrownHelper.data(a);
+            crown.lastPvpTick = Combat.now(a);
+            chat(b, "mb all");
+            helper.assertFalse(Combat.inCombat(a) || Combat.inCombat(b), "both saying it ends the fight");
+            helper.assertTrue(crown.lastPvpTick == -10_000, "and Hypercrown forgets it too");
+
+            // What was said in the last fight is no part of the next.
+            hit(a, b);
+            chat(b, "mb all");
+            helper.assertTrue(Combat.inCombat(a) && Combat.inCombat(b), "a new fight needs both to say it again");
+            // Hitting them takes it back.
+            hit(b, a);
+            chat(a, "mb all");
+            helper.assertTrue(Combat.inCombat(a) && Combat.inCombat(b), "a hit after saying it takes it back");
+            chat(b, "mb all");
+            helper.assertFalse(Combat.inCombat(a) || Combat.inCombat(b), "until it is said again");
+
+            // A friend can't talk you out of someone else's fight.
+            hit(b, a);
+            hit(c, a);
+            chat(a, "mb all");
+            chat(c, "mb all");
+            helper.assertFalse(Combat.inCombat(c), "c is out of it");
+            helper.assertTrue(Combat.inCombat(a) && Combat.fight(a).opponent().equals("truce_b"), "a is still in combat with b");
+            helper.assertTrue(Combat.inCombat(b), "and b with a");
+
+            // Said to your team, the other side never sees it.
+            Teams.lead(server, b.getUUID(), "truce_b", TeamId.RED);
+            TeamChat.setTeamMode(b, true);
+            chat(b, "mb all");
+            helper.assertTrue(Combat.inCombat(a), "team chat doesn't count");
+            TeamChat.setTeamMode(b, false);
+            chat(b, "mb all");
+            helper.assertFalse(Combat.inCombat(a) || Combat.inCombat(b), "said to everyone it does");
+        } finally {
+            TeamChat.setTeamMode(b, false);
+            for (ServerPlayer p : new ServerPlayer[]{a, b, c})
+                helper.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            fresh(helper);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
+    public static void blockedModsAndFreecamAreRecorded(GameTestHelper helper) {
+        WinterData data = fresh(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        var mods = java.util.List.of(new com.hooman.wintersmp.network.ModListPayload.Entry("minecraft", "Minecraft"),
+                new com.hooman.wintersmp.network.ModListPayload.Entry("Meteor_Client", "Meteor"),
+                new com.hooman.wintersmp.network.ModListPayload.Entry("my_freecam2", "Harmless"),
+                new com.hooman.wintersmp.network.ModListPayload.Entry("sodium", "Sodium"));
+        helper.assertTrue(FairPlay.blocked(mods, WinterConfig.BLOCKED_MODS.get()).equals(java.util.List.of("Meteor", "Harmless")), "the blocked mods are found by id");
+        helper.assertTrue(FairPlay.blocked(mods, java.util.List.of("", "sod")).isEmpty(), "part of an id isn't a match, nor is nothing");
+        helper.assertTrue(FairPlay.blocked(com.hooman.wintersmp.network.ModListPayload.ofThisGame().mods(), WinterConfig.BLOCKED_MODS.get()).isEmpty(), "our own mods pass");
+
+        ServerPlayer player = player(helper, "roamer");
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        FairPlay.cameraLeft(player, 30, "freecam: FreeCamera");
+        helper.assertTrue(data.cheatLog.isEmpty(), "in creative the camera may go anywhere");
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        FairPlay.cameraLeft(player, Float.NaN, "");
+        helper.assertTrue(data.cheatLog.isEmpty(), "nonsense isn't recorded");
+        FairPlay.cameraLeft(player, 30, "freecam: FreeCamera");
+        FairPlay.cameraLeft(player, 40, "");
+        helper.assertTrue(FairPlay.entries(server, player.getUUID()).size() == 1, "once a minute at most");
+        WinterData loaded = WinterData.load(data.save(new net.minecraft.nbt.CompoundTag(), server.registryAccess()), server.registryAccess());
+        helper.assertTrue(loaded.cheatLog.equals(data.cheatLog), "it is saved");
+        data.reset();
         helper.succeed();
     }
 

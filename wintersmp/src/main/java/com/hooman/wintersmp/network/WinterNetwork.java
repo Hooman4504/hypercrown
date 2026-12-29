@@ -2,6 +2,7 @@ package com.hooman.wintersmp.network;
 
 import com.hooman.wintersmp.auction.Auction;
 import com.hooman.wintersmp.combat.CombatLog;
+import com.hooman.wintersmp.fairplay.FairPlay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,6 +15,11 @@ public final class WinterNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
+        r.configurationToClient(ModListRequestPayload.TYPE, ModListRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.reply(ModListPayload.ofThisGame()));
+        r.configurationToServer(ModListPayload.TYPE, ModListPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> FairPlay.received(p, ctx)));
+        r.playToServer(CameraLeftPayload.TYPE, CameraLeftPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) FairPlay.cameraLeft(player, p.blocks(), p.with());
+        }));
         r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.WinterClient.combat(p)));
         r.playToClient(AuctionStatePayload.TYPE, AuctionStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

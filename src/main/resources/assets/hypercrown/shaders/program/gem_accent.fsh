@@ -41,6 +41,8 @@ uniform float ImpactY;
 uniform float ImpactR;
 uniform float ImpactG;
 uniform float ImpactB;
+uniform float ImpactStyle;
+uniform float ImpactSeed;
 uniform float Whiteout;
 uniform float WhiteoutTime;
 
@@ -135,7 +137,28 @@ vec3 impactFrame(vec2 coord, float luma) {
     float spoke = fract(sin(floor(angle * 34.0) * 127.1) * 43758.5453);
     float lines = step_(0.7, spoke) * smoothstep(0.28, 0.75, radius);
     float paper = max(ink, lines);
+    if (ImpactStyle > 0.5) {
+        // Overdriven: heavier lines closing in, thrown anew each instant, and lightning cracked across the picture from the
+        // blow to its edges: jagged spokes, each kinked in steps as it runs out, forking further off.
+        float heavy = fract(sin((floor(angle * 26.0) + ImpactSeed * 7.0) * 91.7) * 43758.5453);
+        paper = max(ink, step_(0.58, heavy) * smoothstep(0.16, 0.5, radius));
+        float crack = 0.0;
+        for (int i = 0; i < 9; i++) {
+            float seed = float(i) * 13.7 + ImpactSeed * 3.1;
+            float spokeAt = (float(i) + 0.7 * fract(sin(seed) * 4375.85)) / 9.0 * 6.2831853 - 3.1415927;
+            float ring = radius * 11.0, step0 = floor(ring);
+            float kink = mix(fract(sin(step0 * 41.3 + seed) * 9631.7), fract(sin((step0 + 1.0) * 41.3 + seed) * 9631.7), fract(ring)) - 0.5;
+            float fork = i % 2 == 0 ? 0.0 : max(0.0, radius - 0.35) * 0.35;
+            float turn = mod(angle - spokeAt + 3.1415927, 6.2831853) - 3.1415927;
+            float away = min(abs(turn * radius + kink * 0.13), abs(turn * radius + kink * 0.13 - fork));
+            crack = max(crack, step_(away, 0.004 + 0.011 * smoothstep(1.1, 0.1, radius)) * step_(abs(turn), 1.2));
+        }
+        paper = max(paper, crack);
+        // The blow itself, a hard white star.
+        paper = max(paper, step_(radius, 0.07 + 0.05 * fract(sin((floor(angle * 9.0) + ImpactSeed) * 57.3) * 4375.85)));
+    }
     if (ImpactInvert > 0.5) paper = 1.0 - paper;
+    if (ImpactStyle > 1.5) return mix(vec3(ImpactR, ImpactG, ImpactB) * vec3(0.05, 0.25, 0.9), vec3(0.93, 0.99, 1.0), paper);
     return mix(vec3(ImpactR, ImpactG, ImpactB) * 0.08, vec3(1.0), paper);
 }
 

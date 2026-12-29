@@ -22,6 +22,7 @@ public final class WinterSmp {
     public WinterSmp(IEventBus modBus, ModContainer container) {
         WinterRegistries.register(modBus);
         modBus.addListener(WinterNetwork::register);
+        modBus.addListener(com.hooman.wintersmp.fairplay.FairPlay::onConfigurationTasks);
         container.registerConfig(ModConfig.Type.SERVER, WinterConfig.SPEC);
         com.hooman.hypercrown.event.Trackables.addSource(WinterTracker::cards);
         com.hooman.hypercrown.quest.AltarRites.register(new com.hooman.wintersmp.mace.FinalVerdictRite());

@@ -321,6 +321,22 @@
             ]
         },
         {
+            "name": "ImpactStyle",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "ImpactSeed",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
             "name": "Whiteout",
             "type": "float",
             "count": 1,

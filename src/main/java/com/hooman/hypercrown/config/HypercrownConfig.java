@@ -57,6 +57,8 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS, REAP_MISS_COOLDOWN, ZERO_HOOK_MISS_COOLDOWN, ZERO_HOOK_WAVE_COOLDOWN, ZERO_HOOK_RANGE;
     public static final ModConfigSpec.IntValue HYPERWARP_LIMIT;
     public static final ModConfigSpec.DoubleValue TRUE_ORBITAL_DAMAGE;
+    public static final ModConfigSpec.DoubleValue ATOMIC_DAMAGE;
+    public static final ModConfigSpec.DoubleValue OVERDRIVE_DAMAGE;
     /** Shadowstalk's shortest cooldown, in seconds (the same setting as cooldowns.shadowstalk). */
     public static ModConfigSpec.IntValue COOLDOWN_SHADOWSTALK_FALLBACK;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
@@ -224,7 +226,8 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.TACTICAL_AWARENESS, b.defineInRange("tactical_awareness", 15, 1, 3600));
         COOLDOWN.put(Ability.PHASE_DASH, b.defineInRange("phase_dash", 12, 0, 3600));
         COOLDOWN.put(Ability.TIME_SNARE, b.defineInRange("time_snare", 30, 0, 3600));
-        COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 20, 0, 3600));
+        COOLDOWN.put(Ability.LIGHTNING_RUSH, b.comment("Lightning Rush (was Chain Lightning), counted from the end of its run of dashes.").defineInRange("lightning_rush", 15, 0, 3600));
+        COOLDOWN.put(Ability.SPEEDBLITZ, b.comment("Counted from when it is switched on.").defineInRange("speedblitz", 40, 0, 3600));
         COOLDOWN.put(Ability.BACKBLAST, b.comment("Backblast (was Crown Nova), counted from when it fires.").defineInRange("backblast", 15, 0, 3600));
         COOLDOWN.put(Ability.THIRD_LAW, b.defineInRange("third_law", 30, 0, 3600));
         COOLDOWN.put(Ability.LIFTOFF, b.comment("Counted from when the target is marked; nothing in reach costs nothing.").defineInRange("liftoff", 60, 0, 3600));
@@ -254,6 +257,10 @@ public final class HypercrownConfig {
                 .defineInRange("true_orbital", 21600, 0, 86400));
         COOLDOWN.put(Ability.WHITEOUT, b.comment("Counted from the storm's start, in real time: time the server is off counts too.")
                 .defineInRange("whiteout", 21600, 0, 86400));
+        COOLDOWN.put(Ability.ATOMIC, b.comment("Counted from the start of its charge, in real time: time the server is off counts too.")
+                .defineInRange("atomic", 43200, 0, 86400));
+        COOLDOWN.put(Ability.OVERDRIVE, b.comment("Counted from when it is switched on, in real time: time the server is off counts too.")
+                .defineInRange("overdrive", 21600, 0, 86400));
         b.pop();
 
         b.comment("Ability tuning").push("tuning");
@@ -318,6 +325,15 @@ public final class HypercrownConfig {
         TRUE_ORBITAL_DAMAGE = b.comment("The damage to everything in the beam at full resonance, all at once, through armour like a blow: 72 is the least",
                 "that kills a player at full health in full Protection IV netherite. Not halved for players by playerDamageFromGems.")
                 .defineInRange("damage", 72.0, 0.0, 10000.0);
+        b.pop();
+        b.comment("ATOMIC (the Apocalyptic Ruby's fourth move, an ultimate): the wearer becomes the bomb.").push("atomic");
+        ATOMIC_DAMAGE = b.comment("The damage within 16 blocks at full resonance, fading to nothing at 64, through armour like a blow: 72 is the least",
+                "that kills a player at full health in full Protection IV netherite. Not halved for players by playerDamageFromGems.")
+                .defineInRange("damage", 72.0, 0.0, 10000.0);
+        b.pop();
+        b.comment("Overdrive (the Thunder Diamond's fourth move, an ultimate), and the overcharged shot that can end it.").push("overdrive");
+        OVERDRIVE_DAMAGE = b.comment("The shot's damage at full resonance, through armour but not Protection. Not halved for players by playerDamageFromGems.")
+                .defineInRange("damage", 40.0, 0.0, 10000.0);
         b.pop();
         ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, Hyperwarp, Anchor's return) can't be used within",
                 "this many seconds of hitting, or being hit by, another player. Every hit, either way, starts it again, and logging out doesn't",

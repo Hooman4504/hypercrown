@@ -16,7 +16,8 @@ public final class WinterConfig {
     public static final ModConfigSpec.IntValue KOTH_RADIUS, KOTH_HOLD_SECONDS, KOTH_LIMIT_MINUTES;
     public static final ModConfigSpec.IntValue VAULT_MIN_DISTANCE, VAULT_MAX_DISTANCE, VAULT_GRID, RACE_LIMIT_HOURS;
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> RACE_ITEMS;
-    public static final ModConfigSpec.BooleanValue END_WAITS_FOR_TEAMS;
+    public static final ModConfigSpec.BooleanValue END_WAITS_FOR_TEAMS, CAMERA_LOCK, CAMERA_LOCK_SINGLEPLAYER;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> BLOCKED_MODS;
     public static final ModConfigSpec.IntValue WIND_BURST_COOLDOWN, DENSITY_COOLDOWN, BREACH_COOLDOWN, VERDICT_COOLDOWN;
 
     static {
@@ -71,6 +72,15 @@ public final class WinterConfig {
         DENSITY_COOLDOWN = b.comment("The same for the Density mace.").defineInRange("densityCooldown", 60, 0, 3600);
         BREACH_COOLDOWN = b.comment("The same for the Breach mace.").defineInRange("breachCooldown", 60, 0, 3600);
         VERDICT_COOLDOWN = b.comment("The same for The Final Verdict.").defineInRange("verdictCooldown", 20, 0, 3600);
+        b.pop();
+        b.push("fairplay");
+        CAMERA_LOCK = b.comment("No freecam: a player's world is blacked out while their camera isn't at their eyes (or behind them in third person), and operators can see it in /cheatlog. Not for operators, creative or spectators.")
+                .define("cameraLock", true);
+        CAMERA_LOCK_SINGLEPLAYER = b.comment("To try the camera lock out: it works in singleplayer too, for you as well, operator or creative or not (not in spectator).")
+                .define("cameraLockSingleplayer", false);
+        BLOCKED_MODS = b.comment("Players with one of these mods can't join (operators can). By mod id; * stands for anything, and - and _ are the same.")
+                .defineListAllowEmpty("blockedMods", java.util.List.of("*freecam*", "*xray*", "tweakeroo", "wurst", "meteor-client", "liquidbounce"),
+                        () -> "modid", o -> o instanceof String);
         b.pop();
         SPEC = b.build();
     }
