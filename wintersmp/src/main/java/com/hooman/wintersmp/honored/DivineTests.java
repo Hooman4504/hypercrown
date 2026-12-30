@@ -446,6 +446,25 @@ public final class DivineTests {
         DivineMoves.tick(p,d);
         h.assertTrue(!d.slamming && d.landingEnd==0 && d.reboundEnd==0 && d.pulseReady==0
                 && d.chainReady>System.currentTimeMillis(),"standing slam ends without bounce or refund");
+        var floor=h.absolutePos(new BlockPos(1,1,1));
+        p.serverLevel().setBlockAndUpdate(floor,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        long refund=0;
+        for(int i=0;i<2;i++) {
+            p.moveTo(floor.getX()+.5,floor.getY()+1.25,floor.getZ()+.5,0,90);
+            p.setOnGround(false);
+            p.setShiftKeyDown(true);
+            d.chainReady=System.currentTimeMillis()+8000;
+            h.assertTrue(DivineMoves.grapple(p,d) && d.reboundQueued,"downward Shift cast queues rebound "+i);
+            p.setShiftKeyDown(false);
+            p.setOnGround(true);
+            p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            DivineMoves.tick(p,d);
+            h.assertTrue(!d.reboundQueued && p.getDeltaMovement().y>1.7 && p.getDeltaMovement().z>3,"released Shift still bounces");
+            if(i==0) {
+                refund=d.pulseReady;
+                h.assertTrue(d.chainReady==0 && refund>System.currentTimeMillis(),"first bounce refunds");
+            } else h.assertTrue(d.chainReady>0 && d.pulseReady==refund,"second bounce costs a charge");
+        }
         p.getInventory().setItem(40,Trials.token(new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY)));
         h.assertTrue(!DivineMoves.equipped(p,d),"foreign gem");
         h.assertTrue(DivineMoves.reboundFall(11,65,65)==0 && DivineMoves.reboundFall(16,65,60)==5,

@@ -44,7 +44,7 @@ public final class DivineMoves {
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
-                +" blocks). Aim down in air to slam. Sneak to rebound. Shift + left-click to parry.";
+                +" blocks). Aim down in air to slam. Shift + right-click to queue a rebound. Shift + left-click to parry.";
     }
 
     private static String timer(String name,long until) {
@@ -52,7 +52,7 @@ public final class DivineMoves {
     }
 
     static String timers(DivineData d) {
-        return timer("Chain I",d.chainReady)+timer("Chain II",d.secondReady)+timer("Gilded Ward",d.wardReady)+timer("Bounce",d.pulseReady);
+        return timer("Chain I",d.chainReady)+timer("Chain II",d.secondReady)+timer("Gilded Ward",d.wardReady)+timer("Refund",d.pulseReady);
     }
 
     private static boolean bound(ItemStack stack,DivineData.Entry q) {
@@ -132,7 +132,8 @@ public final class DivineMoves {
             d.anchorEnd=0;
             d.anchor=null;
         }
-        if(hit.getType()==HitResult.Type.MISS || eye.distanceToSqr(end)<4) return false;
+        boolean downward=hit.getType()==HitResult.Type.BLOCK && !p.onGround() && end.y<p.getY();
+        if(hit.getType()==HitResult.Type.MISS || (!downward && eye.distanceToSqr(end)<4)) return false;
         if(hit instanceof EntityHitResult entity) {
             if(!(entity.getEntity() instanceof LivingEntity target) || !hostile(p,target)
                     || !target.isPushable() || !p.hasLineOfSight(target) || target.isPassenger()) return false;
@@ -145,10 +146,12 @@ public final class DivineMoves {
                 target.hurtMarked=true;
             }
             d.landingEnd=0;
+            d.reboundQueued=false;
         } else {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
-            d.slamming=!p.onGround() && end.y<p.getY();
+            d.slamming=downward;
+            d.reboundQueued=downward && p.isShiftKeyDown();
             Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
             if(!d.weakened && !p.onGround()) {
                 boolean linked=d.landingEnd>p.server.getTickCount() || d.reboundEnd>p.server.getTickCount();
@@ -229,6 +232,7 @@ public final class DivineMoves {
         else intercept(p,d);
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
             d.landingEnd=0;
+            d.reboundQueued=false;
             return;
         }
         // Remote players send positions. Their server velocity can be zero on the impact tick.
@@ -241,7 +245,7 @@ public final class DivineMoves {
         d.lastGrapplePos=p.position();
         if(!p.onGround()) {
             d.airborne=true;
-            if(!d.slamming && p.isShiftKeyDown() && descending && d.pulseReady<=System.currentTimeMillis()) {
+            if(!d.slamming && p.isShiftKeyDown() && descending) {
                 d.slamming=true;
                 p.setDeltaMovement((d.carry==null?Vec3.ZERO:d.carry).add(0,-2.35,0));
                 p.hurtMarked=true;
@@ -251,12 +255,13 @@ public final class DivineMoves {
             }
         } else if(d.airborne) {
             d.landingEnd=0;
-            if(d.slamming || p.isShiftKeyDown()) {
+            boolean bounce=d.reboundQueued || p.isShiftKeyDown();
+            d.reboundQueued=false;
+            if(d.slamming || bounce) {
                 DivineRules.slam(p,d);
                 p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),SoundSource.PLAYERS,.62f,.75f);
                 d.slamming=false;
-                if(!p.isShiftKeyDown() || d.pulseReady>System.currentTimeMillis()) return;
-                d.pulseReady=System.currentTimeMillis()+1000L*DivineRules.cooldown(d);
+                if(!bounce) return;
                 d.bouncing=false;
                 d.reboundY=p.getY();
                 d.reboundLevel=p.level().dimension();
@@ -265,8 +270,13 @@ public final class DivineMoves {
                 d.carry=kick.multiply(1,0,1);
                 p.setDeltaMovement(kick);
                 p.hurtMarked=true;
-                if(d.usedSecond) d.secondReady=0;
-                else d.chainReady=0;
+                // Every new grapple can bounce. Only the free charge has its own timer.
+                long now=System.currentTimeMillis();
+                if(now>=d.pulseReady) {
+                    d.pulseReady=now+1000L*DivineRules.cooldown(d);
+                    if(d.usedSecond) d.secondReady=0;
+                    else d.chainReady=0;
+                }
                 status(p,d);
             }
             d.slamming=false;

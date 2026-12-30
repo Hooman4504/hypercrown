@@ -77,7 +77,7 @@
   "divine.wintersmp.guard.2": "Divine Champion",
   "divine.wintersmp.cooldown": "Divine Pulse returns in %s s.",
   "divine.wintersmp.remaining": "Hunt remaining • %s min on the clock • %s min in game",
-  "divine.wintersmp.pulse": "Shift while falling after a grapple to launch foes within %s blocks. Recharge takes %s seconds.",
+  "divine.wintersmp.pulse": "Shift + right-click the ground while airborne to slam within %s blocks and rebound. One chain is refunded every %s seconds.",
   "divine.wintersmp.site": "The Divine Shrine is set. Keep its coordinates secret.",
   "divine.wintersmp.bad_site": "Choose a solid Overworld block with two clear blocks above it while the arena is empty.",
   "divine.wintersmp.inactive": "No ceremony is running.",

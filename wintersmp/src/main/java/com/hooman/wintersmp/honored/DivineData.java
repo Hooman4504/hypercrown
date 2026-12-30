@@ -62,13 +62,13 @@ final class DivineData extends SavedData {
     boolean bouncing;
     double reboundY;
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> reboundLevel;
-    boolean airborne, slamming, usedSecond;
+    boolean airborne, slamming, usedSecond, reboundQueued;
     net.minecraft.world.phys.Vec3 wardCenter,wardNormal;
     net.minecraft.world.phys.Vec3 lastGrapplePos,carry;
     void clearMoves() {
         lastGrapplePos=carry=null;
         wardEnd=landingEnd=nextInput=reboundEnd=0;
-        airborne=slamming=false;
+        airborne=slamming=reboundQueued=false;
         anchorEnd=0;
         anchor=null;
         wardCenter=wardNormal=null;
