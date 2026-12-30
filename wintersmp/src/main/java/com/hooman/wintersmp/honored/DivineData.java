@@ -58,6 +58,8 @@ final class DivineData extends SavedData {
     long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
     // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
     int comboUntil;
+    net.minecraft.world.entity.LivingEntity wardTarget;
+    boolean groundWard;
     net.minecraft.world.entity.LivingEntity chainTarget;
     int anchorEnd;
     net.minecraft.world.phys.Vec3 anchor;
@@ -75,6 +77,8 @@ final class DivineData extends SavedData {
         wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=reboundQueued=false;
         comboUntil=0;
+        wardTarget=null;
+        groundWard=false;
         chainTarget=null;
         anchorEnd=0;
         anchor=null;

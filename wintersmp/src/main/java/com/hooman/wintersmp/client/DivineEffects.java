@@ -409,6 +409,14 @@ public final class DivineEffects {
                     }
                     if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
                     chain(out,hand,end,age,alpha,left,up);
+                    if(c.target!=null && active.stream().anyMatch(w->w.fx.kind()==WARD && w.fx.caster()==c.fx.caster())) {
+                        int count=Math.clamp((int)(hand.distanceTo(end)*6),10,140);
+                        for(int i=1;i<=count;i++) {
+                            double t=(i+age*.4)%count/count;
+                            if(t<Math.min(1,age/2))
+                                glint(out,hand.lerp(end,t),left,up,(i%4==0?.054:.029)*alpha/255.);
+                        }
+                    }
                 }
                 case SLAM -> ring(out,start,age,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case BIND -> {
@@ -525,7 +533,7 @@ public final class DivineEffects {
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double progress=Math.clamp(age/5,0,1);
         Vec3 point=origin.lerp(center,1-.8*Math.pow(1-progress,2));
-        double size=.16;
+        double size=.085+.08*(1-progress);
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
                 case 'w' -> WHITE;
@@ -540,7 +548,16 @@ public final class DivineEffects {
                 square(out,pixel,across,up,size,colour,alpha);
             }
         }
-        if(age<5) square(out,point,across,up,1.12,WHITE,(int)(86*(1-progress)));
+        double flash=Math.max(0,1-age/4)+.55*Math.max(0,(age-16)/4);
+        if(flash>0) for(int i=1;i<=6;i++)
+            square(out,point,across,up,.48+i*.28,WHITE,(int)(42*flash));
+        for(int i=0;i<22;i++) {
+            double u=(age+i*.81)%15/15;
+            double angle=i*2.39996;
+            var star=point.add(across.scale(Math.cos(angle)*(.42+.68*u)))
+                    .add(up.scale(Math.sin(angle)*(.42+.68*u)));
+            glint(out,star,across,up,(.02+.017*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+        }
     }
 
     private static void binding(VertexConsumer out,Vec3 start,Vec3 feet,Vec3 anchor,double height,
@@ -564,7 +581,7 @@ public final class DivineEffects {
             glint(out,at,left,up,(.07+i%3*.026)*Math.sin(Math.PI*u));
         }
         // Alternating broad and edge-on links tighten around the moving target.
-        double radius=.46+.34*(1-open);
+        double radius=.49+.28*(1-open);
         for(int i=0;i<14;i++) {
             double a=i*Math.PI/7+age*.055;
             Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
@@ -573,23 +590,19 @@ public final class DivineEffects {
             Vec3 at=waist.add(radial.scale(radius)).add(0,.07*Math.sin(a*2),0);
             double length=radius*.235;
             for(int sign:new int[]{-1,1}) {
-                bar(out,at.add(axis.scale(sign*.056)),tangent,axis,length,.021,sign>0?WHITE:GOLD,alpha);
+                bar(out,at.add(axis.scale(sign*.067)),tangent,axis,length,.028,sign>0?WHITE:GOLD,alpha);
                 bar(out,at.add(tangent.scale(length*sign)),tangent,axis,.022,.072,PALE,alpha);
             }
         }
-        if(pin) {
-            var ground=feet.add(0,.065,0);
-            for(int i=0;i<48;i++) {
-                double a=i*Math.PI/24;
-                var at=ground.add(Math.cos(a)*.93,0,Math.sin(a)*.93);
-                square(out,at,left,up,.079,i%4==0?WHITE:GOLD,alpha);
-                if(i%12==0) for(int n=1;n<9;n++)
-                    square(out,at.lerp(waist,n/10.),left,up,.068,n%2==0?WHITE:PALE,alpha);
+        if(!pin) {
+            var hook=anchor.add(0,height+.5,0);
+            for(int i=1;i<18;i++) square(out,waist.lerp(hook,i/18.),left,up,.052,i%2==0?GOLD:WHITE,alpha);
+            for(int i=0;i<15;i++) {
+                double a=i*.34;
+                square(out,hook.add(left.scale(.19*Math.cos(a))).add(up.scale(.23*Math.sin(a))),left,up,.081,
+                        i%3==0?WHITE:GOLD,alpha);
             }
-        } else {
-            var star=anchor.add(0,height+.5,0);
-            for(int i=1;i<18;i++) square(out,waist.lerp(star,i/18.),left,up,.052,i%2==0?GOLD:WHITE,alpha);
-            glint(out,star,left,up,.19*alpha/255.);
+            glint(out,hook,left,up,.13*alpha/255.);
         }
     }
 

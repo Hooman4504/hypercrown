@@ -438,7 +438,10 @@ public final class DivineTests {
         target.moveTo(p.getX(),p.getY(),p.getZ()+4);
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
-        h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"ward then chain lifts "+d.chainReady+" "+d.wardReady+" "+target.getDeltaMovement()+" "+target.getHealth());
+        h.assertTrue(d.wardTarget==target && target.getDeltaMovement().y<.5,"no lift before counter");
+        d.wardEnd=0;
+        DivineMoves.resolveWard(p,d,target);
+        h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"counter lifts hooked target");
         d.nextInput=0;
         target.invulnerableTime=0;
         DivineMoves.cast(p,false,d);

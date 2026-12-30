@@ -44,7 +44,7 @@ public final class DivineMoves {
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
-                +" blocks). Shift + right-click down to rebound. Shift + left-click to parry. Within 0.25s: parry then hit a chain to lift, chain then parry to seal jumps.";
+                +" blocks). Shift + right-click down to rebound. Shift + left-click to parry. Within 0.25s: ward then chain to launch on a parried hit. Chain then ward seals jumps. Parry their hit to lock wind charges for 5s.";
     }
 
     private static String timer(String name,long until) {
@@ -86,6 +86,8 @@ public final class DivineMoves {
             return;
         }
         if(parry) {
+            d.wardTarget=follow?d.chainTarget:null;
+            d.groundWard=follow;
             if(follow) bind(p,d,d.chainTarget,true);
             d.wardReady=now+1000L*wardSeconds(d);
             d.wardEnd=tick+20;
@@ -157,7 +159,12 @@ public final class DivineMoves {
                 if(combo) {
                     d.comboUntil=0;
                     d.chainTarget=null;
-                } else if(d.wardEnd>0 && d.wardEnd>p.server.getTickCount()+15) bind(p,d,target,false);
+                } else if(d.wardEnd>p.server.getTickCount()+15 && d.wardTarget==null) {
+                    d.wardTarget=target;
+                    d.groundWard=false;
+                    d.chainTarget=null;
+                    d.comboUntil=0;
+                }
                 else {
                     d.chainTarget=target;
                     d.comboUntil=p.server.getTickCount()+5;
@@ -273,7 +280,7 @@ public final class DivineMoves {
             while(rise<6 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
             point=point.add(0,rise,0);
         }
-        reels.remove(target);
+        if(!pin) reels.remove(target);
         release(target);
         tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
@@ -305,12 +312,6 @@ public final class DivineMoves {
             target.setDeltaMovement(offset.scale(.32).add(0,.08,0));
             target.hurtMarked=true;
             target.fallDistance=0;
-        }
-        double y=effect.pin?target.getY()+.14:effect.at.y+1;
-        for(int i=0;i<8;i++) {
-            double a=target.tickCount*.16+i*Math.PI/4;
-            world.sendParticles(i%2==0?ParticleTypes.WAX_ON:ParticleTypes.END_ROD,
-                    target.getX()+Math.cos(a)*.78,y,target.getZ()+Math.sin(a)*.78,1,0,0,0,0);
         }
     }
 
@@ -375,7 +376,10 @@ public final class DivineMoves {
         if(!equipped(p,d)) { d.clearMoves(); return; }
         int tick=p.server.getTickCount();
         anchor(p,d);
-        if(tick>=d.wardEnd) d.wardEnd=0;
+        if(tick>=d.wardEnd) {
+            d.wardEnd=0;
+            d.wardTarget=null;
+        }
         else intercept(p,d);
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
             d.landingEnd=0;
@@ -473,11 +477,31 @@ public final class DivineMoves {
         }
     }
 
+    static void resolveWard(ServerPlayer p,DivineData d,LivingEntity foe) {
+        var target=d.wardTarget;
+        d.wardTarget=null;
+        if(target!=foe) return;
+        if(!d.groundWard) {
+            bind(p,d,foe,false);
+            return;
+        }
+        var seal=tethers.get(foe);
+        if(seal!=null && seal.pin && seal.owner.equals(p.getUUID()) && seal.end>foe.tickCount
+                && foe instanceof ServerPlayer player) {
+            var charges=net.minecraft.world.item.Items.WIND_CHARGE;
+            var cooldown=player.getCooldowns();
+            float left=cooldown.getCooldownPercent(charges,0);
+            float step=left-cooldown.getCooldownPercent(charges,1);
+            if(left==0 || step>0 && left/step<99.9f) cooldown.addCooldown(charges,100);
+        }
+    }
+
     private static boolean counter(ServerPlayer p,LivingEntity foe) {
         var d=DivineData.get(p.server);
         if(d.wardEnd<=p.server.getTickCount() || !equipped(p,d) || !hostile(p,foe)
                 || d.wardCenter==null || p.distanceToSqr(d.wardCenter)>25) return false;
         d.wardEnd=0;
+        resolveWard(p,d,foe);
         if(foe instanceof ServerPlayer other) Combat.tag(p,other);
         DivineFx.send(p,DivineFx.COUNTER,d.wardCenter,d.wardCenter);
         DivineFx.send(p,DivineFx.LINK,d.wardCenter,foe.getEyePosition());

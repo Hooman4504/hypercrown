@@ -1,17 +1,17 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.30
+## Winter SMP 0.2.0-honored.31
 
 On awakening the hotbar holds Heaven’s Mandate, Sunbreaker, Falling Star, Sunder, wind charges, pearls, golden apples, water and the Reliquary. The offhand holds Divinitas. The backpack includes a shield, Silk Touch pick, Riptide trident, spear, extra charges and pearls, food, XP, three totems, six splash potions, webs and obsidian. These supplies come from the vault once. Existing hunts keep their current inventory.
 
-Ground Seal now deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. Sky Tether deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The ground ring or suspended star disappears when a follow-up releases the target.
+Ground Seal now deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. Sky Tether deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The waist chain or suspended hook disappears when a follow-up releases the target.
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.4 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - Shift + left-click raises Ward with Divinitas in either hand, including when aiming at a target. Grapple terrain below your feet while airborne to slam. Hold Shift at cast or landing to rebound.
 - Awakening equips armor, sword and tools, puts Divinitas in the offhand and the key in slot nine. Old gear goes into Before the Oath shulkers. Existing non-nestable items stay separate. On death the personal boxes still in the vault return to their owner as space opens.
-- Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Pair a parry and chain hit within five ticks. Ward first lifts the target. Chain first pins jumps for two seconds. Holding Divinitas repairs one durability per equipped item every five seconds.
+- Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Pair a parry and chain hit within five ticks. Ward first primes the lift on a successful counter. Chain first pins jumps for two seconds. Holding Divinitas repairs one durability per equipped item every five seconds.
 - During the gathering and speech, the courtyard and tower block damage and new combat tags. In chat, mb all or mb NAME removes your contribution to other players’ combat timers. They must reciprocate to release yours.
 - Falling Star and Sunder use 45-second per-stack enchantment timers after a smash. Final Verdict uses 20 seconds and standalone Wind Burst uses 10. The ordinary smash still works. See maces.densityEffectSeconds, breachEffectSeconds, windBurstEffectSeconds and verdictCooldown.
 - Sunline movement test: compare level pulls at 8, 20, 40 and 56 blocks. Initial horizontal speeds should be about 1.13, 2.14, 3.21 and 3.77 blocks per tick. An airborne second cast retains 48% of lateral and aligned motion, capped at 3.8 blocks per tick.
@@ -24,7 +24,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
-- All 28 required Winter SMP server tests passed. Coverage includes kit enchantments, full inventory awakening, personal storage, pair persistence, combat forgiveness, aerial grapples and both combo orders.
+- Oath 31 is untested. The previous build passed all 28 Winter SMP server tests. Coverage includes kit enchantments, full inventory awakening, personal storage, pair persistence, combat forgiveness, aerial grapples and both combo orders.
 - Still verify simultaneous pickups and indirect void kills on a live multiplayer server. The scripted client exercises placement and recovery separately from the actual PvP death event.
 
 ## Earlier checkpoint
