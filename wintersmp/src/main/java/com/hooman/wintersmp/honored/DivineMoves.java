@@ -44,7 +44,7 @@ public final class DivineMoves {
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
-                +" blocks). Shift + right-click down to rebound. Shift + left-click to parry. Within 0.25s: ward then chain to launch on a parried hit. Chain then ward seals jumps. Parry their hit to lock wind charges for 5s.";
+                +" blocks). Shift + right-click down to rebound. Shift + left-click to parry.";
     }
 
     private static String timer(String name,long until) {
@@ -286,7 +286,6 @@ public final class DivineMoves {
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;
         DivineFx.send(p,pin?DivineFx.SEAL:DivineFx.SKY,p.getEyePosition(),point,target.getId());
-        hint(p,pin?"Sunline  •  Ground seal":"Sunline  •  Sky tether");
     }
 
     @SubscribeEvent

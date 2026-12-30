@@ -1,10 +1,10 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.31
+## Winter SMP 0.2.0-honored.32
 
 On awakening the hotbar holds Heaven’s Mandate, Sunbreaker, Falling Star, Sunder, wind charges, pearls, golden apples, water and the Reliquary. The offhand holds Divinitas. The backpack includes a shield, Silk Touch pick, Riptide trident, spear, extra charges and pearls, food, XP, three totems, six splash potions, webs and obsidian. These supplies come from the vault once. Existing hunts keep their current inventory.
 
-Ground Seal now deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. Sky Tether deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The waist chain or suspended hook disappears when a follow-up releases the target.
+The grounding combo deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. The lift combo deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The waist chain or suspended hook disappears when a follow-up releases the target.
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.4 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
@@ -24,7 +24,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
-- Oath 31 is untested. The previous build passed all 28 Winter SMP server tests. Coverage includes kit enchantments, full inventory awakening, personal storage, pair persistence, combat forgiveness, aerial grapples and both combo orders.
+- Oath 31 and 32 are untested. Oath 30 passed all 28 Winter SMP server tests. Coverage includes kit enchantments, full inventory awakening, personal storage, pair persistence, combat forgiveness, aerial grapples and both combo orders.
 - Still verify simultaneous pickups and indirect void kills on a live multiplayer server. The scripted client exercises placement and recovery separately from the actual PvP death event.
 
 ## Earlier checkpoint
