@@ -455,7 +455,11 @@ public final class DivineTests {
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)==0,
                 "chain then ward blocks jumps");
-        target.tickCount+=41;
+        h.assertTrue(target.getDeltaMovement().lengthSqr()<.001,"ground combo holds before release");
+        target.tickCount+=20;
+        DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
+        h.assertTrue(target.getDeltaMovement().y>.5 && target.getDeltaMovement().z<-.2,"delayed arc toward caster");
+        target.tickCount+=21;
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"pin expires");
         target.discard();

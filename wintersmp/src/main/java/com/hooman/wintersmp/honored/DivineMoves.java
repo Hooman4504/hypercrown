@@ -154,7 +154,9 @@ public final class DivineMoves {
                     release(target);
                     DivineFx.send(p,DivineFx.UNBIND,target.position(),end,target.getId());
                 }
-                reels.put(target,new Reel(p,target.tickCount+14,d.weakened));
+                // Allow a crouched second input to bind before the ordinary pull moves the hit point.
+                int delay=!combo && p.isShiftKeyDown() && d.wardEnd<=p.server.getTickCount()?5:0;
+                reels.put(target,new Reel(p,target.tickCount+14+delay,d.weakened,false));
                 reel(target,reels.get(target));
                 if(combo) {
                     d.comboUntil=0;
@@ -207,7 +209,7 @@ public final class DivineMoves {
 
     private static final net.minecraft.resources.ResourceLocation PIN=WinterSmp.id("sunline_pin");
     private record Tether(int end,Vec3 at,boolean pin,java.util.UUID owner) {}
-    private record Reel(ServerPlayer owner,int end,boolean weak) {}
+    private record Reel(ServerPlayer owner,int end,boolean weak,boolean arc) {}
     private static final java.util.Map<LivingEntity,Reel> reels=new java.util.WeakHashMap<>();
 
     private static final class ChainHit extends net.minecraft.world.damagesource.DamageSource {
@@ -257,6 +259,18 @@ public final class DivineMoves {
             reels.remove(target);
             return;
         }
+        if(!reel.arc && reel.end-target.tickCount>14) return;
+        if(reel.arc) {
+            int age=target.tickCount-(reel.end-34);
+            if(age<20) return;
+            if(age<28) {
+                Vec3 flat=delta.multiply(1,0,1);
+                double speed=Math.min(reel.weak?1.3:2.6,Math.max(0,flat.length()-.85)/(28-age));
+                target.setDeltaMovement(flat.normalize().scale(speed).add(0,.64-(age-20)*.17,0));
+                target.hurtMarked=true;
+                return;
+            }
+        }
         // Brake at the front face of the ward instead of coasting through its caster.
         double remaining=delta.length()-1.65;
         if(remaining<=.1) {
@@ -277,6 +291,7 @@ public final class DivineMoves {
 
     private static void release(LivingEntity target) {
         tethers.remove(target);
+        reels.remove(target);
         var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
         if(jump!=null) jump.removeModifier(PIN);
     }
@@ -293,8 +308,8 @@ public final class DivineMoves {
             while(rise<9 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
             point=point.add(0,rise,0);
         }
-        if(!pin) reels.remove(target);
         release(target);
+        if(pin) reels.put(target,new Reel(p,target.tickCount+34,d.weakened,true));
         tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;

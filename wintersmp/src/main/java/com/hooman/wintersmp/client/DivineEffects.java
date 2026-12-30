@@ -35,7 +35,7 @@ public final class DivineEffects {
     private DivineEffects() {}
     private static final Vec3 UP=new Vec3(0,1,0), EAST=new Vec3(1,0,0), SOUTH=new Vec3(0,0,1);
     private static final int WHITE=0xfff8dc, PALE=0xffdf75, GOLD=0xe6a700, AMBER=0xab6b08;
-    private record Cast(DivineFx fx, long born, int duration, Entity target) {}
+    private record Cast(DivineFx fx, long born, int duration, Entity target, Vec3 contact) {}
     private static final List<Cast> active=new ArrayList<>();
     private static ClientLevel scene;
     private static final java.util.ArrayDeque<Integer> announcements=new java.util.ArrayDeque<>();
@@ -83,6 +83,7 @@ public final class DivineEffects {
             case SKY -> 28;
             case CHAIN -> 15;
             case WARD -> 20;
+            case COUNTER -> 4;
             case SLAM -> SLAM_RING_TICKS+12;
             case BIND -> 100;
             default -> 0;
@@ -99,7 +100,7 @@ public final class DivineEffects {
             var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(WinterSmp.id("divine."+sample));
             scene.playLocalSound(at.x,at.y,at.z,sound,net.minecraft.sounds.SoundSource.PLAYERS,1f,1f,false);
         }
-        if(duration>0) active.add(new Cast(fx,clock,duration,target));
+        if(duration>0) active.add(new Cast(fx,clock,duration,target,target==null?fx.end():target.position()));
         switch(fx.kind()) {
             case COUNTER -> burst(fx.start(),.55,false);
             case WARD -> {}
@@ -375,6 +376,10 @@ public final class DivineEffects {
                     oath(out,start,end,age,alpha,left,up);
                 }
                 case WARD -> ward(out,start,end,age,alpha);
+                case COUNTER -> {
+                    Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
+                    for(int i=0;i<7;i++) square(out,start,left,up,.28+i*.145,WHITE,(int)(alpha*.14));
+                }
                 case SEAL, SKY -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
                     Vec3 feet=c.target.getPosition(partial).subtract(eye);
@@ -388,7 +393,7 @@ public final class DivineEffects {
                         start=new Vec3(e.getCamera().getLookVector()).scale(.66)
                                 .add(left.scale(off!=southpaw?.37:-.37)).add(up.scale(-.24));
                     }
-                    binding(out,start,feet,end,c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
+                    binding(out,start,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
                 }
                 case CHAIN -> {
                     var caster=scene.getEntity(c.fx.caster());
@@ -528,8 +533,8 @@ public final class DivineEffects {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double progress=Math.clamp(age/3,0,1);
-        Vec3 point=origin.lerp(center,1-.24*Math.pow(1-progress,2));
-        double size=.067+.012*(1-progress);
+        Vec3 point=origin.lerp(center,1-.09*Math.pow(1-progress,2));
+        double size=.081+.009*(1-progress);
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
                 case 'w' -> WHITE;
@@ -563,7 +568,7 @@ public final class DivineEffects {
             if(t>Math.min(1,(age+1)/3)) continue;
             double r=(i%3==0?.095:.016)*Math.sin(t*Math.PI);
             Vec3 at=hand.lerp(end,t).add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
-            double size=(.012+.031*t)*(i%5==0?1.65:.85)*fade;
+            double size=(.016+.039*t)*(i%5==0?1.65:.85)*fade;
             if(i%3==1) {
                 for(int k=-2;k<=2;k++) for(int sign:new int[]{-1,1})
                     square(out,at.add(left.scale(size*k*.4)).add(up.scale(sign*size*k*.4)),left,up,size*.46,WHITE,240);
@@ -573,40 +578,35 @@ public final class DivineEffects {
 
     private static void binding(VertexConsumer out,Vec3 start,Vec3 feet,Vec3 anchor,double height,
                                 double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
-        Vec3 waist=feet.add(0,height*.51,0);
-        double open=Math.clamp(age/4,0,1);
-        double fade=Math.clamp((22-age)/8,0,1);
-        if(fade>0) sparks(out,start,waist,left,up,age,fade);
-        for(int i=0;i<12;i++) {
-            double u=(age-i%5)/15;
-            if(u<=0 || u>=1) continue;
-            Vec3 at=waist.add(Math.cos(i*2.4)*(.23+u),u*(i%7-3)*.49,Math.sin(i*2.4)*(.23+u));
-            glint(out,at,left,up,(.03+i%3*.016)*Math.sin(Math.PI*u));
+        // The white trace marks the hit in the world, even after the victim leaves it.
+        double release=pin?20:0;
+        double elapsed=age-release;
+        if(elapsed<12) sparks(out,start,anchor.add(0,height*.49,0),left,up,age,
+                Math.clamp((12-elapsed)/7,0,1));
+        for(int i=0;i<18;i++) {
+            double t=(age-i%4)/14;
+            if(t<=0 || t>=1) continue;
+            Vec3 at=anchor.add(Math.cos(i*2.4)*(.22+1.15*t),height*.5+t*(i%7-3)*.52,Math.sin(i*2.4)*(.22+1.15*t));
+            glint(out,at,left,up,(.04+i%3*.029)*Math.sin(Math.PI*t));
         }
-        waist=feet.add(0,height*(pin?.59:.51),0);
-        // Alternating broad and edge-on links tighten around the moving target.
-        double radius=.39+.25*(1-open);
-        for(int i=0;i<14;i++) {
-            double a=i*Math.PI/7+age*.09;
-            Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
-            Vec3 radial=new Vec3(Math.cos(a),0,Math.sin(a));
-            Vec3 axis=i%2==0?new Vec3(0,1,0):radial;
-            Vec3 at=waist.add(radial.scale(radius)).add(0,.13*Math.sin(a),0);
-            double length=radius*.235;
-            for(int sign:new int[]{-1,1}) {
-                bar(out,at.add(axis.scale(sign*.067)),tangent,axis,length,.028,sign>0?WHITE:GOLD,alpha);
-                bar(out,at.add(tangent.scale(length*sign)),tangent,axis,.022,.072,PALE,alpha);
-            }
+        if(elapsed<0) return;
+        // Crossed, tapered gold fins burst from the contact point. The small clasp follows the waist.
+        double flare=Math.max(0,1-elapsed/5);
+        if(flare>0) {
+            Vec3 base=anchor.add(0,.14,0);
+            for(Vec3 axis:new Vec3[]{EAST,SOUTH,UP}) for(int sign:new int[]{-1,1})
+                for(int k=0;k<10;k++) {
+                    Vec3 at=base.add(axis.scale(sign*k*.115*flare));
+                    square(out,at,left,up,(.28-.017*k)*flare,k%3==0?WHITE:GOLD,alpha);
+                }
         }
-        if(!pin) {
-            var hook=anchor.add(0,height+.5,0);
-            for(int i=1;i<18;i++) square(out,waist.lerp(hook,i/18.),left,up,.052,i%2==0?GOLD:WHITE,alpha);
-            for(int i=0;i<15;i++) {
-                double a=i*.34;
-                square(out,hook.add(left.scale(.19*Math.cos(a))).add(up.scale(.23*Math.sin(a))),left,up,.081,
-                        i%3==0?WHITE:GOLD,alpha);
+        if(pin) {
+            Vec3 waist=feet.add(0,height*.54,0);
+            for(int i=0;i<32;i++) {
+                double a=i*Math.PI/16+elapsed*.12;
+                Vec3 at=waist.add(.408*Math.cos(a),.075*Math.sin(2*a),.408*Math.sin(a));
+                square(out,at,left,up,.108,i%4==0?WHITE:i%2==0?PALE:GOLD,alpha);
             }
-            glint(out,hook,left,up,.13*alpha/255.);
         }
     }
 
