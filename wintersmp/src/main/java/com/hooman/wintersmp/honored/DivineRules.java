@@ -32,27 +32,31 @@ public final class DivineRules {
         return d.phase==Phase.HUNT && id.equals(d.chosen);
     }
 
+    /** A piece of the Honored One's own gear, bound to the hunt (what they keep at the end isn't). */
+    public static boolean gear(ItemStack s) {
+        var tag=s.get(DataComponents.CUSTOM_DATA);
+        return tag!=null && tag.contains("divineGear");
+    }
+
+    /** Puts gear away safely: in the Reliquary, or if that's full, on the list handed back as they have room. */
+    static void stow(DivineData d, UUID owner, ItemStack gear) {
+        var left=d.vault==null?gear:d.vault.addItem(gear);
+        if(!left.isEmpty()) d.leftovers.computeIfAbsent(owner,k->new java.util.ArrayList<>()).add(left);
+        d.setDirty();
+    }
+
     static boolean temporary(ItemStack s) {
         return s.is(WinterRegistries.MANDATE.get()) && s.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY)
                 .copyTag().hasUUID("divineRun");
     }
-    public static boolean bound(ItemStack s) { return s.getItem() instanceof DivinityItem || s.getItem() instanceof ReliquaryItem || temporary(s); }
+    /** A Divinitas from when the trials gave one. */
+    static boolean token(ItemStack s) {
+        return s.getItem() instanceof DivinityItem && s.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains("divineRun");
+    }
+    public static boolean bound(ItemStack s) { return token(s) || s.getItem() instanceof ReliquaryItem || temporary(s) || gear(s); }
 
     static int radius(DivineData d) { return d.weakened ? 3 : 5; }
     static int cooldown(DivineData d) { return d.weakened ? 60 : 30; }
-
-    static void use(ServerPlayer p, ItemStack s) {
-        DivineData d=DivineData.get(p.server);
-        var q=d.quests.get(p.getUUID());
-        if (!Trials.belongs(s,q) || p.isSpectator() || !p.isAlive()) return;
-        if (d.phase!=Phase.HUNT) {
-            Journal.act(p,0);
-            return;
-        }
-        long now=System.currentTimeMillis();
-        if (!d.host(p.getUUID()) || d.complete(now) || !s.is(WinterRegistries.DIVINITAS.get())) return;
-        DivineMoves.cast(p,p.isShiftKeyDown());
-    }
 
     static void slam(ServerPlayer p,DivineData d) {
         long now=System.currentTimeMillis();
@@ -93,17 +97,17 @@ public final class DivineRules {
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
-        if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
         ReliquaryItem.reconcile(p,d,true);
         reconcile(p,d);
-        if (d.phase==Phase.OPEN) {
-            DivineShrine.find(p.server.overworld(),d);
-            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
-                    .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
-                    .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD));
+        Guide.left(p); // What they were last shown went with their last connection.
+        Guide.show(p,d);
+        if (d.phase==Phase.HUNT && d.host(p.getUUID())) {
+            d.chosenName=p.getGameProfile().getName();
+            Aftermath.goldName(p.server,d);
+            broadcast(p.server,"online",d.chosenName);
         }
         if (d.phase==Phase.CEREMONY && d.tick<Manifestation.GATHER)
-            p.sendSystemMessage(msg("gather",(Manifestation.GATHER-d.tick+19)/20));
+            p.sendSystemMessage(msg("gather",(Manifestation.GATHER-d.tick+19)/20),true);
         else if (d.live()) PacketDistributor.sendToPlayer(p,new ManifestPayload(d.chosen,d.altar,
                 d.phase==Phase.HUNT ? Manifestation.END+100 : d.tick));
     }
@@ -116,7 +120,10 @@ public final class DivineRules {
             d.samplePlay(0);
         }
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
+        if (p.getUUID().equals(d.chosen) && d.phase==Phase.HUNT) broadcast(p.server,"offline",p.getGameProfile().getName());
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
+        Vow.left(p,d);
+        Guide.left(p);
     }
 
     static void weaken(DivineData d) {
@@ -127,7 +134,7 @@ public final class DivineRules {
 
     @SubscribeEvent(priority=EventPriority.LOW)
     public static void beforeQualityLoss(LivingDeathEvent event) {
-        if(event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)
+        if(event.isCanceled() || !com.hooman.wintersmp.WinterConfig.GEMS_BREAK.get() || !(event.getEntity() instanceof ServerPlayer victim)
                 || !(event.getSource().getEntity() instanceof ServerPlayer attacker)
                 || victim==attacker || victim.isSpectator() || victim.isCreative()) return;
         var d=DivineData.get(victim.server);
@@ -148,10 +155,9 @@ public final class DivineRules {
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
         if (d.phase==Phase.HUNT && p.getUUID().equals(d.chosen)) {
-            if (e.getSource().getEntity() instanceof ServerPlayer killer && p.server.isPvpAllowed()
-                    && killer.isAlive() && !killer.isSpectator() && !killer.isCreative() && killer.canHarmPlayer(p)
-                    && !(killer instanceof net.neoforged.neoforge.common.util.FakePlayer)
-                    && Honored.pass(p,killer,d,System.currentTimeMillis())) return;
+            // Killed by a player, by any means, ends the hunt. Any other death only costs them the time.
+            UUID killer=Aftermath.killer(p,e.getSource());
+            if (killer!=null && Aftermath.fall(p,killer,d)) return;
             if(d.vault==null) weaken(d);
         }
     }
@@ -164,7 +170,18 @@ public final class DivineRules {
             var q=d.quests.get(p.getUUID());
             e.getDrops().removeIf(item -> {
                 var s=item.getItem();
+                if (gear(s)) {
+                    // Back into the Reliquary, if the hunt goes on.
+                    if (d.phase==Phase.HUNT && d.host(p.getUUID()) && Trials.belongs(s,q)) stow(d,p.getUUID(),s.copy());
+                    return true;
+                }
                 if (bound(s)) return true;
+                if (TrialBook.is(s,q)) {
+                    // Whoever killed them has no business reading it. They get it back.
+                    q.book=true;
+                    d.setDirty();
+                    return true;
+                }
                 if (q==null || !s.is(WinterRegistries.FRAGMENT.get()) || !Trials.belongs(s,q)) return false;
                 q.owed=Math.min(q.trials,q.owed+s.getCount());
                 d.setDirty();
@@ -177,47 +194,55 @@ public final class DivineRules {
         if (e.getEntity() instanceof ServerPlayer p) {
             Restoration.respawned(p);
             var d=DivineData.get(p.server);
-            if(p.isCreative()) reconcileGem(p,d.quests.get(p.getUUID()),true);
             ReliquaryItem.reconcile(p,d,true);
             reconcile(p,d);
         }
     }
 
     public static void creativeClosed(ServerPlayer p) {
-        if(p.isCreative() && p.isAlive()) {
-            var d=DivineData.get(p.server);
-            reconcileGem(p,d.quests.get(p.getUUID()),true);
-            ReliquaryItem.reconcile(p,d,true);
-        }
+        if(p.isCreative() && p.isAlive()) ReliquaryItem.reconcile(p,DivineData.get(p.server),true);
     }
 
     // A creative move can send the destination before clearing the old slot. Keep the
     // destination, even if it is later in the inventory. Only accept this player's token.
     public static boolean creativeGem(ServerPlayer p,int slot,ItemStack stack) {
-        boolean box=stack.getItem() instanceof ReliquaryItem;
-        if(!box && !(stack.getItem() instanceof DivinityItem)) return true;
+        if(!(stack.getItem() instanceof ReliquaryItem)) return true;
         var d=DivineData.get(p.server);
-        if(box && (d.vault==null || !d.vault.stillValid(p))) return false;
+        if(d.vault==null || !d.vault.stillValid(p)) return false;
         var q=d.quests.get(p.getUUID());
-        if(q==null || q.revealAt!=0 || !p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
+        if(q==null || !p.isCreative() || slot<9 || slot>45 || !Trials.belongs(stack,q)
                 || stack.getCount()!=1 || p.containerMenu!=p.inventoryMenu
-                || !ItemStack.isSameItemSameComponents(stack,box?ReliquaryItem.key(q):Trials.token(q))) return false;
+                || !ItemStack.isSameItemSameComponents(stack,ReliquaryItem.key(q))) return false;
         var inv=p.getInventory();
         int target=p.inventoryMenu.getSlot(slot).getContainerSlot();
         for(int i=0;i<inv.getContainerSize();i++)
             if(i!=target && inv.getItem(i).is(stack.getItem())) inv.setItem(i,ItemStack.EMPTY);
-        if(box) d.pendingKey=false;
-        else q.pendingGem=false;
+        d.pendingKey=false;
         return true;
     }
 
     @SubscribeEvent public static void toss(ItemTossEvent e) {
-        if (e.getPlayer() instanceof ServerPlayer p && bound(e.getEntity().getItem())) {
+        if (!(e.getPlayer() instanceof ServerPlayer p)) return;
+        var item=e.getEntity().getItem();
+        if (bound(item)) {
             e.setCanceled(true);
-            if(e.getEntity().getItem().getItem() instanceof DivinityItem)
-                reconcileGem(p,DivineData.get(p.server).quests.get(p.getUUID()),true);
-            else p.getInventory().add(e.getEntity().getItem());
-        }
+            if (token(item)) return;
+            var left=item.copy();
+            p.getInventory().add(left);
+            if(gear(left) && !left.isEmpty()) stow(DivineData.get(p.server),p.getUUID(),left);
+        } else if (offer(p,item,((com.hooman.hypercrown.mixin.ItemEntityAccessor)e.getEntity()).hypercrown$thrower()!=null)) e.setCanceled(true);
+    }
+
+    /**
+     * A gem dropped at the shrine is held there while its owner decides ({@link Vow}). Only one they threw themself: a gem can also fall out of
+     * a full inventory. If it isn't taken it goes back to its owner, as any dropped gem does.
+     */
+    static boolean offer(ServerPlayer p, ItemStack gem, boolean thrown) {
+        var d=DivineData.get(p.server);
+        if (!thrown || !(gem.getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem) || !Trials.near(p,d) || !Guide.welcome(p,d)) return false;
+        String error=Vow.begin(p,d,gem);
+        if (error!=null) Guide.say(p,0,error);
+        return error==null;
     }
 
     static boolean locked(ServerPlayer p) {
@@ -229,48 +254,56 @@ public final class DivineRules {
         if(e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
     }
 
+    /** Their case does nothing to anyone; their gear only can't be handed to something that would keep it. */
+    private static boolean cannotOffer(ItemStack s, Entity to) {
+        return bound(s) && (!gear(s) || to instanceof net.minecraft.world.entity.decoration.ItemFrame
+                || to instanceof net.minecraft.world.entity.decoration.ArmorStand || to instanceof net.minecraft.world.entity.animal.allay.Allay);
+    }
+
     @SubscribeEvent public static void entity(PlayerInteractEvent.EntityInteract e) {
-        if(e.getItemStack().getItem() instanceof ReliquaryItem || e.getItemStack().getItem() instanceof DivinityItem
+        if(cannotOffer(e.getItemStack(),e.getTarget())
                 || e.getEntity() instanceof ServerPlayer p && locked(p)) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void entityAt(PlayerInteractEvent.EntityInteractSpecific e) {
-        if(e.getItemStack().getItem() instanceof ReliquaryItem || e.getItemStack().getItem() instanceof DivinityItem) e.setCanceled(true);
+        if(cannotOffer(e.getItemStack(),e.getTarget())) e.setCanceled(true);
     }
 
-    /** Shift-use the actual hidden shrine with the token (or a mace at Final Judgement). */
+    /**
+     * Using the shrine gives the current trial's offering, or enters the arena. The chosen one calls the ceremony by
+     * sneaking and using the Forging Altar with an empty hand (or the stone under it).
+     */
     @SubscribeEvent public static void interact(PlayerInteractEvent.RightClickBlock e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if(locked(p)) { e.setCanceled(true); return; }
         if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND || p.level().dimension()!=Level.OVERWORLD) return;
-        if(Restoration.begin(p,e.getPos()) || CrownSpawn.interact(p,e.getPos())) {
+        if(Restoration.begin(p,e.getPos()) || AltarRuin.interact(p,e.getPos())) {
             e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             e.setCanceled(true);
             return;
         }
-        if(!p.isShiftKeyDown()) {
-            if(e.getPos().equals(DivineData.get(p.server).shrine)) {
-                e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
-                e.setCanceled(true);
-                Journal.act(p,0);
-            }
-            return;
-        }
         var d=DivineData.get(p.server);
-        if (d.phase==Phase.READY && p.getUUID().equals(d.chosen) && e.getItemStack().getItem() instanceof DivinityItem
+        if (d.phase==Phase.READY && p.getUUID().equals(d.chosen) && p.isShiftKeyDown() && e.getItemStack().isEmpty()
                 && e.getPos().equals(com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar())) {
             e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             e.setCanceled(true);
             String reason=start(p,d);
-            if (reason!=null) p.sendSystemMessage(msg(reason));
+            if (reason!=null) p.sendSystemMessage(msg(reason),true);
             return;
         }
         if (!e.getPos().equals(d.shrine)) return;
-        var q=d.quests.get(p.getUUID());
-        if (q==null || !(e.getItemStack().getItem() instanceof DivinityItem
-                || (q.trials==4 && e.getItemStack().getItem() instanceof net.minecraft.world.item.MaceItem))) return;
         e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
         e.setCanceled(true);
+        var q=d.quests.get(p.getUUID());
+        if (q==null) {
+            if (Guide.welcome(p,d) && Guide.warned(p)) Guide.say(p,0,"hail.3");
+            return;
+        }
+        if (Vow.by(p,d)) return; // They are still speaking.
+        if (!TrialBook.carries(p,q)) { // Lost it? Here is another.
+            q.book=true;
+            TrialBook.deliver(p,d,q);
+        }
         String error=Trials.offer(p,d);
         if (error!=null) p.displayClientMessage(msg(error),true);
     }
@@ -282,6 +315,7 @@ public final class DivineRules {
     @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e) {
         if (e.getPlayer().level().dimension()==DivineArena.KEY) e.setCanceled(true);
         if(e.getPlayer() instanceof ServerPlayer p && p.level().dimension()==Level.OVERWORLD && !p.isCreative()) {
+            if(DivineShrine.part(DivineData.get(p.server),e.getPos())) e.setCanceled(true);
             var altar=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
             if(altar!=null && (e.getPos().equals(altar.above(22)) || e.getPos().equals(altar.above(23))
                     || e.getPos().equals(altar.offset(-3,-2,6))) && p.level().getBlockState(altar.above(22))

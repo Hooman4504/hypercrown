@@ -1,5 +1,12 @@
 # Honored One handoff
 
+> Notes from the `codex/honored-one` branch, kept for history. Since then Divinitas is no longer given, the journal is a
+> written book, and the shrine is about 4,000 blocks out. `wintersmp-design.md` says how it works now.
+
+> Notes from the `codex/honored-one` branch, kept for how it was built. On merging, the rules changed: one player at a
+> time instead of a race, one trial a day, nothing announced before the hunt, a smaller kit, and a kill ends the hunt
+> instead of passing it on. The Pale Court is gone, replaced by a ruin round the altar. `docs/wintersmp-design.md` has the rules as they are.
+
 ## Winter SMP 0.2.0-honored.16
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.2 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.

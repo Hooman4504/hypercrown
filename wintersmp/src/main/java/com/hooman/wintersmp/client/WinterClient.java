@@ -58,17 +58,6 @@ public final class WinterClient {
         return (int) Math.max(0, lungeUntil - Combat.ClientClock.now());
     }
 
-    @SubscribeEvent public static void chainClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
-        var p=net.minecraft.client.Minecraft.getInstance().player;
-        if(event.isAttack() && p!=null && DivineScene.shown(p)
-                && DivineScene.tick()>=com.hooman.wintersmp.honored.Manifestation.END
-                && (p.getMainHandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())
-                  || p.getMainHandItem().isEmpty() && p.getOffhandItem().is(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get()))) {
-            event.setCanceled(true);
-            PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(false));
-        }
-    }
-
     private static boolean chainDown,wardDown;
     private static boolean move(net.minecraft.client.KeyMapping key,boolean down,boolean parry) {
         boolean pressed=false;
@@ -78,13 +67,12 @@ public final class WinterClient {
         return key.isDown();
     }
 
-    // Route the existing, rebindable Hypercrown move keys before the normal gem handler.
+    // Route the existing, rebindable Hypercrown move keys before the normal gem handler, whose gems are sealed in the hunt.
     @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
     public static void divineKeys(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if(p==null || mc.screen!=null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END
-                || !p.isHolding(com.hooman.wintersmp.WinterRegistries.DIVINITAS.get())) {
+        if(p==null || mc.screen!=null || !DivineScene.hosting()) {
             chainDown=wardDown=false;
             return;
         }
@@ -94,9 +82,6 @@ public final class WinterClient {
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
-        while (JournalScreen.KEY.consumeClick()) {
-            if (Minecraft.getInstance().screen==null && Minecraft.getInstance().player!=null) JournalScreen.request(0);
-        }
         if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) Combat.ClientClock.ticks++;
     }
 
@@ -135,9 +120,6 @@ public final class WinterClient {
     @SuppressWarnings("removal")
     @EventBusSubscriber(modid = WinterSmp.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
-        @SubscribeEvent public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) {
-            e.register(JournalScreen.KEY);
-        }
         @SubscribeEvent
         public static void onSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
             com.hooman.wintersmp.client.dev.WinterShots.register();

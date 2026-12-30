@@ -33,7 +33,6 @@ import static com.hooman.wintersmp.honored.Manifestation.*;
 @EventBusSubscriber(modid=WinterSmp.MODID)
 public final class Honored {
     private Honored() {}
-    static final long HUNT_MS = 48L*3600*1000;
 
     public static boolean excluded(ServerPlayer p) {
         return DivineData.get(p.server).quests.containsKey(p.getUUID());
@@ -46,7 +45,7 @@ public final class Honored {
         var p=server.getPlayerList().getPlayer(d.chosen);
         var lines=new java.util.ArrayList<Component>();
         var spots=new java.util.ArrayList<com.hooman.hypercrown.network.TrackerPayload.Spot>();
-        lines.add(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
+        lines.add(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(d.playLeft()+59999)/60000));
         if (p==null) lines.add(Component.translatable("tracker.wintersmp.offline"));
         else {
             int x=(int)com.hooman.hypercrown.event.CrownHold.rough(p.getX(),64);
@@ -59,6 +58,12 @@ public final class Honored {
         }
         cards.add(new com.hooman.hypercrown.network.TrackerPayload.Card("honored",
                 com.hooman.hypercrown.network.TrackerPayload.WORLD,msg("title"),0xffffd253,lines,spots));
+    }
+
+    /** Minutes and seconds until a moment in real time. */
+    static String time(long end) {
+        long seconds=Math.max(0,(end-System.currentTimeMillis()+999)/1000);
+        return "%d:%02d".formatted(seconds/60,seconds%60);
     }
 
     static Component msg(String key,Object... args) {
@@ -80,27 +85,79 @@ public final class Honored {
     }
 
     static String start(ServerPlayer p, DivineData d) {
+        String error=start(p,d,0);
+        if (error==null) broadcast(p.server,"summon",d.altar.getX(),d.altar.getZ());
+        return error;
+    }
+
+    /** Whether nothing is in the way of a ceremony at the altar. */
+    private static boolean altarFree(MinecraftServer server, BlockPos a) {
+        if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar) || altar.busy()) return false;
+        for (int y=1;y<=7;y++) if (!server.overworld().isEmptyBlock(a.above(y))) return false;
+        return true;
+    }
+
+    /** How long before the awakening itself an operator's shortcut starts, in ticks. */
+    static final int SOON=200;
+
+    /**
+     * For operators testing: straight to the awakening. They are taken to the altar, and the ceremony begins ten seconds
+     * later, with no trials, gem, warning or gathering. Null if done, else why not, with nothing changed.
+     */
+    static String hurry(ServerPlayer p, DivineData d) {
+        if (d.live()) return "already";
+        UUID id=p.getUUID();
+        if (d.quests.keySet().stream().anyMatch(other -> !other.equals(id))) return "taken";
+        BlockPos a=WeaponQuestData.get(p.server).altar();
+        if (!altarFree(p.server,a)) return "altar";
+        if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p) || hasCrown(p) || Auction.isOpen()) return "busy";
+        if (p.getInventory().getFreeSlot()<0) return "space";
+        DivineArena.reset(p.server,d,true);
+        p.stopRiding();
+        if (p.isSleeping()) p.stopSleeping();
+        p.teleportTo(p.server.overworld(),a.getX()+.5,a.getY()+1.05,a.getZ()+.5,p.getYRot(),0);
+        var phase=d.phase;
+        var chosen=d.chosen;
+        var q=d.quests.get(id);
+        boolean fresh=q==null;
+        if (fresh) d.quests.put(id,q=new Entry(UUID.randomUUID(),ItemStack.EMPTY));
+        d.phase=Phase.READY;
+        d.chosen=id;
+        String error=start(p,d,GATHER-SOON);
+        if (error!=null) {
+            d.phase=phase;
+            d.chosen=chosen;
+            if (fresh) d.quests.remove(id);
+            return error;
+        }
+        q.trials=5;
+        q.owed=0;
+        for (var s:p.getInventory().items) if (s.is(WinterRegistries.FRAGMENT.get()) && Trials.belongs(s,q)) s.setCount(0);
+        d.season=CrownWorldData.get(p.server).season();
+        d.chosenName=p.getGameProfile().getName();
+        // Only counts if the ceremony is stopped.
+        d.packingUntil=System.currentTimeMillis()+com.hooman.wintersmp.WinterConfig.WARNING_MINUTES.get()*60_000L;
+        d.setDirty();
+        return null;
+    }
+
+    private static String start(ServerPlayer p, DivineData d, int tick) {
         if (d.phase!=Phase.READY || !p.getUUID().equals(d.chosen)) return "not_ready";
         var server = p.server;
         if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.isSleeping() || Combat.inCombat(p)
                 || p.level().dimension()!=Level.OVERWORLD || hasCrown(p) || Auction.isOpen()) return "busy";
         if (p.getInventory().getFreeSlot()<0) return "space";
-        if (Trials.gemSlot(p.getInventory(),d.quests.get(d.chosen))<0) return "missing";
         BlockPos a = WeaponQuestData.get(server).altar();
-        if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar)
-                || altar.busy()) return "altar";
-        if (!a.closerThan(p.blockPosition(),5) && !CrownSpawn.atUpper(p,a)) return "approach";
-        for (int y=1;y<=7;y++) if (!server.overworld().isEmptyBlock(a.above(y))) return "altar";
+        if (a!=null && !a.closerThan(p.blockPosition(),5) && !AltarRuin.atHeart(p,a)) return "approach";
+        if (!altarFree(server,a)) return "altar";
         p.closeContainer();
         p.stopUsingItem();
         p.stopFallFlying();
         d.altar = a;
         d.phase = Phase.CEREMONY;
-        d.tick = 0;
+        d.tick = tick;
         d.setDirty();
-        d.packingUntil=0;
         d.liftFrom=null;
-        broadcast(server,"summon",a.getX(),a.getZ());
         return null;
     }
 
@@ -172,25 +229,10 @@ public final class Honored {
     static boolean awaken(ServerPlayer p, DivineData d, long now) {
         if (d.phase!=Phase.CEREMONY || d.tick<END || !p.getUUID().equals(d.chosen)) return false;
         var q = d.quests.get(d.chosen);
-        int slot = Trials.gemSlot(p.getInventory(),q);
-        if (slot<0 || hasCrown(p)) return false;
+        if (hasCrown(p)) return false;
         int blade = p.getInventory().getFreeSlot();
-        if (p.getInventory().getFreeSlot()<0) return false;
-        d.phase=Phase.HUNT;
-        d.until=now+HUNT_MS;
-        d.weakened=false;
-        d.rearm=false;
-        d.pulseReady=d.chainReady=d.secondReady=d.wardReady=0;
-        DivineMoves.status(p,d);
-        d.clearMoves();
-        d.setDirty();
-        GemDuplicates.spend(p.server,q.original);
-        Teams.assign(p.server,d.chosen,p.getGameProfile().getName(),null);
-        TeamChat.setTeamMode(p,false);
-        d.vault=new ReliquaryItem.Vault(d);
-        DivineKit.fill(p,d.vault);
-        d.playedMs=d.previousSample=0;
-        d.pendingKey=false;
+        if (blade<0) return false;
+        bestow(p,d,now);
         int selected = p.getInventory().selected;
         p.getInventory().setItem(blade,p.getInventory().getItem(selected));
         p.getInventory().setItem(selected,ReliquaryItem.key(q));
@@ -208,85 +250,60 @@ public final class Honored {
         return true;
     }
 
-    static boolean pass(ServerPlayer fallen, ServerPlayer killer, DivineData d,long now) {
-        if(d.phase!=Phase.HUNT || !d.host(fallen.getUUID()) || d.complete(now)
-                || killer==fallen || hasCrown(killer)) return false;
-        closeVault(fallen);
-        d.quests.remove(d.chosen);
-        d.chosen=killer.getUUID();
-        var q=new Entry(UUID.randomUUID(),ItemStack.EMPTY);
-        q.trials=5;
-        q.pendingGem=true;
-        d.quests.put(d.chosen,q);
-        d.playedMs=d.previousSample=0;
-        d.pendingKey=d.vault!=null;
-        d.weakened=false;
-        d.rearm=d.vault==null;
-        d.clearMoves();
-        d.setDirty();
-        com.hooman.hypercrown.gem.GemActivationHandler.cancel(killer);
-        Teams.assign(killer.server,d.chosen,killer.getGameProfile().getName(),null);
-        TeamChat.setTeamMode(killer,false);
-        reconcileGem(fallen,null,false);
-        ReliquaryItem.reconcile(fallen,d,false);
-        reconcile(killer,d);
+    /** The warning has run out without a ceremony: the blessing comes to them wherever they are, and the hunt begins. */
+    static boolean blessAnywhere(ServerPlayer p, DivineData d, long now) {
+        if (d.phase!=Phase.READY || !p.getUUID().equals(d.chosen) || d.packingUntil==0 || now<d.packingUntil
+                || !p.isAlive() || p.isSpectator()) return false;
+        BlockPos a=WeaponQuestData.get(p.server).altar();
+        d.altar=a!=null?a:p.server.overworld().getSharedSpawnPos();
+        bestow(p,d,now);
+        d.pendingKey=true; // Handed over now, or as soon as there is a slot free.
+        reconcile(p,d);
         sync(d,END+100);
-        DivineMoves.status(killer,d);
-        broadcast(killer.server,"inherited",killer.getName());
+        p.serverLevel().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,
+                net.minecraft.sounds.SoundSource.PLAYERS,1,1.2f);
         return true;
     }
 
-    private static void closeVault(ServerPlayer player) {
+    /** What both ways into the hunt do: they leave their team, everyone is told, and the clocks start. */
+    private static void bestow(ServerPlayer p, DivineData d, long now) {
+        var q=d.quests.get(d.chosen);
+        d.phase=Phase.HUNT;
+        d.packingUntil=0;
+        d.chosenName=p.getGameProfile().getName();
+        d.until=now+DivineData.huntMs();
+        d.weakened=false;
+        d.rearm=false;
+        d.pulseReady=d.chainReady=d.secondReady=d.wardReady=0;
+        DivineMoves.status(p,d);
+        d.clearMoves();
+        d.setDirty();
+        GemDuplicates.spend(p.server,q.original);
+        Teams.assign(p.server,d.chosen,p.getGameProfile().getName(),null);
+        TeamChat.setTeamMode(p,false);
+        d.vault=new ReliquaryItem.Vault(d);
+        DivineKit.fill(p,d.vault,q);
+        d.playedMs=d.previousSample=0;
+        d.pendingKey=false;
+        Aftermath.goldName(p.server,d);
+        com.hooman.wintersmp.events.Prizes.announce(p.server,msg("blessed",com.hooman.wintersmp.WinterConfig.HUNT_HOURS.get()));
+    }
+
+    static void closeVault(ServerPlayer player) {
         if(player!=null && player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu
                 && menu.getContainer() instanceof ReliquaryItem.Vault) player.closeContainer();
     }
 
-    static void end(MinecraftServer server, DivineData d) {
-        if (d.phase!=Phase.HUNT) return;
-        d.phase=Phase.SURVIVED;
-        closeVault(server.getPlayerList().getPlayer(d.chosen));
-        if(d.vault!=null) ReliquaryItem.retire(d);
-        else d.rewards.put(d.chosen,d.quests.get(d.chosen).run);
-        d.quests.clear();
-        d.setDirty();
-        sync(d,CLEAR);
-        broadcast(server,"survived");
-        var p = server.getPlayerList().getPlayer(d.chosen);
-        if (p!=null) reconcile(p,d);
-    }
-
-    // Creative's cursor lives only on the client. An empty slot during a drag is not a lost gem.
-    // Only recover there after the inventory closes, on login or on respawn, never on a timer.
-    static void reconcileGem(ServerPlayer p,Entry q,boolean recover) {
-        if(q!=null && q.revealAt!=0) q=null;
+    /**
+     * Takes away what is left of Divinitas, the gem the trials used to give for the one given up. It is still an item, but
+     * the Divine Powers' strength is in the player now. One without a run (from the creative menu) is only a keepsake.
+     */
+    static void clearTokens(ServerPlayer p) {
         var inv=p.getInventory();
-        var cursor=p.containerMenu.getCarried();
-        boolean found=false;
-        if(cursor.getItem() instanceof DivinityItem) {
-            found=Trials.belongs(cursor,q);
-            if(!found) p.containerMenu.setCarried(ItemStack.EMPTY);
-            else if(cursor.getCount()!=1) p.containerMenu.setCarried(cursor.copyWithCount(1));
-        }
-        for(int i=0;i<inv.getContainerSize();i++) {
-            var stack=inv.getItem(i);
-            if(!(stack.getItem() instanceof DivinityItem)) continue;
-            if(found || !Trials.belongs(stack,q)) inv.setItem(i,ItemStack.EMPTY);
-            else {
-                found=true;
-                if(stack.getCount()!=1) inv.setItem(i,stack.copyWithCount(1));
-            }
-        }
-        // A stale copy in private storage must never be counted as a second grant.
+        if(DivineRules.token(p.containerMenu.getCarried())) p.containerMenu.setCarried(ItemStack.EMPTY);
+        for(int i=0;i<inv.getContainerSize();i++) if(DivineRules.token(inv.getItem(i))) inv.setItem(i,ItemStack.EMPTY);
         var chest=p.getEnderChestInventory();
-        for(int i=0;i<chest.getContainerSize();i++)
-            if(chest.getItem(i).getItem() instanceof DivinityItem) chest.setItem(i,ItemStack.EMPTY);
-        if(q==null) return;
-        if(found) q.pendingGem=false;
-        else if(recover || q.pendingGem) {
-            int slot=inv.getFreeSlot();
-            q.pendingGem=slot<0;
-            if(slot>=0) inv.setItem(slot,Trials.token(q));
-        }
+        for(int i=0;i<chest.getContainerSize();i++) if(DivineRules.token(chest.getItem(i))) chest.setItem(i,ItemStack.EMPTY);
     }
 
     static void reconcile(ServerPlayer p, DivineData d) {
@@ -295,13 +312,17 @@ public final class Honored {
         var inv=p.getInventory();
         if (q!=null) {
             Trials.deliver(p,q,d);
-            if(q.revealAt!=0 && p.isAlive()) Trials.reveal(p,d,q,p.server.overworld().getGameTime());
+            TrialBook.deliver(p,d,q);
         }
-        reconcileGem(p,q,!p.isCreative());
+        var held=p.containerMenu.getCarried();
+        if (DivineRules.gear(held) && !(d.host(id) && d.phase==Phase.HUNT && Trials.belongs(held,q))) p.containerMenu.setCarried(ItemStack.EMPTY);
+        clearTokens(p);
         ReliquaryItem.reconcile(p,d,!p.isCreative());
         for (int i=0;i<inv.getContainerSize();i++) {
             ItemStack s=inv.getItem(i);
-            if (DivineRules.temporary(s) && !(d.phase==Phase.HUNT && Trials.belongs(s,q))) {
+            if (DivineRules.gear(s)) {
+                if (!(d.host(id) && d.phase==Phase.HUNT && Trials.belongs(s,q))) inv.setItem(i,ItemStack.EMPTY);
+            } else if (DivineRules.temporary(s) && !(d.phase==Phase.HUNT && Trials.belongs(s,q))) {
                 if (d.rewards.containsKey(id) && d.rewards.get(id).equals(s.get(
                         net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getUUID("divineRun"))) {
                     s.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
@@ -329,7 +350,7 @@ public final class Honored {
             if (inv.add(d.returns.get(id))) {
                 d.returns.remove(id);
                 d.setDirty();
-                p.sendSystemMessage(msg("returned"));
+                p.sendSystemMessage(msg("returned"),true);
             }
         }
     }
@@ -338,17 +359,20 @@ public final class Honored {
         DivineData d = DivineData.get(e.getServer());
         if (d.phase==Phase.CEREMONY) cancel(e.getServer(),d);
         DivineArena.reset(e.getServer(),d,false);
+        Guide.restart();
+        DivineShrine.restart();
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         MinecraftServer server=event.getServer();
         DivineData d=DivineData.get(server);
         long now=System.currentTimeMillis();
+        Vow.tick(server,d);
         if (d.phase==Phase.HUNT) {
             var holder=server.getPlayerList().getPlayer(d.chosen);
             long sample=holder!=null && holder.isAlive() && !holder.isSpectator()?net.minecraft.Util.getMillis():0;
             d.samplePlay(sample);
-            if(d.complete(now)) end(server,d);
+            if(d.complete(now)) Aftermath.survive(server,d);
         }
         if(d.phase==Phase.HUNT && server.getTickCount()%20==0) {
             var player=server.getPlayerList().getPlayer(d.chosen);
@@ -360,11 +384,8 @@ public final class Honored {
             DivineMoves.tick(server.getPlayerList().getPlayer(d.chosen),d);
         if (d.phase==Phase.READY && d.packingUntil>0 && now>=d.packingUntil) {
             var chosen=server.getPlayerList().getPlayer(d.chosen);
-            if (chosen!=null) {
-                chosen.sendSystemMessage(msg("packing",0));
-                d.packingUntil=0;
-                d.setDirty();
-            }
+            // Someone who logs off to wait it out is blessed the moment they are back.
+            if (chosen!=null) blessAnywhere(chosen,d,now);
         }
         if (d.phase==Phase.CEREMONY) {
             var host=server.getPlayerList().getPlayer(d.chosen);
@@ -390,13 +411,12 @@ public final class Honored {
             }
             if (d.tick==GATHER || d.tick==LIFT) {
                 for (int i=1;i<=7;i++) if (!server.overworld().isEmptyBlock(d.altar.above(i))) {
-                    host.sendSystemMessage(msg("altar"));
+                    host.sendSystemMessage(msg("altar"),true);
                     cancel(server,d);
                     return;
                 }
-                if (Combat.inCombat(host) || host.getInventory().getFreeSlot()<0 ||
-                        Trials.gemSlot(host.getInventory(),d.quests.get(d.chosen))<0) {
-                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":host.getInventory().getFreeSlot()<0?"space":"missing"));
+                if (Combat.inCombat(host) || host.getInventory().getFreeSlot()<0) {
+                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":"space"),true);
                     cancel(server,d);
                     return;
                 }
@@ -413,7 +433,7 @@ public final class Honored {
             if (d.tick==END) {
                 lower(host,d);
                 if (!awaken(host,d,now)) {
-                    host.sendSystemMessage(msg("space"));
+                    host.sendSystemMessage(msg("space"),true);
                     cancel(server,d);
                 }
             } else if (d.tick>=GATHER && d.tick%10==0) sync(d,d.tick);
@@ -432,32 +452,29 @@ public final class Honored {
         if (d.finished() && d.season!=CrownWorldData.get(server).season()) {
             d.phase=Phase.OPEN;
             d.chosen=null;
+            d.stars.clear();
             d.setDirty();
         }
+        if ((d.phase==Phase.OPEN || d.phase==Phase.READY) && !d.quests.isEmpty() && server.getTickCount()%200==0) {
+            long idle=com.hooman.wintersmp.WinterConfig.TRIAL_IDLE_DAYS.get()*86_400_000L;
+            if (idle>0 && d.quests.values().stream().allMatch(q -> now-q.touched>idle)) Trials.release(server,d,false);
+        }
+        if (d.shrine==null && Trials.open(d) && !d.stars.isEmpty()) DivineShrine.search(server.overworld(),d);
         Restoration.tick(server);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!p.isAlive()) continue;
             if (p.level().dimension()==DivineArena.KEY && !p.getUUID().equals(d.fighter)) DivineArena.exit(p,d);
             Entry q=d.quests.get(p.getUUID());
-            if (server.getTickCount()%20==0 && q!=null && server.getTickCount()>=q.oathUntil && d.phase==Phase.OPEN) {
-                String hint=null;
-                if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);
-                else if(p.getMainHandItem().getItem() instanceof DivinityItem || p.getOffhandItem().getItem() instanceof DivinityItem)
-                    hint=Journal.TITLES[q.trials]+"   /   "+(Trials.near(p,d)?"Use gem for next step":Journal.route(p,d.shrine,"Shrine"));
-                if(q.revealAt!=0) hint="Free one slot to receive Divinitas.";
-                else if(d.shrine!=null && d.fighter==null && p.level().dimension()==Level.OVERWORLD && !Trials.near(p,d)) {
-                    var direction=net.minecraft.world.phys.Vec3.atCenterOf(d.shrine).subtract(p.position()).multiply(1,0,1).normalize();
-                    var star=p.getEyePosition().add(direction.scale(2.6)).add(0,.25,0);
-                    p.serverLevel().sendParticles(p,net.minecraft.core.particles.ParticleTypes.END_ROD,false,
-                            star.x,star.y,star.z,4,.04,.04,.04,.006);
-                }
-                if(hint!=null) p.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.GOLD),true);
+            if (server.getTickCount()%20==0 && q!=null) {
+                TrialBook.sync(p,d,q);
+                if(p.getUUID().equals(d.fighter)) p.displayClientMessage(msg("fight",d.kills,7,time(d.arenaDeadline)),true);
             }
-            if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"));
-            if (q!=null || d.leftovers.containsKey(p.getUUID()) || p.getInventory().countItem(WinterRegistries.RELIQUARY.get())>0
+            if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"),true);
+            if (q!=null || d.leftovers.containsKey(p.getUUID()) || Aftermath.holdsGear(p)
                     || p.containerMenu.getCarried().getItem() instanceof ReliquaryItem || d.returns.containsKey(p.getUUID()) || d.rewards.containsKey(p.getUUID())) reconcile(p,d);
             else if(p.getInventory().countItem(WinterRegistries.DIVINITAS.get())>0
-                    || p.containerMenu.getCarried().getItem() instanceof DivinityItem) reconcileGem(p,null,false);
+                    || p.containerMenu.getCarried().getItem() instanceof DivinityItem) clearTokens(p);
+            Guide.tick(p,d,now);
         }
     }
 }

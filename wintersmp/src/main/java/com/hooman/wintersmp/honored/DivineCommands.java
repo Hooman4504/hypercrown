@@ -21,11 +21,6 @@ public final class DivineCommands {
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
         e.getDispatcher().register(literal("honored")
                 .executes(c -> status(c.getSource().getPlayerOrException()))
-                .then(literal("begin").executes(c -> reply(c.getSource(),null,"confirm"))
-                        .then(literal("confirm").executes(c -> {
-                            var p=c.getSource().getPlayerOrException();
-                            return reply(c.getSource(),Trials.begin(p,DivineData.get(p.server)),"stage.0");
-                        })))
                 .then(literal("awaken").executes(c -> {
                     var p=c.getSource().getPlayerOrException();
                     return reply(c.getSource(),start(p, DivineData.get(p.server)),null);
@@ -37,6 +32,24 @@ public final class DivineCommands {
                     if ("price".equals(error)) status(p);
                     return reply(c.getSource(),error,null);
                 }))
+                .then(literal("abandon").executes(c -> reply(c.getSource(),null,"abandon_confirm"))
+                        .then(literal("confirm").executes(c -> {
+                            var p=c.getSource().getPlayerOrException();
+                            var d=DivineData.get(p.server);
+                            return reply(c.getSource(),d.quests.containsKey(p.getUUID()) && Trials.release(p.server,d,false) ? null : "closed",null);
+                        })))
+                .then(literal("join").then(argument("team",com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((c,b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                java.util.Arrays.stream(com.hooman.wintersmp.team.TeamId.values()).map(com.hooman.wintersmp.team.TeamId::id),b))
+                        .executes(c -> {
+                            var p=c.getSource().getPlayerOrException();
+                            return reply(c.getSource(),Aftermath.join(p,com.hooman.wintersmp.team.TeamId.byId(
+                                    com.mojang.brigadier.arguments.StringArgumentType.getString(c,"team")),DivineData.get(p.server)),null);
+                        })))
+                .then(literal("keep").executes(c -> {
+                    var p=c.getSource().getPlayerOrException();
+                    return reply(c.getSource(),Aftermath.openKeepsake(p,DivineData.get(p.server)),null);
+                }))
                 .then(literal("leave").executes(c -> {
                     var p=c.getSource().getPlayerOrException();
                     var d=DivineData.get(p.server);
@@ -45,6 +58,8 @@ public final class DivineCommands {
                     return 1;
                 })));
         e.getDispatcher().register(literal("winter").requires(s -> s.hasPermission(2))
+                .then(literal("ruin").executes(c -> reply(c.getSource(),null,"ruin.confirm"))
+                        .then(literal("confirm").executes(c -> reply(c.getSource(),AltarRuin.build(c.getSource().getServer().overworld()),"ruin.built"))))
                 .then(literal("honored")
                         .then(literal("shrine").then(argument("pos",BlockPosArgument.blockPos()).executes(c -> {
                             var s=c.getSource();
@@ -60,7 +75,19 @@ public final class DivineCommands {
                         })))
                         .then(literal("awaken").executes(c -> {
                             var s=c.getSource();
-                            return reply(s,start(s.getPlayerOrException(),DivineData.get(s.getServer())),null);
+                            return reply(s,hurry(s.getPlayerOrException(),DivineData.get(s.getServer())),"hurried");
+                        }))
+                        .then(literal("nextday").executes(c -> {
+                            var s=c.getSource();
+                            return reply(s,Trials.skipWait(DivineData.get(s.getServer())),"skipped");
+                        }))
+                        .then(literal("end").executes(c -> {
+                            var s=c.getSource();
+                            return reply(s,Aftermath.callOff(s.getServer(),DivineData.get(s.getServer())) ? null : "no_hunt",null);
+                        }))
+                        .then(literal("release").executes(c -> {
+                            var s=c.getSource();
+                            return reply(s,Trials.release(s.getServer(),DivineData.get(s.getServer()),true) ? null : "inactive_trials","released_by");
                         }))
                         .then(literal("cancel").executes(c -> {
                             var s=c.getSource();
@@ -83,14 +110,14 @@ public final class DivineCommands {
     private static int status(ServerPlayer p) {
         var d=DivineData.get(p.server);
         var q=d.quests.get(p.getUUID());
-        if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
+        if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(d.playLeft()+59999)/60000));
         if (q==null && d.phase==Phase.HUNT) return 1;
-        if (q==null) p.sendSystemMessage(msg(d.phase==Phase.OPEN ? "confirm" : "closed"));
+        if (q==null) p.sendSystemMessage(msg("closed")); // Whether they could answer is for the star to say.
         else if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("pulse", DivineRules.radius(d),DivineRules.cooldown(d)));
         else {
             if (d.phase==Phase.READY) p.sendSystemMessage(msg("packing",Math.max(0,(d.packingUntil-System.currentTimeMillis()+59999)/60000)));
             else if (d.phase==Phase.CEREMONY) p.sendSystemMessage(msg("gather",Math.max(0,(Manifestation.GATHER-d.tick+19)/20)));
-            else p.sendSystemMessage(msg("stage."+q.trials));
+            else p.sendSystemMessage(Trials.rested(q) ? msg("trial",q.trials) : msg("tomorrow"));
             if (q.explored && q.trials==1) p.sendSystemMessage(msg("found"));
         }
         return 1;

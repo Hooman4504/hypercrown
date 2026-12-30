@@ -53,6 +53,9 @@ public final class ModRegistries {
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
+    /** A message appearing above the hotbar ({@code client/Dialogue}). */
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> DIALOGUE_CLICK = SOUND_EVENTS.register("dialogue.click",
+            net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HELIO_CHARGE = SOUND_EVENTS.register("helio.charge",
             net.minecraft.sounds.SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> HELIO_IGNITE = SOUND_EVENTS.register("helio.ignite",
@@ -508,8 +511,7 @@ public final class ModRegistries {
                         out.accept(CROWN_PEDESTAL.get());
                         out.accept(GEM_RELIQUARY.get());
                         CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
-                        if (!net.neoforged.fml.ModList.get().isLoaded("wintersmp"))
-                            ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
+                        ENHANCED_CATASTROPHE_GEMS.values().forEach(gem -> out.accept(gem.get()));
                         CROWN_FORGED_WEAPONS.values().forEach(weapon -> out.accept(weapon.get()));
                         out.accept(SINGULARITY_MISSILE.get());
                         out.accept(SOUL_SHARD.get());

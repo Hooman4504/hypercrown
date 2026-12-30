@@ -15,38 +15,54 @@ import java.util.UUID;
 
 /** One record per world. Quest identity is independent of both the player's name and the gem item. */
 final class DivineData extends SavedData {
-    enum Phase { OPEN, READY, CEREMONY, HUNT, SURVIVED }
+    enum Phase { OPEN, READY, CEREMONY, HUNT, SURVIVED, FALLEN }
     static final class Entry {
         final UUID run;
         final ItemStack original;
-        int trials, owed, oathUntil;
-        long revealAt;
-        int offeringSlot;
-        boolean pendingGem; // Retry if the inventory was full at a safe recovery point.
+        int trials, owed;
+        boolean book=true; // Owed the book of the trials, once there is room.
         boolean explored;
+        long lastDay=-1; // The real day the last trial was finished on (Trials.today).
+        long touched=System.currentTimeMillis(); // When they last got anywhere, for giving up their place.
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }
 
     BlockPos shrine, altar;
+    /** The altar the ruin was built round, if it was. */
+    BlockPos ruin;
     final Map<UUID, Entry> quests = new HashMap<>();
     final Map<UUID, ItemStack> returns = new HashMap<>();
+    /** The gem held over the shrine, if one is. Not saved as such: see {@link Vow}. */
+    Vow vow;
     final Map<UUID,UUID> rewards = new HashMap<>();
     ReliquaryItem.Vault vault;
     boolean pendingKey;
     final Map<UUID,java.util.List<ItemStack>> leftovers=new HashMap<>();
+    String chosenName="";
+    /** The star a mace's carrier sees over the shrine: ticks of being online it has left, and when (real time) another may come. */
+    static final class Star {
+        int left;
+        long again;
+        Star(int left, long again) { this.left=left; this.again=again; }
+    }
+    final Map<UUID,Star> stars=new HashMap<>();
+    /** Owed a choice of team, and of one piece of the gear; and who has the title for good. */
+    final java.util.Set<UUID> teamless=new java.util.HashSet<>(), keepsakes=new java.util.HashSet<>(), titled=new java.util.HashSet<>();
     long playedMs;
     long previousSample;
-    static final long MIN_PLAY_MS=10L*3600_000;
+    static long minPlayMs() { return com.hooman.wintersmp.WinterConfig.HUNT_ONLINE_HOURS.get()*3600_000L; }
+    static long huntMs() { return com.hooman.wintersmp.WinterConfig.HUNT_HOURS.get()*3600_000L; }
+    long playLeft() { return Math.max(0,minPlayMs()-playedMs); }
     // Zero breaks the interval on logout, death or spectator mode. Never persist the monotonic sample.
     void samplePlay(long sample) {
-        if(sample>0 && previousSample>0 && playedMs<MIN_PLAY_MS) {
-            playedMs=Math.min(MIN_PLAY_MS,playedMs+Math.clamp(sample-previousSample,0L,1000L));
+        if(sample>0 && previousSample>0 && playedMs<minPlayMs()) {
+            playedMs=Math.min(minPlayMs(),playedMs+Math.clamp(sample-previousSample,0L,1000L));
             setDirty();
         }
         previousSample=sample;
     }
 
-    boolean complete(long now) { return now>=until && playedMs>=MIN_PLAY_MS; }
+    boolean complete(long now) { return now>=until && playedMs>=minPlayMs(); }
 
     Phase phase = Phase.OPEN;
     UUID chosen;
@@ -82,12 +98,35 @@ final class DivineData extends SavedData {
 
     boolean live() { return phase == Phase.CEREMONY || phase == Phase.HUNT; }
     boolean host(UUID id) { return live() && id.equals(chosen); }
-    boolean finished() { return phase == Phase.SURVIVED; }
+    boolean finished() { return phase == Phase.SURVIVED || phase == Phase.FALLEN; }
+
+    private static void saveIds(CompoundTag tag, String key, java.util.Set<UUID> ids) {
+        ListTag list = new ListTag();
+        for (UUID id : ids) list.add(net.minecraft.nbt.NbtUtils.createUUID(id));
+        tag.put(key,list);
+    }
+
+    private static void loadIds(CompoundTag tag, String key, java.util.Set<UUID> ids) {
+        for (Tag id : tag.getList(key,Tag.TAG_INT_ARRAY)) ids.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
+    }
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        if (ruin != null) tag.putLong("ruin",ruin.asLong());
         if (shrine != null) tag.putLong("shrine",shrine.asLong());
         if (altar != null) tag.putLong("altar",altar.asLong());
         if (chosen != null) tag.putUUID("chosen",chosen);
+        tag.putString("chosenName",chosenName);
+        var sky=new CompoundTag();
+        stars.forEach((id,star) -> {
+            var one=new CompoundTag();
+            one.putInt("left",star.left);
+            one.putLong("again",star.again);
+            sky.put(id.toString(),one);
+        });
+        tag.put("stars",sky);
+        saveIds(tag,"teamless",teamless);
+        saveIds(tag,"keepsakes",keepsakes);
+        saveIds(tag,"titled",titled);
         tag.putString("phase",phase.name());
         tag.putInt("season",season);
         tag.putLong("packing",packingUntil);
@@ -113,16 +152,19 @@ final class DivineData extends SavedData {
             one.putUUID("id",id);
             one.putUUID("run",q.run);
             one.putInt("trials",q.trials);
-            one.putLong("revealAt",q.revealAt);
-            one.putInt("offeringSlot",q.offeringSlot);
+            one.putBoolean("book",q.book);
             one.putInt("owed",q.owed);
             one.putBoolean("explored",q.explored);
+            one.putLong("lastDay",q.lastDay);
+            one.putLong("touched",q.touched);
             one.put("original",q.original.saveOptional(provider));
             entries.add(one);
         });
         tag.put("entries",entries);
         ListTag refunds = new ListTag();
-        returns.forEach((id,stack) -> {
+        var owed=new HashMap<>(returns);
+        if(vow!=null && !vow.broken()) owed.put(vow.owner,vow.gem);
+        owed.forEach((id,stack) -> {
             CompoundTag one = new CompoundTag();
             one.putUUID("id",id);
             one.put("gem",stack.save(provider));
@@ -137,14 +179,21 @@ final class DivineData extends SavedData {
 
     static DivineData load(CompoundTag tag, HolderLookup.Provider provider) {
         DivineData d = new DivineData();
+        if (tag.contains("ruin")) d.ruin = BlockPos.of(tag.getLong("ruin"));
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
         if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
         if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");
+        d.chosenName = tag.getString("chosenName");
+        var sky=tag.getCompound("stars");
+        for (String id : sky.getAllKeys()) d.stars.put(UUID.fromString(id),new Star(sky.getCompound(id).getInt("left"),sky.getCompound(id).getLong("again")));
+        loadIds(tag,"teamless",d.teamless);
+        loadIds(tag,"keepsakes",d.keepsakes);
+        loadIds(tag,"titled",d.titled);
         if (tag.contains("phase")) d.phase = Phase.valueOf(tag.getString("phase"));
         d.season = tag.getInt("season");
         d.packingUntil = tag.getLong("packing");
         d.until = tag.getLong("until");
-        d.playedMs = Math.clamp(tag.getLong("playedMs"),0L,MIN_PLAY_MS);
+        d.playedMs = Math.max(0L,tag.getLong("playedMs"));
         ReliquaryItem.load(d,tag,provider);
         d.pulseReady = tag.getLong("pulse");
         d.chainReady=tag.getLong("chain");
@@ -163,10 +212,11 @@ final class DivineData extends SavedData {
             CompoundTag one = (CompoundTag)row;
             Entry q = new Entry(one.getUUID("run"),ItemStack.parseOptional(provider,one.getCompound("original")));
             q.trials = one.getInt("trials");
-            q.revealAt=one.getLong("revealAt");
-            q.offeringSlot=Math.clamp(one.getInt("offeringSlot"),0,8);
+            if (one.contains("book")) q.book = one.getBoolean("book"); // Trials from before there was a book are owed one.
             q.owed = one.getInt("owed");
             q.explored = one.getBoolean("explored");
+            if (one.contains("lastDay")) q.lastDay = one.getLong("lastDay");
+            if (one.contains("touched")) q.touched = one.getLong("touched");
             d.quests.put(one.getUUID("id"),q);
         }
         for (Tag row : tag.getList("returns",Tag.TAG_COMPOUND)) {

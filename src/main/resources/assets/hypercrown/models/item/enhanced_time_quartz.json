@@ -1,1 +1,1 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "hypercrown:item/enhanced_time_quartz" } }
+{ "parent": "hypercrown:item/held_gem", "textures": { "layer0": "hypercrown:item/enhanced_time_quartz" } }

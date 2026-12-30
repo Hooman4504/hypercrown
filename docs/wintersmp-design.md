@@ -13,96 +13,182 @@ Hypercrown loaded; `:wintersmp:runClient` and `:wintersmp:runServer` play it. It
 the GameTests' and screenshots' `mods` folders hold Vanilla Backport and its Platform library, for the spear.
 Settings are per world, in `serverconfig/wintersmp-server.toml`.
 
-## The Honored One • Divinitas playtest
+## The altar's ruin
 
-Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
+`honored/AltarRuin`; setting `altarRuin`, on. A new world builds a ruin round the Forging Altar: a stone rotunda 27 blocks
+across and 20 high, whose north half still stands, dome and all, while the south has come down. It replaces the Pale
+Court, a tower from the `codex/honored-one` branch adapted from a downloaded build whose terms don't clearly allow it.
 
-Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
+- **Its look.** Stone bricks, andesite, tuff and cobblestone, as the altar's, with oxidized copper on the cornice and
+  round the dome's eye; moss, grass and ivy (leaves, and fully grown cave vines: true vines would spread over all of it).
+  No lights. Ten columns stand behind the altar's ten pillars. The altar is untouched, and open to the sky.
+- **Its file.** `data/wintersmp/structure/altar_ruin.nbt`, 29 x 33 x 29, written by `tools/structures/altar_ruin.py` (which
+  can also draw a rough picture). It can be edited in the game with a structure block instead, but running the tool again
+  writes over that. The strips that light up are the only chiseled tuff in it, and must stay so.
+- **Where.** The nearest dry, fairly level land to (0, 0) with a dry way in from the south, up to 192 blocks out. The land
+  is levelled under it and eased to meet it for 8 blocks round. The world's spawn is dry land 24 blocks outside, facing in.
+  A world too shallow for the hidden room (a superflat one) gets the altar alone.
+- **Existing worlds.** `/winter ruin confirm` builds it round the altar the world has. It clears 14 blocks round.
+- **Protected** as the altar is (`AltarProtection.extend`): survival players can't break it or build in it. If the altar is
+  moved, the ruin stays behind, unprotected.
+- **Waking.** During a ritual the columns light with the altar's pillars, each in its gem's colour; while the Honored
+  One's ceremony gathers, one every 30 seconds. Then they go dark.
+- **The hidden room.** Behind the altar, under a heap of fallen dome open only on its far side, a ladder goes down to a
+  room beneath the altar. Its stone hums "with an energy older than time", always in the same words, and whoever carries a
+  catastrophe gem also feels a pull towards it: the gems' power was the Divine Powers' first. It says nothing of the trials;
+  the star does that. The chosen can call the ceremony from it.
+- **The book.** *The Beginning* by "A Remnant", on a lectern in that room past the stone, tells how the Host made and unmade realms,
+  how their remnants became the Divine Powers, and how the Creator bound that power into the Hypercrown (`AltarRuin.PAGES`).
+  A lectern with an older text gets the new one when it is opened. It is the first
+  of a trilogy. *The Remnants* and *The Hypercrown* are each in about a third of stronghold library chests, added to the usual
+  loot (`data/wintersmp/loot_modifiers`). All three texts are in `docs/wintersmp-lore.md`.
 
-- Hypercrown 0.10.1-honored.2
-- Winter SMP 0.2.0-honored.16
-- Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
+Pictures: `gradlew :wintersmp:runUiShots -PuiShotsOnly=honored`, or `-PuiShotsOnly=ruin -PuiShotsSeed=42` for a world of
+real land.
 
-### Pale Court and restoration
+## The Honored One
 
-New worlds with Vanilla Backport search for a Pale Garden within 4,096 blocks. If none is located the court uses the usual Hypercrown site with a planted pale oak border. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. A lectern near the entrance tells the story. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+Stage 3 (`honored/`; settings under `honoredOne`). Once a season, one player with a mace can take on five trials, give
+up their gem, and be hunted by the whole server for two days. The trials, the ceremony, the powers and
+their look were built by a friend of the server on the `codex/honored-one` branch; on merging, the rules were brought in
+line with the plan.
 
-In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
+**The star** (`honored/Guide`, `client/GuideStar`). While no one is on the trials or hunted, a player who gets a mace by
+any means sees a star in the Overworld, day and night, that no one else sees. The crown's holder doesn't. It hangs 900
+blocks above the Divine Shrine, never lower than 13 degrees, so it is a compass: low towards the shrine from far off,
+overhead when near. It dims over seven Minecraft days of the player's own time online (2 h 20 min), then goes out, and
+returns after three real days if they still have a mace. Looking at it for three seconds says, once each time they play:
+"You feel something resonate inside you." "Something lost long ago." Ignoring it costs nothing.
 
-Pristine Catastrophe gems use their original art. The worn, cracked, dormant and broken states add only a fracture layer. The sacrifice starts at the actual damage tier and previews the next stages, capped at broken. Only the display copy takes those hits.
+**The shrine** (`honored/DivineShrine`). About 4,000 blocks from spawn, in a random direction. The place is looked for when
+the first star appears, a chunk at a time, on dry and fairly level ground. A shrine that exists already stays where it is.
+Survival players can't break it. `/winter honored shrine <pos>` sets it by hand.
 
-Enhanced gems are placeholders. Winter SMP disables their focusing recipe and creative listing. Their item IDs stay registered for old saves.
+**The Divine Powers** (`client/DivinePowers`, `DivineVoice`). At the shrine the star goes out and they come down: many voices
+in one body of light that never keeps its shape, seen and heard only by that player. They fly as an Allay does, from one
+spot near the player to another, and dim when looked at while quiet. Their words type out above the hotbar in their own voice, each line moving the last up (Hypercrown's `client/Dialogue`, which
+shows the ceremony's lines and every other message to one player too, those with a click). They set each
+trial, then do nothing until it is done. They are there only at the shrine: they come down within 26 blocks of it and rise
+away past 40, once they have finished what they were saying. Elsewhere during the trials they only watch
+(`client/DivineWatch`): every 5 to 10 minutes, the first 1½ to 3 minutes after leaving the shrine, they hang faintly 34 to
+62 blocks ahead for up to 20 seconds, where there is a clear view. They fade once looked at for 2½ seconds or come within 22
+blocks of, and never show in a fight, in the arena, or to someone not on the trials. During the hunt they are gone: their strength is in the player.
 
-### Eclipse of Heaven
+**The seven** (`client/DivineTongue`). The Divine Powers are a council that seeks balance and speaks as one, but any of
+them can come forward: Hate (red), Happiness (gold), Shock (mint), Sorrow (cyan), Honor (blue), Dread (violet) and Love (pink), the colours of
+their seven lights, small and round so that the changing lines of the body are what is seen (four-pointed stars were tried, but hid the lines and looked sharp and unfriendly). A line of all of them passes slowly through every colour. A line in `ALONE`, or a word in the ceremony
+that has a power's colour, is that one's: its colour with a gleam running along it, its pitch and its pace, while its light
+grows and leaves the others. Their letters are Divine Voice (`assets/wintersmp/font`, from `tools/divine_font.py`), a cut
+down copy of STIX, a Times design under the SIL Open Font License, whose text is in `META-INF`; there is one size for each GUI
+scale so that it stays sharp. They pause after punctuation: longest after an ellipsis, whose dots come one by one, then a
+question, a full stop, a comma. In the ceremony the pauses only take what a line's fixed time leaves. The voice is synthesized
+(`tools/divine_voice.py`).
 
-Start with a black banner. In the loom, apply a yellow vertical center stripe, yellow diamond, black roundel, white flower charge (flower banner pattern), then a yellow border. Craft the finished banner with a plain shield. The kit adds Mending and Unbreaking III.
+**The promise.** They ask for the player's own bound gem and say it won't be returned. Dropping it (Q) within a few blocks of
+the shrine offers it; until they have been heard for about five seconds, the gem is refused and stays with its owner. It is
+then only held (`honored/Vow`, seen in `client/VowScene`), and nothing is spent:
 
-Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pearls, Banquet food, Second Chances 24 totems and three stacks of XP bottles, Gale breeze rods, Siege minecarts and ranged weapons, Armory backup gear, and Ascension an elytra surrounded by fireworks. Existing vaults keep their inventory.
+1. The gem floats above the shrine. The Divine Powers part into the seven, small round lights in a level ring round it.
+2. They ask at once, and from 3.6 seconds after the drop the player can let go by sneaking for three seconds. It counts only
+   from a press made after being asked. Seven marks under the crosshair fill and the ring closes in.
+3. While the player makes up their mind the seven come forward one at a time with a line each (`vow.0` to `vow.6`), 6 seconds apart:
+   Shock first, the rest in a new order each time. None starts while the player is letting go, and none has to be waited for.
+4. Walking more than 8 blocks away, a fight, losing the mace, leaving the server or a minute without an answer (about 20 seconds
+   after the last line) gives back that very gem, and it can be dropped again at once. A world that crashes meanwhile has the
+   gem down as owed.
+5. Let go, the gem doesn't go quietly. The seven race round it and draw its power out for 6.3 seconds. It cracks by
+   itself, leaking light and sparks; it beats, each beat sooner than the last, throwing them back and shaking the view; the world
+   darkens round it. Everything stops for three quarters of a second (`HUSH`). It goes off (`BLAST`), in a shell the seven
+   only just hold and force together, until they let it out as a beam into the sky (`RELEASE`).
+6. They are one again, 19 seconds from the drop at the quickest, and stay over the shrine to speak. Once they have said that
+   five trials will show whether it was meant (12 seconds later, `BOOK`), the trials' book falls from them to the player's feet,
+   where only that player can pick it up. Then they set the first trial. Someone who has gone more than 12 blocks away just gets it.
 
-### Operator setup
+The blast is only light and sound: it hurts no one and breaks nothing. The shaking follows Hypercrown's `cameraShake` and fades
+with distance, and the white flashes are left out with the game's Hide Lightning Flashes setting.
 
-1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
-2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
-3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
-4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with one free slot for the Solar Reliquary. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
+The gem is drawn with the entities; drawn any later, shader packs such as Bliss take it for glass.
 
-### How to enter
+Anyone within 96 blocks sees the lights and the gem, but only the player hears the words. The times are in `VowPayload`, the sounds from
+`tools/divine_vow.py`. Letting go gives the gem up for good. The
+gem's copies become worthless and the player's gem and crown powers are sealed (`CrownContest.excludeRole`). It isn't a
+trade: it is a promise of being worthy. A player who finishes no trial for `idleDays` (7) loses their place and
+`/honored abandon` gives it up, both without the gem. Only an operator's `/winter honored release` returns it.
+Only one player can be on the trials at a time, and no one is told of them.
 
-Carry any mace, including a plain one. Hold your own bound catastrophe gem. Press **J** (rebind in Controls), choose **Take the oath** and confirm **Surrender my gem** to exchange it for gold Divinitas. This is a commitment. The exchange invalidates the surrendered gem and its copies. The winner gives up the gem permanently. Everyone else gets one refund with the same stats and upgrades under a fresh identity when a winner is chosen, on login or when space is available. Other offerings are consumed.
+**The book** (`honored/TrialBook`). *The Five Trials*, a vanilla written book the server rewrites: the trials done, what the
+current one asks for and how much of it is carried, and where the shrine is. A lost one is replaced by using the shrine.
+The star stays lit during the trials as the way back.
 
-The offering leaves the hotbar once. The early gold projection rises and circles the bearer. Two fractures precede the shatter, the Lionheart cue and a gold impact. The server places one Divinitas in the offhand at tick 231 (11.55 seconds at 20 TPS). A previous offhand item moves to the offering slot or another free slot. When storage is full the grant waits. Progress is saved across restarts. Damage Tilt controls the edge pulse and brief impact flash. Nearby players see and hear the exchange and the Divine Powers speak anonymously to everyone. The same gold gem stays with you through the trials, ceremony and hunt. The gem opens the journal until the hunt starts, then casts Sunline or Gilded Ward. Flow and Silence trims remain gold throughout the ceremony. Earlier gem forms load as Divinitas with their existing quest binding.
-
-Open the journal with J, use the divine gem before the hunt, or right-click the shrine center. Green counts are ready. Orange counts show what you still need. Stand within four blocks of the shrine to submit offerings from your inventory or hotbar. The journal shows a snapshot when opened. Each trial broadcasts its number anonymously.
+**The trials.** At most one is finished each real day (`oneTrialADay`, by the server's clock), so it takes five days at
+least. Using the shrine with everything carried finishes one.
 
 | Trial | What to do |
 | --- | --- |
 | I • The Call | Offer 16 amethyst shards, 8 gold ingots and 4 ender pearls. |
 | II • Trial of the World | Walk inside a naturally generated structure at least 2,000 blocks horizontally from the shrine in the Overworld. Wait for confirmation. Offer a Heart of the Sea, 8 blaze rods, a ghast tear and Dragon’s Breath. |
-| III • Trial of Strength | Select **Enter arena** at the shrine. Personally defeat five Sentinels, one Guardian and one Champion within ten minutes. The winner returns to the shrine. Choose **Forfeit attempt** in the journal to forfeit an attempt. A death, disconnect or restart also ends the attempt. |
+| III • Trial of Strength | Use the shrine to enter the arena. Personally defeat five Sentinels, one Guardian and one Champion within ten minutes. The winner returns to the shrine. `/honored leave` forfeits an attempt. A death, disconnect or restart also ends the attempt. |
 | IV • Trial of Sacrifice | Offer 16 diamonds, 32 gold ingots, 16 emeralds, 1 netherite ingot, 4 ghast tears and 4 echo shards. |
-| V • Final Judgement | Hold a mace and bring all four of your own Divine Fragments to the shrine. The first successful offering wins. The mace stays with you. |
+| V • Final Judgement | Hold a mace and bring all four of your own Divine Fragments to the shrine. The mace stays with you. |
 
-Each of the first four trials grants one fragment. You can put them in your Ender Chest. The server returns carried fragments on ordinary death. Don't throw them away or leave them in the arena. The mod has no recovery command for discarded fragments. The arena is one shared instance with one fighter at a time. It uses modified zombies with different gear and stats. Normal survival death rules apply to ordinary equipment.
+Each of the first four gives a fragment, given back if its owner dies with it. The arena is a dimension of its own
+(`divine_arena`) and needs a difficulty above Peaceful.
 
-### Awakening and hunt
+**The warning.** After the last trial only the player knows, for `warningMinutes` (30). Then the hunt begins by itself,
+wherever they are (or the moment they are next on, if they log off to wait it out). To be seen instead, they can call the
+**ceremony** within that time: sneak and use the Forging Altar with an empty hand. It gathers everyone for five minutes, then
+the powers speak for 50 seconds; players within nine blocks are safe until it ends. `/winter honored cancel` stops one.
 
-The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains five nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+**For testing** (operators). `/winter honored nextday` skips the wait for the next trial. `/winter honored awaken` takes the
+operator to the altar and begins the awakening ten seconds later, with no trials, gem, warning or gathering; it won't take
+the place of someone else on the trials, but does work after a season's hunt is over. `/winter honored end` calls a hunt off
+with no winner: no bounty or title, a gem given up comes back, and the trials are free again.
 
-The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
+**The hunt.** "One of you has been blessed. 48 hours remain." They leave their team, their name turns gold (a scoreboard
+team of their own), the Tracker Tablet shows them to 64 blocks, and the server is told each time they come and go. It
+lasts `huntHours` (48) real hours and until they have been online for `onlineHours` (12) of them (alive and not
+spectating; standing still counts), whichever is later.
 
-Hold Divinitas in either hand during the hunt. The controls follow Hypercrown's Move 1 and Move 4 bindings. Hover over Divinitas to see the bound keys. Open the journal to check cooldowns.
+They get the **Solar Reliquary**, a bound 27-slot case holding their gear (gold-trimmed enchanted netherite armour,
+Heaven's Mandate, the Eclipse of Heaven shield) and supplies for a few fights: 16 golden apples, 16 ender pearls, 32 wind
+charges, a totem, 32 golden carrots, 64 bottles o' enchanting, six healing, two swiftness and a fire resistance splash.
+The gear is bound to the hunt (`divineGear`): it can't be dropped, stored outside the Reliquary, framed or bundled, and
+it goes back in the Reliquary if they die to something that isn't a player.
 
-- **Z, use, or left click with the gem in your main hand or with an empty main hand and offhand gem** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
-- **V or Shift + right click** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
+The powers are in the player, with nothing to hold. The keys are Hypercrown's Move 1 and Move 4 (their gems are sealed), and
+cooldowns show above the hotbar. Divinitas is still in the mod, in the creative menu, but nothing gives it.
+
+- **Z** fires Sunline. Pull a visible enemy toward you or grapple solid terrain. Each charge recovers separately. A miss costs nothing.
+- **V** raises Gilded Ward. A frontal melee hit launches the attacker and grants two seconds of Speed I. Firing a chain into a foe during the ward lifts them and prevents jumping for five seconds. Either success consumes the ward and resets its cooldown.
 - **Aim down while airborne** and cast a terrain chain to slam on impact. Hold sneak before impact to rebound and refund the charge when available. You can still slam while the rebound recharges. Rebounds carry horizontal momentum. A normal grapple still carries fall risk.
-- **Sneak with Divinitas in the offhand** for Haste II and reversed melee knockback. Release sneak to push normally.
+- **Sneak** for Haste II and reversed melee knockback. Release sneak to push normally.
 
-| Test value | Current hunts | Legacy weakened saves |
-| --- | --- | --- |
-| Slam | 5-block radius | 3-block radius |
-| Rebound cooldown | 30 seconds | 60 seconds |
-| Sunline range and cooldown | 56 blocks, 10 seconds | 12 blocks, 18 seconds |
-| Ward window and cooldown | 1.5 seconds, 18 seconds | 1.5 seconds, 30 seconds |
-| Damage | None | None |
+Sunline reaches 56 blocks and has two charges of 10 seconds each; the ward lasts 1.5 seconds, 18 seconds apart; the slam
+reaches 5 blocks and its rebound is 30 seconds apart. None of them does damage.
 
-Slam launches nearby visible opponents and starts the combat timer in PvP. Death leaves the deadline unchanged. Environmental deaths keep the holder and powers intact. Heaven’s Mandate uses netherite sword stats. The first 20 lines use the quiet voice. Only the final two commands use the forceful voice. Both use 50 ms samples at their original pitch, with silence between lines. Beacon, breeze, trident and warden cues use the Blocks volume slider. There is no music. Live PvP balance testing is pending. No audio files required for this build.
+**Killed.** A player's kill ends the hunt. It counts whoever struck the blow, else the last player to hurt them, else the
+last player they fought within the combat timer, so a push into lava or the void counts, as do effects that name no one.
+Sparring bots, creative players and themselves don't. Someone wearing the crown can do it too. The killer and their
+teammates within `bountyRadius` (64) share the `bounty` (4 netherite ingots, 2 enchanted golden apples, 2 totems, 8
+diamond blocks, 16 golden apples, 64 bottles o' enchanting), kept for anyone offline. The fallen loses the blessing, the
+gear and what is left of the supplies, and picks a team.
 
-### What to playtest together
+**Survived.** They keep one piece of the gear, picked from a shelf (`/honored keep`), get the title
+"✦ Honored One" after their name in chat and the tab list for good, and pick a team (`/honored join <team>`). The gem they gave up
+doesn't come back either way. The next can start next season.
 
-- Enter with two people, leave one offline for Final Judgement, then verify the original gem is returned once. Check the team tablet during the arena and the World card after awakening.
-- Check that interrupting and restarting the ceremony keeps teams and items intact. Try a full inventory and a disconnect.
-- Fight at the last line. Compare a duel with Andrew to a coordinated three-player attack. Check line of sight behind a wall, cooldowns after reconnect and inheritance with a full backpack.
-- Test a crown kill and pedestal pickup with the contest enabled. Confirm another eligible player can recover the crown.
-- Check the visuals using your real server modpack. Other protection mods can still prevent PvP. The test client did not have Sodium, Iris or Entity Model Features loaded.
+**Off unless turned on:**
 
-The screenshots use a separate flat world, a creative test player, scripted arena kills and accelerated ceremony checkpoints. They verify the visuals and transitions. They cannot establish PvP balance.
+- `gemsBreak`: a dormant gem carried by someone the Honored One kills breaks, and they respawn at once. To mend it, hold
+  it with a beacon in the offhand, sneak and use the Forging Altar, and stay within five blocks for five seconds.
 
-Developer checks use `gradlew :wintersmp:runGameTestServer`, `gradlew :runGameTestServer` and
-`gradlew :wintersmp:runUiShots -PuiShotsOnly=honored`. The vanilla game test runner omits custom dimensions.
-The screenshot scenario checks the real dimension and validates arena completion, altar start, kit access and chain combos.
-When creating a fresh dev profile for screenshots, set `onboardAccessibility:false` in the isolated
-`wintersmp/run-uishots/options.txt` if the client stops on first launch. Regenerate the sword and fragment with
-`python wintersmp/tools/divinity.py` and Pillow. The gold artwork in `textures/divine/gems/divinitas.png` is the supplied original.
+The Eclipse of Heaven can be made by anyone: on a black banner, in a loom, a yellow vertical stripe, a yellow diamond, a
+black roundel, a white flower charge and a yellow border, then craft it onto a shield.
+
+Checked by GameTests (batch `winter_divine`) and `gradlew :wintersmp:runUiShots -PuiShotsOnly=trials` (the star, a real search for
+the shrine, the greeting, the book), `-PuiShotsOnly=vow` (a gem taken back, then given up) and `-PuiShotsOnly=honored` (the ruin,
+arena, ceremony, moves, survival and keepsake), in a real client. Not checked with real players: a kill, the balance of a
+hunt, the days passing, and Sodium or Iris.
 
 ## Teams
 
@@ -271,8 +357,9 @@ world, come enchanted and can only take Unbreaking and Mending besides:
 | Breach Mace | Breach IV | 1 minute | the Lost Vault |
 | The Final Verdict | all three | 20 seconds | the three, at the Forging Altar |
 
-After a smash the mace hits as a plain mace until its cooldown is over (shown on the hotbar), set by `maces.*`. They
-don't burn, and the tablet's Relics tab says who carries each.
+After a smash the mace hits as a plain mace, without its Breach too (Hypercrown's `breachOnlyOnSmash`), until its cooldown is over (shown on the hotbar), set by `maces.*`. They
+don't burn, and the tablet's Relics tab says who carries each. No smash takes more than 80% of a fully armoured player's
+full health (Hypercrown's `maceSmashCap`), The Final Verdict's included.
 
 **The Final Verdict** is made at Hypercrown's Forging Altar, as one of its rites: drop the three named maces and the
 Dragon Egg there. The minute-long ritual runs as for a forged weapon, and at the end the maces become The Final Verdict

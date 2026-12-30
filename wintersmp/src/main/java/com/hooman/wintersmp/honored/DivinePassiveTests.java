@@ -26,7 +26,7 @@ public final class DivinePassiveTests {
     private DivinePassiveTests() {}
 
     @GameTest(template = "test_floor", batch = "winter_divine_stance")
-    public static void offhandStance(GameTestHelper h) {
+    public static void sneakingStance(GameTestHelper h) {
         var p = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "divine_stance"));
         p.moveTo(h.absolutePos(new BlockPos(1, 2, 1)), 0, 0);
         var q = new DivineData.Entry(UUID.randomUUID(), ItemStack.EMPTY);
@@ -41,16 +41,13 @@ public final class DivinePassiveTests {
             d.chosen = p.getUUID();
             d.until = System.currentTimeMillis() + 60_000;
             p.setShiftKeyDown(true);
-            p.getInventory().setItem(40, Trials.token(q));
             d.phase = DivineData.Phase.CEREMONY;
             h.assertFalse(DivinePassives.active(p), "powers before awakening");
             d.phase = DivineData.Phase.HUNT;
-            p.getInventory().setItem(40, ItemStack.EMPTY);
-            p.getInventory().setItem(0, Trials.token(q));
-            h.assertFalse(DivinePassives.active(p), "main hand activated the offhand passive");
-            p.getInventory().setItem(40, Trials.token(new DivineData.Entry(UUID.randomUUID(), ItemStack.EMPTY)));
-            h.assertFalse(DivinePassives.active(p), "foreign gem in offhand");
-            p.getInventory().setItem(40, Trials.token(q));
+            h.assertTrue(DivinePassives.active(p), "sneaking is all it takes");
+            d.chosen = UUID.randomUUID();
+            h.assertFalse(DivinePassives.active(p), "someone else's hunt");
+            d.chosen = p.getUUID();
             p.getInventory().setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
             p.setOnGround(true);
             var stone = Blocks.STONE.defaultBlockState();
@@ -93,7 +90,7 @@ public final class DivinePassiveTests {
             target.knockback(.4, 0, -1);
             h.assertTrue(target.getDeltaMovement().z > 0, "reversed an unrelated ability");
             d.until = 0;
-            d.playedMs=DivineData.MIN_PLAY_MS;
+            d.playedMs=DivineData.minPlayMs();
             h.assertFalse(DivinePassives.active(p), "expired stance");
         } finally {
             d.quests.remove(p.getUUID());

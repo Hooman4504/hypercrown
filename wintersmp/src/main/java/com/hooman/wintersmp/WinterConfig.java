@@ -20,6 +20,10 @@ public final class WinterConfig {
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> BLOCKED_MODS;
     public static final ModConfigSpec.IntValue WIND_BURST_COOLDOWN, DENSITY_COOLDOWN, BREACH_COOLDOWN, VERDICT_COOLDOWN;
 
+    public static final ModConfigSpec.BooleanValue HONORED, ONE_TRIAL_A_DAY, ALTAR_RUIN, GEMS_BREAK;
+    public static final ModConfigSpec.IntValue TRIAL_IDLE_DAYS, WARNING_MINUTES, HUNT_HOURS, HUNT_ONLINE_HOURS, BOUNTY_RADIUS;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> BOUNTY;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("combat");
@@ -81,6 +85,25 @@ public final class WinterConfig {
         BLOCKED_MODS = b.comment("Players with one of these mods can't join (operators can). By mod id; * stands for anything, and - and _ are the same.")
                 .defineListAllowEmpty("blockedMods", java.util.List.of("*freecam*", "*xray*", "tweakeroo", "wurst", "meteor-client", "liquidbounce"),
                         () -> "modid", o -> o instanceof String);
+        b.pop();
+        ALTAR_RUIN = b.comment("A new world builds a ruin round the Forging Altar at spawn. In a world that has its altar already, an operator can build it with /winter ruin.")
+                .define("altarRuin", true);
+        b.push("honoredOne");
+        HONORED = b.comment("The Honored One: once a season, one player with a mace can take on five trials and then be hunted by everyone. Off, no one can start the trials; a hunt already on goes on.")
+                .define("enabled", true);
+        ONE_TRIAL_A_DAY = b.comment("At most one trial is finished each real day (by the server's clock).").define("oneTrialADay", true);
+        TRIAL_IDLE_DAYS = b.comment("Only one player can be on the trials at a time. If they finish none for this many real days they lose their place. The gem they gave is not returned. 0 for never.")
+                .defineInRange("idleDays", 7, 0, 365);
+        WARNING_MINUTES = b.comment("After the last trial, how long the player alone knows before the hunt begins by itself.").defineInRange("warningMinutes", 30, 1, 24 * 60);
+        HUNT_HOURS = b.comment("How long the hunt lasts, in real hours.").defineInRange("huntHours", 48, 1, 24 * 30);
+        HUNT_ONLINE_HOURS = b.comment("How many of those hours the Honored One must be online; the hunt goes on until they have been.").defineInRange("onlineHours", 12, 0, 24 * 30);
+        BOUNTY = b.comment("What whoever kills the Honored One and their teammates nearby share, as \"item count\".")
+                .defineListAllowEmpty("bounty", java.util.List.of("minecraft:netherite_ingot 4", "minecraft:enchanted_golden_apple 2",
+                        "minecraft:totem_of_undying 2", "minecraft:diamond_block 8", "minecraft:golden_apple 16", "minecraft:experience_bottle 64"),
+                        () -> "minecraft:diamond 1", o -> o instanceof String);
+        BOUNTY_RADIUS = b.comment("How near the kill a teammate must be to share it, in blocks.").defineInRange("bountyRadius", 64, 0, 1024);
+        GEMS_BREAK = b.comment("A dormant gem carried by someone the Honored One kills breaks, and takes a beacon at the Forging Altar to mend.")
+                .define("gemsBreak", false);
         b.pop();
         SPEC = b.build();
     }

@@ -44,10 +44,13 @@ neoForge {
         // Screenshots through Hypercrown's UI shots tool: gradlew :wintersmp:runUiShots (its "winter" section).
         uiShots {
             client()
-            gameDirectory = project.file('run-uishots')
+            // Each land in its own folder, and the trials and the watch too, so several can run at once.
+            gameDirectory = project.file(project.findProperty('uiShotsSeed') ? "run-uishots/land${project.findProperty('uiShotsSeed')}" : project.findProperty('uiShotsOnly') in ['trials', 'vow', 'watch', 'dialogue'] ? "run-uishots/${project.findProperty('uiShotsOnly')}" : 'run-uishots')
             programArguments.addAll '--username', 'UiShots', '--width', '1920', '--height', '1080'
             systemProperty 'hypercrown.uiShots', '2'
             systemProperty 'hypercrown.uiShotsOnly', project.findProperty('uiShotsOnly') ?: 'winter'
+            // A world of real land with this seed, in place of the flat one.
+            if (project.findProperty('uiShotsSeed')) systemProperty 'hypercrown.uiShotsSeed', project.findProperty('uiShotsSeed')
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

@@ -20,7 +20,7 @@ import java.util.*;
 public final class ReliquaryItem extends Item {
     public ReliquaryItem(Properties props) { super(props); }
 
-    static final class Vault extends SimpleContainer {
+    public static final class Vault extends SimpleContainer {
         final DivineData data;
 
         Vault(DivineData data) {
@@ -34,7 +34,7 @@ public final class ReliquaryItem extends Item {
                     && player.isAlive() && !player.isSpectator();
         }
 
-        @Override public boolean canPlaceItem(int slot,ItemStack item) { return !DivineRules.bound(item); }
+        @Override public boolean canPlaceItem(int slot,ItemStack item) { return !DivineRules.bound(item) || DivineRules.gear(item); }
     }
 
     static ItemStack key(DivineData.Entry entry) {
@@ -64,7 +64,7 @@ public final class ReliquaryItem extends Item {
 
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,List<Component> lines,TooltipFlag flag) {
         lines.add(Component.literal("Use to open  •  Bound to the Honored One").withColor(0xffcc55));
-        lines.add(Component.literal("The remaining supplies follow Divinitas.").withColor(0xe6d3aa));
+        lines.add(Component.literal("Its gear is yours for the hunt. Outlast it to keep one piece.").withColor(0xe6d3aa));
     }
 
     static void reconcile(ServerPlayer p,DivineData d,boolean recover) {
@@ -105,18 +105,6 @@ public final class ReliquaryItem extends Item {
             d.setDirty();
         }
         if(pending.isEmpty()) d.leftovers.remove(id);
-    }
-
-    static void retire(DivineData d) {
-        if(d.vault==null) return;
-        var vault=d.vault;
-        d.vault=null;
-        d.pendingKey=false;
-        for(int i=0;i<vault.getContainerSize();i++) {
-            var stack=vault.removeItemNoUpdate(i);
-            if(!stack.isEmpty()) d.leftovers.computeIfAbsent(d.chosen,ignored->new ArrayList<>()).add(stack);
-        }
-        d.setDirty();
     }
 
     static void save(DivineData d,CompoundTag tag,HolderLookup.Provider registry) {

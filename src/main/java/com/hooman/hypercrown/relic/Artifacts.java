@@ -97,7 +97,7 @@ public final class Artifacts {
     }
 
     private static void say(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable("message.hypercrown.artifact." + key, args).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        player.displayClientMessage(Component.translatable("message.hypercrown.artifact." + key, args).withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
     private static void announce(MinecraftServer server, String key, Object... args) {
@@ -248,7 +248,7 @@ public final class Artifacts {
             p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 0.6f);
         }
         say(player, "mirror", other.getDisplayName());
-        other.displayClientMessage(Component.translatable("message.hypercrown.artifact.mirror_other", player.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        other.displayClientMessage(Component.translatable("message.hypercrown.artifact.mirror_other", player.getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
         return true;
     }
 

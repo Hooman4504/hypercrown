@@ -4,6 +4,7 @@
   "package": "com.hooman.hypercrown.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CombatRulesMixin",
     "EntityMixin",
     "ItemEntityAccessor",
     "ItemEntityMixin",

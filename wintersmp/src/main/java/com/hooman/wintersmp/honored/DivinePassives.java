@@ -13,17 +13,13 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.function.BooleanSupplier;
 
-/** The hunt's offhand stance. Read Shift at the instant of each hit, independently of Haste. */
+/** The hunt's stance, while they sneak. Read Shift at the instant of each hit, independently of Haste. */
 @EventBusSubscriber(modid = WinterSmp.MODID)
 public final class DivinePassives {
     private DivinePassives() {}
 
     public static boolean active(Player player) {
-        if (!(player instanceof ServerPlayer p) || !p.isShiftKeyDown()) return false;
-        var gem = p.getOffhandItem();
-        if (!(gem.getItem() instanceof DivinityItem) || gem.getCount() != 1) return false;
-        var d = DivineData.get(p.server);
-        return DivineMoves.equipped(p, d) && Trials.belongs(gem, d.quests.get(p.getUUID()));
+        return player instanceof ServerPlayer p && p.isShiftKeyDown() && DivineMoves.able(p, DivineData.get(p.server));
     }
 
     @SubscribeEvent

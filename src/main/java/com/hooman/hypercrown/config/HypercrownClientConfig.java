@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class HypercrownClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue SHADER_EFFECTS, SCREEN_EFFECTS, IMPACT_FRAMES, ICE_WEAPONS_WITH_SHADER_PACKS;
-    public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS;
+    public static final ModConfigSpec.DoubleValue FLASH_INTENSITY, CAMERA_SHAKE, EFFECT_BRIGHTNESS, DIALOGUE_CLICK;
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
     public static final ModConfigSpec.BooleanValue CROWN_AURA_FIRST_PERSON, CROWN_GEM_BAR, GEM_STANDS, GEM_AURAS, TRIM_BLOOM;
 
@@ -52,6 +52,9 @@ public final class HypercrownClientConfig {
         b.comment("Neon armor trims (put on at a smithing table with a Glow Ink Sac).").push("trims");
         TRIM_BLOOM = b.comment("Draw a glow (bloom) around neon trims. Off, they still light up. Always off while an Iris shader pack is in use.")
                 .define("trimBloom", true);
+        b.pop();
+        b.comment("Messages to you alone, above the hotbar.").push("dialogue");
+        DIALOGUE_CLICK = b.comment("Volume of the click as one appears (0 = none).").defineInRange("clickVolume", 0.5, 0.0, 1.0);
         b.pop();
         SPEC = b.build();
     }

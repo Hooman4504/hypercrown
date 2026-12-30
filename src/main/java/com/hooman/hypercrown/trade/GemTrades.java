@@ -121,7 +121,7 @@ public final class GemTrades {
         List<Request> theirs = REQUESTS.computeIfAbsent(to.getUUID(), k -> new ArrayList<>());
         theirs.removeIf(r -> r.from().equals(from.getUUID()));
         theirs.add(new Request(from.getUUID(), to.getUUID(), now(from.getServer()) + REQUEST_SECONDS * 20L));
-        from.sendSystemMessage(Component.translatable("message.hypercrown.trade.sent", to.getDisplayName(), REQUEST_SECONDS).withStyle(ChatFormatting.GRAY));
+        from.sendSystemMessage(Component.translatable("message.hypercrown.trade.sent", to.getDisplayName(), REQUEST_SECONDS).withStyle(ChatFormatting.GRAY), true);
         String name = from.getGameProfile().getName();
         MutableComponent yes = button("message.hypercrown.trade.accept_button", "/trade accept " + name, ChatFormatting.GREEN);
         MutableComponent no = button("message.hypercrown.trade.deny_button", "/trade deny " + name, ChatFormatting.RED);
@@ -166,9 +166,9 @@ public final class GemTrades {
         Request request = from == null ? only(to) : find(to.getUUID(), from.getUUID());
         if (request == null) return fail(to, "message.hypercrown.trade.no_request", Component.empty()) ? 1 : 0;
         remove(request);
-        to.sendSystemMessage(Component.translatable("message.hypercrown.trade.denied_you").withStyle(ChatFormatting.GRAY));
+        to.sendSystemMessage(Component.translatable("message.hypercrown.trade.denied_you").withStyle(ChatFormatting.GRAY), true);
         ServerPlayer asker = to.getServer().getPlayerList().getPlayer(request.from());
-        if (asker != null) asker.sendSystemMessage(Component.translatable("message.hypercrown.trade.denied", to.getDisplayName()).withStyle(ChatFormatting.GRAY));
+        if (asker != null) asker.sendSystemMessage(Component.translatable("message.hypercrown.trade.denied", to.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
         return 1;
     }
 
@@ -179,12 +179,12 @@ public final class GemTrades {
         }
         boolean any = false;
         for (List<Request> list : REQUESTS.values()) any |= list.removeIf(r -> r.from().equals(player.getUUID()));
-        player.sendSystemMessage(Component.translatable(any ? "message.hypercrown.trade.withdrawn" : "message.hypercrown.trade.nothing").withStyle(ChatFormatting.GRAY));
+        player.sendSystemMessage(Component.translatable(any ? "message.hypercrown.trade.withdrawn" : "message.hypercrown.trade.nothing").withStyle(ChatFormatting.GRAY), true);
         return any ? 1 : 0;
     }
 
     private static boolean fail(ServerPlayer player, String key, Object... args) {
-        player.sendSystemMessage(Component.translatable(key, args).withStyle(ChatFormatting.RED));
+        player.sendSystemMessage(Component.translatable(key, args).withStyle(ChatFormatting.RED), true);
         return false;
     }
 
@@ -244,7 +244,7 @@ public final class GemTrades {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) continue;
             PacketDistributor.sendToPlayer(player, TradeStatePayload.CLOSED);
-            if (key != null) player.sendSystemMessage(Component.translatable(key, who == null ? Component.empty() : who.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            if (key != null) player.sendSystemMessage(Component.translatable(key, who == null ? Component.empty() : who.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
         }
     }
 
@@ -327,7 +327,7 @@ public final class GemTrades {
             ServerPlayer other = player == a ? b : a;
             PacketDistributor.sendToPlayer(player, TradeStatePayload.CLOSED);
             player.sendSystemMessage(Component.translatable("message.hypercrown.trade.done",
-                    player.getInventory().getItem(player == a ? trade.slotA : trade.slotB).getHoverName(), other.getDisplayName()).withStyle(ChatFormatting.GREEN));
+                    player.getInventory().getItem(player == a ? trade.slotA : trade.slotB).getHoverName(), other.getDisplayName()).withStyle(ChatFormatting.GREEN), true);
             player.playNotifySound(SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);
         }
         return true;
@@ -358,7 +358,7 @@ public final class GemTrades {
                     it.remove();
                     ServerPlayer from = server.getPlayerList().getPlayer(r.from()), to = server.getPlayerList().getPlayer(r.to());
                     if (from != null) from.sendSystemMessage(Component.translatable("message.hypercrown.trade.expired",
-                            to == null ? Component.literal("?") : to.getDisplayName()).withStyle(ChatFormatting.GRAY));
+                            to == null ? Component.literal("?") : to.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
                 }
                 if (list.isEmpty()) lists.remove();
             }

@@ -362,12 +362,15 @@ public final class SparringBotTests {
         });
     }
 
-    /** An attribute swapper hits with its mace (swapped to on the tick it hits) and is back on its sword after. */
+    /** With Breach on every hit, an attribute swapper hits with its mace (swapped to on the tick it hits). */
     @GameTest(template = "test_floor", batch = "sparring_bots_swap", timeoutTicks = 200)
     public static void aSwapBotHitsWithItsMace(GameTestHelper helper) {
         Vec3 at = arena(helper, 8);
         Husk husk = husk(helper, at.add(0, 0, 4));
         SparringBot bot = bot(helper, at, BotSkill.PRO, BotKit.SWAP, List.of(), husk);
+        var always = com.hooman.hypercrown.config.HypercrownConfig.BREACH_ONLY_ON_SMASH;
+        boolean before = always.get();
+        always.set(false);
         float[] last = {400};
         helper.onEachTick(() -> {
             if (husk.getHealth() >= last[0]) return;
@@ -376,10 +379,11 @@ public final class SparringBotTests {
             boolean mace = bot.getMainHandItem().getItem() instanceof net.minecraft.world.item.MaceItem;
             SparringBots.remove(bot);
             husk.discard();
+            always.set(before);
             helper.assertTrue(mace, "its hit wasn't swapped to the mace");
             helper.succeed();
         });
-        helper.runAtTickTime(195, () -> { SparringBots.remove(bot); husk.discard(); });
+        helper.runAtTickTime(195, () -> { SparringBots.remove(bot); husk.discard(); always.set(before); });
     }
 
     /** A TNT carter lays a rail at its target's feet, sets a cart on it and lights it: it hurts, but breaks nothing. */

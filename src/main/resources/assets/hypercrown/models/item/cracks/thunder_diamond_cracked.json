@@ -1,1 +1,1 @@
-{"parent": "minecraft:item/generated", "textures": {"layer0": "hypercrown:item/thunder_diamond", "layer1": "hypercrown:item/cracks/cracked"}}
+{"parent": "hypercrown:item/held_gem", "textures": {"layer0": "hypercrown:item/thunder_diamond", "layer1": "hypercrown:item/cracks/cracked"}}

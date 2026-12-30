@@ -53,7 +53,8 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue SHADOWSTALK_SECONDS, SHADOWSTALK_COOLDOWN_MAX, SHADOWSTALK_WATCH_RADIUS, ESCAPE_LOCK_SECONDS;
     public static final ModConfigSpec.DoubleValue SHADOWSTALK_STOP_RESISTANCE, REAP_HEALTH_SHARE, EARLY_ULTIMATE_SCALE;
     public static final ModConfigSpec.IntValue REAP_TOTEMS;
-    public static final ModConfigSpec.BooleanValue FORGED_WEAPONS_FULL_POWER, UNIQUE_NETHERITE_ARMOR, WEAPON_QUESTS, WEAK_UNTIL_NETHER;
+    public static final ModConfigSpec.DoubleValue MACE_SMASH_CAP;
+    public static final ModConfigSpec.BooleanValue FORGED_WEAPONS_FULL_POWER, BREACH_ONLY_ON_SMASH, UNIQUE_NETHERITE_ARMOR, WEAPON_QUESTS, WEAK_UNTIL_NETHER;
     public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS, REAP_MISS_COOLDOWN, ZERO_HOOK_MISS_COOLDOWN, ZERO_HOOK_WAVE_COOLDOWN, ZERO_HOOK_RANGE;
     public static final ModConfigSpec.IntValue HYPERWARP_LIMIT;
     public static final ModConfigSpec.DoubleValue TRUE_ORBITAL_DAMAGE;
@@ -178,6 +179,11 @@ public final class HypercrownConfig {
                 "first damage (up to 26) and every move: Meltdown, the fireball on hit, Time Collapse, Frostmaw's ice wave, the Tectonic",
                 "Breaker's quake, comets and supernovas, the Diamondback's Stages III and IV, and the black hole tearing up blocks.")
                 .define("forgedWeaponsFullPower", false);
+        BREACH_ONLY_ON_SMASH = b.comment("A mace's Breach cuts through armour only when it smashes (a fall of more than 1.5 blocks). false: on every hit, as in",
+                "the game, so a sword swapped for a Breach mace on the tick it hits does about double damage to full netherite.")
+                .define("breachOnlyOnSmash", true);
+        MACE_SMASH_CAP = b.comment("The most one mace smash takes from a player wearing all four pieces of armour, as a share of their full health (absorption",
+                "hearts come off it first). 0.8 leaves 2 of 10 hearts. 1: no limit.").defineInRange("maceSmashCap", 0.8, 0.05, 1);
         WEAPON_QUESTS = b.comment("Forged weapons are made at the Forging Altar by spawn, after their questline (a journey, a gathering and a",
                 "deed) and a 60-second ritual, and the Crown Forge no longer makes them. false: the Crown Forge makes them as before.")
                 .define("weaponQuests", true);

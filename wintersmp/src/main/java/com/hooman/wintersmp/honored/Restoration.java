@@ -9,7 +9,6 @@ import com.hooman.wintersmp.network.DivineFx;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,12 +62,12 @@ final class Restoration {
         if(!pos.equals(WeaponQuestData.get(p.server).altar()) || !p.isShiftKeyDown()
                 || !GemQuality.broken(gem)) return false;
         if(!valid(p,pos,gem)) {
-            p.sendSystemMessage(Component.literal("Hold your broken stone and carry a beacon in your offhand."));
+            p.sendSystemMessage(Honored.msg("restore.hold"),true);
             return true;
         }
         var active=rites.computeIfAbsent(p.server,key->new HashMap<>());
         if(active.putIfAbsent(p.getUUID(),new Rite(p.getUUID(),pos.immutable(),gem.copy(),p.server.getTickCount()+100))==null)
-            p.sendSystemMessage(Component.literal("Stand by the altar for five seconds. Keep both offerings in hand."));
+            p.sendSystemMessage(Honored.msg("restore.stand"),true);
         return true;
     }
 
@@ -90,7 +89,7 @@ final class Restoration {
             if(p==null) return true;
             var pos=rite.altar;
             if(!valid(p,pos,rite.gem)) {
-                p.sendSystemMessage(Component.literal("The ritual was interrupted. Your beacon is safe."));
+                p.sendSystemMessage(Honored.msg("restore.stopped"),true);
                 return true;
             }
             int left=rite.finish-server.getTickCount();
@@ -103,7 +102,7 @@ final class Restoration {
             GemQuality.set(gem,GemQuality.PRISTINE);
             p.getOffhandItem().shrink(1);
             p.serverLevel().playSound(null,pos,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,1,1);
-            p.sendSystemMessage(Component.literal("The altar has restored your stone."));
+            p.sendSystemMessage(Honored.msg("restore.done"),true);
             return true;
         });
     }

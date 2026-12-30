@@ -321,6 +321,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HypercrownMod.id("ability_hud"), CrownHud::render);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE, HypercrownMod.id("dialogue"), Dialogue::render);
         event.registerAboveAll(HypercrownMod.id("crown_intro"), CrownIntro::render);
         event.registerAboveAll(HypercrownMod.id("hyperwarp"), HyperwarpClient::render);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, HypercrownMod.id("gem_hud"), GemHud::render);

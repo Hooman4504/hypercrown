@@ -3,54 +3,42 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
-## 0.2.0-honored.7 (local test build)
+## Unreleased (0.2.0)
 
-- Downward airborne chains slam on landing. Sneak to add a lower rebound and refund a charge when ready.
-- Extended the tether and its reach. Shift-use raises a larger ward. Adjusted both held gem angles.
+**The Honored One** (stage 3). Once a season, one player with a mace can become the one everyone hunts.
 
-## 0.2.0-honored.6 (local test build)
+- **The star**: get a mace, and something appears in the sky that only you can see. Follow it or don't. It fades after a week
+  of play, and comes back a few days later.
+- **The Divine Powers** wait where it leads, about 4,000 blocks out. Drop your bound gem there to promise that you are worthy.
+  Let go at any time by holding Sneak for three seconds, or walk away and keep it; the longer you wait, the more of the seven
+  have something to say. Let go, and they drain it until it goes off, and only just hold it in. Then they drop you the trials' book. Once given it is never returned. Away from the shrine they only watch: now and then, faintly, in the distance.
+- **The trials**: five of them, at most one a day, told in a book. One player at a time, and no one else is told. Give up
+  with `/honored abandon`.
+- **The warning**: after the last trial only you know, for 30 minutes. Then the hunt begins wherever you are, or call
+  everyone to the Forging Altar for the ceremony first.
+- **The hunt**: 48 hours, 12 of them online. You leave your team, your name turns gold, the tablet shows you to 64
+  blocks, and everyone is told when you come and go. You get a set of gear and supplies in the Solar Reliquary, a grapple
+  (Sunline), a parry (Gilded Ward) and a slam. The powers are yours, with nothing to hold.
+- **If you're killed** by a player, however they did it, the hunt ends: they and their teammates nearby share a bounty,
+  and you pick a team. **If you last**, you keep one piece of the gear and a title for good.
+- Everything can be set under `honoredOne`, and turned off there. One extra is off to begin with: gems that break when the
+  Honored One kills their owner.
+- Operators: `/winter honored shrine|release|cancel`, and for testing `nextday` (skip the daily wait), `awaken` (straight to
+  the awakening) and `end` (call the hunt off).
 
-- Added a projection of the surrendered gem, a gold sky and seven Divine Powers to the oath. The audio comes from the supplied clips and Minecraft.
-- Changed the shape and shading of held Divinitas. Heaven’s Mandate has a dimensional hilt and a raised ivory blade.
-- Gold trims persist from the start of the ceremony. The winner gets one enchanted netherite set without Thorns. Previous equipment moves to inventory.
+**Messages** meant for you alone no longer jump between chat and the hotbar. They come in above the hotbar with a click and move
+the earlier ones up. The Divine Powers' lines do the same, in their own voice.
 
-## 0.2.0-honored.5 (local test build)
+**The Divine Powers' voice**: a classical font whose colours move, pauses that follow the punctuation, and a softer, more ethereal
+sound. Their body is a line of seven lights that never keeps its shape. They speak as one, but Hate, Love, Happiness, Honor, Sorrow, Shock or Dread can come forward with a colour, pitch and
+pace of its own. The stone in the ruin waits before its second line.
 
-- The oath projects gold Divinitas after a verified gem exchange. The projection cannot be picked up.
-- Added two chain charges, a ward combo, a diving slam and rebound, and a hotbar cooldown display.
-- Sneaking with offhand Divinitas grants Haste II and pulls melee targets. Updated the hand model.
-- Added checks for a failed oath, a repeated exchange and duplicate copies in private storage.
+**The ruin.** New worlds build a ruined stone rotunda round the Forging Altar at spawn.
 
-## 0.2.0-honored.4 (local test build)
-
-- Added raised facets to Divinitas and changed its hand angle and lighting.
-- Added Sunline, Gilded Ward and a crouch landing combo with Divine Pulse. The hunt journal shows cooldowns.
-- Expanded the playtest with ability checks and a scripted pull against a zombie.
-
-## 0.2.0-honored.3 (local test build)
-
-- Use one gold Divinitas from the oath through the hunt. Old gem IDs resolve to Divinitas on load.
-- Preserve the same gem at awakening. Keep the existing armor trim sequence and unlock Divine Pulse during the hunt.
-- Check Creative slot moves against the player's quest. Wait for inventory close, login or respawn to replace missing gems in Creative. Remove duplicate, foreign and expired copies.
-
-## 0.2.0-honored.2 (local test build)
-
-- Added a rebindable quest journal with inventory checks, shrine directions, arena entry and awakening controls. Update both client and server.
-- Added a shrine near spawn when the terrain permits, arena progress and an assembly countdown.
-- Added depth to the four gems and adjusted their position in hand. Fixed duplicate checks while moving a gem.
-- Anchored the host during the speech and added two particle pulses around the altar.
-
-## 0.2.0-honored.1 (local test build)
-
-- Added a five-trial race, a separate Divine Arena, bound gems, four transformation stages and a manual altar event.
-- Kept the four supplied PNGs intact. A custom item model draws the gem outlines without rectangular backdrops.
-- Restored the speech's line breaks and word colours. Small text types above the hotbar with pitched speech sounds.
-- Added a packing reminder, candidate-only altar activation, five-minute summons, orbiting stars, vanilla trim visuals, halo and finale knockback.
-- Stabilized the lift and landing. The seven stars fan out around the host before converging.
-- Seven stars surround a white light. The quiet voice switches to a stronger one for the final two commands. Both use fixed-pitch excerpts from the supplied clip. The remaining cues use vanilla beacon, breeze, trident and warden events.
-- Added the hunt, the tablet card, Heaven’s Mandate, Divine Pulse and a lasting penalty after death.
-- Added an isolated screenshot scenario and tests. See the design document for provisional balance values.
-- Requires Hypercrown 0.10.1-honored.1. Music and multiplayer balance testing are pending.
+- Its columns wake in the gems' colours during a ritual or the Honored One's ceremony, and go dark after.
+- Somewhere there is a way down, and a book, *The Beginning*, waiting below. Two more by the same author are in stronghold libraries.
+- It can't be broken or built in. `/winter ruin confirm` builds it in a world that has its altar already; `altarRuin` in the
+  settings turns it off for new ones.
 
 ## Unreleased (0.1.0)
 

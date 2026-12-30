@@ -25,24 +25,30 @@ public final class DivineScene {
     public static void receive(ManifestPayload p) {
         scene = p.tick() == CLEAR ? null : p;
         at = Combat.ClientClock.now();
+        if (scene == null) DivineDialogue.silence();
     }
-    static void clear() { scene = null; }
+    static void clear() {
+        scene = null;
+        DivineDialogue.silence();
+    }
     public static int tick() {
         if (scene == null) return CLEAR;
         int t = scene.tick() + (int)(Combat.ClientClock.now() - at);
         return scene.tick() < END ? Math.min(END-1,t) : t;
     }
+    /** Whether this client's own player is the Honored One, with their powers awake. */
+    static boolean hosting() {
+        var p=Minecraft.getInstance().player;
+        return p!=null && scene!=null && tick()>=END && p.getUUID().equals(scene.host()) && p.isAlive() && !p.isSpectator();
+    }
+
     public static boolean shown(Player p) {
         return scene!=null && tick()>=GATHER && p.getUUID().equals(scene.host()) && !p.isInvisible() && !p.isSpectator();
     }
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.options.hideGui) DivineEffects.overlay(g);
-        if (scene == null || mc.player == null || mc.options.hideGui) return;
-        int t = tick();
-        if (t >= END + 80) return;
-        DivineDialogue.draw(g, mc, t);
+        if (!mc.options.hideGui) VowScene.overlay(g);
     }
 
 

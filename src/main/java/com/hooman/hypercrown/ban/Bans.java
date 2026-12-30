@@ -476,7 +476,7 @@ public final class Bans {
             }
         };
         if (refusal != null) {
-            player.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), false);
+            player.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
             sync(player, false, refusal.copy().withStyle(ChatFormatting.RED));
         } else {
             sync(player, false, Component.translatable(action.kind() == BanAction.Kind.VOTE

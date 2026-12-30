@@ -98,8 +98,9 @@ public final class UiShots {
     private static void createWorld(Minecraft mc) {
         LevelSettings settings = new LevelSettings("uishots_" + System.currentTimeMillis(), GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
                 new GameRules(), WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(1983L, false, false),
-                registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+        String seed = System.getProperty("hypercrown.uiShotsSeed"); // Real land, for what is built on it.
+        mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(seed == null ? 1983L : Long.parseLong(seed), seed != null, false),
+                registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(seed == null ? WorldPresets.FLAT : WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
     }
 
     /** Runs on the integrated server, with the shooting player. */
@@ -3722,6 +3723,40 @@ public final class UiShots {
         }), 2);
     }
 
+    /** Gems in the hand: in first person beside a vanilla diamond, then on the character from the front, both sides and behind. */
+    private static void heldGemShots() {
+        int[] stand = {0};
+        act(mc -> {
+            mc.setScreen(null);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            server(mc, player -> player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 0));
+        }, 40);
+        java.util.function.BiConsumer<String, java.util.function.Supplier<ItemStack[]>> shots = (name, items) -> {
+            step("held_" + name, mc -> {
+                mc.setCameraEntity(mc.player); mc.options.hideGui = false;
+                server(mc, player -> {
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, items.get()[0]);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, items.get()[1]);
+                });
+            }, 25);
+            Object[][] views = {{"front", new Vec3(0, 0.1, 2)}, {"right", new Vec3(-2, 0.1, 0.4)}, {"left", new Vec3(2, 0.1, 0.4)}, {"angle", new Vec3(-1.4, 0.6, 1.6)}};
+            for (Object[] view : views) {
+                act(mc -> { mc.options.hideGui = true;
+                    Vec3 at = mc.player.position().add(0, 0.9, 0);
+                    fixedCamera(mc, stand, at.add((Vec3) view[1]).subtract(0, 1.78, 0), at);
+                }, 6);
+                step("held_" + name + "_" + view[0], mc -> {
+                    var camera = mc.level.getEntity(stand[0]);
+                    if (camera != null) mc.setCameraEntity(camera);
+                }, 4);
+            }
+        };
+        shots.accept("vanilla", () -> new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.DIAMOND), new ItemStack(net.minecraft.world.item.Items.DIAMOND)});
+        shots.accept("thunder", () -> new ItemStack[]{new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(CatastropheGem.THUNDER_DIAMOND).get()),
+                new ItemStack(ModRegistries.CATASTROPHE_GEMS.get(CatastropheGem.APOCALYPTIC_RUBY).get())});
+        act(mc -> { mc.setCameraEntity(mc.player); mc.options.hideGui = false; }, 1);
+    }
+
     /** Lightning Rush, Speedblitz and Overdrive, each by a bot seen from the side, then as the wearer sees it. */
     private static void thunderShots() {
         var RUSH = com.hooman.hypercrown.ability.Ability.LIGHTNING_RUSH;
@@ -4575,6 +4610,11 @@ public final class UiShots {
         // ("atomicwearer": only that last part.)
         if (only.equals("atomic") || only.equals("atomicwearer")) {
             atomicShots(only.equals("atomicwearer"));
+            return;
+        }
+        // -Dhypercrown.uiShotsOnly=heldgems: how gems sit in the hand, in first person and on the character, beside a vanilla diamond.
+        if (only.equals("heldgems")) {
+            heldGemShots();
             return;
         }
         // -Dhypercrown.uiShotsOnly=thunder: the Thunder Diamond's moves, played by a bot seen from the side and by the player.

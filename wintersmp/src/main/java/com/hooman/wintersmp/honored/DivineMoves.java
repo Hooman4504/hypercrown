@@ -16,7 +16,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -42,43 +41,25 @@ public final class DivineMoves {
     static int chainSeconds(DivineData d) { return d.weakened?18:10; }
     static int wardSeconds(DivineData d) { return d.weakened?30:18; }
 
-    static String instructions(DivineData d) {
-        return "Hold Divinitas in either hand. Move 1 pulls foes or grapples terrain ("+range(d)
-                +" blocks). Aim down in air to slam. Sneak to rebound. Sneak-use to parry.";
-    }
-
-    private static String timer(String name,long until) {
-        return "\n"+(until<=System.currentTimeMillis()?"+"+name+"  Ready":"-"+name+"  "+Journal.time(until));
-    }
-
-    static String timers(DivineData d) {
-        return timer("Chain I",d.chainReady)+timer("Chain II",d.secondReady)+timer("Gilded Ward",d.wardReady)+timer("Bounce",d.pulseReady);
-    }
-
-    private static boolean bound(ItemStack stack,DivineData.Entry q) {
-        return stack.getItem() instanceof DivinityItem && stack.getCount()==1 && Trials.belongs(stack,q);
-    }
-
-    static boolean equipped(ServerPlayer p,DivineData d) {
-        if(p==null || !p.isAlive() || p.isSpectator() || p.isSleeping() || d.phase!=DivineData.Phase.HUNT
-                || !d.host(p.getUUID()) || d.complete(System.currentTimeMillis())) return false;
-        var q=d.quests.get(p.getUUID());
-        return bound(p.getMainHandItem(),q) || bound(p.getOffhandItem(),q);
+    /** Whether the Divine Powers' strength is theirs to use now. It is in them: there is nothing to hold. */
+    static boolean able(ServerPlayer p,DivineData d) {
+        return p!=null && p.isAlive() && !p.isSpectator() && !p.isSleeping() && d.phase==DivineData.Phase.HUNT
+                && d.host(p.getUUID()) && !d.complete(System.currentTimeMillis());
     }
 
     private static void hint(ServerPlayer p,String text) {
-        p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.GOLD),true);
+        p.displayClientMessage(Component.translatable("divine.wintersmp.hint",text).withStyle(ChatFormatting.GOLD),true);
     }
 
     public static void cast(ServerPlayer p,boolean parry) {
         var d=DivineData.get(p.server);
         int tick=p.server.getTickCount();
-        if(!equipped(p,d) || tick<d.nextInput) return;
+        if(!able(p,d) || tick<d.nextInput) return;
         d.nextInput=tick+2;
         long now=System.currentTimeMillis();
         long ready=parry?d.wardReady:Math.min(d.chainReady,d.secondReady);
         if(ready>now) {
-            hint(p,(parry?"Gilded Ward":"Sunline")+"  •  "+Journal.time(ready));
+            hint(p,(parry?"Gilded Ward":"Sunline")+"  •  "+Honored.time(ready));
             return;
         }
         if(parry) {
@@ -191,7 +172,7 @@ public final class DivineMoves {
     }
 
     static void tick(ServerPlayer p,DivineData d) {
-        if(!equipped(p,d)) { d.clearMoves(); return; }
+        if(!able(p,d)) { d.clearMoves(); return; }
         int tick=p.server.getTickCount();
         if(tick>=d.wardEnd) d.wardEnd=0;
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
@@ -262,7 +243,7 @@ public final class DivineMoves {
     public static void parry(LivingIncomingDamageEvent e) {
         if(!(e.getEntity() instanceof ServerPlayer p) || e.getAmount()<=0) return;
         var d=DivineData.get(p.server);
-        if(d.wardEnd<=p.server.getTickCount() || !equipped(p,d)) return;
+        if(d.wardEnd<=p.server.getTickCount() || !able(p,d)) return;
         var hit=e.getSource();
         if(!(hit.is(DamageTypes.PLAYER_ATTACK) || hit.is(DamageTypes.MOB_ATTACK)
                 || hit.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return;
@@ -283,6 +264,6 @@ public final class DivineMoves {
         d.setDirty();
         p.serverLevel().sendParticles(ParticleTypes.END_ROD,p.getX(),p.getY()+1,p.getZ(),18,.45,.45,.45,.08);
         p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.SHIELD_BLOCK,SoundSource.PLAYERS,.85f,1.3f);
-        hint(p,"Parried  •  Speed I  •  Sunline "+Journal.time(d.chainReady));
+        hint(p,"Parried  •  Speed I  •  Sunline "+Honored.time(d.chainReady));
     }
 }

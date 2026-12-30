@@ -112,7 +112,7 @@ public final class SoulShards {
         int left = SoulShardItem.whispers(stack) - 1;
         if (left <= 0) {
             stack.shrink(1);
-            player.displayClientMessage(Component.translatable("message.hypercrown.soul.crumbled", owner.name()).withStyle(ChatFormatting.GRAY), false);
+            player.displayClientMessage(Component.translatable("message.hypercrown.soul.crumbled", owner.name()).withStyle(ChatFormatting.GRAY), true);
         } else stack.set(com.hooman.hypercrown.registry.ModRegistries.SOUL_WHISPERS.get(), left);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.SCULK_CLICKING, SoundSource.PLAYERS, 1f, 0.6f);
         // The owner feels it: tracking is never silent.
@@ -140,11 +140,11 @@ public final class SoulShards {
         data.addSiphon(owner.id(), new OmenData.Siphon(-2, until, player.getUUID()));
         stack.shrink(1);
         player.displayClientMessage(Component.translatable("message.hypercrown.soul.siphoned", owner.name(), HypercrownConfig.SOUL_SIPHON_MINUTES.get())
-                .withStyle(ChatFormatting.DARK_RED), false);
+                .withStyle(ChatFormatting.DARK_RED), true);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2f, 0.8f);
         ServerPlayer target = player.getServer().getPlayerList().getPlayer(owner.id());
         if (target != null) {
-            target.displayClientMessage(Component.translatable("message.hypercrown.soul.siphoned_from", player.getDisplayName()).withStyle(ChatFormatting.RED), false);
+            target.displayClientMessage(Component.translatable("message.hypercrown.soul.siphoned_from", player.getDisplayName()).withStyle(ChatFormatting.RED), true);
             target.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1f, 0.5f);
             applySiphon(target);
         }
@@ -178,7 +178,7 @@ public final class SoulShards {
         stack.shrink(1);
         applySiphon(player);
         player.displayClientMessage(Component.translatable(worst != null ? "message.hypercrown.soul.reclaimed_gem" : "message.hypercrown.soul.reclaimed",
-                worst == null ? "" : worst.getHoverName()).withStyle(ChatFormatting.AQUA), false);
+                worst == null ? "" : worst.getHoverName()).withStyle(ChatFormatting.AQUA), true);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.5f, 1f);
         return true;
     }

@@ -310,7 +310,7 @@ public final class GemDuplicates {
         ServerPlayer player = online != null ? online : server.getPlayerList().getPlayer(owner);
         if (player != null)
             player.displayClientMessage(Component.translatable("message.hypercrown.gem.duplicate." + reason.id, stack.getHoverName())
-                    .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+                    .withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
     // ------------------------------------------------------------------ when

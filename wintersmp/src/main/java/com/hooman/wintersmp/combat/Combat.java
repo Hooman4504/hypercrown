@@ -62,6 +62,19 @@ public final class Combat {
         return last;
     }
 
+    /** Who this player last fought, while that fight's timer runs (they may have left). */
+    public static @Nullable UUID lastOpponent(ServerPlayer player) {
+        UUID last = null;
+        long until = now(player);
+        for (Map.Entry<UUID, Fight> e : FIGHTS.getOrDefault(player.getUUID(), new LinkedHashMap<>()).entrySet()) {
+            if (e.getValue().until() > now(player) && e.getValue().until() >= until) {
+                last = e.getKey();
+                until = e.getValue().until();
+            }
+        }
+        return last;
+    }
+
     private static boolean has(UUID player, UUID opponent, long now) {
         Map<UUID, Fight> fights = FIGHTS.get(player);
         Fight fight = fights == null ? null : fights.get(opponent);

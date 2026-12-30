@@ -2,19 +2,23 @@
   "divine.return": {"sounds": [{"name":"wintersmp:divine_return","preload":true}]},
   "divine.voice": {
     "sounds": [
-      "wintersmp:divine_voice"
+      "wintersmp:divine_voice",
+      "wintersmp:divine_voice_2",
+      "wintersmp:divine_voice_3"
     ]
   },
   "divine.command": {
     "sounds": [
-      "wintersmp:divine_command"
+      "wintersmp:divine_command",
+      "wintersmp:divine_command_2"
     ]
   },
-  "divine.oath": {
-    "sounds": [
-      {"name":"wintersmp:divine_oath","preload":true}
-    ]
-  },
+  "divine.gather": {"sounds": [{"name":"wintersmp:divine_gather","preload":true}]},
+  "divine.hold": {"sounds": [{"name":"wintersmp:divine_hold","preload":true}]},
+  "divine.crack": {"sounds": [{"name":"wintersmp:divine_crack","preload":true}]},
+  "divine.drain": {"sounds": [{"name":"wintersmp:divine_drain","preload":true}]},
+  "divine.beat": {"sounds": [{"name":"wintersmp:divine_beat","preload":true}]},
+  "divine.blast": {"sounds": [{"name":"wintersmp:divine_blast","preload":true}]},
   "divine.ward": {
     "sounds": [
       "wintersmp:divine_ward"

@@ -14,7 +14,7 @@ public final class WinterNetwork {
     private WinterNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("4");
+        PayloadRegistrar r = event.registrar("5");
         r.configurationToClient(ModListRequestPayload.TYPE, ModListRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.reply(ModListPayload.ofThisGame()));
         r.configurationToServer(ModListPayload.TYPE, ModListPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> FairPlay.received(p, ctx)));
         r.playToServer(CameraLeftPayload.TYPE, CameraLeftPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
@@ -28,12 +28,12 @@ public final class WinterNetwork {
             if(ctx.player() instanceof ServerPlayer p)
                 com.hooman.wintersmp.honored.DivineMoves.cast(p,move.parry());
         }));
-        r.playToClient(JournalPage.TYPE, JournalPage.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
-                com.hooman.wintersmp.client.JournalScreen.show(p)));
-        r.playToServer(JournalAction.TYPE, JournalAction.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
-            if (ctx.player() instanceof ServerPlayer player)
-                com.hooman.wintersmp.honored.Journal.act(player,p.action());
-        }));
+        r.playToClient(DivineGuide.TYPE, DivineGuide.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivinePowers.receive(p)));
+        r.playToClient(DivineSay.TYPE, DivineSay.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.DivineVoice.receive(p)));
+        r.playToClient(VowPayload.TYPE, VowPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
+                com.hooman.wintersmp.client.VowScene.receive(p)));
         r.playToClient(ManifestPayload.TYPE, ManifestPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineScene.receive(p)));
         r.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() ->

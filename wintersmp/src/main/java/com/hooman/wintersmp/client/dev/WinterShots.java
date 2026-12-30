@@ -50,6 +50,11 @@ public final class WinterShots {
     public static void register() {
         UiShots.addSection("winter", WinterShots::plan);
         UiShots.addSection("honored", DivineShots::plan);
+        UiShots.addSection("trials", DivineShots::trials);
+        UiShots.addSection("vow", DivineShots::vow);
+        UiShots.addSection("watch", DivineShots::watch);
+        UiShots.addSection("dialogue", DivineShots::dialogue);
+        UiShots.addSection("ruin", DivineShots::land);
     }
 
     private static void plan() {
