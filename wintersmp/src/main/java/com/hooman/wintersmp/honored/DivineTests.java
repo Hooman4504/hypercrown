@@ -528,17 +528,12 @@ public final class DivineTests {
     @GameTest(template="test_floor",batch="winter_divine")
     public static void chainProtection(GameTestHelper h) {
         var attacker=candidate(h,"chain_tester");
-        var bare=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
-        bare.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
-        DivineMoves.hitChain(attacker,bare,40,false,false);
-        DivineMoves.hitChain(attacker,bare,40,true,false);
-        h.assertTrue(bare.getHealth()==1,"unarmored player survives combo with half a heart");
-        bare.discard();
-        float previous=9.5f;
-        for(int tier=0;tier<5;tier++) {
+        for(boolean pin:new boolean[]{false,true}) for(int distance:new int[]{5,40})
+        for(int tier=-1;tier<5;tier++) {
             var dummy=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
             dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
             var pieces=switch(tier) {
+                case -1 -> java.util.List.<net.minecraft.world.item.Item>of();
                 case 0 -> java.util.List.of(Items.IRON_BOOTS,Items.IRON_LEGGINGS,Items.IRON_CHESTPLATE,Items.IRON_HELMET);
                 case 1,3 -> java.util.List.of(Items.DIAMOND_BOOTS,Items.DIAMOND_LEGGINGS,Items.DIAMOND_CHESTPLATE,Items.DIAMOND_HELMET);
                 default -> java.util.List.of(Items.NETHERITE_BOOTS,Items.NETHERITE_LEGGINGS,Items.NETHERITE_CHESTPLATE,Items.NETHERITE_HELMET);
@@ -550,19 +545,22 @@ public final class DivineTests {
                 dummy.setItemSlot(dummy.getEquipmentSlotForItem(stack),stack);
             }
             dummy.tick();
-            DivineMoves.hitChain(attacker,dummy,40,false,false);
-            DivineMoves.hitChain(attacker,dummy,40,true,false);
+            DivineMoves.hitChain(attacker,dummy,distance,false,false);
+            float single=(20-dummy.getHealth())/2;
+            if(distance==40) {
+                float expected=new float[]{6,5,4.5f,3.95833f,3.58333f,3.5f}[tier+1];
+                h.assertTrue(Math.abs(single-expected)<.01,"opener tier "+tier+" "+single);
+            }
+            DivineMoves.hitChain(attacker,dummy,distance,true,pin);
             float dealt=(20-dummy.getHealth())/2;
-            WinterSmp.LOGGER.info("Sky combo gear tier {} hearts {}",tier,dealt);
-            h.assertTrue(dealt<previous && dealt>=7.4,"gear scaling "+tier+" "+dealt);
-            previous=dealt;
+            WinterSmp.LOGGER.info("tier={} pin={} range={} opener={} combo={}",tier,pin,distance,single,dealt);
+            h.assertTrue(tier<=1 ? !dummy.isAlive() : dealt<10 && dealt>=5.7,"gear scaling "+tier+" "+dealt);
             dummy.discard();
         }
         for(int sign:new int[]{-1,1}) {
             var v=DivineMoves.tow(new net.minecraft.world.phys.Vec3(3,sign*10,0),false);
             h.assertTrue(v.y*sign>3 && v.x>0,"full vertical reel");
         }
-        var damage=new net.minecraft.world.damagesource.DamageSource(attacker.registryAccess().holderOrThrow(DivineMoves.CHAIN_DAMAGE),attacker);
         var protection=attacker.registryAccess().holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
         for(boolean diamond:new boolean[]{true,false}) {
             var target=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
@@ -578,10 +576,10 @@ public final class DivineTests {
             }
             target.tick();
             h.assertTrue(target.getArmorValue()==20,"full armor loaded");
-            for(int i=0;i<2;i++) h.assertTrue(target.hurt(damage,DivineMoves.chainDamage(56)),"both chains connect");
+            for(int i=0;i<2;i++) h.assertTrue(DivineMoves.hitChain(attacker,target,56,false,false),"both chains connect");
             float hearts=(20-target.getHealth())/2;
             WinterSmp.LOGGER.info("Two Sunline hits vs Prot IV {}: {} hearts",diamond?"diamond":"netherite",hearts);
-            h.assertTrue(Math.abs(hearts-(diamond?4.9761:4.39128))<.01,"double chain mitigation: "+hearts);
+            h.assertTrue(Math.abs(hearts-(diamond?7.16667:7))<.01,"double chain mitigation: "+hearts);
             if(!diamond) for(boolean pin:new boolean[]{false,true}) for(int distance:new int[]{5,20,40}) {
                 target.setHealth(20);
                 DivineMoves.hitChain(attacker,target,distance,false,false);
@@ -597,8 +595,8 @@ public final class DivineTests {
 
     @GameTest(template="test_floor",batch="winter_divine")
     public static void moveBalance(GameTestHelper h) {
-        h.assertTrue(DivineMoves.chainDamage(2)==19 && DivineMoves.chainDamage(22.5)==23.75f
-                && DivineMoves.chainDamage(40)==28.5f && DivineMoves.chainDamage(56)==28.5f,"chain falloff");
+        h.assertTrue(DivineMoves.chainDamage(2)==32 && DivineMoves.chainDamage(22.5)==35.5f
+                && DivineMoves.chainDamage(40)==39 && DivineMoves.chainDamage(56)==39,"chain falloff");
         h.assertTrue(DivineMoves.chainSeconds(new DivineData())==8 && DivineMoves.wardSeconds(new DivineData())==10,"hunt cooldowns");
         var up=DivineMoves.launch(new net.minecraft.world.phys.Vec3(0,1,0),40,false,false);
         var far=DivineMoves.launch(new net.minecraft.world.phys.Vec3(1,0,0),40,false,false);

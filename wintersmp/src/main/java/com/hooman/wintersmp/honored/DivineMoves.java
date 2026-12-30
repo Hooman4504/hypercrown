@@ -116,9 +116,9 @@ public final class DivineMoves {
         return foe instanceof Enemy;
     }
 
-    // Raw HP before vanilla reductions. At 40 blocks two hits deal 9.95 HP to Prot IV diamond.
+    // Raw HP before vanilla reductions. The armor-dependent ceilings below apply after mitigation.
     static float chainDamage(double distance) {
-        return (float)(19 + 9.5 * Math.clamp((distance-5)/35,0,1));
+        return (float)(32 + 7 * Math.clamp((distance-5)/35,0,1));
     }
 
     static boolean grapple(ServerPlayer p,DivineData d) {
@@ -223,9 +223,12 @@ public final class DivineMoves {
         for(var piece:target.getArmorSlots()) levels+=piece.getEnchantmentLevel(protection);
         float toughness=(float)Math.clamp(target.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS)/12,0,1);
-        float rating=armor*(.25f+.30f*toughness+.45f*Math.min(1,levels/16f));
-        // Limit burst on light gear. The cap never raises a mitigated hit.
-        float limit=combo ? (pin?10f-.9f*rating:11f-.4f*rating) : 8f-3.5f*rating;
+        float prot=Math.min(1,levels/16f);
+        // HP, not hearts. Even a close opener plus the weaker finisher beats plain diamond.
+        float close=.5f*(float)Math.clamp((40-distance)/35,0,1);
+        float opener=12f-8f/3*armor-.5f*toughness-11f/6*prot-close;
+        float finisher=pin ? 11.6f-4.6f*prot : 12f-4f*prot;
+        float limit=combo?finisher:opener;
         return target.hurt(new ChainHit(owner,limit),raw);
     }
 
