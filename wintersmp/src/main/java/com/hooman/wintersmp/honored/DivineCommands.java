@@ -67,6 +67,9 @@ public final class DivineCommands {
                         .then(literal("shrine").then(argument("pos",BlockPosArgument.blockPos()).executes(c -> {
                             var s=c.getSource();
                             var d=DivineData.get(s.getServer());
+                            var altar=com.hooman.hypercrown.quest.WeaponQuestData.get(s.getServer()).altar();
+                            if(altar!=null && s.getServer().overworld().getBlockState(altar.above(22)).is(net.minecraft.world.level.block.Blocks.LODESTONE))
+                                return reply(s,"bad_site",null);
                             BlockPos pos=BlockPosArgument.getLoadedBlockPos(c,"pos");
                             if (s.getLevel().dimension()!=Level.OVERWORLD || d.fighter!=null ||
                                     !s.getLevel().getBlockState(pos).isSolidRender(s.getLevel(),pos) ||

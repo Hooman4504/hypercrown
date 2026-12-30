@@ -132,6 +132,10 @@ final class DivineShots {
         }, 12);
         UiShots.step("honored_reliquary",mc -> UiShots.server(mc,DivineIntegration::openKit),15);
         UiShots.act(mc -> mc.player.closeContainer(),10);
+        UiShots.act(mc -> UiShots.server(mc,p->p.setGameMode(GameType.SURVIVAL)),8);
+        UiShots.step("honored_pvpkit",mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)),12);
+        UiShots.act(mc -> mc.setScreen(null),5);
+        UiShots.act(mc -> UiShots.server(mc,p->p.setGameMode(GameType.CREATIVE)),8);
         UiShots.step("honored_held",mc -> {
             mc.player.getInventory().selected=0;
             mc.gui.getChat().clearMessages(false);
@@ -163,6 +167,12 @@ final class DivineShots {
         UiShots.step("honored_slam",mc -> {},19);
         UiShots.step("honored_slam_wide",mc -> {},22);
         UiShots.step("honored_slam_clear",mc -> {},13);
+        UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,true)),6);
+        UiShots.step("honored_groundseal",mc -> UiShots.server(mc,p->DivineIntegration.bindPreview(p,true)),12);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
+        UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,false)),6);
+        UiShots.step("honored_skytether",mc -> UiShots.server(mc,p->DivineIntegration.bindPreview(p,false)),14);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
         UiShots.step("honored_drops",mc -> UiShots.server(mc,DivineIntegration::dropPreview),26);
         UiShots.act(mc -> UiShots.server(mc,DivineIntegration::collectPreview),15);
         UiShots.step("honored_shield",mc -> {

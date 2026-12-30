@@ -1,6 +1,10 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.29
+## Winter SMP 0.2.0-honored.30
+
+On awakening the hotbar holds Heaven’s Mandate, Sunbreaker, Falling Star, Sunder, wind charges, pearls, golden apples, water and the Reliquary. The offhand holds Divinitas. The backpack includes a shield, Silk Touch pick, Riptide trident, spear, extra charges and pearls, food, XP, three totems, six splash potions, webs and obsidian. These supplies come from the vault once. Existing hunts keep their current inventory.
+
+Ground Seal now deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. Sky Tether deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The ground ring or suspended star disappears when a follow-up releases the target.
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.4 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 

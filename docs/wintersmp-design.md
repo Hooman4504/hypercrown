@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.4
-- Winter SMP 0.2.0-honored.29
+- Winter SMP 0.2.0-honored.30
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
@@ -44,7 +44,7 @@ Only fresh Reliquaries receive the seven extra supply boxes. Horizon carries pea
 For testing after the oath, an operator with Divinitas can run /winter honored skip while the only entrant and outside the arena. This finishes the trials and starts the packing phase. Use /honored awaken at the altar to start the gathering.
 
 1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
-2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
+2. The upper lodestone is the quest shrine. Existing courts redirect the journal, star and arena return there. An intact generated quartz shrine is removed automatically. Edited buildings stay in place. Worlds without a tower can still use the operator shrine command.
 3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
 4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
 

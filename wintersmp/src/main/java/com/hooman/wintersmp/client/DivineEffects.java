@@ -52,6 +52,15 @@ public final class DivineEffects {
         scene=level;
         Entity target=null;
         if(fx.kind()==CHAIN && fx.item()!=0) target=level.getEntity(fx.item());
+        if(fx.kind()==SEAL || fx.kind()==SKY || fx.kind()==UNBIND) {
+            target=level.getEntity(fx.item());
+            if(target==null) return;
+            active.removeIf(old->(old.fx.kind()==SEAL || old.fx.kind()==SKY) && old.fx.item()==fx.item());
+            if(fx.kind()==UNBIND) {
+                burst(target.position().add(0,target.getBbHeight()*.5,0),.75,false);
+                return;
+            }
+        }
         if(fx.kind()==BIND) {
             target=level.getEntity((int)fx.end().x);
             if(target==null) return;
@@ -70,6 +79,8 @@ public final class DivineEffects {
             active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
         int duration=switch(fx.kind()) {
             case OATH -> 492;
+            case SEAL -> 40;
+            case SKY -> 28;
             case CHAIN -> 15;
             case WARD -> 20;
             case SLAM -> SLAM_RING_TICKS+12;
@@ -364,6 +375,21 @@ public final class DivineEffects {
                     oath(out,start,end,age,alpha,left,up);
                 }
                 case WARD -> ward(out,start,end,age,alpha);
+                case SEAL, SKY -> {
+                    Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
+                    Vec3 feet=c.target.getPosition(partial).subtract(eye);
+                    var caster=scene.getEntity(c.fx.caster());
+                    if(caster!=null) start=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.3,0);
+                    if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
+                        boolean off=caster instanceof net.minecraft.world.entity.player.Player p &&
+                                p.getOffhandItem().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem;
+                        boolean southpaw=caster instanceof net.minecraft.world.entity.LivingEntity living &&
+                                living.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
+                        start=new Vec3(e.getCamera().getLookVector()).scale(.66)
+                                .add(left.scale(off!=southpaw?.37:-.37)).add(up.scale(-.24));
+                    }
+                    binding(out,start,feet,end,c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
+                }
                 case CHAIN -> {
                     var caster=scene.getEntity(c.fx.caster());
                     Vec3 left=new Vec3(e.getCamera().getLeftVector());
@@ -515,6 +541,56 @@ public final class DivineEffects {
             }
         }
         if(age<5) square(out,point,across,up,1.12,WHITE,(int)(86*(1-progress)));
+    }
+
+    private static void binding(VertexConsumer out,Vec3 start,Vec3 feet,Vec3 anchor,double height,
+                                double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
+        Vec3 waist=feet.add(0,height*.51,0);
+        double open=Math.clamp(age/4,0,1);
+        if(age<19) {
+            double fade=Math.clamp((19-age)/6,0,1);
+            int count=Math.clamp((int)(start.distanceTo(waist)*5),8,125);
+            for(int i=0;i<=count;i++) {
+                double t=(i+age*.33)%count/count;
+                if(t>open) continue;
+                Vec3 at=start.lerp(waist,t);
+                glint(out,at,left,up,(i%4==0?.049:.027)*fade);
+            }
+        }
+        for(int i=0;i<20;i++) {
+            double u=(age-i%5)/15;
+            if(u<=0 || u>=1) continue;
+            Vec3 at=waist.add(Math.cos(i*2.4)*(.23+u),u*(i%7-3)*.49,Math.sin(i*2.4)*(.23+u));
+            glint(out,at,left,up,(.07+i%3*.026)*Math.sin(Math.PI*u));
+        }
+        // Alternating broad and edge-on links tighten around the moving target.
+        double radius=.46+.34*(1-open);
+        for(int i=0;i<14;i++) {
+            double a=i*Math.PI/7+age*.055;
+            Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+            Vec3 radial=new Vec3(Math.cos(a),0,Math.sin(a));
+            Vec3 axis=i%2==0?new Vec3(0,1,0):radial;
+            Vec3 at=waist.add(radial.scale(radius)).add(0,.07*Math.sin(a*2),0);
+            double length=radius*.235;
+            for(int sign:new int[]{-1,1}) {
+                bar(out,at.add(axis.scale(sign*.056)),tangent,axis,length,.021,sign>0?WHITE:GOLD,alpha);
+                bar(out,at.add(tangent.scale(length*sign)),tangent,axis,.022,.072,PALE,alpha);
+            }
+        }
+        if(pin) {
+            var ground=feet.add(0,.065,0);
+            for(int i=0;i<48;i++) {
+                double a=i*Math.PI/24;
+                var at=ground.add(Math.cos(a)*.93,0,Math.sin(a)*.93);
+                square(out,at,left,up,.079,i%4==0?WHITE:GOLD,alpha);
+                if(i%12==0) for(int n=1;n<9;n++)
+                    square(out,at.lerp(waist,n/10.),left,up,.068,n%2==0?WHITE:PALE,alpha);
+            }
+        } else {
+            var star=anchor.add(0,height+.5,0);
+            for(int i=1;i<18;i++) square(out,waist.lerp(star,i/18.),left,up,.052,i%2==0?GOLD:WHITE,alpha);
+            glint(out,star,left,up,.19*alpha/255.);
+        }
     }
 
     private static final int SLAM_RING_TICKS=56;

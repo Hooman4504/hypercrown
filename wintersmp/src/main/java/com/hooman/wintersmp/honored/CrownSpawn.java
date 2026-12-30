@@ -44,6 +44,7 @@ public final class CrownSpawn {
             if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
                     && world.getBlockState(altar).getBlock() instanceof ForgingAltarBlock) {
                 var state=DivineData.get(server);
+                DivineShrine.connect(world,state,altar.above(22));
                 if(!state.localWood) {
                     adaptCourt(world,altar.below(3),true);
                     state.localWood=true;
@@ -243,7 +244,7 @@ public final class CrownSpawn {
         data.localWood=true;
         data.courtRestyled=true;
         data.setDirty();
-        DivineShrine.prepare(level,data);
+        DivineShrine.connect(level,data,top);
         WinterSmp.LOGGER.info("Pale Court at {} with upper shrine at {}",altar,top);
     }
 
@@ -288,7 +289,12 @@ public final class CrownSpawn {
         }
         if(!(pos.equals(altar.above(22)) || pos.equals(altar.above(23))) || !atUpper(p,altar)) return false;
         var d=DivineData.get(p.server);
-        if(!p.getUUID().equals(d.chosen) || !(d.live() || d.phase==DivineData.Phase.READY)) {
+        if(d.phase==DivineData.Phase.OPEN && d.quests.containsKey(p.getUUID())) {
+            if(p.isShiftKeyDown()) {
+                var error=Trials.offer(p,d);
+                if(error!=null) p.displayClientMessage(Honored.msg(error),true);
+            } else Journal.act(p,0);
+        } else if(!p.getUUID().equals(d.chosen) || !(d.live() || d.phase==DivineData.Phase.READY)) {
             p.sendSystemMessage(Component.literal(hint(p.getUUID(),p.server.overworld().getDayTime()/24000)).withColor(0xffda81));
         } else if(d.phase==DivineData.Phase.READY && p.isShiftKeyDown()) {
             String error=Honored.start(p,d);

@@ -131,6 +131,7 @@ final class DivineArena {
 
     static void exit(ServerPlayer p, DivineData d) {
         BlockPos dest = d.shrine!=null ? d.shrine : p.server.overworld().getSharedSpawnPos();
+        if(p.server.overworld().getBlockState(dest).is(Blocks.LODESTONE)) dest=dest.south(2).below();
         p.teleportTo(p.server.overworld(),dest.getX()+.5,dest.getY()+1,dest.getZ()+.5,0,0);
         p.fallDistance = 0;
     }

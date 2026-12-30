@@ -187,7 +187,7 @@ public final class DivineTests {
             var lookup=enchants.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
             var savedSword=p.getMainHandItem();
             int maces=0;
-            for(var weapon:spare) if(weapon.is(Items.MACE)) {
+            for(var weapon:java.util.List.of(inv.getItem(2),inv.getItem(3))) if(weapon.is(Items.MACE)) {
                 maces++;
                 var test=weapon.copy();
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,test);
@@ -203,7 +203,10 @@ public final class DivineTests {
                 h.assertTrue(test.getAllEnchantments(lookup).size()==4,"all mace enchants return after cooldown");
             }
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,savedSword);
-            h.assertTrue(maces==2,"both kit maces tested");
+            h.assertTrue(maces==2 && spare.stream().noneMatch(s->s.is(Items.MACE)),"two maces without duplicates");
+            h.assertTrue(inv.getItem(4).is(Items.WIND_CHARGE) && inv.getItem(5).is(Items.ENDER_PEARL)
+                    && inv.getItem(6).is(Items.GOLDEN_APPLE) && inv.getItem(7).is(Items.WATER_BUCKET)
+                    && inv.countItem(Items.TOTEM_OF_UNDYING)==3 && inv.countItem(Items.SPLASH_POTION)==6,"PvP layout");
             h.assertTrue(spare.get(5).getEnchantments().getLevel(enchants.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION))==4,"blast spare");
             h.assertTrue(spare.get(15).getEnchantments().getLevel(enchants.holderOrThrow(com.hooman.wintersmp.combat.Lunge.LUNGE))==3,"spear lunge");
             h.assertTrue(spare.get(20).get(net.minecraft.core.component.DataComponents.FIREWORKS).flightDuration()==3,"long flight");
@@ -217,7 +220,8 @@ public final class DivineTests {
             h.assertTrue(patterns!=null && patterns.layers().size()==5,"loom shield");
             for(int slot=14;slot<=20;slot++) {
                 var contents=vault.getItem(slot).get(net.minecraft.core.component.DataComponents.CONTAINER);
-                h.assertTrue(contents!=null && contents.stream().filter(s->!s.isEmpty()).count()==27,"supply box "+slot);
+                int moved=switch(slot) {case 14->2; case 16->3; case 19->10; default->0;};
+                h.assertTrue(contents!=null && contents.stream().filter(s->!s.isEmpty()).count()==27-moved,"supply box "+slot);
             }
             vault.removeItemNoUpdate(4);
             h.assertTrue(!d.complete(d.until) && !Honored.pass(p,p,d,105),"offline time and self kill");
@@ -383,6 +387,14 @@ public final class DivineTests {
         level.setBlock(arm,Blocks.POLISHED_ANDESITE.defaultBlockState(),2);
         level.setBlock(custom,Blocks.DIAMOND_BLOCK.defaultBlockState(),2);
         CrownSpawn.upgradeCourt(level,altar);
+        var shrineData=new DivineData();
+        var oldSite=altar.above(9);
+        shrineData.shrine=oldSite;
+        level.setBlock(oldSite,Blocks.CRYING_OBSIDIAN.defaultBlockState(),2);
+        level.setBlock(altar.above(22),Blocks.LODESTONE.defaultBlockState(),2);
+        DivineShrine.connect(level,shrineData,altar.above(22));
+        h.assertTrue(shrineData.shrine.equals(altar.above(22)) && level.getBlockState(oldSite).is(Blocks.CRYING_OBSIDIAN),
+                "move quest to tower and preserve modified sites");
         h.assertTrue(level.isEmptyBlock(glass) && level.getBlockState(changed).is(Blocks.EMERALD_BLOCK),"only pen glass removed");
         h.assertTrue(level.getBlockState(upper).is(Blocks.BLACK_STAINED_GLASS),"upper tower glass preserved");
         h.assertTrue(level.getBlockState(arm).is(Blocks.CALCITE)
@@ -586,7 +598,7 @@ public final class DivineTests {
                 DivineMoves.hitChain(attacker,target,distance,true,pin);
                 float total=(20-target.getHealth())/2;
                 WinterSmp.LOGGER.info("Combo pin={} distance={} hearts={}",pin,distance,total);
-                h.assertTrue(total>=5.7 && total<=7.5 && (pin || total>=6),"combo damage "+total);
+                h.assertTrue(total>=6 && total<=7.5 && Math.abs(total-(distance==40?(pin?7.5:7):distance==20?(pin?7.024:6.524):(pin?6.62656:6.12656)))<.01,"combo damage "+total);
             }
             target.discard();
         }

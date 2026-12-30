@@ -148,7 +148,10 @@ public final class DivineMoves {
             boolean combo=tether!=null && tether.owner.equals(p.getUUID()) && target.tickCount<tether.end;
             double distance=eye.distanceTo(end);
             if(hitChain(p,target,distance,combo,combo && tether.pin) && target.isAlive()) {
-                if(combo) release(target);
+                if(combo) {
+                    release(target);
+                    DivineFx.send(p,DivineFx.UNBIND,target.position(),end,target.getId());
+                }
                 reels.put(target,new Reel(p,target.tickCount+14,d.weakened));
                 reel(target,reels.get(target));
                 if(combo) {
@@ -227,7 +230,7 @@ public final class DivineMoves {
         // HP, not hearts. Even a close opener plus the weaker finisher beats plain diamond.
         float close=.5f*(float)Math.clamp((40-distance)/35,0,1);
         float opener=12f-8f/3*armor-.5f*toughness-11f/6*prot-close;
-        float finisher=pin ? 11.6f-4.6f*prot : 12f-4f*prot;
+        float finisher=pin ? 12f-4f*prot : 11.6f-4.6f*prot;
         float limit=combo?finisher:opener;
         return target.hurt(new ChainHit(owner,limit),raw);
     }
@@ -275,7 +278,7 @@ public final class DivineMoves {
         tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;
-        DivineFx.send(p,DivineFx.LINK,point.add(0,1,0),target.getEyePosition());
+        DivineFx.send(p,pin?DivineFx.SEAL:DivineFx.SKY,p.getEyePosition(),point,target.getId());
         hint(p,pin?"Sunline  •  Ground seal":"Sunline  •  Sky tether");
     }
 

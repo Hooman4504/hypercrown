@@ -36,17 +36,19 @@ public final class DivineIntegration {
         var d=data(p);
         DivineShrine.find(p.serverLevel(),d);
         var b=d.shrine;
+        if(!b.equals(com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar().above(22)))
+            throw new IllegalStateException("Quest shrine not on tower");
         var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
         d.quests.put(p.getUUID(),q);
         p.getInventory().setItem(0,Trials.token(q));
         p.getInventory().setItem(1,new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT,8));
-        p.connection.teleport(b.getX()+.5,b.getY()+1.5,b.getZ()+8.5,180,12);
+        p.connection.teleport(b.getX()+.5,b.getY()+.05,b.getZ()+3.5,180,16);
     }
 
     public static void enter(ServerPlayer p) {
         var d=data(p);
         p.server.setDifficulty(Difficulty.NORMAL,true);
-        d.shrine=p.blockPosition().below();
+        if(!Trials.near(p,d)) throw new IllegalStateException("Not at upper shrine");
         d.quests.get(p.getUUID()).trials=2;
         p.getInventory().selected=2;
         Journal.act(p,4);
@@ -215,6 +217,26 @@ public final class DivineIntegration {
         var e=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(p,damage);
         DivineMoves.parry(e);
         return e.isCanceled();
+    }
+
+    public static void previewCombo(ServerPlayer p,boolean pin) {
+        var pad=data(p).altar.offset(42,4,10);
+        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-6.5,0,pin?5:-20);
+        p.setDeltaMovement(0,0,0);
+        var enemy=new Zombie(p.serverLevel());
+        enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        enemy.moveTo(pad.getX()+.5,pad.getY(),pad.getZ()+.5,180,0);
+        p.serverLevel().addFreshEntity(enemy);
+        preview=enemy;
+    }
+    public static void bindPreview(ServerPlayer p,boolean pin) {
+        DivineMoves.bind(p,data(p),preview,pin);
+    }
+    private static Zombie preview;
+    public static void clearPreview(ServerPlayer p) {
+        WinterSmp.LOGGER.info("Combo preview height {}",preview.getY()-data(p).altar.getY()-4);
+        if(preview!=null) preview.discard();
+        preview=null;
     }
 
     public static void previewSlam(ServerPlayer p) {

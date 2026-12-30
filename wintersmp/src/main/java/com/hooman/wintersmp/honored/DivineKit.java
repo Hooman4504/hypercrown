@@ -77,6 +77,19 @@ final class DivineKit {
 
     private static final String OWNER="WinterPersonalGear";
 
+    // Move whole stacks out of the newly generated restocks, retaining empty slots.
+    private static void unpack(SimpleContainer vault,int box,net.minecraft.world.entity.player.Inventory inv,int... pairs) {
+        var stack=vault.getItem(box);
+        var contents=net.minecraft.core.NonNullList.withSize(27,ItemStack.EMPTY);
+        stack.get(DataComponents.CONTAINER).copyInto(contents);
+        for(int i=0;i<pairs.length;i+=2) {
+            var item=contents.set(pairs[i],ItemStack.EMPTY);
+            inv.setItem(pairs[i+1],item);
+        }
+        stack.set(DataComponents.CONTAINER,ItemContainerContents.fromItems(contents));
+        vault.setChanged();
+    }
+
     static void equip(ServerPlayer p,DivineData d,int gemSlot,ItemStack key) {
         var inv=p.getInventory();
         var gem=inv.removeItemNoUpdate(gemSlot);
@@ -93,9 +106,16 @@ final class DivineKit {
         inv.selected=0;
         inv.setItem(0,d.vault.removeItemNoUpdate(4));
         inv.setItem(1,d.vault.removeItemNoUpdate(12));
-        inv.setItem(2,d.vault.removeItemNoUpdate(13));
-        inv.setItem(3,d.vault.removeItemNoUpdate(22));
-        inv.setItem(4,d.vault.removeItemNoUpdate(23));
+        // 1 sword, 2 axe, 3 Density, 4 Breach, 5 wind, 6 pearls, 7 gaps, 8 water, 9 key.
+        unpack(d.vault,19,inv,13,2,14,3,7,4,4,6,22,7,21,9,8,13,6,15,24,16,25,17);
+        unpack(d.vault,14,inv,0,5,1,14);
+        unpack(d.vault,16,inv,0,18,1,19,2,20);
+        unpack(d.vault,11,inv,0,21,6,22,12,23,15,24,16,25,24,26);
+        inv.setItem(10,d.vault.removeItemNoUpdate(13));
+        inv.setItem(11,d.vault.removeItemNoUpdate(22));
+        inv.setItem(12,d.vault.removeItemNoUpdate(23));
+        inv.setItem(27,d.vault.removeItemNoUpdate(24));
+        inv.setItem(28,d.vault.removeItemNoUpdate(25));
         inv.setItem(8,key);
         inv.setItem(40,gem);
         for(int start=0;start<old.size();start+=27) {
