@@ -45,7 +45,15 @@ public final class DivineEffects {
         return net.minecraft.network.chat.Component.translatable("divine.wintersmp.oath_global").getString();
     }
 
+    private static net.minecraft.client.multiplayer.ClientPacketListener returnConnection;
+    private static int returnDelay;
+
     public static void receive(DivineFx fx) {
+        if(fx.kind()==RETURN) {
+            returnConnection=Minecraft.getInstance().getConnection();
+            returnDelay=3;
+            return;
+        }
         var level=Minecraft.getInstance().level;
         if(level==null) return;
         if(scene!=level) active.clear();
@@ -64,12 +72,6 @@ public final class DivineEffects {
         if(fx.kind()==BIND) {
             target=level.getEntity((int)fx.end().x);
             if(target==null) return;
-        }
-        if(fx.kind()==RETURN) {
-            var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(WinterSmp.id("divine.return"));
-            Minecraft.getInstance().getSoundManager().play(
-                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,.75f));
-            return;
         }
         if(fx.kind()==OATH_LINE) {
             announcements.addLast(303);
@@ -190,6 +192,17 @@ public final class DivineEffects {
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(Minecraft.getInstance().isPaused()) return;
+        var client=Minecraft.getInstance();
+        if(returnDelay>0) {
+            if(returnConnection==null || client.getConnection()!=returnConnection) {
+                returnDelay=0;
+                returnConnection=null;
+            } else if(client.level!=null && client.player!=null && client.player.isAlive() && --returnDelay==0) {
+                returnConnection=null;
+                var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(WinterSmp.id("divine.return"));
+                client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,1f));
+            }
+        }
         clock++;
         if(speaking>0) speaking--;
         for(int n=announcements.size();n>0;n--) {
@@ -398,7 +411,7 @@ public final class DivineEffects {
                         boolean southpaw=caster instanceof net.minecraft.world.entity.LivingEntity living &&
                                 living.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
                         start=new Vec3(e.getCamera().getLookVector()).scale(.66)
-                                .add(left.scale(southpaw?.61:-.61)).add(up.scale(-.138));
+                                .add(left.scale(southpaw?.81:-.81)).add(up.scale(-.17));
                     }
                     binding(out,start,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
                 }
@@ -576,13 +589,16 @@ public final class DivineEffects {
     }
 
     private static void sparks(VertexConsumer out,Vec3 hand,Vec3 end,Vec3 left,Vec3 up,double age,double fade) {
-        int n=Math.clamp((int)(hand.distanceTo(end)*8),14,112);
+        // Space stars in projected distance so they stay distinct near the far end.
+        double near=Math.max(.4,hand.length()), far=Math.max(.4,end.length());
+        int n=Math.clamp((int)(hand.distanceTo(end)*3),14,36);
         for(int i=0;i<n;i++) {
-            double t=(i+age*.62)%n/n;
-            if(t>Math.min(1,(age+1)/3)) continue;
+            double u=(i+age*.36)%n/n;
+            if(u>Math.min(1,(age+1)/3)) continue;
+            double t=u*near/(far*(1-u)+u*near);
             double r=(i%3==0?.095:.016)*Math.sin(t*Math.PI);
             Vec3 at=hand.lerp(end,t).add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
-            double size=(.037+.072*t)*(i%5==0?1.65:.95)*fade;
+            double size=Math.min(.15,at.length()*.036)*(i%5==0?1.45:.86)*fade;
             if(i%3==1) {
                 for(int k=-2;k<=2;k++) for(int sign:new int[]{-1,1})
                     square(out,at.add(left.scale(size*k*.4)).add(up.scale(sign*size*k*.4)),left,up,size*.46,WHITE,240);

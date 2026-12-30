@@ -344,6 +344,12 @@ public final class DivineMoves {
         }
         int remaining=effect.end-target.tickCount;
         int elapsed=(effect.pin?40:28)-remaining;
+        if(effect.pin && elapsed==20) {
+            world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_BREAK,SoundSource.PLAYERS,.85f,1.25f);
+            world.playSound(null,target.blockPosition(),SoundEvents.FISHING_BOBBER_RETRIEVE,SoundSource.PLAYERS,.7f,.9f);
+        }
+        if(!effect.pin && (elapsed==5 || elapsed==16))
+            world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_PLACE,SoundSource.PLAYERS,elapsed==5?.62f:.34f,1.1f);
         if(elapsed==3 || elapsed==7 || elapsed==12)
             world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.6f-elapsed*.025f,.9f+elapsed*.035f);
         if(effect.pin) {
