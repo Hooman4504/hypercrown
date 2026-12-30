@@ -144,6 +144,11 @@ public final class DivineMoves {
             double distance=eye.distanceTo(end);
             d.slamming=!p.onGround() && end.y<p.getY();
             Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
+            if(!d.weakened && !p.onGround()) {
+                boolean linked=d.landingEnd>p.server.getTickCount() || d.reboundEnd>p.server.getTickCount();
+                Vec3 incoming=linked?d.carry:p.getDeltaMovement();
+                launch=redirect(launch,incoming);
+            }
             d.carry=launch.multiply(1,0,1);
             d.lastGrapplePos=p.position();
             p.setDeltaMovement(launch);
@@ -181,17 +186,33 @@ public final class DivineMoves {
     }
 
     static Vec3 launch(Vec3 dir,double distance,boolean weak,boolean slam) {
-        double speed=Math.min(weak?1.1:3.55,distance*.27);
+        // Keep longer pulls distinct across the full 56-block range. Leave room
+        // below the vanilla velocity packet's per-axis limit.
+        double speed=weak?Math.min(1.1,distance*.27):Math.min(3.8,.17+.14*distance/(1+.021*distance));
         double lift=Math.clamp(dir.y*speed+.44,-.45,weak?1.16:Math.min(2.75,Math.sqrt(.19*distance)));
         return new Vec3(dir.x*speed,slam?-2.35:lift,dir.z*speed);
     }
 
-    static Vec3 rebound(Vec3 carry,boolean weak) {
+    static Vec3 redirect(Vec3 pull,Vec3 incoming) {
+        if(incoming==null || incoming.horizontalDistanceSqr()>16) return pull;
+        Vec3 flat=pull.multiply(1,0,1);
+        Vec3 drift=incoming.multiply(1,0,1);
+        // Remove opposing momentum on a turn, retain lateral drift and some speed.
+        Vec3 axis=flat.normalize();
+        drift=drift.subtract(axis.scale(Math.min(0,drift.dot(axis))));
+        Vec3 combined=flat.add(drift.scale(.48));
+        if(combined.length()>3.8) combined=combined.normalize().scale(3.8);
+        return combined.add(0,pull.y,0);
+    }
+
+    static Vec3 rebound(Vec3 carry,float yaw,boolean weak) {
         Vec3 flat=carry==null?Vec3.ZERO:carry.multiply(1,0,1);
-        double limit=weak?.8:3.15;
-        if(!weak) flat=flat.scale(1.28);
-        if(flat.length()>limit) flat=flat.normalize().scale(limit);
-        return flat.add(0,weak?.74:1.76,0);
+        if(weak) return (flat.length()>.8?flat.normalize().scale(.8):flat).add(0,.74,0);
+        // Yaw still gives a stable heading when aiming directly at the ground.
+        Vec3 forward=Vec3.directionFromRotation(0,yaw);
+        Vec3 kick=forward.scale(1.65).add(flat.scale(.85));
+        if(kick.length()>3.65) kick=kick.normalize().scale(3.65);
+        return kick.add(0,1.76,0);
     }
 
     static void tick(ServerPlayer p,DivineData d) {
@@ -233,7 +254,9 @@ public final class DivineMoves {
                 d.reboundY=p.getY();
                 d.reboundLevel=p.level().dimension();
                 d.reboundEnd=tick+55;
-                p.setDeltaMovement(rebound(d.carry,d.weakened));
+                var kick=rebound(d.carry,p.getYRot(),d.weakened);
+                d.carry=kick.multiply(1,0,1);
+                p.setDeltaMovement(kick);
                 p.hurtMarked=true;
                 if(d.usedSecond) d.secondReady=0;
                 else d.chainReady=0;
@@ -257,6 +280,11 @@ public final class DivineMoves {
         // The player may still be grounded for a few ticks before the client
         // acknowledges the velocity packet. Count only the return to ground.
         if(!p.onGround()) {
+            if(d.landingEnd==0 && d.lastGrapplePos!=null) {
+                var step=p.position().subtract(d.lastGrapplePos).multiply(1,0,1);
+                d.carry=step.lengthSqr()>16?Vec3.ZERO:step;
+                d.lastGrapplePos=p.position();
+            }
             d.bouncing=true;
             p.fallDistance=reboundFall(p.fallDistance,d.reboundY,p.getY());
         } else if(d.bouncing) d.reboundEnd=0;

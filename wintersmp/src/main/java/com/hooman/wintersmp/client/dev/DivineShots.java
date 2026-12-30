@@ -151,6 +151,7 @@ final class DivineShots {
             mc.options.keyUse.setDown(false);
             UiShots.server(mc,DivineIntegration::checkMoves);
         },10);
+        UiShots.step("honored_slam",mc -> UiShots.server(mc,DivineIntegration::previewSlam),14);
         UiShots.step("honored_shield",mc -> {
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
             UiShots.server(mc,DivineIntegration::showShield);

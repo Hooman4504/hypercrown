@@ -370,7 +370,23 @@ public final class DivineTests {
     public static void moveBalance(GameTestHelper h) {
         var up=DivineMoves.launch(new net.minecraft.world.phys.Vec3(0,1,0),40,false,false);
         var far=DivineMoves.launch(new net.minecraft.world.phys.Vec3(1,0,0),40,false,false);
-        var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),false);
+        var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),45,false);
+        var forward=new net.minecraft.world.phys.Vec3(0,0,1);
+        double previous=0;
+        for(int distance:new int[]{5,8,13,20,30,40,50,56}) {
+            var pull=DivineMoves.launch(forward,distance,false,false);
+            h.assertTrue(pull.z>previous && pull.z<=3.8,"distance scaling at "+distance);
+            previous=pull.z;
+        }
+        var shortPull=DivineMoves.launch(forward,8,false,false);
+        h.assertTrue(shortPull.z>1 && shortPull.z<1.3,"controlled close pull");
+        var turn=DivineMoves.redirect(shortPull,new net.minecraft.world.phys.Vec3(2,0,-2));
+        h.assertTrue(turn.x>.9 && turn.z>=shortPull.z && turn.y==shortPull.y,"redirect on second chain");
+        var kick=DivineMoves.rebound(null,0,false);
+        var running=DivineMoves.rebound(forward.scale(2),0,false);
+        h.assertTrue(kick.z>1.5 && running.z>3 && running.y==kick.y,"independent launch plus momentum");
+        h.assertTrue(DivineMoves.rebound(forward.scale(4),0,false).horizontalDistance()<=3.651,"bounce cap");
+        h.assertTrue(DivineMoves.rebound(null,0,true).horizontalDistance()==0,"weakened movement unchanged");
         h.assertTrue(up.y>2.5 && far.x>3 && far.x<3.9,"long grapple launch");
         h.assertTrue(bounce.x<-.65 && bounce.z>.35 && bounce.y>1.7,"directional bounce");
         double height=0;

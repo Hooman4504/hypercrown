@@ -72,7 +72,7 @@ public final class DivineEffects {
             case OATH -> 492;
             case CHAIN -> 15;
             case WARD -> 20;
-            case SLAM -> 27;
+            case SLAM -> 42;
             case BIND -> 100;
             default -> 0;
         };
@@ -384,7 +384,7 @@ public final class DivineEffects {
                     if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
                     chain(out,hand,end,age,alpha,left,up);
                 }
-                case SLAM -> ring(out,start,age,alpha);
+                case SLAM -> ring(out,start,age,alpha,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case BIND -> {
                     var center=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.51,0);
                     for(int k=0;k<3;k++) {
@@ -517,12 +517,20 @@ public final class DivineEffects {
         if(age<5) square(out,point,across,up,1.12,WHITE,(int)(86*(1-progress)));
     }
 
-    private static void ring(VertexConsumer out,Vec3 start,double age,int alpha) {
+    private static void ring(VertexConsumer out,Vec3 start,double age,int alpha,Vec3 left,Vec3 up) {
+        for(int i=0;i<24;i++) {
+            double phase=(age-(i*7%17))/(15+i%10);
+            if(phase<=0 || phase>=1) continue;
+            double angle=i*2.39996, radius=3.2+.6*phase;
+            Vec3 spark=start.add(radius*Math.cos(angle),.12+phase*(1.1+i%4*.32),radius*Math.sin(angle));
+            glint(out,spark,left,up,(.056+.013*(i%4))*Math.sin(Math.PI*phase));
+        }
         Vec3 at=start.add(0,.042,0);
         double step=(.58+.42*Math.min(1,age/3))*4/12.5;
         for(int x=-12;x<=12;x++) for(int z=-12;z<=12;z++) {
             double r=Math.hypot(x,z);
             if(r>12.45 || r<8) continue;
+            if(Math.abs(Math.sin(6*Math.atan2(z,x)))<.14 && r<11.4) continue;
             int colour;
             if(r>11.4) colour=WHITE;
             else if(r>10.4) colour=PALE;

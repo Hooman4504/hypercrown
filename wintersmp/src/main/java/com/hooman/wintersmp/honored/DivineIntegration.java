@@ -202,7 +202,7 @@ public final class DivineIntegration {
         p.setShiftKeyDown(true);
         DivineMoves.tick(p,d);
         p.setShiftKeyDown(false);
-        if(d.landingEnd!=0 || d.pulseReady<=System.currentTimeMillis() || p.getDeltaMovement().y<=0 || d.chainReady!=0 || d.secondReady!=second) throw new IllegalStateException("Landing combo failed");
+        if(d.landingEnd!=0 || d.pulseReady<=System.currentTimeMillis() || p.getDeltaMovement().y<=0 || p.getDeltaMovement().z<1.5 || d.chainReady!=0 || d.secondReady!=second) throw new IllegalStateException("Landing combo failed");
         WinterSmp.LOGGER.info("Divinitas passed enemy pull, cooldown, parry direction, single hit, miss, grapple and landing combo");
     }
 
@@ -211,6 +211,16 @@ public final class DivineIntegration {
         var e=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(p,damage);
         DivineMoves.parry(e);
         return e.isCanceled();
+    }
+
+    public static void previewSlam(ServerPlayer p) {
+        var pad=data(p).altar.offset(42,4,10);
+        for(int x=-6;x<=6;x++) for(int z=-9;z<=6;z++)
+            p.serverLevel().setBlockAndUpdate(pad.offset(x,-1,z),net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+        p.connection.teleport(pad.getX()+.5,pad.getY()+4,pad.getZ()-7.5,0,34);
+        p.setDeltaMovement(0,0,0);
+        var center=net.minecraft.world.phys.Vec3.atBottomCenterOf(pad);
+        com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.SLAM,center,center);
     }
 
     public static void showShield(ServerPlayer p) {

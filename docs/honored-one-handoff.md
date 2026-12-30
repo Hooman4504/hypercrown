@@ -1,12 +1,14 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.21
+## Winter SMP 0.2.0-honored.22
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.3 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - Shift + left-click raises Ward with Divinitas in either hand, including when aiming at a target. Grapple terrain below your feet while airborne to slam. Hold Shift at landing for the rebound when ready.
 - Leave one slot free at awakening. Use the Reliquary in hand to access its single server inventory. It can hold ordinary shulker boxes. Worn gear stays equipped.
+- Sunline movement test: compare level pulls at 8, 20, 40 and 56 blocks. Initial horizontal speeds should be about 1.13, 2.14, 3.21 and 3.77 blocks per tick. An airborne second cast retains 48% of lateral and aligned motion, capped at 3.8 blocks per tick.
+- For a rebound, grapple down while airborne and hold Shift at impact. A stationary drop gives a forward kick along your facing direction. Incoming horizontal velocity adds to it, capped at 3.65 blocks per tick. The 30-second rebound cooldown, height and damage are unchanged.
 - /gift <player> offers your main-hand stack for 30 seconds. Click View gift or use /viewgift <sender> for a timed preview. Accept or use /acceptgift <sender> to receive it in an empty slot. Ordinary vanilla items only, both players online and out of combat.
 - After sparring, Shift + Q with either item or use /honored return. At any distance, while both are online and out of combat, the previous bearer can accept with /honored reclaim for 20 seconds. This transfers both items and resets play credit as on succession.
 - Only an eligible PvP killer inherits Divinitas and the remaining inventory. Items already removed follow normal death rules. Other deaths keep the current holder.
@@ -15,7 +17,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
-- 21 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
+- 22 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
 - Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
 
 ## Earlier checkpoint
