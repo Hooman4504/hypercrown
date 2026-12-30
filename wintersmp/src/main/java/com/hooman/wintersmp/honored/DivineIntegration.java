@@ -221,20 +221,34 @@ public final class DivineIntegration {
 
     public static void previewCombo(ServerPlayer p,boolean pin) {
         var pad=data(p).altar.offset(42,4,10);
-        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-6.5,0,pin?5:-20);
+        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-1.3,0,0);
         p.setDeltaMovement(0,0,0);
         var enemy=new Zombie(p.serverLevel());
         enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
         enemy.moveTo(pad.getX()+.5,pad.getY(),pad.getZ()+.5,180,0);
         p.serverLevel().addFreshEntity(enemy);
         preview=enemy;
+        var d=data(p);
+        d.clearMoves();
+        d.chainReady=d.secondReady=d.wardReady=0;
+        DivineMoves.status(p,d);
+        p.getInventory().selected=0;
+        previewPin=pin;
     }
     public static void bindPreview(ServerPlayer p,boolean pin) {
-        DivineMoves.bind(p,data(p),preview,pin);
+        var d=data(p);
+        if(d.wardTarget!=preview || d.groundWard!=pin || d.chainReady==0 || d.wardReady==0)
+            throw new IllegalStateException("Combo input failed pin="+pin+" ward="+d.wardReady+" chain="+d.chainReady);
+        if(!pin && !blocked(p,preview)) throw new IllegalStateException("Front attack not parried, offset "+preview.position().subtract(p.position())+" ward left "+(d.wardEnd-p.server.getTickCount()));
+        if(pin && preview.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0)
+            throw new IllegalStateException("Target can still jump");
+        WinterSmp.LOGGER.info("Mouse combo accepted pin={}",pin);
     }
     private static Zombie preview;
+    private static boolean previewPin;
     public static void clearPreview(ServerPlayer p) {
         WinterSmp.LOGGER.info("Combo preview height {}",preview.getY()-data(p).altar.getY()-4);
+        if(!previewPin && preview.getY()<data(p).altar.getY()+8) throw new IllegalStateException("No lift on counter");
         if(preview!=null) preview.discard();
         preview=null;
     }

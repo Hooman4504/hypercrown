@@ -76,7 +76,7 @@ public final class DivineMoves {
 
     static void cast(ServerPlayer p,boolean parry,DivineData d) {
         int tick=p.server.getTickCount();
-        boolean follow=parry ? d.chainTarget!=null && d.comboUntil>tick : d.wardEnd>tick+15;
+        boolean follow=parry ? d.chainTarget!=null && d.comboUntil>tick : d.wardEnd>tick+10;
         if(!equipped(p,d) || tick<d.nextInput && !follow) return;
         d.nextInput=tick+2;
         long now=System.currentTimeMillis();
@@ -141,7 +141,7 @@ public final class DivineMoves {
             d.anchor=null;
         }
         boolean downward=hit.getType()==HitResult.Type.BLOCK && !p.onGround() && end.y<p.getY();
-        if(hit.getType()==HitResult.Type.MISS || (!downward && eye.distanceToSqr(end)<4)) return false;
+        if(hit.getType()==HitResult.Type.MISS || (hit.getType()==HitResult.Type.BLOCK && !downward && eye.distanceToSqr(end)<4)) return false;
         if(hit instanceof EntityHitResult entity) {
             if(!(entity.getEntity() instanceof LivingEntity target) || !hostile(p,target)
                     || !target.isPushable() || !p.hasLineOfSight(target) || target.isPassenger()) return false;
@@ -159,7 +159,7 @@ public final class DivineMoves {
                 if(combo) {
                     d.comboUntil=0;
                     d.chainTarget=null;
-                } else if(d.wardEnd>p.server.getTickCount()+15 && d.wardTarget==null) {
+                } else if(d.wardEnd>p.server.getTickCount()+10 && d.wardTarget==null) {
                     d.wardTarget=target;
                     d.groundWard=false;
                     d.chainTarget=null;
@@ -167,7 +167,7 @@ public final class DivineMoves {
                 }
                 else {
                     d.chainTarget=target;
-                    d.comboUntil=p.server.getTickCount()+5;
+                    d.comboUntil=p.server.getTickCount()+10;
                 }
             }
             d.landingEnd=0;
@@ -253,11 +253,24 @@ public final class DivineMoves {
         Vec3 delta=p.position().subtract(target.position());
         if(target.tickCount>=reel.end || !p.isAlive() || p.isRemoved() || p.level()!=target.level()
                 || !hostile(p,target) || !p.hasLineOfSight(target) || target.isPassenger()
-                || delta.lengthSqr()>64*64 || delta.lengthSqr()<2.25) {
+                || delta.lengthSqr()>64*64) {
             reels.remove(target);
             return;
         }
-        target.setDeltaMovement(tow(delta,reel.weak));
+        // Brake at the front face of the ward instead of coasting through its caster.
+        double remaining=delta.length()-1.65;
+        if(remaining<=.1) {
+            reels.remove(target);
+            Vec3 velocity=target.getDeltaMovement();
+            Vec3 axis=delta.normalize();
+            if(velocity.dot(axis)>0) {
+                target.setDeltaMovement(velocity.subtract(axis.scale(velocity.dot(axis))));
+                target.hurtMarked=true;
+            }
+            return;
+        }
+        Vec3 pull=tow(delta,reel.weak);
+        target.setDeltaMovement(pull.length()>remaining ? pull.normalize().scale(remaining) : pull);
         target.hurtMarked=true;
         target.fallDistance=0;
     }

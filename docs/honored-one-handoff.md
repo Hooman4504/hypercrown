@@ -1,6 +1,6 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.32
+## Winter SMP 0.2.0-honored.33
 
 On awakening the hotbar holds Heaven’s Mandate, Sunbreaker, Falling Star, Sunder, wind charges, pearls, golden apples, water and the Reliquary. The offhand holds Divinitas. The backpack includes a shield, Silk Touch pick, Riptide trident, spear, extra charges and pearls, food, XP, three totems, six splash potions, webs and obsidian. These supplies come from the vault once. Existing hunts keep their current inventory.
 
@@ -11,7 +11,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - Shift + left-click raises Ward with Divinitas in either hand, including when aiming at a target. Grapple terrain below your feet while airborne to slam. Hold Shift at cast or landing to rebound.
 - Awakening equips armor, sword and tools, puts Divinitas in the offhand and the key in slot nine. Old gear goes into Before the Oath shulkers. Existing non-nestable items stay separate. On death the personal boxes still in the vault return to their owner as space opens.
-- Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Pair a parry and chain hit within five ticks. Ward first primes the lift on a successful counter. Chain first pins jumps for two seconds. Holding Divinitas repairs one durability per equipped item every five seconds.
+- Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Pair a parry and chain hit within ten ticks. Ward first primes the lift on a successful counter. Chain first pins jumps for two seconds. Holding Divinitas repairs one durability per equipped item every five seconds.
 - During the gathering and speech, the courtyard and tower block damage and new combat tags. In chat, mb all or mb NAME removes your contribution to other players’ combat timers. They must reciprocate to release yours.
 - Falling Star and Sunder use 45-second per-stack enchantment timers after a smash. Final Verdict uses 20 seconds and standalone Wind Burst uses 10. The ordinary smash still works. See maces.densityEffectSeconds, breachEffectSeconds, windBurstEffectSeconds and verdictCooldown.
 - Sunline movement test: compare level pulls at 8, 20, 40 and 56 blocks. Initial horizontal speeds should be about 1.13, 2.14, 3.21 and 3.77 blocks per tick. An airborne second cast retains 48% of lateral and aligned motion, capped at 3.8 blocks per tick.

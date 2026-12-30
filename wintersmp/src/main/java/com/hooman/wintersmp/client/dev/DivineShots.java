@@ -167,12 +167,24 @@ final class DivineShots {
         UiShots.step("honored_slam",mc -> {},19);
         UiShots.step("honored_slam_wide",mc -> {},22);
         UiShots.step("honored_slam_clear",mc -> {},13);
-        UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,true)),6);
-        UiShots.step("honored_groundseal",mc -> UiShots.server(mc,p->DivineIntegration.bindPreview(p,true)),12);
-        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
-        UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,false)),6);
-        UiShots.step("honored_skytether",mc -> UiShots.server(mc,p->DivineIntegration.bindPreview(p,false)),14);
-        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
+        for(boolean pin:new boolean[]{true,false}) {
+            UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,pin)),14);
+            UiShots.act(mc -> mc.options.keyShift.setDown(true),4);
+            UiShots.act(mc -> {
+                if(pin) mc.options.keyUse.setDown(true);
+                else net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+            },3);
+            UiShots.act(mc -> {
+                mc.options.keyUse.setDown(!pin);
+                if(pin) net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+            },4);
+            UiShots.step(pin?"honored_groundseal":"honored_skytether",mc -> {
+                mc.options.keyUse.setDown(false);
+                mc.options.keyShift.setDown(false);
+                UiShots.server(mc,p->DivineIntegration.bindPreview(p,pin));
+            },12);
+            UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
+        }
         UiShots.step("honored_drops",mc -> UiShots.server(mc,DivineIntegration::dropPreview),26);
         UiShots.act(mc -> UiShots.server(mc,DivineIntegration::collectPreview),15);
         UiShots.step("honored_shield",mc -> {
