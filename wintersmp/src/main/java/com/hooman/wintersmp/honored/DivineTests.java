@@ -367,11 +367,47 @@ public final class DivineTests {
     }
 
     @GameTest(template="test_floor",batch="winter_divine")
+    public static void chainProtection(GameTestHelper h) {
+        var attacker=candidate(h,"chain_tester");
+        var damage=new net.minecraft.world.damagesource.DamageSource(attacker.registryAccess().holderOrThrow(DivineMoves.CHAIN_DAMAGE),attacker);
+        var protection=attacker.registryAccess().holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+        for(boolean diamond:new boolean[]{true,false}) {
+            var target=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
+            target.setNoAi(true);
+            target.moveTo(attacker.position());
+            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+            var gear=diamond?java.util.List.of(Items.DIAMOND_BOOTS,Items.DIAMOND_LEGGINGS,Items.DIAMOND_CHESTPLATE,Items.DIAMOND_HELMET):
+                    java.util.List.of(Items.NETHERITE_BOOTS,Items.NETHERITE_LEGGINGS,Items.NETHERITE_CHESTPLATE,Items.NETHERITE_HELMET);
+            for(var item:gear) {
+                var stack=new ItemStack(item);
+                stack.enchant(protection,4);
+                target.setItemSlot(target.getEquipmentSlotForItem(stack),stack);
+            }
+            target.tick();
+            h.assertTrue(target.getArmorValue()==20,"full armor loaded");
+            for(int i=0;i<2;i++) h.assertTrue(target.hurt(damage,DivineMoves.chainDamage(56)),"both chains connect");
+            float hearts=(20-target.getHealth())/2;
+            WinterSmp.LOGGER.info("Two Sunline hits vs Prot IV {}: {} hearts",diamond?"diamond":"netherite",hearts);
+            h.assertTrue(Math.abs(hearts-(diamond?4.9761:4.39128))<.01,"double chain mitigation: "+hearts);
+            target.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
     public static void moveBalance(GameTestHelper h) {
+        h.assertTrue(DivineMoves.chainDamage(2)==19 && DivineMoves.chainDamage(22.5)==23.75f
+                && DivineMoves.chainDamage(40)==28.5f && DivineMoves.chainDamage(56)==28.5f,"chain falloff");
+        h.assertTrue(DivineMoves.chainSeconds(new DivineData())==8 && DivineMoves.wardSeconds(new DivineData())==10,"hunt cooldowns");
         var up=DivineMoves.launch(new net.minecraft.world.phys.Vec3(0,1,0),40,false,false);
         var far=DivineMoves.launch(new net.minecraft.world.phys.Vec3(1,0,0),40,false,false);
         var bounce=DivineMoves.rebound(new net.minecraft.world.phys.Vec3(-.65,-2,.35),45,false);
         var forward=new net.minecraft.world.phys.Vec3(0,0,1);
+        var center=forward.scale(1.5);
+        var origin=net.minecraft.world.phys.Vec3.ZERO;
+        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5),origin)!=null,"front crossing");
+        h.assertTrue(DivineMoves.crossing(center,forward,origin,forward.scale(5))==null,"rear passes");
+        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5).add(1.21,0,0),origin.add(1.21,0,0))==null,"outside disk");
         double previous=0;
         for(int distance:new int[]{5,8,13,20,30,40,50,56}) {
             var pull=DivineMoves.launch(forward,distance,false,false);
@@ -384,8 +420,8 @@ public final class DivineTests {
         h.assertTrue(turn.x>.9 && turn.z>=shortPull.z && turn.y==shortPull.y,"redirect on second chain");
         var kick=DivineMoves.rebound(null,0,false);
         var running=DivineMoves.rebound(forward.scale(2),0,false);
-        h.assertTrue(kick.z>1.5 && running.z>3 && running.y==kick.y,"independent launch plus momentum");
-        h.assertTrue(DivineMoves.rebound(forward.scale(4),0,false).horizontalDistance()<=3.651,"bounce cap");
+        h.assertTrue(kick.z>3.19 && running.z>3.84 && running.y==kick.y,"independent launch plus momentum");
+        h.assertTrue(DivineMoves.rebound(forward.scale(4),0,false).horizontalDistance()<=3.851,"bounce cap");
         h.assertTrue(DivineMoves.rebound(null,0,true).horizontalDistance()==0,"weakened movement unchanged");
         h.assertTrue(up.y>2.5 && far.x>3 && far.x<3.9,"long grapple launch");
         h.assertTrue(bounce.x<-.65 && bounce.z>.35 && bounce.y>1.7,"directional bounce");

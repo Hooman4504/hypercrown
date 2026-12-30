@@ -39,8 +39,8 @@ public final class DivineMoves {
     }
 
     static int range(DivineData d) { return d.weakened?12:56; }
-    static int chainSeconds(DivineData d) { return d.weakened?18:10; }
-    static int wardSeconds(DivineData d) { return d.weakened?30:25; }
+    static int chainSeconds(DivineData d) { return d.weakened?18:8; }
+    static int wardSeconds(DivineData d) { return d.weakened?30:10; }
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
@@ -74,7 +74,7 @@ public final class DivineMoves {
         var d=DivineData.get(p.server);
         int tick=p.server.getTickCount();
         if(!equipped(p,d) || tick<d.nextInput) return;
-        d.nextInput=tick+8;
+        d.nextInput=tick+2;
         long now=System.currentTimeMillis();
         long ready=parry?d.wardReady:Math.min(d.chainReady,d.secondReady);
         if(ready>now) {
@@ -84,7 +84,8 @@ public final class DivineMoves {
         if(parry) {
             d.wardReady=now+1000L*wardSeconds(d);
             d.wardEnd=tick+20;
-            d.wardCenter=p.getEyePosition().add(p.getLookAngle().scale(2.15));
+            d.wardNormal=p.getLookAngle().normalize();
+            d.wardCenter=p.getEyePosition().add(d.wardNormal.scale(1.5));
             DivineFx.send(p,DivineFx.WARD,p.getEyePosition(),d.wardCenter);
             p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.32f,1.2f);
 
@@ -107,6 +108,11 @@ public final class DivineMoves {
         if(foe instanceof ServerPlayer other)
             return !other.isCreative() && p.server.isPvpAllowed() && p.canHarmPlayer(other);
         return foe instanceof Enemy;
+    }
+
+    // Raw HP before vanilla reductions. At 40 blocks two hits deal 9.95 HP to Prot IV diamond.
+    static float chainDamage(double distance) {
+        return (float)(19 + 9.5 * Math.clamp((distance-5)/35,0,1));
     }
 
     static boolean grapple(ServerPlayer p,DivineData d) {
@@ -132,7 +138,7 @@ public final class DivineMoves {
                     || !target.isPushable() || !p.hasLineOfSight(target) || target.isPassenger()) return false;
             if(target instanceof ServerPlayer other) Combat.tag(p,other);
             var source=new net.minecraft.world.damagesource.DamageSource(p.registryAccess().holderOrThrow(CHAIN_DAMAGE),p);
-            if(target.hurt(source,4) && target.isAlive()) {
+            if(target.hurt(source,chainDamage(eye.distanceTo(end))) && target.isAlive()) {
                 Vec3 pull=p.position().subtract(target.position()).multiply(1,0,1);
                 double speed=Math.min(1.55,Math.max(0,pull.length()-1.7)/7)*(d.weakened?.65:1);
                 target.setDeltaMovement(pull.normalize().scale(speed).add(0,.46,0));
@@ -165,7 +171,7 @@ public final class DivineMoves {
         return true;
     }
 
-    private static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> CHAIN_DAMAGE=
+    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> CHAIN_DAMAGE=
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,WinterSmp.id("sunline"));
 
     private static void anchor(ServerPlayer p,DivineData d) {
@@ -210,8 +216,8 @@ public final class DivineMoves {
         if(weak) return (flat.length()>.8?flat.normalize().scale(.8):flat).add(0,.74,0);
         // Yaw still gives a stable heading when aiming directly at the ground.
         Vec3 forward=Vec3.directionFromRotation(0,yaw);
-        Vec3 kick=forward.scale(1.65).add(flat.scale(.85));
-        if(kick.length()>3.65) kick=kick.normalize().scale(3.65);
+        Vec3 kick=forward.scale(3.2).add(flat);
+        if(kick.length()>3.85) kick=kick.normalize().scale(3.85);
         return kick.add(0,1.76,0);
     }
 
@@ -220,6 +226,7 @@ public final class DivineMoves {
         int tick=p.server.getTickCount();
         anchor(p,d);
         if(tick>=d.wardEnd) d.wardEnd=0;
+        else intercept(p,d);
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
             d.landingEnd=0;
             return;
@@ -290,10 +297,29 @@ public final class DivineMoves {
         } else if(d.bouncing) d.reboundEnd=0;
     }
 
-    private static boolean counter(ServerPlayer p,LivingEntity foe,Vec3 incoming) {
+    // The visible disk stays where it was cast. Clip incoming paths to its front face.
+    static Vec3 crossing(Vec3 center,Vec3 normal,Vec3 start,Vec3 end) {
+        if(center==null || normal==null) return null;
+        double a=start.subtract(center).dot(normal), b=end.subtract(center).dot(normal);
+        if(a<0 || b>0 || a-b<1e-6) return null;
+        Vec3 point=start.lerp(end,a/(a-b));
+        return point.distanceToSqr(center)<=1.2*1.2?point:null;
+    }
+
+    private static void intercept(ServerPlayer p,DivineData d) {
+        if(d.wardCenter==null) return;
+        var area=new net.minecraft.world.phys.AABB(d.wardCenter,d.wardCenter).inflate(6);
+        for(var shot:p.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,area)) {
+            if(!(shot instanceof net.minecraft.world.entity.projectile.AbstractArrow)
+                    && !(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion)) continue;
+            if(shot.getOwner() instanceof LivingEntity foe && redirect(shot,foe,p,shot.position().add(shot.getDeltaMovement()))) return;
+        }
+    }
+
+    private static boolean counter(ServerPlayer p,LivingEntity foe) {
         var d=DivineData.get(p.server);
         if(d.wardEnd<=p.server.getTickCount() || !equipped(p,d) || !hostile(p,foe)
-                || !WeaponTrace.inCone(p.getEyePosition(),p.getLookAngle(),incoming,75)) return false;
+                || d.wardCenter==null || p.distanceToSqr(d.wardCenter)>25) return false;
         d.wardEnd=0;
         if(foe instanceof ServerPlayer other) Combat.tag(p,other);
         DivineFx.send(p,DivineFx.COUNTER,d.wardCenter,d.wardCenter);
@@ -325,11 +351,21 @@ public final class DivineMoves {
         if(!(hit.is(DamageTypes.PLAYER_ATTACK) || hit.is(DamageTypes.MOB_ATTACK)
                 || hit.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return;
         if(!(hit.getDirectEntity() instanceof LivingEntity foe) || !p.hasLineOfSight(foe)
-                || !counter(p,foe,foe.getEyePosition())) return;
+                || !blockingMelee(p,foe) || !counter(p,foe)) return;
         e.setCanceled(true);
         var weapon=foe.getMainHandItem();
         if(weapon.isDamageableItem()) weapon.hurtAndBreak(25,foe,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
         foe.hurt(p.damageSources().thorns(p),e.getAmount());
+    }
+
+    private static boolean blockingMelee(ServerPlayer p,LivingEntity foe) {
+        var d=DivineData.get(p.server);
+        if(!d.host(p.getUUID()) || d.wardEnd<=p.server.getTickCount() || d.wardNormal==null) return false;
+        Vec3 eye=p.getEyePosition(), source=foe.getEyePosition();
+        if(!WeaponTrace.inCone(eye,d.wardNormal,source,75)) return false;
+        // A point-blank attack can originate just inside the front of the ward.
+        if(source.distanceToSqr(d.wardCenter)<=1.44) return true;
+        return crossing(d.wardCenter,d.wardNormal,source,eye)!=null;
     }
 
     @SubscribeEvent(priority=EventPriority.HIGH)
@@ -340,11 +376,11 @@ public final class DivineMoves {
                 && !(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion)) return;
         var point=e.getRayTraceResult().getLocation();
         if(e.getRayTraceResult() instanceof EntityHitResult hit && hit.getEntity() instanceof ServerPlayer victim) {
-            if(redirect(shot,foe,victim)) e.setCanceled(true);
+            if(redirect(shot,foe,victim,point)) e.setCanceled(true);
         } else if(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion) {
             for(var victim:shot.level().getEntitiesOfClass(ServerPlayer.class,
                     new net.minecraft.world.phys.AABB(point,point).inflate(4,2,4))) {
-                if(victim.distanceToSqr(point)<16 && redirect(shot,foe,victim)) {
+                if(victim.distanceToSqr(point)<16 && redirect(shot,foe,victim,point)) {
                     e.setCanceled(true);
                     return;
                 }
@@ -352,10 +388,13 @@ public final class DivineMoves {
         }
     }
 
-    private static boolean redirect(net.minecraft.world.entity.projectile.Projectile shot,LivingEntity foe,ServerPlayer p) {
-        Vec3 incoming=p.getEyePosition().subtract(shot.getDeltaMovement());
-        if(!counter(p,foe,incoming)) return false;
-        Vec3 start=p.getEyePosition().add(p.getLookAngle().scale(.8));
+    private static boolean redirect(net.minecraft.world.entity.projectile.Projectile shot,LivingEntity foe,ServerPlayer p,Vec3 end) {
+        if(shot.level().isClientSide || foe==p) return false;
+        var d=DivineData.get(p.server);
+        if(!d.host(p.getUUID()) || d.wardEnd<=p.server.getTickCount()) return false;
+        Vec3 contact=crossing(d.wardCenter,d.wardNormal,shot.position(),end);
+        if(contact==null || !WeaponTrace.clearLine(shot.level(),shot.position(),contact,shot) || !counter(p,foe)) return false;
+        Vec3 start=contact.add(d.wardNormal.scale(.1));
         Vec3 aim=foe.getEyePosition().subtract(start);
         shot.setOwner(p);
         shot.setPos(start);

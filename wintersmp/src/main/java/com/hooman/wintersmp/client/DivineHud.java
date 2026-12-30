@@ -90,21 +90,21 @@ public final class DivineHud {
     }
 
     private static final String[] CHAIN = {
-            "............www",
-            "..........wwwwg",
-            ".........wggwgb",
-            "........wggwgb.",
-            ".......wggwgb..",
-            "......wggwgb...",
-            "...w.wggwgb....",
-            "..ggwggwgb.....",
-            "...gwgwgb......",
-            "....gwgg.......",
-            "...wb.gg.......",
-            "..wg...gb......",
-            ".wg.....b......",
-            "gg.............",
-            "gb............."
+            "..........www..",
+            ".........wwggg.",
+            "........wg...gb",
+            ".......wg....gb",
+            "......wg.....gb",
+            "......g..w..gb.",
+            "......b.wg.gb..",
+            "...ww..wg..b...",
+            "..wg..wg.bb....",
+            ".wg..wg........",
+            "wg.....gb......",
+            "wg....gb.......",
+            "wg...gb........",
+            ".ggggb.........",
+            "..bbb.........."
     };
     private static final String[] WARD = {
             ".............ww",

@@ -20,7 +20,7 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.3
-- Winter SMP 0.2.0-honored.22
+- Winter SMP 0.2.0-honored.23
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
@@ -72,10 +72,10 @@ The anonymous summons gives witnesses five minutes to reach spawn. During the 50
 
 The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
 
-During the hunt, release the mouse button between casts. Both abilities share a 0.4-second input delay.
+During the hunt, release the mouse button between casts. Both abilities share a 0.1-second input delay.
 
-- **Right-click Divinitas** to fire Sunline. The two charges recover separately every 10 seconds. Each chain deals two hearts through armor and pulls the enemy toward you. Aim at terrain within 56 blocks to grapple. Close pulls are slower. A second airborne grapple redirects the first, retaining part of its sideways momentum. An empty miss spends no charge. A usable item in the main hand can take priority over an offhand gem.
-- **Shift + left-click** with Divinitas in either hand to raise Gilded Ward, even while targeting players, mobs or blocks. While Ward recharges, click again to mine or attack normally. The frontal parry lasts one second and has a 25-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
+- **Right-click Divinitas** to fire Sunline. The two charges recover separately every 8 seconds. Each chain deals 19 raw HP up to 5 blocks, rising linearly to 28.5 at 40 blocks. Armor, Protection and Resistance apply. Each hit can connect independently and pulls the enemy toward you. Aim at terrain within 56 blocks to grapple. Close pulls are slower. A second airborne grapple redirects the first, retaining part of its sideways momentum. An empty miss spends no charge. A usable item in the main hand can take priority over an offhand gem.
+- **Shift + left-click** with Divinitas in either hand to raise Gilded Ward, even while targeting players, mobs or blocks. While Ward recharges, click again to mine or attack normally. The ward forms a stationary disk 1.5 blocks ahead with a 1.2-block radius. It intercepts one incoming frontal attack. The frontal parry lasts one second and has a 10-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
 - A successful counter heals 2.5 hearts and grants Speed III for eight seconds and Weaving for 15 seconds. With space overhead, a star appears for 12 seconds. Aim up and right-click to spend one chain on that anchor.
 - **Slam** by grappling downward while airborne or sneaking during descent. Impact deals up to three hearts before armor within five blocks, decreasing with distance. Wind charges go on cooldown for five seconds within 2.5 blocks. Hold sneak on impact to rebound toward your facing direction even from a stationary drop, carry forward momentum and refund a chain once every 30 seconds.
 - **Offhand passives** grant half a block of extra melee reach, 70% fall damage reduction and 10% less armor wear on average. Hits extend an already disabled shield by half a second up to two extra seconds per disable. Crouching grants Haste II and reverses melee knockback, including mace hits.

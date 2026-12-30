@@ -499,7 +499,7 @@ public final class DivineEffects {
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double progress=Math.clamp(age/5,0,1);
         Vec3 point=origin.lerp(center,1-.8*Math.pow(1-progress,2));
-        double size=.109;
+        double size=.16;
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
                 case 'w' -> WHITE;

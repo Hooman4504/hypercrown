@@ -127,6 +127,8 @@ public final class DivineIntegration {
         var zombie=new Zombie(p.serverLevel());
         zombie.setCustomName(net.minecraft.network.chat.Component.literal("Sunline test"));
         zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(80);
+        zombie.setHealth(80);
         zombie.setNoGravity(true);
         zombie.moveTo(p.getX(),p.getY(),p.getZ()+2.5);
         p.serverLevel().addFreshEntity(zombie);
@@ -158,8 +160,9 @@ public final class DivineIntegration {
         var zombie=p.serverLevel().getEntitiesOfClass(Zombie.class,p.getBoundingBox().inflate(12),z->z.hasCustomName() && z.getName().getString().equals("Sunline test")).getFirst();
         if(zombie.getZ()>=p.getZ()+6.95 || d.chainReady<=System.currentTimeMillis())
             throw new IllegalStateException("No Sunline pull, distance "+(zombie.getZ()-p.getZ())+", cooldown "+d.chainReady);
-        if(Math.abs(zombie.getHealth()-(zombie.getMaxHealth()-4))>.01)
-            throw new IllegalStateException("Chain did not deal two hearts, health "+zombie.getHealth());
+        float loss=zombie.getMaxHealth()-zombie.getHealth();
+        if(loss<18 || loss>20)
+            throw new IllegalStateException("Short chain damage outside expected range: "+loss);
         if(d.secondReady>System.currentTimeMillis()) throw new IllegalStateException("Holding use spent both chains");
         long ready=d.chainReady;
         zombie.moveTo(p.getX(),p.getY(),p.getZ()+6);
@@ -172,7 +175,7 @@ public final class DivineIntegration {
         if(d.chainReady!=ready || d.secondReady!=second) throw new IllegalStateException("Third chain bypassed cooldown");
         d.nextInput=0;
         DivineMoves.cast(p,true);
-        if(d.nextInput!=p.server.getTickCount()+8) throw new IllegalStateException("Shared cast delay missing");
+        if(d.nextInput!=p.server.getTickCount()+2) throw new IllegalStateException("Shared cast delay missing");
         if(d.wardEnd<=p.server.getTickCount()) throw new IllegalStateException("No ward");
         zombie.moveTo(p.getX(),p.getY(),p.getZ()-2);
         if(blocked(p,zombie)) throw new IllegalStateException("Rear hit parried");
@@ -184,9 +187,12 @@ public final class DivineIntegration {
         zombie.discard();
         for(int z=0;z<=8;z++) p.serverLevel().removeBlock(d.altar.offset(0,36,z),false);
         d.chainReady=d.nextInput=0;
-        // The anchor is directly above this lane. Test an empty cast after it expires.
-        d.anchor=null;
-        d.anchorEnd=0;
+        p.setXRot(-90);
+        DivineMoves.cast(p,false);
+        if(d.anchor!=null || p.getDeltaMovement().y<1 || d.chainReady==0)
+            throw new IllegalStateException("Anchor grapple failed");
+        WinterSmp.LOGGER.info("Parry anchor consumed with upward launch");
+        d.chainReady=d.nextInput=0;
         // The court has a roof. Test the miss above the upper shrine.
         p.connection.teleport(p.getX(),d.altar.getY()+37,p.getZ(),0,-90);
         p.setXRot(-90);

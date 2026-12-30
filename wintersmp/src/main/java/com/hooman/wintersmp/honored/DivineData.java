@@ -63,7 +63,7 @@ final class DivineData extends SavedData {
     double reboundY;
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> reboundLevel;
     boolean airborne, slamming, usedSecond;
-    net.minecraft.world.phys.Vec3 wardCenter;
+    net.minecraft.world.phys.Vec3 wardCenter,wardNormal;
     net.minecraft.world.phys.Vec3 lastGrapplePos,carry;
     void clearMoves() {
         lastGrapplePos=carry=null;
@@ -71,7 +71,7 @@ final class DivineData extends SavedData {
         airborne=slamming=false;
         anchorEnd=0;
         anchor=null;
-        wardCenter=null;
+        wardCenter=wardNormal=null;
     }
     net.minecraft.world.phys.Vec3 liftFrom;
     boolean weakened, rearm;
