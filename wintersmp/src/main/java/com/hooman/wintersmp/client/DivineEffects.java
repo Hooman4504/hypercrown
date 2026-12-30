@@ -375,7 +375,16 @@ public final class DivineEffects {
                     Vec3 up=new Vec3(e.getCamera().getUpVector());
                     oath(out,start,end,age,alpha,left,up);
                 }
-                case WARD -> ward(out,start,end,age,alpha);
+                case WARD -> {
+                    var caster=scene.getEntity(c.fx.caster());
+                    // Keep the first-person reticle aligned when the caster uncrouches.
+                    if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
+                        double dy=Math.clamp(-start.y,-.36,.36);
+                        start=start.add(0,dy,0);
+                        end=end.add(0,dy,0);
+                    }
+                    ward(out,start,end,age,alpha);
+                }
                 case COUNTER -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
                     for(int i=0;i<7;i++) square(out,start,left,up,.28+i*.145,WHITE,(int)(alpha*.14));
@@ -386,12 +395,10 @@ public final class DivineEffects {
                     var caster=scene.getEntity(c.fx.caster());
                     if(caster!=null) start=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.3,0);
                     if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
-                        boolean off=caster instanceof net.minecraft.world.entity.player.Player p &&
-                                p.getOffhandItem().getItem() instanceof com.hooman.wintersmp.honored.DivinityItem;
                         boolean southpaw=caster instanceof net.minecraft.world.entity.LivingEntity living &&
                                 living.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
                         start=new Vec3(e.getCamera().getLookVector()).scale(.66)
-                                .add(left.scale(off!=southpaw?.37:-.37)).add(up.scale(-.24));
+                                .add(left.scale(southpaw?.61:-.61)).add(up.scale(-.138));
                     }
                     binding(out,start,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
                 }
@@ -527,20 +534,21 @@ public final class DivineEffects {
 
     // One quarter of the open sun reticle, reflected around the two clear axes.
     private static final String[] QUADRANT={
-            "......p", ".w..gpw", "..wag.w", "..aw.pg", ".ggww..", ".p.w.w.", "pwwgp.."
+            "......p", ".w..gpw", "..wag.w", "..aw...", ".gg.w..", ".p...w.", "pww...p"
     };
     private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double progress=Math.clamp(age/3,0,1);
         Vec3 point=origin.lerp(center,1-.09*Math.pow(1-progress,2));
-        double size=.081+.009*(1-progress);
+        double size=.093+.004*(1-progress);
+        point=point.add(across.scale(-.17));
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
-                case 'w' -> WHITE;
-                case 'p' -> PALE;
-                case 'g' -> GOLD;
-                case 'a' -> AMBER;
+                case 'w' -> 0xd8d1bd;
+                case 'p' -> 0xbea04d;
+                case 'g' -> 0xa47d0a;
+                case 'a' -> 0x855018;
                 default -> 0;
             };
             if(colour==0) continue;
@@ -549,15 +557,21 @@ public final class DivineEffects {
                 square(out,pixel,across,up,size,colour,alpha);
             }
         }
-        double flash=Math.max(0,1-age/4)+.55*Math.max(0,(age-16)/4);
+        // Small faceted arrow on the chain side of the reticle.
+        for(int i=0;i<6;i++) for(int sign:new int[]{-1,1}) {
+            Vec3 tip=point.add(across.scale(-i*.034)).add(up.scale(sign*i*.021));
+            square(out,tip,across,up,.036,PALE,alpha);
+            square(out,tip.add(across.scale(-.032)),across,up,.033,AMBER,alpha);
+        }
+        double flash=Math.max(0,1-age/3)+.55*Math.max(0,(age-16)/4);
         if(flash>0) for(int i=1;i<=6;i++)
             square(out,point,across,up,.48+i*.28,WHITE,(int)(42*flash));
-        for(int i=0;i<12;i++) {
-            double u=(age+i*.81)%15/15;
+        for(int i=0;i<27;i++) {
+            double u=(age+i*.57)%15/15;
             double angle=i*2.39996;
             var star=point.add(across.scale(Math.cos(angle)*(.42+.68*u)))
                     .add(up.scale(Math.sin(angle)*(.42+.68*u)));
-            glint(out,star,across,up,(.011+.011*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+            glint(out,star,across,up,(.026+.032*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
         }
     }
 
@@ -568,7 +582,7 @@ public final class DivineEffects {
             if(t>Math.min(1,(age+1)/3)) continue;
             double r=(i%3==0?.095:.016)*Math.sin(t*Math.PI);
             Vec3 at=hand.lerp(end,t).add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
-            double size=(.016+.039*t)*(i%5==0?1.65:.85)*fade;
+            double size=(.037+.072*t)*(i%5==0?1.65:.95)*fade;
             if(i%3==1) {
                 for(int k=-2;k<=2;k++) for(int sign:new int[]{-1,1})
                     square(out,at.add(left.scale(size*k*.4)).add(up.scale(sign*size*k*.4)),left,up,size*.46,WHITE,240);
@@ -589,6 +603,9 @@ public final class DivineEffects {
             Vec3 at=anchor.add(Math.cos(i*2.4)*(.22+1.15*t),height*.5+t*(i%7-3)*.52,Math.sin(i*2.4)*(.22+1.15*t));
             glint(out,at,left,up,(.04+i%3*.029)*Math.sin(Math.PI*t));
         }
+        if(!pin && age<5) {
+            for(int i=0;i<6;i++) square(out,anchor.add(0,height*.52,0),left,up,.45+i*.32,WHITE,(int)(32*(1-age/5)));
+        }
         if(elapsed<0) return;
         // Crossed, tapered gold fins burst from the contact point. The small clasp follows the waist.
         double flare=Math.max(0,1-elapsed/5);
@@ -600,7 +617,7 @@ public final class DivineEffects {
                     square(out,at,left,up,(.28-.017*k)*flare,k%3==0?WHITE:GOLD,alpha);
                 }
         }
-        if(pin) {
+        {
             Vec3 waist=feet.add(0,height*.54,0);
             for(int i=0;i<32;i++) {
                 double a=i*Math.PI/16+elapsed*.12;

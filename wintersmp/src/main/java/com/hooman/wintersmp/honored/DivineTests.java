@@ -440,6 +440,14 @@ public final class DivineTests {
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
         h.assertTrue(d.wardTarget==target && target.getDeltaMovement().y<.5,"no lift before counter");
+        for(int clearance=0;clearance<=9;clearance++) {
+            for(int t=0;t<28;t++) {
+                double dip=DivineMoves.sag(t,clearance);
+                h.assertTrue(dip>=0 && dip<=clearance,"swing within available headroom");
+            }
+        }
+        h.assertTrue(DivineMoves.sag(10,9)>DivineMoves.sag(21,9) &&
+                DivineMoves.sag(21,9)>DivineMoves.sag(16,9),"catch rebounds and settles");
         d.wardEnd=0;
         DivineMoves.resolveWard(p,d,target);
         h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"counter lifts hooked target");

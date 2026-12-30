@@ -208,7 +208,7 @@ public final class DivineMoves {
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,WinterSmp.id("sunline"));
 
     private static final net.minecraft.resources.ResourceLocation PIN=WinterSmp.id("sunline_pin");
-    private record Tether(int end,Vec3 at,boolean pin,java.util.UUID owner) {}
+    private record Tether(int end,Vec3 at,boolean pin,java.util.UUID owner,double rise) {}
     private record Reel(ServerPlayer owner,int end,boolean weak,boolean arc) {}
     private static final java.util.Map<LivingEntity,Reel> reels=new java.util.WeakHashMap<>();
 
@@ -310,7 +310,7 @@ public final class DivineMoves {
         }
         release(target);
         if(pin) reels.put(target,new Reel(p,target.tickCount+34,d.weakened,true));
-        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
+        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID(),point.y-target.getY()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;
         var world=p.serverLevel();
@@ -318,6 +318,13 @@ public final class DivineMoves {
         world.playSound(null,target.blockPosition(),SoundEvents.TRIPWIRE_CLICK_ON,SoundSource.PLAYERS,.6f,1.1f);
         if(!pin) world.playSound(null,target.blockPosition(),SoundEvents.FISHING_BOBBER_RETRIEVE,SoundSource.PLAYERS,.8f,.85f);
         DivineFx.send(p,pin?DivineFx.SEAL:DivineFx.SKY,p.getEyePosition(),point,target.getId());
+    }
+
+    // Distance below the collision-checked peak. Two progressively smaller swings in the existing window.
+    static double sag(int tick,double rise) {
+        double age=Math.max(0,tick-5);
+        double amplitude=Math.min(1.45,rise*.17);
+        return amplitude*(1-Math.exp(-age*.056)*Math.cos(age*Math.PI/5.5));
     }
 
     @SubscribeEvent
@@ -344,7 +351,9 @@ public final class DivineMoves {
                 jump.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PIN,-1,
                         net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         } else {
-            target.setDeltaMovement(offset.scale(.36).add(0,.08,0));
+            double dy=offset.y-sag(elapsed,effect.rise);
+            double vy=Math.clamp(dy*.83,-1.15,2.25);
+            target.setDeltaMovement(offset.x*.36,vy,offset.z*.36);
             target.hurtMarked=true;
             target.fallDistance=0;
         }
