@@ -20,12 +20,12 @@ Minecraft 1.21.1 • NeoForge 21.1.264 • Java 21
 Use a fresh test world and matching versions on the server and every client. Keep a copy of any existing world before testing. This build adds a dimension and persistent player items.
 
 - Hypercrown 0.10.1-honored.4
-- Winter SMP 0.2.0-honored.26
+- Winter SMP 0.2.0-honored.27
 - Vanilla Backport 1.2.2 and its Platform 1.4.2 library, supplied separately
 
 ### Pale Court and restoration
 
-New worlds center the court and world spawn at X 0, Z 0. A sloped border blends the platform into the local biome. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. The lectern beside the upper shrine tells the story. The 40-block spawn radius allows PvP and protects the court from building, fire, liquids, explosions and pistons. Operators can build and break blocks. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
+New worlds center the court and world spawn at X 0, Z 0. The lawn uses local grass tint, with snow, mycelium or sand in matching biomes. Four stone paths meet at the tower. Existing saved altars are preserved. The tower adapts Trex.x’s *Spawn for hunger games* from Abfielder using the supplied schematic. The central forging platform keeps Hypercrown’s quest checks. The lectern beside the upper shrine tells the story. The 40-block spawn radius allows PvP and protects the court from building, fire, liquids, explosions and pistons. Operators can build and break blocks. A concealed ladder climbs to the lodestone above the court. Visitors get one repeating clue per Minecraft day. The selected winner can sneak-use the upper shrine to call the assembly. The separate trial shrine still handles offerings.
 
 In survival, when the Honored One kills a player, vanilla handles immediate respawn and bed or fallback selection. Already dormant carried gems break. Hold the broken gem in the main hand and one beacon in the offhand. Sneak-use the main Forging Altar and stay within five blocks with both offerings for five seconds. The beacon is spent at completion and restores the original gem to pristine. Cancelling or disconnecting before completion costs nothing.
 
@@ -46,7 +46,7 @@ For testing after the oath, an operator with Divinitas can run /winter honored s
 1. Choose Normal difficulty or harder for combat testing. The arena cannot start on Peaceful. Leave the crown contest and gem binding enabled. Allow PvP for the post-awakening fight.
 2. The new court looks for a clear, flat 5 by 5 site near spawn and can prepare a small clearing in dense forest. On older worlds, login still tries to find a natural site if no shrine is saved. Look for four quartz pillars topped with amethyst and a crying obsidian center. Existing anchors keep their coordinates and particle marker. If no site fits, an operator can stand on a solid Overworld block with clear headroom and use `/winter honored shrine ~ ~-1 ~` once.
 3. After the fifth trial, get the chosen player online in the Overworld with their divine gem and space for gear. They should be out of combat and off any mount. Close any auction. Leave the Forging Altar idle and seven blocks clear above it.
-4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld with one free slot for the Solar Reliquary. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
+4. Only the chosen player can begin. After "One of you has been blessed" they have 15 minutes to pack. The deadline sends a private reminder. It never forces a teleport or forfeits the role. Start early or later by sneaking and using the gem on the Forging Altar, or choose **Call the assembly** in the journal within four blocks. Stay in the Overworld. The host returns to the center when the speech begins. Operators can stop it with `/winter honored cancel`. The candidate can retry.
 
 ### How to enter
 
@@ -68,11 +68,11 @@ Each of the first four trials grants one fragment. You can put them in your Ende
 
 ### Awakening and hunt
 
-The anonymous summons gives witnesses five minutes to reach spawn. During the 50-second speech, players within nine blocks are protected. Seven coloured stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It contains fourteen nested supply boxes, a fully enchanted netherite sword and gold-trimmed netherite armor. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in the selected slot and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
+The anonymous summons gives witnesses five minutes to reach spawn. The courtyard and tower are protected during the gathering and the 50-second speech. Seven gold stars orbit a single white point above the altar. The host rises on “THE HONORED ONE” as the seven stars spread into a ring almost eight blocks wide. The host hovers until the last 1.9 seconds, then descends smoothly. A shockwave ends the scene and PvP resumes immediately. At the end of the speech, the winner receives the Solar Reliquary. Use it in hand to open the portable inventory. It holds the restock boxes and the player’s old equipment. Gold-trimmed armor and a fully enchanted netherite sword equip automatically. Every piece has Protection IV, Unbreaking III and Mending without Thorns. The helmet adds Respiration III and Aqua Affinity, the leggings add Swift Sneak III, and the boots add Feather Falling IV, Depth Strider III and Soul Speed III. The armor follows normal death and drop rules. It is not issued again on respawn. During the hunt only worn netherite gets the gold look, with a particle halo behind the player. When the phrase finishes, team membership ends, the Reliquary appears in hotbar slot nine and the 48-hour clock begins. Existing equipment is preserved. A former leader will need an operator to appoint a replacement.
 
-The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. Only an eligible PvP killer inherits the gem, halo and same remaining inventory. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
+The new World card on the Tracker Tablet rounds the host’s position to a 64-block grid. The Honored One hunts the crown wearer. Under normal contest rules, the crown falls on a kill and remains available to other players. Killing its wearer does not end the hunt early. The hunt ends after both 48 elapsed hours and 10 hours played by the current holder. Connected time while alive outside spectator mode counts, including AFK time. On death the gem and vault key drop as a pair. The first living survival player without the Crown to reach them claims the remaining kit. Personal shulkers return to their owner. Void deaths transfer directly to the last eligible online attacker still on the combat timer, or return to the holder. The play requirement resets on each handoff. The real-time deadline and move cooldowns stay fixed. The former holder keeps withdrawn gear subject to normal death drops. At completion, Divinitas, the halo and the Reliquary disappear. The final holder receives all remaining stacks as inventory space opens. An operator may put them back on a team. The next Hypercrown season reopens the race.
 
-During the hunt, release the mouse button between casts. Both abilities share a 0.1-second input delay.
+During the hunt, release the mouse button between casts. Repeated casts have a 0.1-second input delay. Chain hit then Ward within five ticks blocks jumping for two seconds. Ward then a chain hit lifts the target instead.
 
 - **Right-click Divinitas** to fire Sunline. The two charges recover separately every 8 seconds. Each chain deals 19 raw HP up to 5 blocks, rising linearly to 28.5 at 40 blocks. Armor, Protection and Resistance apply. Each hit can connect independently and pulls the enemy toward you. Aim at terrain within 56 blocks to grapple. Close pulls are slower. A second airborne grapple redirects the first, retaining part of its sideways momentum. An empty miss spends no charge. A usable item in the main hand can take priority over an offhand gem.
 - **Shift + left-click** with Divinitas in either hand to raise Gilded Ward, even while targeting players, mobs or blocks. While Ward recharges, click again to mine or attack normally. The ward forms a stationary disk 1.5 blocks ahead with a 1.2-block radius. It intercepts one incoming frontal attack. The frontal parry lasts one second and has a 10-second cooldown. The first successful melee counter reflects incoming damage, including mace smash damage, and applies 25 durability wear subject to Unbreaking. The ward can also redirect arrows, tridents and thrown potions.
@@ -253,11 +253,12 @@ world, come enchanted and can only take Unbreaking and Mending besides:
 
 | Mace | Enchantment | Smash cooldown | From |
 | --- | --- | --- | --- |
-| Wind Burst Mace | Wind Burst III | none | king of the hill |
-| Density Mace | Density V | 1 minute | the resource race |
-| Breach Mace | Breach IV | 1 minute | the Lost Vault |
+| Wind Burst Mace | Wind Burst III | 10 seconds | king of the hill |
+| Density Mace | Density V | 45 seconds | the resource race |
+| Breach Mace | Breach IV | 45 seconds | the Lost Vault |
 | The Final Verdict | all three | 20 seconds | the three, at the Forging Altar |
 
+Each enchanted mace recharges independently. Falling Star and Sunder also use the 45-second timers.
 After a smash the mace hits as a plain mace until its cooldown is over (shown on the hotbar), set by `maces.*`. They
 don't burn, and the tablet's Relics tab says who carries each.
 
@@ -298,7 +299,7 @@ Wind Burst mace kept for an offline winner, once a season. The race: seven of ei
 the Density mace; the vault built with its prize, the Breach mace by default, only its own chest ending it. The End
 waiting for the teams; the team with more damage in all (not the player with the most) claiming the egg, given to its
 top damager online; nothing counted after. Maces: a plain mace taking no enchantment, one Density mace a world, named
-maces taking Mending only, a smash starting the cooldown and the Wind Burst mace having none; The Final Verdict's rite
+maces taking Mending only, a smash starting the cooldown and Wind Burst recharging independently; The Final Verdict's rite
 registered with the altar, needing the egg, made from the three with the egg given back, once a world.
 
 ## Not yet verified in play

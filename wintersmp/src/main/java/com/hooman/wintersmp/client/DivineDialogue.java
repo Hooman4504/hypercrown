@@ -14,8 +14,7 @@ import static com.hooman.wintersmp.honored.Manifestation.*;
 final class DivineDialogue {
     private DivineDialogue() {}
     private static final String PREFIX = "divine.wintersmp.";
-    private static final int GOLD = 0xffd16b, VIOLET = 0xc39aff, OCHRE = 0xda982d;
-    private static final int BLUE = 0x609eff, RED_INK = 0xff504c;
+    private static final int GOLD = 0xffd16b;
     // Translate the highlighted spans separately, so word order can vary by language.
     private static MutableComponent word(int cue, int ink) {
         return Component.translatable(PREFIX + "word." + cue).withColor(ink);
@@ -25,15 +24,15 @@ final class DivineDialogue {
         String key = PREFIX + "line." + cue;
         return switch (cue) {
             case 0, 1, 7 -> Component.translatable(key).withColor(GOLD).withStyle(ChatFormatting.BOLD);
-            case 6, 8 -> Component.translatable(key, word(cue, VIOLET).withStyle(ChatFormatting.BOLD)).withColor(GOLD);
-            case 12 -> Component.translatable(key).withColor(0x9ecbff).withStyle(ChatFormatting.BOLD);
-            case 13 -> Component.translatable(key, word(cue, BLUE)).withColor(GOLD);
-            case 14, 15, 16 -> Component.translatable(key, word(cue, OCHRE)).withColor(GOLD);
-            case 19 -> Component.translatable(key, word(cue, 0xff9090).withStyle(ChatFormatting.BOLD)).withColor(GOLD);
-            case 20 -> Component.translatable(key, word(cue, RED_INK)).withColor(0xe03636).withStyle(ChatFormatting.BOLD);
-            case 21 -> Component.translatable(key, word(cue, 0xde6448),
-                    Component.translatable(PREFIX + "word.feelings").withColor(0xde6448))
-                    .withColor(RED_INK).withStyle(ChatFormatting.BOLD);
+            case 6, 8 -> Component.translatable(key, word(cue, GOLD).withStyle(ChatFormatting.BOLD)).withColor(GOLD);
+            case 12 -> Component.translatable(key).withColor(GOLD).withStyle(ChatFormatting.BOLD);
+            case 13 -> Component.translatable(key, word(cue, GOLD)).withColor(GOLD);
+            case 14, 15, 16 -> Component.translatable(key, word(cue, GOLD)).withColor(GOLD);
+            case 19 -> Component.translatable(key, word(cue, GOLD).withStyle(ChatFormatting.BOLD)).withColor(GOLD);
+            case 20 -> Component.translatable(key, word(cue, GOLD)).withColor(GOLD).withStyle(ChatFormatting.BOLD);
+            case 21 -> Component.translatable(key, word(cue, GOLD),
+                    Component.translatable(PREFIX + "word.feelings").withColor(GOLD))
+                    .withColor(GOLD).withStyle(ChatFormatting.BOLD);
             default -> Component.translatable(key).withColor(GOLD);
         };
     }

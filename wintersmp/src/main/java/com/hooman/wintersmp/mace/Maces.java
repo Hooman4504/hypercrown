@@ -8,7 +8,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -51,10 +52,35 @@ public final class Maces {
         Trackables.Seen.get(server).forget(key(kind));
     }
 
-    /** Whether this mace smashes now: not a named mace on its cooldown. */
-    public static boolean canSmash(LivingEntity wielder) {
-        return !(wielder instanceof Player player && wielder.getMainHandItem().getItem() instanceof NamedMaceItem mace
-                && player.getCooldowns().isOnCooldown(mace));
+    private static final String READY="WinterSmashReady";
+
+    public static boolean special(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchant) {
+        return enchant.is(Enchantments.DENSITY) || enchant.is(Enchantments.BREACH) || enchant.is(Enchantments.WIND_BURST);
+    }
+
+    public static int seconds(ItemStack stack) {
+        if(stack.getItem() instanceof NamedMaceItem named) return named.kind().cooldownSeconds();
+        if(!stack.is(Items.MACE)) return 0;
+        int time=0;
+        for(var enchant:stack.getTagEnchantments().keySet()) {
+            if(enchant.is(Enchantments.DENSITY)) time=Math.max(time,MaceKind.DENSITY.cooldownSeconds());
+            if(enchant.is(Enchantments.BREACH)) time=Math.max(time,MaceKind.BREACH.cooldownSeconds());
+            if(enchant.is(Enchantments.WIND_BURST)) time=Math.max(time,MaceKind.WIND_BURST.cooldownSeconds());
+        }
+        return time;
+    }
+
+    public static long remaining(ItemStack stack) {
+        if(!(stack.getItem() instanceof net.minecraft.world.item.MaceItem)) return 0;
+        var data=stack.get(DataComponents.CUSTOM_DATA);
+        return data==null?0:Math.max(0,data.copyTag().getLong(READY)-System.currentTimeMillis());
+    }
+
+    public static void recharge(ItemStack stack) {
+        int seconds=seconds(stack);
+        if(seconds>0 && remaining(stack)==0)
+            net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,stack,
+                    tag->tag.putLong(READY,System.currentTimeMillis()+seconds*1000L));
     }
 
     public static String key(MaceKind kind) {

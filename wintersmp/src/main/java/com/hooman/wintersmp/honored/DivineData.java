@@ -27,6 +27,8 @@ final class DivineData extends SavedData {
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }
 
+    FallenRelics fallen;
+    boolean localWood;
     boolean courtRestyled;
     BlockPos shrine, altar;
     final Map<UUID, Entry> quests = new HashMap<>();
@@ -55,6 +57,8 @@ final class DivineData extends SavedData {
     int season, tick;
     long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
     // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
+    int comboUntil;
+    net.minecraft.world.entity.LivingEntity chainTarget;
     int anchorEnd;
     net.minecraft.world.phys.Vec3 anchor;
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> anchorLevel;
@@ -70,6 +74,8 @@ final class DivineData extends SavedData {
         lastGrapplePos=carry=null;
         wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=reboundQueued=false;
+        comboUntil=0;
+        chainTarget=null;
         anchorEnd=0;
         anchor=null;
         wardCenter=wardNormal=null;
@@ -88,7 +94,7 @@ final class DivineData extends SavedData {
     }
 
     boolean live() { return phase == Phase.CEREMONY || phase == Phase.HUNT; }
-    boolean host(UUID id) { return live() && id.equals(chosen); }
+    boolean host(UUID id) { return fallen==null && live() && id.equals(chosen); }
     boolean finished() { return phase == Phase.SURVIVED; }
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
@@ -107,6 +113,8 @@ final class DivineData extends SavedData {
         tag.putLong("second",secondReady);
         tag.putLong("ward",wardReady);
         tag.putBoolean("courtRestyled",courtRestyled);
+        tag.putBoolean("localWood",localWood);
+        if(fallen!=null) fallen.save(tag);
         tag.putBoolean("weakened",weakened);
         tag.putBoolean("rearm",rearm);
         tag.putInt("tick",tick);
@@ -147,6 +155,8 @@ final class DivineData extends SavedData {
     static DivineData load(CompoundTag tag, HolderLookup.Provider provider) {
         DivineData d = new DivineData();
         d.courtRestyled=tag.getBoolean("courtRestyled");
+        d.localWood=tag.getBoolean("localWood");
+        d.fallen=FallenRelics.load(tag);
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
         if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
         if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");

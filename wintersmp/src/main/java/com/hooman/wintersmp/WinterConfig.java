@@ -67,9 +67,9 @@ public final class WinterConfig {
                 .define("endWaitsForTeams", true);
         b.pop();
         b.push("maces");
-        WIND_BURST_COOLDOWN = b.comment("Seconds after a smash before the Wind Burst mace smashes again (meanwhile it hits as a plain mace).").defineInRange("windBurstCooldown", 0, 0, 3600);
-        DENSITY_COOLDOWN = b.comment("The same for the Density mace.").defineInRange("densityCooldown", 60, 0, 3600);
-        BREACH_COOLDOWN = b.comment("The same for the Breach mace.").defineInRange("breachCooldown", 60, 0, 3600);
+        WIND_BURST_COOLDOWN = b.comment("Seconds after a smash before the Wind Burst effect is available again.").defineInRange("windBurstEffectSeconds", 10, 1, 3600);
+        DENSITY_COOLDOWN = b.comment("The same for the Density mace.").defineInRange("densityEffectSeconds", 45, 1, 3600);
+        BREACH_COOLDOWN = b.comment("The same for the Breach mace.").defineInRange("breachEffectSeconds", 45, 1, 3600);
         VERDICT_COOLDOWN = b.comment("The same for The Final Verdict.").defineInRange("verdictCooldown", 20, 0, 3600);
         b.pop();
         SPEC = b.build();

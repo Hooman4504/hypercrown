@@ -47,7 +47,7 @@ public final class DivineScene {
 
 
     // Each voice follows its own tilted orbit. A speaking voice trades places with the white core.
-    private static final int[] VOICES={0xff3949,0xa475ff,0x65ddff,0xffce51,0x77ffc4,0xff92ce,0x6489ff};
+    private static final int[] VOICES={0xffb124,0xffdf7b,0xfff2bb,0xffce51,0xffe59b,0xffba40,0xffd161};
     private static int mix(int a,int b,double f) {
         return net.minecraft.util.FastColor.ARGB32.lerp((float)f,a,b)&0xffffff;
     }

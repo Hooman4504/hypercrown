@@ -23,10 +23,14 @@ public final class CombatHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || mc.player.isSpectator()) return;
         int combat = WinterClient.combatLeft(), lunge = WinterClient.lungeLeft();
-        if (combat <= 0 && lunge <= 0) return;
+        var held=mc.player.getMainHandItem();
+        long mace=com.hooman.wintersmp.mace.Maces.remaining(held);
+        if (combat <= 0 && lunge <= 0 && mace==0) return;
         int width = g.guiWidth(), height = g.guiHeight();
         int right = width / 2 - 91 - 29 - 4;
         int y = height - 20;
+        if(mace>0) right=draw(g,mc,right,y,held,(mace+999)/1000+"s",GREY,
+                Math.min(1f,mace/(1000f*Math.max(1,com.hooman.wintersmp.mace.Maces.seconds(held)))),false);
         if (lunge > 0) {
             right = draw(g, mc, right, y, spear(mc), (lunge + 19) / 20 + "s", GREY, lunge / (float) WinterClient.lungeTotal, false);
         }

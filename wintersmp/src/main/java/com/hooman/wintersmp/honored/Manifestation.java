@@ -16,7 +16,7 @@ public final class Manifestation {
     public static final int CLEAR = -1;
 
     public static Component awakening() {
-        return Component.translatable("divine.wintersmp.awake").withColor(0x609eff).withStyle(ChatFormatting.BOLD);
+        return Component.translatable("divine.wintersmp.awake").withColor(0xffd16b).withStyle(ChatFormatting.BOLD);
     }
 
     // Offsets for the original dialogue. The last two sentences are the trigger.

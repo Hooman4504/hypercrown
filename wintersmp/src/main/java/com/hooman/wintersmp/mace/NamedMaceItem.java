@@ -3,8 +3,6 @@ package com.hooman.wintersmp.mace;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.TooltipFlag;
@@ -14,8 +12,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import java.util.List;
 
 /**
- * A named mace: a mace with its own enchantment built in (see {@link MaceKind}). After a smash it can't smash again
- * for its cooldown, shown on the hotbar as an item cooldown; meanwhile it hits as a plain mace ({@link Maces#canSmash}).
+ * A named mace keeps its enchantments while the active bonuses recharge.
  * It takes no other enchantment but Unbreaking and Mending.
  */
 public final class NamedMaceItem extends MaceItem {
@@ -27,15 +24,6 @@ public final class NamedMaceItem extends MaceItem {
     }
 
     public MaceKind kind() { return kind; }
-
-    @Override
-    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        boolean smashed = canSmashAttack(attacker);
-        boolean hit = super.hurtEnemy(stack, target, attacker);
-        int cooldown = kind.cooldownSeconds();
-        if (smashed && cooldown > 0 && attacker instanceof Player player) player.getCooldowns().addCooldown(this, cooldown * 20);
-        return hit;
-    }
 
     @Override
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {

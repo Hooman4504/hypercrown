@@ -84,7 +84,6 @@ public final class Honored {
         var server = p.server;
         if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.isSleeping() || Combat.inCombat(p)
                 || p.level().dimension()!=Level.OVERWORLD || hasCrown(p) || Auction.isOpen()) return "busy";
-        if (p.getInventory().getFreeSlot()<0) return "space";
         if (Trials.gemSlot(p.getInventory(),d.quests.get(d.chosen))<0) return "missing";
         BlockPos a = WeaponQuestData.get(server).altar();
         if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar)
@@ -174,8 +173,9 @@ public final class Honored {
         var q = d.quests.get(d.chosen);
         int slot = Trials.gemSlot(p.getInventory(),q);
         if (slot<0 || hasCrown(p)) return false;
-        int blade = p.getInventory().getFreeSlot();
-        if (p.getInventory().getFreeSlot()<0) return false;
+        p.closeContainer();
+        slot=Trials.gemSlot(p.getInventory(),q);
+        if(slot<0) return false;
         d.phase=Phase.HUNT;
         d.until=now+HUNT_MS;
         d.weakened=false;
@@ -191,10 +191,7 @@ public final class Honored {
         DivineKit.fill(p,d.vault);
         d.playedMs=d.previousSample=0;
         d.pendingKey=false;
-        int selected = p.getInventory().selected;
-        p.getInventory().setItem(blade,p.getInventory().getItem(selected));
-        p.getInventory().setItem(selected,ReliquaryItem.key(q));
-        p.getInventory().setChanged();
+        DivineKit.equip(p,d,slot,ReliquaryItem.key(q));
         sync(d,END);
         effect(p,d,net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,.85f,.92f);
         var origin=net.minecraft.world.phys.Vec3.atBottomCenterOf(d.altar);
@@ -211,9 +208,14 @@ public final class Honored {
     static boolean pass(ServerPlayer fallen, ServerPlayer killer, DivineData d,long now) {
         if(d.phase!=Phase.HUNT || !d.host(fallen.getUUID()) || d.complete(now)
                 || killer==fallen || hasCrown(killer)) return false;
+        return transfer(fallen,killer,d);
+    }
+
+    static boolean transfer(ServerPlayer fallen,ServerPlayer killer,DivineData d) {
         closeVault(fallen);
+        DivineKit.reclaim(d);
         d.quests.remove(d.chosen);
-        d.previousHolder=fallen.getUUID();
+        d.previousHolder=d.chosen;
         d.returnOfferUntil=0;
         d.chosen=killer.getUUID();
         var q=new Entry(UUID.randomUUID(),ItemStack.EMPTY);
@@ -229,8 +231,10 @@ public final class Honored {
         com.hooman.hypercrown.gem.GemActivationHandler.cancel(killer);
         Teams.assign(killer.server,d.chosen,killer.getGameProfile().getName(),null);
         TeamChat.setTeamMode(killer,false);
-        reconcileGem(fallen,null,false);
-        ReliquaryItem.reconcile(fallen,d,false);
+        if(fallen!=null) {
+            reconcileGem(fallen,null,false);
+            ReliquaryItem.reconcile(fallen,d,false);
+        }
         reconcile(killer,d);
         sync(d,END+100);
         DivineMoves.status(killer,d);
@@ -260,7 +264,7 @@ public final class Honored {
     // Creative's cursor lives only on the client. An empty slot during a drag is not a lost gem.
     // Only recover there after the inventory closes, on login or on respawn, never on a timer.
     static void reconcileGem(ServerPlayer p,Entry q,boolean recover) {
-        if(q!=null && q.revealAt!=0) q=null;
+        if(q!=null && (q.revealAt!=0 || DivineData.get(p.server).fallen!=null)) q=null;
         var inv=p.getInventory();
         var cursor=p.containerMenu.getCarried();
         boolean found=false;
@@ -346,13 +350,14 @@ public final class Honored {
         MinecraftServer server=event.getServer();
         DivineData d=DivineData.get(server);
         long now=System.currentTimeMillis();
-        if (d.phase==Phase.HUNT) {
+        if(d.fallen!=null) d.fallen.tick(server,d);
+        if (d.phase==Phase.HUNT && d.fallen==null) {
             var holder=server.getPlayerList().getPlayer(d.chosen);
             long sample=holder!=null && holder.isAlive() && !holder.isSpectator()?net.minecraft.Util.getMillis():0;
             d.samplePlay(sample);
             if(d.complete(now)) end(server,d);
         }
-        if(d.phase==Phase.HUNT && server.getTickCount()%20==0) {
+        if(d.phase==Phase.HUNT && d.fallen==null && server.getTickCount()%20==0) {
             var player=server.getPlayerList().getPlayer(d.chosen);
             if(player!=null) DivineMoves.status(player,d);
         }
@@ -396,9 +401,9 @@ public final class Honored {
                     cancel(server,d);
                     return;
                 }
-                if (Combat.inCombat(host) || host.getInventory().getFreeSlot()<0 ||
+                if (Combat.inCombat(host) ||
                         Trials.gemSlot(host.getInventory(),d.quests.get(d.chosen))<0) {
-                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":host.getInventory().getFreeSlot()<0?"space":"missing"));
+                    host.sendSystemMessage(msg(Combat.inCombat(host)?"busy":"missing"));
                     cancel(server,d);
                     return;
                 }

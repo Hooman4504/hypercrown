@@ -44,6 +44,14 @@ public final class DivinePassiveTests {
             p.getInventory().setItem(40, Trials.token(q));
             d.phase = DivineData.Phase.CEREMONY;
             h.assertFalse(DivinePassives.active(p), "powers before awakening");
+            var oldAltar=d.altar;
+            try {
+                d.altar=p.blockPosition().below(22);
+                h.assertTrue(DivineRules.sanctuary(p),"upper shrine protected before speech");
+                var other=FakePlayerFactory.get(h.getLevel(),new GameProfile(UUID.randomUUID(),"visitor"));
+                com.hooman.wintersmp.combat.Combat.tag(other,p);
+                h.assertFalse(com.hooman.wintersmp.combat.Combat.inCombat(p),"gathering blocked tag");
+            } finally { d.altar=oldAltar; }
             d.phase = DivineData.Phase.HUNT;
             p.getInventory().setItem(40, ItemStack.EMPTY);
             p.getInventory().setItem(0, Trials.token(q));
@@ -56,6 +64,12 @@ public final class DivinePassiveTests {
             var stone = Blocks.STONE.defaultBlockState();
             float normal = p.getDigSpeed(stone, p.blockPosition());
             var pre = new PlayerTickEvent.Pre(p);
+            p.setShiftKeyDown(false);
+            p.tickCount=100;
+            p.getMainHandItem().setDamageValue(7);
+            DivinePassives.haste(pre);
+            h.assertTrue(p.getMainHandItem().getDamageValue()==6,"repair does not require crouching");
+            p.setShiftKeyDown(true);
             p.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 200, 0));
             DivinePassives.reach(pre);
             h.assertTrue(Math.abs(p.entityInteractionRange()-3.5)<.01,"offhand reach");

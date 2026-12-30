@@ -1,24 +1,27 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.26
+## Winter SMP 0.2.0-honored.27
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.4 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - Shift + left-click raises Ward with Divinitas in either hand, including when aiming at a target. Grapple terrain below your feet while airborne to slam. Hold Shift at cast or landing to rebound.
-- Leave one slot free at awakening. Use the Reliquary in hand to access its single server inventory. It can hold ordinary shulker boxes. Worn gear stays equipped.
+- Awakening equips armor, sword and tools, puts Divinitas in the offhand and the key in slot nine. Old gear goes into Before the Oath shulkers. Existing non-nestable items stay separate. On death the personal boxes still in the vault return to their owner as space opens.
+- Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Pair a parry and chain hit within five ticks. Ward first lifts the target. Chain first pins jumps for two seconds. Holding Divinitas repairs one durability per equipped item every five seconds.
+- During the gathering and speech, the courtyard and tower block damage and new combat tags. In chat, mb all or mb NAME removes your contribution to other players’ combat timers. They must reciprocate to release yours.
+- Falling Star and Sunder use 45-second per-stack enchantment timers after a smash. Final Verdict uses 20 seconds and standalone Wind Burst uses 10. The ordinary smash still works. See maces.densityEffectSeconds, breachEffectSeconds, windBurstEffectSeconds and verdictCooldown.
 - Sunline movement test: compare level pulls at 8, 20, 40 and 56 blocks. Initial horizontal speeds should be about 1.13, 2.14, 3.21 and 3.77 blocks per tick. An airborne second cast retains 48% of lateral and aligned motion, capped at 3.8 blocks per tick.
 - For a rebound, Shift + right-click the ground while airborne. You may release Shift before impact. A stationary drop gives a forward kick along your facing direction. Incoming horizontal velocity adds to it, capped at 3.85 blocks per tick. Every fresh grapple can rebound. Only the free charge refund has a 30-second cooldown.
 - /gift <player> offers your main-hand stack for 30 seconds. Click View gift or use /viewgift <sender> for a timed preview. Accept or use /acceptgift <sender> to receive it in an empty slot. Ordinary vanilla items only, both players online and out of combat.
 - After sparring, Shift + Q with either item or use /honored return. At any distance, while both are online and out of combat, the previous bearer can accept with /honored reclaim for 20 seconds. This transfers both items and resets play credit as on succession.
-- Only an eligible PvP killer inherits Divinitas and the remaining inventory. Items already removed follow normal death rules. Other deaths keep the current holder.
+- Any non-void hunt death leaves the gem and key together. The first living survival player without the Crown within 1.5 blocks claims the pair. The world stores their position while unclaimed. Void deaths transfer directly to the last eligible online attacker still on the combat timer, otherwise the owner recovers the pair.
 - The hunt requires 48 elapsed hours since awakening and 10 connected hours alive outside spectator mode for the current holder. AFK time counts. A transfer resets only the second clock. At completion leftover stacks are delivered as inventory space opens.
 - The offering leaves the hotbar at the beginning. The gold projection rises and circles the bearer before two fractures and the shatter. The real Divinitas arrives in the offhand at tick 231. An occupied offhand moves to the old slot or a free slot. Delivery waits safely when full.
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
-- 24 required Winter SMP server tests passed, including the one-time Pale Court upgrade that preserves edited paving and upper glass. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
-- Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
+- All 28 required Winter SMP server tests passed. Coverage includes kit enchantments, full inventory awakening, personal storage, pair persistence, combat forgiveness, aerial grapples and both combo orders.
+- Still verify simultaneous pickups and indirect void kills on a live multiplayer server. The scripted client exercises placement and recovery separately from the actual PvP death event.
 
 ## Earlier checkpoint
 

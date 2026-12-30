@@ -75,6 +75,56 @@ final class DivineKit {
         return name(shield,"Eclipse of Heaven",DyeColor.YELLOW);
     }
 
+    private static final String OWNER="WinterPersonalGear";
+
+    static void equip(ServerPlayer p,DivineData d,int gemSlot,ItemStack key) {
+        var inv=p.getInventory();
+        var gem=inv.removeItemNoUpdate(gemSlot);
+        var old=new ArrayList<ItemStack>();
+        var separate=new ArrayList<ItemStack>();
+        for(int i=0;i<inv.getContainerSize();i++) {
+            var stack=inv.removeItemNoUpdate(i);
+            if(stack.isEmpty()) continue;
+            if(stack.getItem().canFitInsideContainerItems() && !DivineRules.bound(stack)) old.add(stack);
+            else separate.add(stack);
+        }
+        int index=0;
+        for(var slot:DivineArmor.SLOTS) p.setItemSlot(slot,d.vault.removeItemNoUpdate(index++));
+        inv.selected=0;
+        inv.setItem(0,d.vault.removeItemNoUpdate(4));
+        inv.setItem(1,d.vault.removeItemNoUpdate(12));
+        inv.setItem(2,d.vault.removeItemNoUpdate(13));
+        inv.setItem(3,d.vault.removeItemNoUpdate(22));
+        inv.setItem(4,d.vault.removeItemNoUpdate(23));
+        inv.setItem(8,key);
+        inv.setItem(40,gem);
+        for(int start=0;start<old.size();start+=27) {
+            var pack=box(Items.BLACK_SHULKER_BOX,"Before the Oath "+(start/27+1),DyeColor.YELLOW,
+                    old.subList(start,Math.min(start+27,old.size())));
+            net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,pack,
+                    tag->tag.putUUID(OWNER,p.getUUID()));
+            d.vault.setItem(start/27,pack);
+        }
+        // Never nest ordinary shulkers or other non-container items in a shulker.
+        for(var stack:separate) {
+            int free=inv.getFreeSlot();
+            if(free>=0) inv.setItem(free,stack);
+            else d.leftovers.computeIfAbsent(p.getUUID(),id->new ArrayList<>()).add(stack);
+        }
+        inv.setChanged();
+    }
+
+    static void reclaim(DivineData d) {
+        if(d.vault==null) return;
+        for(int i=0;i<d.vault.getContainerSize();i++) {
+            var data=d.vault.getItem(i).get(DataComponents.CUSTOM_DATA);
+            if(data==null) continue;
+            var tag=data.copyTag();
+            if(tag.hasUUID(OWNER) && tag.getUUID(OWNER).equals(d.chosen))
+                d.leftovers.computeIfAbsent(d.chosen,id->new ArrayList<>()).add(d.vault.removeItemNoUpdate(i));
+        }
+    }
+
     static void fill(ServerPlayer player,SimpleContainer inventory) {
         var r=player.registryAccess();
         int slot=0;

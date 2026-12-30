@@ -139,7 +139,7 @@ final class DivineShots {
         UiShots.step("honored_f5",mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT),14);
         UiShots.act(mc -> {
             mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            mc.player.getInventory().selected=4;
+            mc.player.getInventory().selected=0;
             mc.gui.getChat().clearMessages(false);
             UiShots.server(mc,DivineIntegration::aim);
         },90);
@@ -163,6 +163,8 @@ final class DivineShots {
         UiShots.step("honored_slam",mc -> {},19);
         UiShots.step("honored_slam_wide",mc -> {},22);
         UiShots.step("honored_slam_clear",mc -> {},13);
+        UiShots.step("honored_drops",mc -> UiShots.server(mc,DivineIntegration::dropPreview),26);
+        UiShots.act(mc -> UiShots.server(mc,DivineIntegration::collectPreview),15);
         UiShots.step("honored_shield",mc -> {
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
             UiShots.server(mc,DivineIntegration::showShield);

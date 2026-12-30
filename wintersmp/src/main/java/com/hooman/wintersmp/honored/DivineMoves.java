@@ -44,7 +44,7 @@ public final class DivineMoves {
 
     static String instructions(DivineData d) {
         return "Hold Divinitas in either hand. Right-click pulls foes or grapples terrain ("+range(d)
-                +" blocks). Aim down in air to slam. Shift + right-click to queue a rebound. Shift + left-click to parry.";
+                +" blocks). Shift + right-click down to rebound. Shift + left-click to parry. Within 0.25s: parry then hit a chain to lift, chain then parry to seal jumps.";
     }
 
     private static String timer(String name,long until) {
@@ -71,9 +71,13 @@ public final class DivineMoves {
     }
 
     public static void cast(ServerPlayer p,boolean parry) {
-        var d=DivineData.get(p.server);
+        cast(p,parry,DivineData.get(p.server));
+    }
+
+    static void cast(ServerPlayer p,boolean parry,DivineData d) {
         int tick=p.server.getTickCount();
-        if(!equipped(p,d) || tick<d.nextInput) return;
+        boolean follow=parry ? d.chainTarget!=null && d.comboUntil>tick : d.wardEnd>tick+15;
+        if(!equipped(p,d) || tick<d.nextInput && !follow) return;
         d.nextInput=tick+2;
         long now=System.currentTimeMillis();
         long ready=parry?d.wardReady:Math.min(d.chainReady,d.secondReady);
@@ -82,6 +86,7 @@ public final class DivineMoves {
             return;
         }
         if(parry) {
+            if(follow) bind(p,d,d.chainTarget,true);
             d.wardReady=now+1000L*wardSeconds(d);
             d.wardEnd=tick+20;
             d.wardNormal=p.getLookAngle().normalize();
@@ -104,6 +109,7 @@ public final class DivineMoves {
     }
 
     private static boolean hostile(ServerPlayer p,LivingEntity foe) {
+        if(foe instanceof ServerPlayer player && (DivineRules.sanctuary(player) || DivineRules.sanctuary(p))) return false;
         if(!foe.isAlive() || foe==p || foe.isSpectator() || p.isAlliedTo(foe)) return false;
         if(foe instanceof ServerPlayer other)
             return !other.isCreative() && p.server.isPvpAllowed() && p.canHarmPlayer(other);
@@ -116,7 +122,7 @@ public final class DivineMoves {
     }
 
     static boolean grapple(ServerPlayer p,DivineData d) {
-        if(p.isPassenger() || p.isFallFlying() || p.isAutoSpinAttack()) return false;
+        if(p.isPassenger() || p.isAutoSpinAttack()) return false;
         var eye=p.getEyePosition();
         var hit=WeaponTrace.look(p,eye,p.getLookAngle(),range(d),0);
         Vec3 end=hit.getLocation();
@@ -144,18 +150,26 @@ public final class DivineMoves {
                 double speed=Math.min(1.55,Math.max(0,pull.length()-1.7)/7)*(d.weakened?.65:1);
                 target.setDeltaMovement(pull.normalize().scale(speed).add(0,.46,0));
                 target.hurtMarked=true;
+                if(d.wardEnd>0 && d.wardEnd>p.server.getTickCount()+15) bind(p,d,target,false);
+                else {
+                    d.chainTarget=target;
+                    d.comboUntil=p.server.getTickCount()+5;
+                }
             }
             d.landingEnd=0;
             d.reboundQueued=false;
         } else {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
-            d.slamming=downward;
+            // A normal dive stays in flight. Commit to a landing only on a crouched dive.
+            boolean glide=p.isFallFlying() && !(downward && p.isShiftKeyDown());
+            if(!glide && p.isFallFlying()) p.stopFallFlying();
+            d.slamming=downward && !glide;
             d.reboundQueued=downward && p.isShiftKeyDown();
-            Vec3 launch=launch(dir,distance,d.weakened,d.slamming);
+            Vec3 launch=glide ? dir.scale(pullSpeed(distance,d.weakened)) : launch(dir,distance,d.weakened,d.slamming);
             if(!d.weakened && !p.onGround()) {
                 boolean linked=d.landingEnd>p.server.getTickCount() || d.reboundEnd>p.server.getTickCount();
-                Vec3 incoming=linked?d.carry:p.getDeltaMovement();
+                Vec3 incoming=linked && !glide?d.carry:p.getDeltaMovement();
                 launch=redirect(launch,incoming);
             }
             d.carry=launch.multiply(1,0,1);
@@ -165,8 +179,8 @@ public final class DivineMoves {
                 p.fallDistance=0;
             }
             p.hurtMarked=true;
-            d.landingEnd=p.server.getTickCount()+75;
-            d.airborne=!p.onGround();
+            d.landingEnd=glide?0:p.server.getTickCount()+75;
+            d.airborne=!glide && !p.onGround();
         }
         DivineFx.send(p,DivineFx.CHAIN,eye.add(0,-.32,0),end,
                 hit instanceof EntityHitResult e ? e.getEntity().getId() : 0);
@@ -176,6 +190,58 @@ public final class DivineMoves {
 
     static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> CHAIN_DAMAGE=
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,WinterSmp.id("sunline"));
+
+    private static final net.minecraft.resources.ResourceLocation PIN=WinterSmp.id("sunline_pin");
+    private record Tether(int end,Vec3 at,boolean pin) {}
+    private static final java.util.Map<LivingEntity,Tether> tethers=new java.util.WeakHashMap<>();
+
+    static void bind(ServerPlayer p,DivineData d,LivingEntity target,boolean pin) {
+        d.comboUntil=0;
+        d.chainTarget=null;
+        if(target.level()!=p.level() || !hostile(p,target) || !p.hasLineOfSight(target)
+                || p.distanceTo(target)>range(d)+3) return;
+        var point=target.position();
+        if(!pin) {
+            int rise=0;
+            while(rise<6 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
+            point=point.add(0,rise,0);
+        }
+        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin));
+        target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
+        target.hurtMarked=true;
+        DivineFx.send(p,DivineFx.LINK,point.add(0,1,0),target.getEyePosition());
+        hint(p,pin?"Sunline  •  Ground seal":"Sunline  •  Sky tether");
+    }
+
+    @SubscribeEvent
+    public static void tether(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
+        if(!(event.getEntity() instanceof LivingEntity target) || !(target.level() instanceof net.minecraft.server.level.ServerLevel world)) return;
+        var effect=tethers.get(target);
+        if(effect==null) return;
+        var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
+        var offset=effect.at.subtract(target.position());
+        if(target.tickCount>=effect.end || offset.lengthSqr()>100 || !target.isAlive()
+                || target instanceof ServerPlayer player && DivineRules.sanctuary(player)) {
+            tethers.remove(target);
+            if(jump!=null) jump.removeModifier(PIN);
+            return;
+        }
+        if(effect.pin) {
+            if(jump!=null && jump.getModifier(PIN)==null)
+                jump.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PIN,-1,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        } else {
+            target.setDeltaMovement(offset.scale(.32).add(0,.08,0));
+            target.hurtMarked=true;
+            target.fallDistance=0;
+        }
+        double y=effect.pin?target.getY()+.14:effect.at.y+1;
+        for(int i=0;i<8;i++) {
+            double a=target.tickCount*.16+i*Math.PI/4;
+            world.sendParticles(i%2==0?ParticleTypes.WAX_ON:ParticleTypes.END_ROD,
+                    target.getX()+Math.cos(a)*.78,y,target.getZ()+Math.sin(a)*.78,1,0,0,0,0);
+        }
+    }
 
     private static void anchor(ServerPlayer p,DivineData d) {
         if(d.anchor==null) return;
@@ -194,10 +260,14 @@ public final class DivineMoves {
         }
     }
 
-    static Vec3 launch(Vec3 dir,double distance,boolean weak,boolean slam) {
+    private static double pullSpeed(double distance,boolean weak) {
         // Keep longer pulls distinct across the full 56-block range. Leave room
         // below the vanilla velocity packet's per-axis limit.
-        double speed=weak?Math.min(1.1,distance*.27):Math.min(3.8,.17+.14*distance/(1+.021*distance));
+        return weak?Math.min(1.1,distance*.27):Math.min(3.8,.17+.14*distance/(1+.021*distance));
+    }
+
+    static Vec3 launch(Vec3 dir,double distance,boolean weak,boolean slam) {
+        double speed=pullSpeed(distance,weak);
         double lift=Math.clamp(dir.y*speed+.44,-.45,weak?1.16:Math.min(2.75,Math.sqrt(.19*distance)));
         return new Vec3(dir.x*speed,slam?-2.35:lift,dir.z*speed);
     }
@@ -212,6 +282,12 @@ public final class DivineMoves {
         Vec3 combined=flat.add(drift.scale(.48));
         if(combined.length()>3.8) combined=combined.normalize().scale(3.8);
         return combined.add(0,pull.y,0);
+    }
+
+    static Vec3 aimRebound(Vec3 carry,float yaw,float pitch,boolean weak) {
+        var kick=rebound(carry,yaw,weak);
+        double scale=.10+.90*Math.cos(Math.toRadians(Math.clamp(pitch,-90,90)));
+        return kick.multiply(scale,1,scale);
     }
 
     static Vec3 rebound(Vec3 carry,float yaw,boolean weak) {
@@ -266,7 +342,7 @@ public final class DivineMoves {
                 d.reboundY=p.getY();
                 d.reboundLevel=p.level().dimension();
                 d.reboundEnd=tick+55;
-                var kick=rebound(d.carry,p.getYRot(),d.weakened);
+                var kick=aimRebound(d.carry,p.getYRot(),p.getXRot(),d.weakened);
                 d.carry=kick.multiply(1,0,1);
                 p.setDeltaMovement(kick);
                 p.hurtMarked=true;

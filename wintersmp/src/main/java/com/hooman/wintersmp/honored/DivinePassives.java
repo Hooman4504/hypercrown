@@ -75,6 +75,12 @@ public final class DivinePassives {
     @SubscribeEvent
     public static void haste(PlayerTickEvent.Pre event) {
         var p = event.getEntity();
+        if(p.tickCount%100==0 && p instanceof ServerPlayer server && DivineMoves.equipped(server,DivineData.get(server.server))) {
+            for(var slot:net.minecraft.world.entity.EquipmentSlot.values()) {
+                var stack=p.getItemBySlot(slot);
+                if(stack.isDamaged()) stack.setDamageValue(stack.getDamageValue()-1);
+            }
+        }
         if (!active(p)) return;
         var existing = p.getEffect(MobEffects.DIG_SPEED);
         if (existing != null && (existing.getAmplifier() > 1

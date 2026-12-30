@@ -1,7 +1,10 @@
 package com.hooman.wintersmp.mixin;
 
 import com.hooman.wintersmp.mace.Maces;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.core.HolderLookup.RegistryLookup;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,8 +42,22 @@ public abstract class MaceItemMixin extends Item {
         return supportsEnchantment(stack, enchantment) && (primary.isEmpty() || stack.is(primary.get()));
     }
 
-    @ModifyReturnValue(method = "canSmashAttack", at = @At("RETURN"))
-    private static boolean wintersmp$smashCooldown(boolean smashes, LivingEntity entity) {
-        return smashes && Maces.canSmash(entity);
+    // Vanilla has already applied the triggering blow and Wind Burst at this point.
+    @Inject(method="postHurtEnemy",at=@At("HEAD"))
+    private void wintersmp$recharge(ItemStack stack,LivingEntity victim,LivingEntity attacker,CallbackInfo ci) {
+        if(!attacker.level().isClientSide && MaceItem.canSmashAttack(attacker)) Maces.recharge(stack);
+    }
+
+    @Override public int getEnchantmentLevel(ItemStack stack,Holder<Enchantment> enchantment) {
+        if(Maces.special(enchantment) && Maces.remaining(stack)>0) return 0;
+        return stack.getTagEnchantments().getLevel(enchantment);
+    }
+
+    @Override public ItemEnchantments getAllEnchantments(ItemStack stack,RegistryLookup<Enchantment> lookup) {
+        var actual=stack.getTagEnchantments();
+        if(Maces.remaining(stack)==0) return actual;
+        var active=new ItemEnchantments.Mutable(actual);
+        active.removeIf(Maces::special);
+        return active.toImmutable();
     }
 }

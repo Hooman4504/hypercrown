@@ -103,10 +103,11 @@ public final class DivineIntegration {
 
     public static void openKit(ServerPlayer p) {
         var d=data(p);
+        p.getInventory().selected=8;
         var stack=p.getMainHandItem();
         stack.use(p.level(),p,net.minecraft.world.InteractionHand.MAIN_HAND);
         if(!(p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu)
-                || menu.getContainer()!=d.vault || !d.vault.getItem(4).is(net.minecraft.world.item.Items.NETHERITE_SWORD)
+                || menu.getContainer()!=d.vault || !p.getInventory().getItem(0).is(net.minecraft.world.item.Items.NETHERITE_SWORD)
                 || !d.vault.getItem(11).is(net.minecraft.world.item.Items.MAGENTA_SHULKER_BOX))
             throw new IllegalStateException("Solar Reliquary did not open with its nested kit");
         WinterSmp.LOGGER.info("Solar Reliquary opened with sword and nested kit");
@@ -115,10 +116,7 @@ public final class DivineIntegration {
     public static void aim(ServerPlayer p) {
         var d=data(p);
         var inv=p.getInventory();
-        var gem=inv.getItem(0);
-        inv.setItem(0,ItemStack.EMPTY);
-        inv.setItem(40,gem);
-        inv.setItem(4,new ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
+        inv.selected=0;
         var a=d.altar;
         p.connection.teleport(a.getX()+.5,a.getY()+2,a.getZ()+.5,0,0);
         p.setDeltaMovement(0,0,0);
@@ -173,7 +171,7 @@ public final class DivineIntegration {
         d.nextInput=0;
         DivineMoves.cast(p,false);
         if(d.chainReady!=ready || d.secondReady!=second) throw new IllegalStateException("Third chain bypassed cooldown");
-        d.nextInput=0;
+        d.nextInput=d.comboUntil=0;
         DivineMoves.cast(p,true);
         if(d.nextInput!=p.server.getTickCount()+2) throw new IllegalStateException("Shared cast delay missing");
         if(d.wardEnd<=p.server.getTickCount()) throw new IllegalStateException("No ward");
@@ -229,8 +227,31 @@ public final class DivineIntegration {
         com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.SLAM,center,center);
     }
 
+    public static void dropPreview(ServerPlayer p) {
+        var pad=data(p).altar.offset(42,4,10);
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()+.5,0,0);
+        p.serverLevel().setDayTime(1000);
+        FallenRelics.drop(p,data(p));
+        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-3.5,0,16);
+    }
+
+    public static void collectPreview(ServerPlayer p) {
+        var d=data(p);
+        if(d.fallen==null || p.getInventory().countItem(WinterRegistries.DIVINITAS.get())!=0
+                || p.getInventory().countItem(WinterRegistries.RELIQUARY.get())!=0)
+            throw new IllegalStateException("Regenerated relics before pickup");
+        var pos=d.fallen.pos;
+        p.connection.teleport(pos.x,pos.y,pos.z,0,0);
+    }
+
     public static void showShield(ServerPlayer p) {
         var d=data(p);
+        checkGem(p);
+        if(d.fallen!=null || p.getInventory().countItem(WinterRegistries.RELIQUARY.get())!=1)
+            throw new IllegalStateException("Pair failed to return on pickup");
+        WinterSmp.LOGGER.info("Ground pair and single pickup verified");
+        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,d.vault.removeItemNoUpdate(5));
         p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,0);
     }
@@ -311,7 +332,7 @@ public final class DivineIntegration {
     public static void check(ServerPlayer p) {
         checkGem(p);
         var d=data(p);
-        if (d.phase!=DivineData.Phase.HUNT || !p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()))
+        if (d.phase!=DivineData.Phase.HUNT || !p.getInventory().getItem(8).is(WinterRegistries.RELIQUARY.get()))
             throw new IllegalStateException("Awakening did not complete");
         WinterSmp.LOGGER.info("Honored One hunt started with the Solar Reliquary");
     }

@@ -6,6 +6,7 @@ import com.hooman.hypercrown.gem.GemDuplicates;
 import com.hooman.hypercrown.item.CrownOwner;
 import com.hooman.hypercrown.registry.ModRegistries;
 import com.hooman.wintersmp.WinterData;
+import com.hooman.wintersmp.combat.Combat;
 import com.hooman.wintersmp.WinterRegistries;
 import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.team.TeamId;
@@ -152,15 +153,12 @@ public final class DivineTests {
                 packed.add(i);
                 inv.setItem(i,new ItemStack(Items.STONE));
             }
-            h.assertTrue(!Honored.awaken(p,d,101) && d.phase==DivineData.Phase.CEREMONY
-                    && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)==previous,
-                    "full inventory");
-            inv.setItem(packed.getFirst(),ItemStack.EMPTY);
             h.assertTrue(Honored.awaken(p,d,101) && !Honored.awaken(p,d,102),"one awakening");
             for(int i:packed) if(inv.getItem(i).is(Items.STONE)) inv.setItem(i,ItemStack.EMPTY);
-            h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)==previous,"original helmet preserved");
+            h.assertTrue(d.vault.getItem(1).get(net.minecraft.core.component.DataComponents.CONTAINER).stream()
+                    .anyMatch(s->s.is(Items.DIAMOND_HELMET)),"original helmet packed");
             for(var slot:DivineArmor.SLOTS) {
-                var piece=d.vault.getItem(DivineArmor.SLOTS.indexOf(slot));
+                var piece=p.getItemBySlot(slot);
                 var r=p.registryAccess();
                 var ench=piece.getEnchantments();
                 h.assertTrue(ench.getLevel(r.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION))==4
@@ -170,10 +168,10 @@ public final class DivineTests {
                         && piece.get(net.minecraft.core.component.DataComponents.TRIM).material().is(net.minecraft.world.item.armortrim.TrimMaterials.GOLD),
                         "gold armor and enchants "+slot);
             }
-            h.assertTrue(inv.getItem(0)==token && inv.countItem(WinterRegistries.DIVINITAS.get())==1,
+            h.assertTrue(inv.getItem(40)==token && inv.countItem(WinterRegistries.DIVINITAS.get())==1,
                     "awakening keeps the same gem");
-            h.assertTrue(Teams.of(p)==null && p.getMainHandItem().is(WinterRegistries.RELIQUARY.get()),"team exit and kit");
-            h.assertTrue(inv.countItem(Items.MACE)==1 && d.until==101+48L*3600000,"gear and hunt time");
+            h.assertTrue(Teams.of(p)==null && inv.getItem(8).is(WinterRegistries.RELIQUARY.get()),"team exit and kit");
+            h.assertTrue(inv.countItem(Items.NETHERITE_SWORD)==1 && d.until==101+48L*3600000,"gear and hunt time");
             h.assertTrue(CrownContest.excluded(p),"no crown inheritance");
             var cards=new java.util.ArrayList<com.hooman.hypercrown.network.TrackerPayload.Card>();
             Honored.tracker(server,cards);
@@ -186,6 +184,26 @@ public final class DivineTests {
             h.assertTrue(!com.hooman.hypercrown.gem.StarterGems.grant(p,CatastropheGem.FROST_TOPAZ),"late starter while chosen");
             var spare=vault.getItem(19).get(net.minecraft.core.component.DataComponents.CONTAINER).stream().toList();
             var enchants=p.registryAccess();
+            var lookup=enchants.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            var savedSword=p.getMainHandItem();
+            int maces=0;
+            for(var weapon:spare) if(weapon.is(Items.MACE)) {
+                maces++;
+                var test=weapon.copy();
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,test);
+                p.fallDistance=6;
+                test.getItem().postHurtEnemy(test,b,p);
+                var active=test.getAllEnchantments(lookup);
+                long left=com.hooman.wintersmp.mace.Maces.remaining(test);
+                h.assertTrue(left>44000 && left<=45000 && active.size()==2
+                        && active.getLevel(lookup.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING))==1
+                        && test.getTagEnchantments().size()==4,"kit mace keeps utility only during recharge");
+                net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,test,
+                        tag->tag.putLong("WinterSmashReady",1));
+                h.assertTrue(test.getAllEnchantments(lookup).size()==4,"all mace enchants return after cooldown");
+            }
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,savedSword);
+            h.assertTrue(maces==2,"both kit maces tested");
             h.assertTrue(spare.get(5).getEnchantments().getLevel(enchants.holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION))==4,"blast spare");
             h.assertTrue(spare.get(15).getEnchantments().getLevel(enchants.holderOrThrow(com.hooman.wintersmp.combat.Lunge.LUNGE))==3,"spear lunge");
             h.assertTrue(spare.get(20).get(net.minecraft.core.component.DataComponents.FIREWORKS).flightDuration()==3,"long flight");
@@ -208,6 +226,8 @@ public final class DivineTests {
             b.getInventory().setItem(7,ItemStack.EMPTY);
             for(int i=0;i<36;i++) if(b.getInventory().getItem(i).isEmpty()) b.getInventory().setItem(i,new ItemStack(Items.STONE));
             h.assertTrue(Honored.pass(p,b,d,106) && d.vault==vault && d.playedMs==0 && d.until==101+Honored.HUNT_MS,"handoff");
+            h.assertTrue(inv.countItem(Items.BLACK_SHULKER_BOX)==2 && vault.getItem(0).isEmpty()
+                    && vault.getItem(1).isEmpty(),"personal boxes stay with original player");
             h.assertTrue(d.pendingKey && d.quests.get(b.getUUID()).pendingGem,"full backpack queues both items");
             b.getInventory().setItem(7,ItemStack.EMPTY);
             Honored.reconcile(b,d);
@@ -225,7 +245,7 @@ public final class DivineTests {
             for(int i=0;i<36;i++) if(b.getInventory().getItem(i).is(Items.STONE)) b.getInventory().setItem(i,ItemStack.EMPTY);
             Honored.reconcile(b,d);
             Honored.reconcile(b,d);
-            h.assertTrue(b.getInventory().countItem(Items.NETHERITE_HELMET)==1 && b.getInventory().countItem(Items.NETHERITE_SWORD)==0
+            h.assertTrue(b.getInventory().countItem(Items.NETHERITE_HELMET)==0 && b.getInventory().countItem(Items.NETHERITE_SWORD)==0
                     && b.getInventory().countItem(WinterRegistries.RELIQUARY.get())==0,"deliver unclaimed items once");
             d.playedMs=0;
             var solo=candidate(h,"divine_skip");
@@ -390,6 +410,118 @@ public final class DivineTests {
     }
 
     @GameTest(template="test_floor",batch="winter_divine")
+    public static void sunlineCombo(GameTestHelper h) {
+        var p=candidate(h,"sun_combo");
+        var d=new DivineData();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.phase=DivineData.Phase.HUNT;
+        d.chosen=p.getUUID();
+        d.quests.put(d.chosen,q);
+        d.until=System.currentTimeMillis()+60000;
+        p.getInventory().setItem(40,Trials.token(q));
+        var target=h.spawn(net.minecraft.world.entity.EntityType.HUSK,new BlockPos(1,2,2));
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+        target.setHealth(100);
+        p.moveTo(p.getX(),p.getY()+24,p.getZ(),0,0);
+        target.moveTo(p.getX(),p.getY(),p.getZ()+4);
+        DivineMoves.cast(p,true,d);
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"ward then chain lifts "+d.chainReady+" "+d.wardReady+" "+target.getDeltaMovement()+" "+target.getHealth());
+        d.clearMoves();
+        d.wardReady=d.chainReady=0;
+        target.invulnerableTime=0;
+        DivineMoves.cast(p,false,d);
+        DivineMoves.cast(p,true,d);
+        DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
+        h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)==0,
+                "chain then ward blocks jumps");
+        target.tickCount+=41;
+        DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
+        h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"pin expires");
+        target.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void forgiveOne(GameTestHelper h) {
+        var a=candidate(h,"forgive_a");
+        var b=candidate(h,"forgive_b");
+        var c=candidate(h,"forgive_c");
+        Combat.tag(a,b);
+        Combat.tag(c,b);
+        h.assertTrue(Combat.forgive(a,b) && Combat.inCombat(b) && Combat.inCombat(a),"third party remains");
+        h.assertTrue(Combat.forgive(c,b) && !Combat.inCombat(b) && Combat.inCombat(c),"one way release");
+        h.assertTrue(Combat.forgive(b,a) && !Combat.inCombat(a) && !Combat.forgive(a,b),"mutual release");
+        Combat.end(c);
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void fallenPair(GameTestHelper h) {
+        var p=candidate(h,"lost_pair");
+        var d=new DivineData();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.phase=DivineData.Phase.HUNT;
+        d.chosen=p.getUUID();
+        d.quests.put(d.chosen,q);
+        d.vault=new ReliquaryItem.Vault(d);
+        d.vault.setItem(12,new ItemStack(Items.DIAMOND));
+        p.getInventory().setItem(40,Trials.token(q));
+        p.getInventory().setItem(8,ReliquaryItem.key(q));
+        FallenRelics.drop(p,d);
+        var copy=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+        h.assertTrue(copy.fallen!=null && copy.fallen.pos.equals(p.position()) && !copy.host(p.getUUID()),"drop persists");
+        h.assertTrue(p.getOffhandItem().isEmpty() && p.getInventory().getItem(8).isEmpty(),"no held copies");
+        var next=candidate(h,"collector");
+        copy.fallen.claim(next,copy);
+        Honored.reconcile(next,copy);
+        h.assertTrue(copy.host(next.getUUID()) && next.getInventory().countItem(WinterRegistries.DIVINITAS.get())==1
+                && next.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1
+                && copy.vault.getItem(12).is(Items.DIAMOND),"pickup once with remaining contents");
+        h.assertTrue(CrownSpawn.wood("snowy_taiga").equals("spruce") && CrownSpawn.wood("forest").equals("oak")
+                && CrownSpawn.wood("dark_forest").equals("dark_oak"),"court palette");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void glidingChains(GameTestHelper h) {
+        var p=candidate(h,"glide_test");
+        var d=new DivineData();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.quests.put(p.getUUID(),q);
+        d.chosen=p.getUUID();
+        d.until=System.currentTimeMillis()+60000;
+        d.phase=DivineData.Phase.HUNT;
+        p.getInventory().setItem(40,Trials.token(q));
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new ItemStack(Items.ELYTRA));
+        var floor=h.absolutePos(new BlockPos(1,1,1));
+        p.serverLevel().setBlockAndUpdate(floor,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        p.moveTo(floor.getX()+.5,floor.getY()+10,floor.getZ()+.5,0,90);
+        p.setOnGround(false);
+        p.startFallFlying();
+        DivineMoves.cast(p,false,d);
+        DivineMoves.tick(p,d);
+        h.assertTrue(p.isFallFlying() && p.getDeltaMovement().y < -.5 && !d.slamming && d.landingEnd==0
+                && d.chainReady>0 && d.secondReady==0,"first dive stays in flight "+p.isFallFlying()+" "+p.getDeltaMovement()+" "+d.chainReady+" "+d.landingEnd+" "+p.getLookAngle());
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.secondReady==0,"held input respects debounce");
+        d.nextInput=0;
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(p.isFallFlying() && d.secondReady>0,"second chain works in flight");
+        p.setShiftKeyDown(true);
+        d.nextInput=0;
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(p.isFallFlying(),"empty charges cannot force a landing");
+        d.chainReady=d.nextInput=0;
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(!p.isFallFlying() && d.slamming && d.reboundQueued,"crouched dive queues rebound");
+        p.setOnGround(true);
+        DivineMoves.tick(p,d);
+        h.assertTrue(p.getDeltaMovement().y>1.7,"dive rebounds on landing");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
     public static void chainProtection(GameTestHelper h) {
         var attacker=candidate(h,"chain_tester");
         var damage=new net.minecraft.world.damagesource.DamageSource(attacker.registryAccess().holderOrThrow(DivineMoves.CHAIN_DAMAGE),attacker);
@@ -441,7 +573,9 @@ public final class DivineTests {
         h.assertTrue(shortPull.z>1 && shortPull.z<1.3,"controlled close pull");
         var turn=DivineMoves.redirect(shortPull,new net.minecraft.world.phys.Vec3(2,0,-2));
         h.assertTrue(turn.x>.9 && turn.z>=shortPull.z && turn.y==shortPull.y,"redirect on second chain");
-        var kick=DivineMoves.rebound(null,0,false);
+        var kick=DivineMoves.aimRebound(null,0,0,false);
+        var angled=DivineMoves.aimRebound(null,0,45,false);
+        h.assertTrue(angled.z>2 && angled.z<kick.z && angled.y==kick.y,"pitch controls distance only");
         var running=DivineMoves.rebound(forward.scale(2),0,false);
         h.assertTrue(kick.z>3.19 && running.z>3.84 && running.y==kick.y,"independent launch plus momentum");
         h.assertTrue(DivineMoves.rebound(forward.scale(4),0,false).horizontalDistance()<=3.851,"bounce cap");
@@ -482,7 +616,7 @@ public final class DivineTests {
             p.setOnGround(true);
             p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
             DivineMoves.tick(p,d);
-            h.assertTrue(!d.reboundQueued && p.getDeltaMovement().y>1.7 && p.getDeltaMovement().z>3,"released Shift still bounces");
+            h.assertTrue(!d.reboundQueued && p.getDeltaMovement().y>1.7 && p.getDeltaMovement().z>0 && p.getDeltaMovement().z<.5,"looking down limits drift");
             if(i==0) {
                 refund=d.pulseReady;
                 h.assertTrue(d.chainReady==0 && refund>System.currentTimeMillis(),"first bounce refunds");

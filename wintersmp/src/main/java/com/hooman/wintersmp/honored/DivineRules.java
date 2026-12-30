@@ -81,18 +81,25 @@ public final class DivineRules {
         }
     }
 
+    public static boolean sanctuary(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        return d.phase==Phase.CEREMONY && circle(d,p);
+    }
+
     private static boolean circle(DivineData d, Entity e) {
-        return e!=null && e.level().dimension()==Level.OVERWORLD && d.altar.closerThan(e.blockPosition(),9);
+        return e!=null && e.level().dimension()==Level.OVERWORLD && d.altar!=null
+                && Math.abs(e.getX()-d.altar.getX()-.5)<=18 && Math.abs(e.getZ()-d.altar.getZ()-.5)<=18
+                && Math.abs(e.getY()-d.altar.getY())<=40;
     }
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void damage(LivingIncomingDamageEvent e) {
         if (!(e.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)) return;
         var d=DivineData.get(level.getServer());
-        if (d.phase!=Phase.CEREMONY || d.tick<Manifestation.GATHER) return;
+        if (d.phase!=Phase.CEREMONY) return;
         var source=e.getSource().getEntity();
         if (e.getEntity() instanceof ServerPlayer && (circle(d,e.getEntity()) || circle(d,source))
-                || source instanceof ServerPlayer sp && d.host(sp.getUUID())) e.setCanceled(true);
+                || d.tick>=Manifestation.GATHER && source instanceof ServerPlayer sp && d.host(sp.getUUID())) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
@@ -156,12 +163,16 @@ public final class DivineRules {
         }
         if (p.getUUID().equals(d.chosen) && d.phase==Phase.CEREMONY) cancel(p.server,d);
         if (p.getUUID().equals(d.fighter)) DivineArena.reset(p.server,d,false);
-        if (d.phase==Phase.HUNT && p.getUUID().equals(d.chosen)) {
-            if (e.getSource().getEntity() instanceof ServerPlayer killer && p.server.isPvpAllowed()
-                    && killer.isAlive() && !killer.isSpectator() && !killer.isCreative() && killer.canHarmPlayer(p)
-                    && !(killer instanceof net.neoforged.neoforge.common.util.FakePlayer)
-                    && Honored.pass(p,killer,d,System.currentTimeMillis())) return;
-            if(d.vault==null) weaken(d);
+        if(d.phase==Phase.HUNT && d.host(p.getUUID())) {
+            var killer=com.hooman.wintersmp.combat.Combat.attacker(e.getSource());
+            if(killer==null || killer==p) killer=com.hooman.wintersmp.combat.Combat.lastAttacker(p);
+            if(e.getSource().is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)
+                    || p.getY()<p.level().getMinBuildHeight()) {
+                if(killer!=null && FallenRelics.eligible(killer) && p.server.isPvpAllowed() && killer.canHarmPlayer(p))
+                    Honored.pass(p,killer,d,System.currentTimeMillis());
+                return;
+            }
+            FallenRelics.drop(p,d);
         }
     }
 

@@ -266,12 +266,16 @@ public final class StageTwoTests {
         helper.assertTrue(MaceItem.canSmashAttack(wielder), "falling, it smashes");
         Zombie target = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 1));
         densityMace.getItem().hurtEnemy(densityMace, target, wielder);
-        helper.assertTrue(wielder.getCooldowns().isOnCooldown(densityMace.getItem()), "a smash starts its cooldown");
-        helper.assertFalse(MaceItem.canSmashAttack(wielder), "and meanwhile it hits as a plain mace");
+        densityMace.getItem().postHurtEnemy(densityMace,target,wielder);
+        wielder.fallDistance=5;
+        helper.assertTrue(Maces.remaining(densityMace)>0 && MaceItem.canSmashAttack(wielder)
+                && densityMace.getEnchantmentLevel(density)==0 && densityMace.getTagEnchantments().getLevel(density)==5,
+                "density rests without losing the vanilla smash or stored enchantment");
         ItemStack wind = Maces.make(server, MaceKind.WIND_BURST);
         wielder.setItemInHand(InteractionHand.MAIN_HAND, wind);
-        wind.getItem().hurtEnemy(wind, target, wielder);
-        helper.assertTrue(MaceItem.canSmashAttack(wielder), "the Wind Burst mace has no cooldown");
+        wind.getItem().hurtEnemy(wind,target,wielder);
+        wind.getItem().postHurtEnemy(wind,target,wielder);
+        helper.assertTrue(Maces.remaining(wind)>0,"wind burst recharges independently");
         target.discard();
 
         FinalVerdictRite rite = (FinalVerdictRite) AltarRites.byId(FinalVerdictRite.ID);
@@ -291,6 +295,10 @@ public final class StageTwoTests {
         helper.assertTrue(verdict.is(WinterRegistries.mace(MaceKind.FINAL_VERDICT).get()), "the maces become The Final Verdict");
         helper.assertTrue(back.size() == 1 && back.get(0).is(Items.DRAGON_EGG), "and the egg is given back");
         helper.assertTrue(verdict.getEnchantments().size() == 3, "with all three enchantments");
+        Maces.recharge(verdict);
+        helper.assertTrue(verdict.getAllEnchantments(enchantments).size()==0
+                && verdict.getTagEnchantments().size()==3 && Maces.remaining(verdict)>0,
+                "Final Verdict temporarily suppresses all three powers");
         helper.assertTrue(rite.refuse(wielder) != null, "once a world");
         done(helper, server);
     }

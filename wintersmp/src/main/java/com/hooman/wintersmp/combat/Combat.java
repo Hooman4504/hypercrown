@@ -36,7 +36,7 @@ public final class Combat {
     /** A fight: until when (server ticks), against whom (the last other player). */
     public record Fight(long until, String opponent) {}
 
-    private static final Map<UUID, Fight> FIGHTS = new HashMap<>();
+    private static final Map<UUID, Map<UUID,Fight>> FIGHTS = new HashMap<>();
     /** The client's own timer, ticks left, as the server last said (for the Elytra check on the client). */
     public static volatile int clientCombatTicks;
     private static long clientUntil;
@@ -46,8 +46,18 @@ public final class Combat {
     }
 
     public static @Nullable Fight fight(ServerPlayer player) {
-        Fight fight = FIGHTS.get(player.getUUID());
-        return fight != null && fight.until() > now(player) ? fight : null;
+        var active=FIGHTS.get(player.getUUID());
+        if(active==null) return null;
+        active.values().removeIf(f->f.until()<=now(player));
+        if(active.isEmpty()) FIGHTS.remove(player.getUUID());
+        return active.values().stream().max(java.util.Comparator.comparingLong(Fight::until)).orElse(null);
+    }
+
+    private static final Map<UUID,UUID> lastHit=new HashMap<>();
+    public static ServerPlayer lastAttacker(ServerPlayer victim) {
+        UUID id=lastHit.get(victim.getUUID());
+        if(id==null || fight(victim)==null || !FIGHTS.get(victim.getUUID()).containsKey(id)) return null;
+        return victim.server.getPlayerList().getPlayer(id);
     }
 
     public static boolean inCombat(Player player) {
@@ -62,20 +72,44 @@ public final class Combat {
 
     /** Starts (or refreshes) the timer for both. */
     public static void tag(ServerPlayer a, ServerPlayer b) {
-        if (a == b) return;
-        start(a, b.getGameProfile().getName());
-        start(b, a.getGameProfile().getName());
+        if (a == b || com.hooman.wintersmp.honored.DivineRules.sanctuary(a)
+                || com.hooman.wintersmp.honored.DivineRules.sanctuary(b)) return;
+        start(a,b);
+        start(b,a);
     }
 
-    private static void start(ServerPlayer player, String opponent) {
+    private static void start(ServerPlayer player, ServerPlayer opponent) {
         int ticks = WinterConfig.COMBAT_SECONDS.get() * 20;
         boolean fresh = fight(player) == null;
-        FIGHTS.put(player.getUUID(), new Fight(now(player) + ticks, opponent));
+        FIGHTS.computeIfAbsent(player.getUUID(),id->new HashMap<>()).put(opponent.getUUID(),
+                new Fight(now(player)+ticks,opponent.getGameProfile().getName()));
         sync(player);
         if (fresh && player.isFallFlying()) closeElytra(player);
     }
 
+    public static boolean forgive(ServerPlayer from,ServerPlayer other) {
+        if(from==other || fight(other)==null) return false;
+        if(FIGHTS.get(other.getUUID()).remove(from.getUUID())==null) return false;
+        lastHit.remove(other.getUUID(),from.getUUID());
+        sync(other);
+        other.sendSystemMessage(Component.literal(from.getGameProfile().getName()+" forgave your combat timer."));
+        return true;
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void pardon(net.neoforged.neoforge.event.ServerChatEvent event) {
+        String[] words=event.getRawText().trim().split("\\s+");
+        if(words.length!=2 || !words[0].equalsIgnoreCase("mb")) return;
+        var sender=event.getPlayer();
+        boolean all=words[1].equalsIgnoreCase("all");
+        int count=0;
+        for(var target:sender.server.getPlayerList().getPlayers())
+            if((all || target.getGameProfile().getName().equalsIgnoreCase(words[1])) && forgive(sender,target)) count++;
+        if(count>0) sender.sendSystemMessage(Component.literal("Forgave "+count+" combat timer(s)."));
+    }
+
     public static void end(ServerPlayer player) {
+        lastHit.remove(player.getUUID());
         if (FIGHTS.remove(player.getUUID()) != null) sync(player);
     }
 
@@ -99,6 +133,9 @@ public final class Combat {
         if (!(event.getEntity() instanceof ServerPlayer victim) || event.getAmount() <= 0) return;
         ServerPlayer attacker = attacker(event.getSource());
         if (attacker == null || attacker == victim || attacker.isCreative() || attacker.isSpectator()) return;
+        if(com.hooman.wintersmp.honored.DivineRules.sanctuary(victim)
+                || com.hooman.wintersmp.honored.DivineRules.sanctuary(attacker)) return;
+        lastHit.put(victim.getUUID(),attacker.getUUID());
         tag(attacker, victim);
     }
 
@@ -148,10 +185,12 @@ public final class Combat {
 
     /** Forgets every fight (tests). */
     public static void clearAll() {
+        lastHit.clear();
         FIGHTS.clear();
     }
 
     static void forget(UUID player) {
+        lastHit.remove(player);
         FIGHTS.remove(player);
     }
 }

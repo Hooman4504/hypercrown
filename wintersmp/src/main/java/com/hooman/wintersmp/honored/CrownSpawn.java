@@ -44,6 +44,11 @@ public final class CrownSpawn {
             if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
                     && world.getBlockState(altar).getBlock() instanceof ForgingAltarBlock) {
                 var state=DivineData.get(server);
+                if(!state.localWood) {
+                    adaptCourt(world,altar.below(3),true);
+                    state.localWood=true;
+                    state.setDirty();
+                }
                 if(!state.courtRestyled) {
                     upgradeCourt(world,altar);
                     state.courtRestyled=true;
@@ -70,6 +75,52 @@ public final class CrownSpawn {
         BlockPos floor=surface(level,BlockPos.ZERO);
         int height=Math.min(floor.getY(),level.getMaxBuildHeight()-39);
         build(level,new BlockPos(0,height,0));
+    }
+
+    static String wood(String biome) {
+        if(biome.contains("cherry")) return "cherry";
+        if(biome.contains("birch") || biome.contains("meadow")) return "birch";
+        if(biome.contains("jungle")) return "jungle";
+        if(biome.contains("swamp")) return "mangrove";
+        if(biome.contains("savanna") || biome.contains("desert") || biome.contains("badlands")) return "acacia";
+        if(biome.contains("dark") || biome.contains("mushroom")) return "dark_oak";
+        if(biome.matches(".*(taiga|snow|frozen|ice_|grove|peak|windswept|cold).*")) return "spruce";
+        return "oak";
+    }
+
+    private static void adaptCourt(ServerLevel level,BlockPos floor,boolean upgrade) {
+        var template=level.getStructureManager().get(WinterSmp.id("pale_court")).orElseThrow();
+        var registry=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+        String biome=level.getBiome(floor).unwrapKey().map(k->k.location().getPath()).orElse("forest");
+        var species=wood(biome);
+        Block ground=biome.contains("badlands")?Blocks.RED_SAND:
+                biome.matches(".*(desert|beach).*")?Blocks.SAND:
+                biome.matches(".*(snowy|frozen|ice_spikes).*")?Blocks.SNOW_BLOCK:
+                biome.contains("mushroom")?Blocks.MYCELIUM:Blocks.GRASS_BLOCK;
+        var origin=floor.offset(-16,0,-16);
+        for(Block base:List.of(Blocks.OAK_LOG,Blocks.STRIPPED_OAK_LOG,Blocks.OAK_WOOD,
+                Blocks.STRIPPED_OAK_WOOD,Blocks.OAK_STAIRS,Blocks.OAK_PLANKS,Blocks.BIRCH_WOOD,
+                Blocks.CALCITE,Blocks.WHITE_CONCRETE,Blocks.QUARTZ_STAIRS,Blocks.WHITE_WOOL,Blocks.QUARTZ_PILLAR)) {
+            String path=registry.getKey(base).getPath();
+            var replacement=registry.get(ResourceLocation.withDefaultNamespace(path.replace("birch","oak").replace("oak",species)));
+            for(var info:template.filterBlocks(origin,new StructurePlaceSettings(),base)) {
+                var current=level.getBlockState(info.pos());
+                // 1.21.1 read the original 1.21.4 pale oak palette as air.
+                if(!current.is(base) && !(upgrade && current.isAir() && path.contains("oak"))) continue;
+                int x=Math.abs(info.pos().getX()-floor.getX()), z=Math.abs(info.pos().getZ()-floor.getZ());
+                if(info.pos().getY()==floor.getY() && x*x+z*z>=49) {
+                    // Four three-wide approaches, a dark edging and a continuous local lawn.
+                    int lane=Math.min(x,z), along=Math.max(x,z);
+                    Block tile=ground;
+                    if(lane==0) tile=along%5==0 ? Blocks.CHISELED_POLISHED_BLACKSTONE:Blocks.STONE_BRICKS;
+                    if(lane==1) tile=Blocks.STONE_BRICKS;
+                    if(lane==2) tile=along%5==0 ? Blocks.OCHRE_FROGLIGHT:Blocks.POLISHED_BLACKSTONE_BRICKS;
+                    if(lane>2 && x*x+z*z<71) tile=Blocks.POLISHED_BLACKSTONE_BRICKS;
+                    set(level,info.pos(),tile);
+                } else if(path.contains("oak") || base==Blocks.BIRCH_WOOD)
+                    level.setBlock(info.pos(),replacement.withPropertiesOf(info.state()),2);
+            }
+        }
     }
 
     static void upgradeCourt(ServerLevel level,BlockPos altar) {
@@ -134,6 +185,7 @@ public final class CrownSpawn {
         }
         BlockPos corner=floor.offset(-16,0,-16);
         template.placeInWorld(level,corner,corner,new StructurePlaceSettings().setIgnoreEntities(true),level.random,2);
+        adaptCourt(level,floor,false);
         var altar=ForgingAltarBlock.relocate(level.getServer(),floor);
         for(int x=-7;x<=7;x++) for(int z=-7;z<=7;z++) {
             double r=Math.hypot(x,z);
@@ -188,6 +240,7 @@ public final class CrownSpawn {
         // The raised central altar occupies the first three blocks.
         level.setDefaultSpawnPos(floor.above(4),180f);
         var data=DivineData.get(level.getServer());
+        data.localWood=true;
         data.courtRestyled=true;
         data.setDirty();
         DivineShrine.prepare(level,data);

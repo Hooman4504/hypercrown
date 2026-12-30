@@ -44,7 +44,7 @@ public final class Journal {
             return new JournalPage(5,"The Awakening","Pack up, then call everyone from the Forging Altar. Free one slot for the Reliquary. You will return to its center after five minutes.",
                     "+Packing   "+time(d.packingUntil),route(p,WeaponQuestData.get(p.server).altar(),"Forging Altar"),7);
         if (d.phase==Phase.CEREMONY)
-            return new JournalPage(5,"The Assembly","Gather at the altar. Everyone within nine blocks is protected during the speech.",
+            return new JournalPage(5,"The Assembly","Gather at the altar. The courtyard is protected throughout the gathering and speech.",
                     "+Begins in "+Math.max(0,(Manifestation.GATHER-d.tick+19)/20)+"s",route(p,d.altar,"Altar"),0);
         if (d.phase==Phase.HUNT)
             return new JournalPage(5,"The Hunt",q==null?"The Honored One has awakened.":DivineMoves.instructions(d),
