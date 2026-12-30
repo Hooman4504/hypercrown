@@ -39,6 +39,14 @@ final class DivineShots {
             mc.gui.getChat().clearMessages(false);
             UiShots.server(mc,DivineIntegration::court);
         },40);
+        UiShots.step("honored_forecourt",mc -> UiShots.server(mc,p->{
+            var a=WeaponQuestData.get(p.server).altar();
+            p.connection.teleport(a.getX()+.5,a.getY()+6,a.getZ()+19,180,29);
+        }),24);
+        UiShots.step("honored_altar",mc -> UiShots.server(mc,p->{
+            var a=WeaponQuestData.get(p.server).altar();
+            p.connection.teleport(a.getX()+.5,a.getY()+5,a.getZ()+6.3,180,49);
+        }),24);
         UiShots.step("honored_upper",mc -> UiShots.server(mc,p->{
             var a=WeaponQuestData.get(p.server).altar();
             p.connection.teleport(a.getX()+.5,a.getY()+24,a.getZ()+5,180,30);

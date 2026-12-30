@@ -1,8 +1,8 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.25
+## Winter SMP 0.2.0-honored.26
 
-Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.3 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
+Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.4 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - Shift + left-click raises Ward with Divinitas in either hand, including when aiming at a target. Grapple terrain below your feet while airborne to slam. Hold Shift at cast or landing to rebound.
@@ -17,7 +17,7 @@ Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Replace both previous jars. Keep V
 - The ten original Catastrophe sprites are unchanged. Worn, cracked, dormant and broken each add one progressively deeper fracture pattern. The projection starts at the offered tier.
 - The Pale Court generates on first altar placement. See the design guide for the daily clues, secret upper shrine and one-beacon restoration.
 - The anonymous oath message types above the hotbar using the supplied normal voice. The local scene follows the recorded cues through the gem exchange, sky fracture and release. Sunline feeds gold links from the casting hand, tracks moving targets and flashes at contact before reeling in. Terrain casts travel farther and rebounds keep horizontal momentum. The two charges and enemy pull strength remain unchanged. New kits add seven supply boxes and an Eclipse of Heaven shield.
-- 23 required server tests passed. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
+- 24 required Winter SMP server tests passed, including the one-time Pale Court upgrade that preserves edited paving and upper glass. Checks include simulated transfers, Crown rejection, both clocks, full inventories and persistence. The test client opened the Reliquary, rendered the five gem states, fought a zombie, and verified bed and fallback respawns against a simulated player. It also restored a fractured gem using one beacon.
 - Live multiplayer balance, remote announcement reception and the actual PvP death event still need two-player verification. Try a kill with a full inventory, free two slots and check that the previous holder loses access. The visuals and timing are adaptations.
 
 ## Earlier checkpoint

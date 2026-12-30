@@ -27,6 +27,7 @@ final class DivineData extends SavedData {
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }
 
+    boolean courtRestyled;
     BlockPos shrine, altar;
     final Map<UUID, Entry> quests = new HashMap<>();
     final Map<UUID, ItemStack> returns = new HashMap<>();
@@ -105,6 +106,7 @@ final class DivineData extends SavedData {
         tag.putLong("chain",chainReady);
         tag.putLong("second",secondReady);
         tag.putLong("ward",wardReady);
+        tag.putBoolean("courtRestyled",courtRestyled);
         tag.putBoolean("weakened",weakened);
         tag.putBoolean("rearm",rearm);
         tag.putInt("tick",tick);
@@ -144,6 +146,7 @@ final class DivineData extends SavedData {
 
     static DivineData load(CompoundTag tag, HolderLookup.Provider provider) {
         DivineData d = new DivineData();
+        d.courtRestyled=tag.getBoolean("courtRestyled");
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
         if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
         if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");

@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -344,6 +345,28 @@ public final class DivineTests {
         h.assertTrue(inv.getItem(0).is(Items.STONE) && inv.getItem(4).is(Items.SHIELD) && Trials.belongs(inv.getItem(40),entry),"preserve replacement");
         h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
                 && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(40),q),"sapphire exchanged once");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void courtUpgrade(GameTestHelper h) {
+        var level=h.getLevel();
+        var altar=h.absolutePos(new BlockPos(1,4,1));
+        var glass=altar.offset(13,-2,2);
+        var changed=altar.offset(13,-2,4);
+        var upper=altar.offset(0,21,3);
+        var arm=altar.offset(0,-2,3);
+        var custom=altar.offset(0,-2,-3);
+        level.setBlock(glass,Blocks.TINTED_GLASS.defaultBlockState(),2);
+        level.setBlock(changed,Blocks.EMERALD_BLOCK.defaultBlockState(),2);
+        level.setBlock(upper,Blocks.BLACK_STAINED_GLASS.defaultBlockState(),2);
+        level.setBlock(arm,Blocks.POLISHED_ANDESITE.defaultBlockState(),2);
+        level.setBlock(custom,Blocks.DIAMOND_BLOCK.defaultBlockState(),2);
+        CrownSpawn.upgradeCourt(level,altar);
+        h.assertTrue(level.isEmptyBlock(glass) && level.getBlockState(changed).is(Blocks.EMERALD_BLOCK),"only pen glass removed");
+        h.assertTrue(level.getBlockState(upper).is(Blocks.BLACK_STAINED_GLASS),"upper tower glass preserved");
+        h.assertTrue(level.getBlockState(arm).is(Blocks.CALCITE)
+                && level.getBlockState(custom).is(Blocks.DIAMOND_BLOCK),"only original paving replaced");
         h.succeed();
     }
 

@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "base": "minecraft:block/stone_bricks",
-    "pillar": "minecraft:block/chiseled_stone_bricks",
-    "gilded": "minecraft:block/polished_andesite",
+    "base": "minecraft:block/polished_blackstone_bricks",
+    "pillar": "minecraft:block/chiseled_polished_blackstone",
+    "gilded": "minecraft:block/gilded_blackstone",
     "top": "hypercrown:block/forging_altar_top",
-    "stone": "minecraft:block/smooth_stone",
-    "particle": "minecraft:block/stone_bricks"
+    "stone": "minecraft:block/quartz_block_side",
+    "particle": "minecraft:block/polished_blackstone_bricks"
   },
   "elements": [
     {

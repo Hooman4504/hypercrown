@@ -41,6 +41,15 @@ public final class CrownSpawn {
         if(data.altar()!=null) {
             var altar=data.altar();
             var world=server.overworld();
+            if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
+                    && world.getBlockState(altar).getBlock() instanceof ForgingAltarBlock) {
+                var state=DivineData.get(server);
+                if(!state.courtRestyled) {
+                    upgradeCourt(world,altar);
+                    state.courtRestyled=true;
+                    state.setDirty();
+                }
+            }
             var old=altar.offset(-3,-2,6);
             var dest=altar.offset(-2,22,0);
             if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
@@ -61,6 +70,17 @@ public final class CrownSpawn {
         BlockPos floor=surface(level,BlockPos.ZERO);
         int height=Math.min(floor.getY(),level.getMaxBuildHeight()-39);
         build(level,new BlockPos(0,height,0));
+    }
+
+    static void upgradeCourt(ServerLevel level,BlockPos altar) {
+        com.hooman.hypercrown.block.AltarStructure.upgradeCourt(level,altar);
+        // Eight old starting pens. Never clear the stained glass in the tower.
+        for(int side:new int[]{-13,13}) for(int offset:new int[]{-3,3})
+            for(var center:List.of(altar.offset(side,-2,offset),altar.offset(offset,-2,side)))
+                for(var dir:Direction.Plane.HORIZONTAL) {
+                    var pos=center.relative(dir);
+                    if(level.getBlockState(pos).is(Blocks.TINTED_GLASS)) level.removeBlock(pos,false);
+                }
     }
 
     private static BlockPos surface(ServerLevel level,BlockPos pos) {
@@ -167,7 +187,10 @@ public final class CrownSpawn {
     private static void finishCourt(ServerLevel level,BlockPos floor,BlockPos altar,BlockPos top) {
         // The raised central altar occupies the first three blocks.
         level.setDefaultSpawnPos(floor.above(4),180f);
-        DivineShrine.prepare(level,DivineData.get(level.getServer()));
+        var data=DivineData.get(level.getServer());
+        data.courtRestyled=true;
+        data.setDirty();
+        DivineShrine.prepare(level,data);
         WinterSmp.LOGGER.info("Pale Court at {} with upper shrine at {}",altar,top);
     }
 

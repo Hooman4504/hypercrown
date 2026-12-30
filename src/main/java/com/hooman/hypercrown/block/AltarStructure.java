@@ -17,9 +17,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The Forging Altar's platform: a stone-brick dais 11 blocks across, one block above the ground with a bevel of slabs
- * round its edge, a compass rose of polished andesite (a ring, and arms pointing north, east, south and west), ten pillars
- * round the edge (one per catastrophe gem, in the gem order), bare and capped with chiseled stone (during a ritual each
+ * The Forging Altar's platform: a blackstone dais 11 blocks across, one block above the ground with a bevel of slabs
+ * round its edge, a compass rose of calcite and gold (a ring, and arms pointing north, east, south and west), ten pillars
+ * round the edge (one per catastrophe gem, in the gem order), basalt capped with gilded blackstone (during a ritual each
  * burns with its gem's ghost), and the altar on a raised step in the middle.
  *
  * <p>Positions are given from the centre of the base, at ground level {@code f}: the floor is at {@code f + 1}, the
@@ -73,6 +73,39 @@ public final class AltarStructure {
 
     /** The structure's block at (dx, dy, dz) from the centre of its base (the ground level), or null where it has none. */
     public static @Nullable BlockState stateAt(int dx, int dy, int dz) {
+        var old=legacyStateAt(dx,dy,dz);
+        if(old==null || dy==0 || (dy==3 && dx==0 && dz==0)) return old;
+        int x=Math.abs(dx), z=Math.abs(dz);
+        if(pillar(dx,dz)>=0) return switch(dy) {
+            case 1 -> Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+            case 2 -> Blocks.POLISHED_BASALT.defaultBlockState();
+            default -> Blocks.GILDED_BLACKSTONE.defaultBlockState();
+        };
+        if(dy==2) {
+            if(x+z==0) return Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+            return (x==z?Blocks.POLISHED_BLACKSTONE_SLAB:Blocks.SMOOTH_QUARTZ_SLAB).defaultBlockState();
+        }
+        if(old.is(Blocks.STONE_BRICK_SLAB)) return Blocks.POLISHED_BLACKSTONE_BRICK_SLAB.defaultBlockState();
+        if(x+z==4 && x*z==0 || x==2 && z==2) return Blocks.OCHRE_FROGLIGHT.defaultBlockState();
+        if(x+z==3) return Blocks.CALCITE.defaultBlockState();
+        if(x==0 || z==0 || x==z) return Blocks.GILDED_BLACKSTONE.defaultBlockState();
+        return Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+    }
+
+    /** Restyle only original stones. The live altar and every modified position stay in place. */
+    public static void upgradeCourt(ServerLevel level,BlockPos altar) {
+        var base=altar.below(3);
+        for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) for(int y=1;y<=3;y++) {
+            var old=legacyStateAt(x,y,z);
+            if(old==null || (x==0 && z==0 && y==3)) continue;
+            var pos=base.offset(x,y,z);
+            var actual=level.getBlockState(pos);
+            if(actual==old || (old.is(Blocks.STONE_BRICK_WALL) && actual.is(Blocks.STONE_BRICK_WALL) && actual.getFluidState().isEmpty()))
+                level.setBlock(pos,stateAt(x,y,z),2);
+        }
+    }
+
+    private static @Nullable BlockState legacyStateAt(int dx, int dy, int dz) {
         double d = dist(dx, dz);
         if (d > RADIUS) return null;
         int pillar = pillar(dx, dz);
