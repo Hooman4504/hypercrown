@@ -67,11 +67,11 @@ public final class DivineRules {
             if (target instanceof ServerPlayer foe && (foe.isCreative() || !p.server.isPvpAllowed() || !p.canHarmPlayer(foe))) continue;
             if (target instanceof ServerPlayer foe) com.hooman.wintersmp.combat.Combat.tag(p,foe);
             double distance=target.distanceTo(p);
-            float damage=(float)(6-4*distance/r);
+            float damage=(float)(8-5*distance/r);
             if(!target.hurt(p.damageSources().playerAttack(p),damage)) continue;
             if(distance<=2.5 && target instanceof ServerPlayer victim)
                 victim.getCooldowns().addCooldown(net.minecraft.world.item.Items.WIND_CHARGE,100);
-            target.setDeltaMovement(0,d.weakened?.8:1.38,0);
+            target.setDeltaMovement(0,d.weakened ? .46 : .78,0);
             target.hurtMarked=true;
         }
         for (int i=0;i<48;i++) {
