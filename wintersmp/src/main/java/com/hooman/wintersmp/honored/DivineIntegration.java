@@ -159,7 +159,7 @@ public final class DivineIntegration {
         if(zombie.getZ()>=p.getZ()+6.95 || d.chainReady<=System.currentTimeMillis())
             throw new IllegalStateException("No Sunline pull, distance "+(zombie.getZ()-p.getZ())+", cooldown "+d.chainReady);
         float loss=zombie.getMaxHealth()-zombie.getHealth();
-        if(loss<18 || loss>20)
+        if(loss<7.7 || loss>8.1)
             throw new IllegalStateException("Short chain damage outside expected range: "+loss);
         if(d.secondReady>System.currentTimeMillis()) throw new IllegalStateException("Holding use spent both chains");
         long ready=d.chainReady;

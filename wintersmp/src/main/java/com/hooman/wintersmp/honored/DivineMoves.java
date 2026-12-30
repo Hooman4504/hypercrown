@@ -144,13 +144,17 @@ public final class DivineMoves {
             if(!(entity.getEntity() instanceof LivingEntity target) || !hostile(p,target)
                     || !target.isPushable() || !p.hasLineOfSight(target) || target.isPassenger()) return false;
             if(target instanceof ServerPlayer other) Combat.tag(p,other);
-            var source=new net.minecraft.world.damagesource.DamageSource(p.registryAccess().holderOrThrow(CHAIN_DAMAGE),p);
-            if(target.hurt(source,chainDamage(eye.distanceTo(end))) && target.isAlive()) {
-                Vec3 pull=p.position().subtract(target.position()).multiply(1,0,1);
-                double speed=Math.min(1.55,Math.max(0,pull.length()-1.7)/7)*(d.weakened?.65:1);
-                target.setDeltaMovement(pull.normalize().scale(speed).add(0,.46,0));
-                target.hurtMarked=true;
-                if(d.wardEnd>0 && d.wardEnd>p.server.getTickCount()+15) bind(p,d,target,false);
+            var tether=tethers.get(target);
+            boolean combo=tether!=null && tether.owner.equals(p.getUUID()) && target.tickCount<tether.end;
+            double distance=eye.distanceTo(end);
+            if(hitChain(p,target,distance,combo,combo && tether.pin) && target.isAlive()) {
+                if(combo) release(target);
+                reels.put(target,new Reel(p,target.tickCount+14,d.weakened));
+                reel(target,reels.get(target));
+                if(combo) {
+                    d.comboUntil=0;
+                    d.chainTarget=null;
+                } else if(d.wardEnd>0 && d.wardEnd>p.server.getTickCount()+15) bind(p,d,target,false);
                 else {
                     d.chainTarget=target;
                     d.comboUntil=p.server.getTickCount()+5;
@@ -192,7 +196,64 @@ public final class DivineMoves {
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,WinterSmp.id("sunline"));
 
     private static final net.minecraft.resources.ResourceLocation PIN=WinterSmp.id("sunline_pin");
-    private record Tether(int end,Vec3 at,boolean pin) {}
+    private record Tether(int end,Vec3 at,boolean pin,java.util.UUID owner) {}
+    private record Reel(ServerPlayer owner,int end,boolean weak) {}
+    private static final java.util.Map<LivingEntity,Reel> reels=new java.util.WeakHashMap<>();
+
+    private static final class ChainHit extends net.minecraft.world.damagesource.DamageSource {
+        final float limit;
+        ChainHit(ServerPlayer owner,float limit) {
+            super(owner.registryAccess().holderOrThrow(CHAIN_DAMAGE),owner);
+            this.limit=limit;
+        }
+    }
+
+    // Keep armor, resistance and defensive abilities in the vanilla damage path.
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void capChain(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
+        if(event.getSource() instanceof ChainHit hit && event.getNewDamage()>hit.limit)
+            event.setNewDamage(hit.limit);
+    }
+
+    static boolean hitChain(ServerPlayer owner,LivingEntity target,double distance,boolean combo,boolean pin) {
+        float raw=combo ? (pin?45f:46.8f+2.6f*(float)Math.clamp(distance/40,0,1)) : chainDamage(distance);
+        float armor=Math.clamp(target.getArmorValue()/20f,0,1);
+        var protection=target.registryAccess().holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+        int levels=0;
+        for(var piece:target.getArmorSlots()) levels+=piece.getEnchantmentLevel(protection);
+        float toughness=(float)Math.clamp(target.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS)/12,0,1);
+        float rating=armor*(.25f+.30f*toughness+.45f*Math.min(1,levels/16f));
+        // Limit burst on light gear. The cap never raises a mitigated hit.
+        float limit=combo ? (pin?10f-.9f*rating:11f-.4f*rating) : 8f-3.5f*rating;
+        return target.hurt(new ChainHit(owner,limit),raw);
+    }
+
+    static Vec3 tow(Vec3 delta,boolean weak) {
+        double speed=Math.min(weak?1.3:3.45,delta.length()*.36);
+        Vec3 v=delta.normalize().scale(speed);
+        return v.add(0,Math.abs(delta.y)<.6?.12:0,0);
+    }
+
+    private static void reel(LivingEntity target,Reel reel) {
+        var p=reel.owner;
+        Vec3 delta=p.position().subtract(target.position());
+        if(target.tickCount>=reel.end || !p.isAlive() || p.isRemoved() || p.level()!=target.level()
+                || !hostile(p,target) || !p.hasLineOfSight(target) || target.isPassenger()
+                || delta.lengthSqr()>64*64 || delta.lengthSqr()<2.25) {
+            reels.remove(target);
+            return;
+        }
+        target.setDeltaMovement(tow(delta,reel.weak));
+        target.hurtMarked=true;
+        target.fallDistance=0;
+    }
+
+    private static void release(LivingEntity target) {
+        tethers.remove(target);
+        var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
+        if(jump!=null) jump.removeModifier(PIN);
+    }
     private static final java.util.Map<LivingEntity,Tether> tethers=new java.util.WeakHashMap<>();
 
     static void bind(ServerPlayer p,DivineData d,LivingEntity target,boolean pin) {
@@ -206,7 +267,9 @@ public final class DivineMoves {
             while(rise<6 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
             point=point.add(0,rise,0);
         }
-        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin));
+        reels.remove(target);
+        release(target);
+        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;
         DivineFx.send(p,DivineFx.LINK,point.add(0,1,0),target.getEyePosition());
@@ -216,6 +279,8 @@ public final class DivineMoves {
     @SubscribeEvent
     public static void tether(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
         if(!(event.getEntity() instanceof LivingEntity target) || !(target.level() instanceof net.minecraft.server.level.ServerLevel world)) return;
+        var reel=reels.get(target);
+        if(reel!=null) reel(target,reel);
         var effect=tethers.get(target);
         if(effect==null) return;
         var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);

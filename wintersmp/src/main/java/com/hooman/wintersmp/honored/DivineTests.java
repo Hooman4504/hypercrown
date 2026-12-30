@@ -427,8 +427,12 @@ public final class DivineTests {
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
         h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"ward then chain lifts "+d.chainReady+" "+d.wardReady+" "+target.getDeltaMovement()+" "+target.getHealth());
+        d.nextInput=0;
+        target.invulnerableTime=0;
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(target.getDeltaMovement().z<-.9 && d.secondReady>0,"follow-up breaks sky tether and reels");
         d.clearMoves();
-        d.wardReady=d.chainReady=0;
+        d.wardReady=d.chainReady=d.secondReady=0;
         target.invulnerableTime=0;
         DivineMoves.cast(p,false,d);
         DivineMoves.cast(p,true,d);
@@ -524,6 +528,40 @@ public final class DivineTests {
     @GameTest(template="test_floor",batch="winter_divine")
     public static void chainProtection(GameTestHelper h) {
         var attacker=candidate(h,"chain_tester");
+        var bare=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
+        bare.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+        DivineMoves.hitChain(attacker,bare,40,false,false);
+        DivineMoves.hitChain(attacker,bare,40,true,false);
+        h.assertTrue(bare.getHealth()==1,"unarmored player survives combo with half a heart");
+        bare.discard();
+        float previous=9.5f;
+        for(int tier=0;tier<5;tier++) {
+            var dummy=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
+            dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+            var pieces=switch(tier) {
+                case 0 -> java.util.List.of(Items.IRON_BOOTS,Items.IRON_LEGGINGS,Items.IRON_CHESTPLATE,Items.IRON_HELMET);
+                case 1,3 -> java.util.List.of(Items.DIAMOND_BOOTS,Items.DIAMOND_LEGGINGS,Items.DIAMOND_CHESTPLATE,Items.DIAMOND_HELMET);
+                default -> java.util.List.of(Items.NETHERITE_BOOTS,Items.NETHERITE_LEGGINGS,Items.NETHERITE_CHESTPLATE,Items.NETHERITE_HELMET);
+            };
+            for(var item:pieces) {
+                var stack=new ItemStack(item);
+                if(tier>=2) stack.enchant(attacker.registryAccess().holderOrThrow(
+                        net.minecraft.world.item.enchantment.Enchantments.PROTECTION),tier==2?2:4);
+                dummy.setItemSlot(dummy.getEquipmentSlotForItem(stack),stack);
+            }
+            dummy.tick();
+            DivineMoves.hitChain(attacker,dummy,40,false,false);
+            DivineMoves.hitChain(attacker,dummy,40,true,false);
+            float dealt=(20-dummy.getHealth())/2;
+            WinterSmp.LOGGER.info("Sky combo gear tier {} hearts {}",tier,dealt);
+            h.assertTrue(dealt<previous && dealt>=7.4,"gear scaling "+tier+" "+dealt);
+            previous=dealt;
+            dummy.discard();
+        }
+        for(int sign:new int[]{-1,1}) {
+            var v=DivineMoves.tow(new net.minecraft.world.phys.Vec3(3,sign*10,0),false);
+            h.assertTrue(v.y*sign>3 && v.x>0,"full vertical reel");
+        }
         var damage=new net.minecraft.world.damagesource.DamageSource(attacker.registryAccess().holderOrThrow(DivineMoves.CHAIN_DAMAGE),attacker);
         var protection=attacker.registryAccess().holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
         for(boolean diamond:new boolean[]{true,false}) {
@@ -544,6 +582,14 @@ public final class DivineTests {
             float hearts=(20-target.getHealth())/2;
             WinterSmp.LOGGER.info("Two Sunline hits vs Prot IV {}: {} hearts",diamond?"diamond":"netherite",hearts);
             h.assertTrue(Math.abs(hearts-(diamond?4.9761:4.39128))<.01,"double chain mitigation: "+hearts);
+            if(!diamond) for(boolean pin:new boolean[]{false,true}) for(int distance:new int[]{5,20,40}) {
+                target.setHealth(20);
+                DivineMoves.hitChain(attacker,target,distance,false,false);
+                DivineMoves.hitChain(attacker,target,distance,true,pin);
+                float total=(20-target.getHealth())/2;
+                WinterSmp.LOGGER.info("Combo pin={} distance={} hearts={}",pin,distance,total);
+                h.assertTrue(total>=5.7 && total<=7.5 && (pin || total>=6),"combo damage "+total);
+            }
             target.discard();
         }
         h.succeed();
