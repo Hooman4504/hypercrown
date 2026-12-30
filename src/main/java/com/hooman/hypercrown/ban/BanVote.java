@@ -9,13 +9,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * An open vote: to ban something for {@code hours} (0 = until lifted), or to lift a ban ({@code lift}). The player who
+ * An open vote: to ban something for {@code hours} (0 = until lifted), from use or only from crafting ({@code craftOnly}),
+ * or to lift a ban ({@code lift}). The player who
  * called it has voted yes; anyone may change their vote until it closes. Times are real time (epoch milliseconds).
  */
 public final class BanVote {
     public final int id;
     public final BanTarget target;
-    public final boolean lift;
+    public final boolean lift, craftOnly;
     public final int hours;
     public final UUID proposer;
     public final String proposerName, reason;
@@ -23,9 +24,15 @@ public final class BanVote {
     final Map<UUID, Boolean> votes = new LinkedHashMap<>();
 
     public BanVote(int id, BanTarget target, boolean lift, int hours, UUID proposer, String proposerName, String reason, long opened, long closes) {
+        this(id, target, lift, false, hours, proposer, proposerName, reason, opened, closes);
+    }
+
+    public BanVote(int id, BanTarget target, boolean lift, boolean craftOnly, int hours, UUID proposer, String proposerName, String reason,
+                   long opened, long closes) {
         this.id = id;
         this.target = target;
         this.lift = lift;
+        this.craftOnly = craftOnly && !lift;
         this.hours = hours;
         this.proposer = proposer;
         this.proposerName = proposerName;
@@ -49,6 +56,7 @@ public final class BanVote {
         tag.putInt("id", id);
         tag.putString("target", target.encode());
         tag.putBoolean("lift", lift);
+        if (craftOnly) tag.putBoolean("craftOnly", true);
         tag.putInt("hours", hours);
         tag.putUUID("proposer", proposer);
         tag.putString("proposerName", proposerName);
@@ -69,7 +77,7 @@ public final class BanVote {
     static BanVote load(CompoundTag tag) {
         BanTarget target = BanTarget.decode(tag.getString("target"));
         if (target == null || !tag.hasUUID("proposer")) return null;
-        BanVote vote = new BanVote(tag.getInt("id"), target, tag.getBoolean("lift"), tag.getInt("hours"), tag.getUUID("proposer"),
+        BanVote vote = new BanVote(tag.getInt("id"), target, tag.getBoolean("lift"), tag.getBoolean("craftOnly"), tag.getInt("hours"), tag.getUUID("proposer"),
                 tag.getString("proposerName"), tag.getString("reason"), tag.getLong("opened"), tag.getLong("closes"));
         ListTag list = tag.getList("votes", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {

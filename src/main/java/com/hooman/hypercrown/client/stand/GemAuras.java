@@ -137,6 +137,20 @@ public final class GemAuras {
         return mc.level == null ? 0 : mc.level.getGameTime() + (double) partial;
     }
 
+    /**
+     * The middle of the holder's head as the model has it posed this frame, in body space (pixels, y up from the feet):
+     * lower when crouching, forward when looking down. Set before each aura is drawn, for those that sit on the head.
+     */
+    static final Vector3f HEAD = new Vector3f(0, 28, 0);
+
+    private static void head(net.minecraft.client.model.geom.ModelPart part) {
+        // The head turns about the neck (its pivot); its middle is 4 pixels up from there. Model space has y down, from the
+        // neck when standing, the feet 24 pixels below.
+        Vector3f middle = new org.joml.Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot).transform(new Vector3f(0, -4, 0))
+                .add(part.x, part.y, part.z);
+        HEAD.set(middle.x, 24.016f - middle.y, middle.z);
+    }
+
     /** The layer that draws a player's aura. */
     public static final class Layer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         public Layer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -197,6 +211,7 @@ public final class GemAuras {
             pose.scale(formed, formed, formed);
             pose.translate(0, -16, 0);
             Place place = place(pose, player, partialTick, s, now);
+            head(getParentModel().head);
             Voxels.Sink solid = new Voxels.Sink(buffers.getBuffer(RenderType.entityCutoutNoCull(Voxels.TEXTURE)), false);
             solid.glow = auraGlow(anim);
             solid.packedLight = light;

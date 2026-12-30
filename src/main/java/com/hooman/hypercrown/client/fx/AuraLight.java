@@ -103,6 +103,13 @@ public final class AuraLight {
                 OverlayTexture.NO_OVERLAY, -1);
     }
 
+    /** Something to draw into that makes an afterimage of whatever is drawn with {@code texture}; null if none can be drawn now. */
+    static VertexConsumer ghostQuads(ResourceLocation texture, int color, float strength) {
+        if (strength <= 0.01f || !available() || !GemFxShaders.ghostReady()) return null;
+        float brightness = (float) HypercrownClientConfig.get(HypercrownClientConfig.EFFECT_BRIGHTNESS, 1.0);
+        return new Capture(GHOSTS.computeIfAbsent(texture, key -> new Quads()), Sink.rgb(color), Math.min(1, strength * brightness));
+    }
+
     /** Takes down a model's quads as it draws them (each corner where it lands, and where on its texture). */
     private static final class Capture implements VertexConsumer {
         private final Quads into;

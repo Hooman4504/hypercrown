@@ -290,7 +290,7 @@ public final class DivineMoves {
         var point=target.position();
         if(!pin) {
             int rise=0;
-            while(rise<6 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
+            while(rise<9 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
             point=point.add(0,rise,0);
         }
         if(!pin) reels.remove(target);
@@ -298,6 +298,10 @@ public final class DivineMoves {
         tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID()));
         target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
         target.hurtMarked=true;
+        var world=p.serverLevel();
+        world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_PLACE,SoundSource.PLAYERS,.85f,pin?.87f:1.18f);
+        world.playSound(null,target.blockPosition(),SoundEvents.TRIPWIRE_CLICK_ON,SoundSource.PLAYERS,.6f,1.1f);
+        if(!pin) world.playSound(null,target.blockPosition(),SoundEvents.FISHING_BOBBER_RETRIEVE,SoundSource.PLAYERS,.8f,.85f);
         DivineFx.send(p,pin?DivineFx.SEAL:DivineFx.SKY,p.getEyePosition(),point,target.getId());
     }
 
@@ -316,12 +320,16 @@ public final class DivineMoves {
             if(jump!=null) jump.removeModifier(PIN);
             return;
         }
+        int remaining=effect.end-target.tickCount;
+        int elapsed=(effect.pin?40:28)-remaining;
+        if(elapsed==3 || elapsed==7 || elapsed==12)
+            world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.6f-elapsed*.025f,.9f+elapsed*.035f);
         if(effect.pin) {
             if(jump!=null && jump.getModifier(PIN)==null)
                 jump.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PIN,-1,
                         net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         } else {
-            target.setDeltaMovement(offset.scale(.32).add(0,.08,0));
+            target.setDeltaMovement(offset.scale(.36).add(0,.08,0));
             target.hurtMarked=true;
             target.fallDistance=0;
         }

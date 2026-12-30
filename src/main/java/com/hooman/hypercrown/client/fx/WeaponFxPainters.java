@@ -109,26 +109,101 @@ final class WeaponFxPainters {
     private static Vec3 glassOf(Player player, float partial) {
         Vec3 look = player.getViewVector(partial), right = look.cross(new Vec3(0, 1, 0));
         right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
-        return player.getEyePosition(partial).add(look.scale(0.6)).add(right.scale(0.3)).add(0, -0.2, 0);
+        // With the flare out it is put to the eye, before the eye on the side of the hand that holds it.
+        double side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+        return player.getEyePosition(partial).add(look.scale(0.5)).add(right.scale(0.1 * side));
     }
 
-    /** The star at the glass before a flare: four points of light, growing, then a flash as the ray goes. */
+    /** The ray's layers, from the core out: how wide against the core, their color, and how strong. */
+    private static final double[] RAY_WIDTHS = {1, 1.8, 2.8, 4.2, 6};
+    private static final float[][] RAY_COLORS = {{1, 1, 1}, {1, 0.94f, 0.62f}, {1, 0.76f, 0.26f}, {1, 0.5f, 0.1f}, {0.85f, 0.24f, 0.05f}};
+    private static final float[] RAY_ALPHAS = {1, 0.7f, 0.45f, 0.3f, 0.16f};
+
+    /**
+     * A ray of light: a white core in layers that are each wider, deeper in color and fainter, so it reads as white hot
+     * at the middle going to gold, orange and red at its edges. Where it leaves it swells, the width curving out to
+     * {@code 1 + bell} times over about {@code bellLength} blocks, as if the light were bursting out of the glass.
+     */
+    static void layeredRay(FxDraw d, Vec3 start, Vec3 end, double core, double bell, double bellLength, float alpha, float scroll) {
+        Vec3 axis = end.subtract(start);
+        double length = axis.length();
+        if (length < 1e-3 || alpha <= 0.002f) return;
+        Vec3 dir = axis.scale(1 / length);
+        // Close together where it curves, then one long run.
+        double[] at = {0, 0.08, 0.2, 0.36, 0.56, 0.8, 1.1, 1.5, 2, 2.7, 3.6};
+        for (int layer = RAY_WIDTHS.length - 1; layer >= 0; layer--) {
+            double w = core * RAY_WIDTHS[layer];
+            float a = alpha * RAY_ALPHAS[layer];
+            double prev = 0;
+            for (int i = 1; i <= at.length; i++) {
+                double x = i < at.length ? at[i] * bellLength : length;
+                if (x > length) x = length;
+                if (x <= prev) continue;
+                double w0 = w * (1 + bell * Math.exp(-prev / bellLength)), w1 = w * (1 + bell * Math.exp(-x / bellLength));
+                if (i == at.length) w1 = w;
+                d.taperedBeam(FxLayer.BAND, start.add(dir.scale(prev)), start.add(dir.scale(x)), w0, w1, RAY_COLORS[layer], a,
+                        scroll + (float) prev * 0.2f, scroll + (float) x * 0.2f);
+                prev = x;
+                if (x >= length) break;
+            }
+        }
+    }
+
+    /** The star at the glass while a flare charges: four points of light, growing until it is full, then beating. */
     private static void flareStar(FxDraw d, FxEffect e, Vec3 pos, float age, float t, float[] color, float k) {
         Player player = owner(e);
+        if (player != null) FLARING.put(player.getId(), Minecraft.getInstance().level.getGameTime());
         if (player != null && ownView(player)) return;
         float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         Vec3 at = player != null ? glassOf(player, partial) : pos;
-        float grow = Fx.easeOut(Math.min(1f, age / WeaponTuning.FLARE_WINDUP));
-        float bright = age < WeaponTuning.FLARE_WINDUP ? 0.4f + 0.6f * grow : Fx.fade((age - WeaponTuning.FLARE_WINDUP) / 2f) * 1.5f;
+        float charge = Math.min(1f, age / WeaponTuning.FLARE_CHARGE);
+        float grow = Fx.easeOut(charge);
+        float bright = (0.35f + 0.65f * grow) * (charge >= 1 ? 1.05f + 0.12f * (float) Math.sin(d.time * 0.9) : 1);
+        drawStar(d, at, grow, bright * k, color);
+    }
+
+    /** Four points of light about {@code at}, facing the camera, {@code grow} from 0 to 1 (and past, for a flash). */
+    private static void drawStar(FxDraw d, Vec3 at, float grow, float bright, float[] color) {
         Vec3 toCamera = d.camera().subtract(at).normalize();
         Vec3 right = RiftShape.rightOf(toCamera), up = right.cross(toCamera).normalize();
         float[] hot = Fx.mix(color, Fx.WHITE, 0.8);
         double size = (0.35 + 0.9 * grow) * (0.92 + 0.08 * Math.sin(d.time * 2.3));
         for (Vec3 arm : new Vec3[]{right, up, right.scale(-1), up.scale(-1)}) {
-            d.beam(FxLayer.ARC, at, at.add(arm.scale(size)), 0.06 + 0.04 * grow, hot, bright * k, 0, 1);
-            d.beam(FxLayer.BAND, at, at.add(arm.scale(size * 0.7)), 0.18, color, 0.5f * bright * k, 0, 1);
+            d.beam(FxLayer.ARC, at, at.add(arm.scale(size)), 0.06 + 0.04 * grow, hot, bright, 0, 1);
+            d.beam(FxLayer.BAND, at, at.add(arm.scale(size * 0.7)), 0.18, color, 0.5f * bright, 0, 1);
         }
-        d.billboard(FxLayer.DISC, at, 0.25 + 0.35 * grow, hot, bright * k * d.flash, d.time * 0.1f);
+        d.billboard(FxLayer.DISC, at, 0.25 + 0.35 * grow, hot, bright * d.flash, d.time * 0.1f);
+    }
+
+    /**
+     * The flare's plume on a spyglass, as others see it: as if a rocket engine burned at the glass from just beyond it,
+     * its flame splashing on the glass and curling round the frame back past the one holding it.
+     */
+    private static void plume(FxDraw d, Vec3 glass, Vec3 look, float burn, long seed) {
+        Vec3 right = RiftShape.rightOf(look), up = right.cross(look).normalize();
+        double half = 0.22, reach = half * 2.4;
+        Vec3 nozzle = glass.add(look.scale(reach));
+        int streams = Math.max(8, Math.round(14 * d.detail)), segs = 6;
+        for (int i = 0; i < streams; i++) {
+            double theta = Math.PI * 2 * (i + 0.5) / streams + Math.PI / 4;
+            double cos = Math.cos(theta), sin = Math.sin(theta);
+            // The frame stands at 45 degrees: its edge along this way.
+            double edge = half / Math.max(Math.abs(Math.cos(theta - Math.PI / 4)), Math.abs(Math.sin(theta - Math.PI / 4)));
+            double wobble = 0.85 + 0.15 * Math.sin(d.time * (0.9 + 0.07 * i) + i * 2.1);
+            Vec3 u = right.scale(cos).add(up.scale(sin));
+            Vec3 p0 = nozzle.add(u.scale(half * 0.12)), p1 = glass.add(look.scale(half * 0.25)).add(u.scale(edge * 1.15));
+            Vec3 p2 = glass.subtract(look.scale(reach * 0.8 * wobble)).add(u.scale(edge * (1.6 + 0.3 * wobble)));
+            Vec3 prev = p0;
+            for (int k = 1; k <= segs; k++) {
+                double s = k / (double) segs, r = 1 - s;
+                Vec3 p = p0.scale(r * r).add(p1.scale(2 * r * s)).add(p2.scale(s * s));
+                float alpha = burn * (float) Math.pow(1 - (s - 0.5 / segs), 0.8) * (0.75f + 0.25f * (float) Math.sin(s * 9 - d.time * 1.3 + i));
+                float[] c = s < 0.4 ? Fx.rgb(1.0, 0.92, 0.65) : s < 0.7 ? Fx.rgb(1.0, 0.62, 0.2) : Fx.rgb(1.0, 0.32, 0.07);
+                d.beam(FxLayer.BAND, prev, p, half * (0.25 + 0.5 * Math.sin(Math.PI * Math.min(1, s * 1.15))), c, alpha, 0, 1);
+                prev = p;
+            }
+        }
+        d.billboard(FxLayer.DISC, glass.add(look.scale(reach * 0.35)), half * 1.8, Fx.rgb(1.0, 0.95, 0.8), burn * d.flash, d.time * 0.2f);
     }
 
     /** Where the flare lands: a white flash, a shock ring over the ground, a scorch, and embers thrown up. */
@@ -175,20 +250,23 @@ final class WeaponFxPainters {
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         Vec3 end = hit.getLocation();
         Vec3 right = RiftShape.rightOf(look), up = right.cross(look).normalize();
-        Vec3 start = self ? eye.add(look.scale(1.6)).add(up.scale(-0.3)).add(right.scale(0.28)) : glassOf(player, partial);
+        // From your own eyes it leaves the middle of the glass, now before you, just under the sight.
+        Vec3 start = self ? eye.add(look.scale(1.5)).add(up.scale(-0.12)) : glassOf(player, partial);
         float on = Math.min(1f, age / 2f) * (1 - Fx.clamp01((age - (e.duration - 3)) / 3f));
+        if (!self) {
+            // The star flashes as the flare goes, and the plume wraps the glass while it burns.
+            if (age < 4) drawStar(d, start, 1 + 0.6f * (1 - age / 4), 1.6f * (1 - age / 4) * k, color);
+            plume(d, start, look, on * k, e.seed);
+        }
         float flicker = 0.9f + 0.1f * (float) Math.sin(d.time * 4.7);
         float[] hot = Fx.mix(color, Fx.WHITE, 0.8);
         float a = on * flicker * k;
         if (self) {
             d.beam(FxLayer.SMOKE, start, end, 1.4, Fx.rgb(0.5, 0.22, 0.05), 0.2f * a, d.time * 0.1f, d.time * 0.1f + 6);
-            d.beam(FxLayer.BAND, start, end, 0.9, color, 0.6f * a, d.time * 0.8f, d.time * 0.8f + 20);
-            d.beam(FxLayer.ARC, start, end, 0.3, hot, a, d.time * 1.2f, d.time * 1.2f + 30);
+            layeredRay(d, start, end, 0.12, 1.0, 0.6, a, d.time * 0.8f);
         } else {
-            d.beam(FxLayer.SMOKE, start, end, 2.6, Fx.rgb(0.5, 0.22, 0.05), 0.25f * a, d.time * 0.1f, d.time * 0.1f + 6);
-            d.beam(FxLayer.BAND, start, end, 1.5, color, 0.7f * a, d.time * 0.8f, d.time * 0.8f + 20);
-            d.beam(FxLayer.ARC, start, end, 0.5, hot, a, d.time * 1.2f, d.time * 1.2f + 30);
-            d.billboard(FxLayer.DISC, start, 0.6, hot, a * d.flash, d.time * 0.2f);
+            d.beam(FxLayer.SMOKE, start, end, 3.2, Fx.rgb(0.5, 0.22, 0.05), 0.25f * a, d.time * 0.1f, d.time * 0.1f + 6);
+            layeredRay(d, start, end, 0.36, 0.7, 0.6, a, d.time * 0.8f);
         }
         d.billboard(FxLayer.DISC, end, self ? 0.9 : 2.4, hot, a * d.flash, d.time * 0.15f);
         d.billboard(FxLayer.DISC, end, self ? 2.2 : 4.6, color, 0.4f * a * d.flash, -d.time * 0.1f);
@@ -722,8 +800,9 @@ final class WeaponFxPainters {
 
     private static void solarRay(FxDraw d, Player player, float partial, boolean self, GemFxPainters.Accents accents) {
         if (HelioscopeItem.sun(player.getUseItem()) <= 0) return;
-        // A flare going drowns it out.
+        // A flare charging or going drowns it out.
         if (FLARING.getOrDefault(player.getId(), Long.MIN_VALUE) >= player.level().getGameTime() - 1) return;
+        if (self && com.hooman.hypercrown.client.gun.GunView.helioFlaring()) return;
         float k = Fx.intensity(CatastropheGem.SOLAR_OPAL);
         if (k <= 0) return;
         float[] color = Fx.color(CatastropheGem.SOLAR_OPAL), hot = Fx.mix(color, Fx.WHITE, 0.75);
@@ -740,11 +819,9 @@ final class WeaponFxPainters {
         float flux = sunlit ? 1f : 0.75f;
         float flicker = 0.92f + 0.08f * (float) Math.sin(d.time * 3.1);
         if (!self) d.beam(FxLayer.SMOKE, start, end, 1.6 - 0.5 * focus, Fx.rgb(0.45, 0.2, 0.05), 0.18f * flux * k, d.time * 0.1f, d.time * 0.1f + 6);
-        d.beam(FxLayer.BAND, start, end, self ? 0.2 + 0.06 * focus : 1.2 - 0.4 * focus, color, (self ? 0.3f : 0.6f) * flux * flicker * k, d.time * 0.5f, d.time * 0.5f + 16);
-        d.beam(FxLayer.ARC, start, end, self ? 0.05 + 0.03 * focus : 0.2 + 0.22 * focus, hot, flux * k, d.time * 0.9f, d.time * 0.9f + 24);
+        layeredRay(d, start, end, self ? 0.035 + 0.015 * focus : 0.13 + 0.06 * focus, self ? 0.8 : 1.2, self ? 0.4 : 0.6,
+                (self ? 0.8f : 1f) * flux * flicker * k, d.time * 0.5f);
         if (!self) {
-            // The sun's light coming down into the lens.
-            if (sunlit) d.beam(FxLayer.BAND, start.add(0, 70, 0), start, 0.8, color, 0.3f * k, d.time * 0.2f, d.time * 0.2f + 8);
             d.billboard(FxLayer.DISC, start, 0.25 + 0.2 * focus, hot, 0.8f * k * d.flash, d.time * 0.1f);
         }
         if (hit.getType() != HitResult.Type.MISS) {

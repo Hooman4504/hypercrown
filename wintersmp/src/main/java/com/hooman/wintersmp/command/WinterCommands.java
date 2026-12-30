@@ -4,6 +4,7 @@ import com.hooman.wintersmp.WinterData;
 import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.auction.Auction;
 import com.hooman.wintersmp.combat.CombatLog;
+import com.hooman.wintersmp.fairplay.FairPlay;
 import com.hooman.wintersmp.network.OpenAuctionPayload;
 import com.hooman.wintersmp.season.Season;
 import com.hooman.wintersmp.team.Team;
@@ -97,6 +98,9 @@ public final class WinterCommands {
         d.register(Commands.literal("combatlog").requires(s -> s.hasPermission(2))
                 .executes(ctx -> combatLog(ctx.getSource(), null))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(ctx -> combatLog(ctx.getSource(), one(ctx, "player")))));
+        d.register(Commands.literal("cheatlog").requires(s -> s.hasPermission(2))
+                .executes(ctx -> cheatLog(ctx.getSource(), null))
+                .then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(ctx -> cheatLog(ctx.getSource(), one(ctx, "player")))));
     }
 
     private static ArgumentBuilder<CommandSourceStack, ?> teamArg() {
@@ -253,6 +257,15 @@ public final class WinterCommands {
         if (nether) data.netherDay = day; else data.endDay = day;
         data.setDirty();
         return say(ctx.getSource(), nether ? "message.wintersmp.nether_day" : "message.wintersmp.end_day", day);
+    }
+
+    private static int cheatLog(CommandSourceStack source, GameProfile who) {
+        List<FairPlay.Entry> rows = FairPlay.entries(source.getServer(), who == null ? null : who.getId());
+        if (rows.isEmpty()) return say(source, "cheatlog.wintersmp.empty");
+        long now = System.currentTimeMillis();
+        source.sendSuccess(() -> Component.translatable("cheatlog.wintersmp.header").withStyle(ChatFormatting.GOLD), false);
+        for (FairPlay.Entry row : rows) source.sendSuccess(() -> FairPlay.line(row, now), false);
+        return rows.size();
     }
 
     private static int combatLog(CommandSourceStack source, GameProfile who) {

@@ -79,9 +79,12 @@ public final class PassiveAbilityEvents {
         ServerPlayer sp = (ServerPlayer) p;
 
         if (CrownHelper.has(p, Ability.SURVIVAL) && p.tickCount % 20 == 0) {
-            p.getFoodData().setFoodLevel(20);
-            p.getFoodData().setSaturation(20f);
-            if (p.getHealth() < p.getMaxHealth()) p.heal(2.0f * (float) CrownHelper.power(p)); // 1 heart/s at full resonance
+            // Not while they are spent by their own ATOMIC: what that leaves them with, they have to live with.
+            if (com.hooman.hypercrown.ability.Atomic.spentLeft(sp) <= 0) {
+                p.getFoodData().setFoodLevel(20);
+                p.getFoodData().setSaturation(20f);
+                if (p.getHealth() < p.getMaxHealth()) p.heal(2.0f * (float) CrownHelper.power(p)); // 1 heart/s at full resonance
+            }
             p.setAirSupply(p.getMaxAirSupply());
             p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, false));
         }

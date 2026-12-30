@@ -2,6 +2,7 @@ package com.hooman.wintersmp.network;
 
 import com.hooman.wintersmp.auction.Auction;
 import com.hooman.wintersmp.combat.CombatLog;
+import com.hooman.wintersmp.fairplay.FairPlay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,9 +14,14 @@ public final class WinterNetwork {
     private WinterNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("5");
+        PayloadRegistrar r = event.registrar("6");
         r.playToClient(GiftView.TYPE, GiftView.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.GiftScreen.show(p)));
+        r.configurationToClient(ModListRequestPayload.TYPE, ModListRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.reply(ModListPayload.ofThisGame()));
+        r.configurationToServer(ModListPayload.TYPE, ModListPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> FairPlay.received(p, ctx)));
+        r.playToServer(CameraLeftPayload.TYPE, CameraLeftPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) FairPlay.cameraLeft(player, p.blocks(), p.with());
+        }));
         r.playToClient(DivineFx.TYPE, DivineFx.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineEffects.receive(p)));
         r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->

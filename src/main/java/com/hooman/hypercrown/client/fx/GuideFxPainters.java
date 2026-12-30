@@ -50,7 +50,9 @@ final class GuideFxPainters {
         float yaw = Mth.lerp(partial, wearer.yBodyRotO, wearer.yBodyRot) * Mth.DEG_TO_RAD;
         Vec3 right = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw)), forward = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         boolean rightHanded = !(wearer instanceof Player player) || player.getMainArm() == HumanoidArm.RIGHT;
-        Vec3 hand = feet.add(right.scale(rightHanded ? 0.4 : -0.4)).add(forward.scale(0.15)).add(0, wearer.getBbHeight() * 0.42, 0);
+        // Where the hand was last drawn (so the light follows it through a swing); where it hangs at rest if not drawn lately.
+        Vec3 hand = com.hooman.hypercrown.client.HandTracker.hand(wearer, partial);
+        if (hand == null) hand = feet.add(right.scale(rightHanded ? 0.4 : -0.4)).add(forward.scale(0.15)).add(0, wearer.getBbHeight() * 0.42, 0);
         float pulse = 0.75f + 0.25f * Mth.sin(d.time * 0.3f);
         float rise = Fx.clamp01(age / 10f);
         float glow = rise * end * k;

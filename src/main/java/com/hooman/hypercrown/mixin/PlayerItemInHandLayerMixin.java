@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The Helioscope in use is put to the eye as the game's spyglass is: drawn at the head, by its model's "head" display,
+ * The Helioscope in use, or with its flare out, is put to the eye as the game's spyglass is: drawn at the head, by its model's "head" display,
  * instead of in the raised hand.
  */
 @Mixin(PlayerItemInHandLayer.class)
@@ -26,7 +26,8 @@ public abstract class PlayerItemInHandLayerMixin {
     @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
     private void hypercrown$helioscopeAtTheEye(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm, PoseStack pose,
                                                MultiBufferSource buffers, int light, CallbackInfo ci) {
-        if (stack.getItem() instanceof HelioscopeItem && entity.getUseItem() == stack && entity.swingTime == 0) {
+        if (stack.getItem() instanceof HelioscopeItem && entity.swingTime == 0 && (entity.getUseItem() == stack
+                || stack == entity.getMainHandItem() && com.hooman.hypercrown.client.fx.FlareState.flaring(entity))) {
             renderArmWithSpyglass(entity, stack, arm, pose, buffers, light);
             ci.cancel();
         }

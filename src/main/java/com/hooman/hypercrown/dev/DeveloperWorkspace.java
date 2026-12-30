@@ -14,7 +14,7 @@ import java.util.Objects;
 /** Serializable, versioned authoring data stored with each world. */
 public final class DeveloperWorkspace {
     public static final int SCHEMA_VERSION = 1;
-    public static final int MAX_JSON_CHARS = 30_000;
+    public static final int MAX_JSON_CHARS = 60_000; // sent compressed (network.DeveloperToolRequestPayload)
     public static final int MAX_SNAPSHOT_JSON_CHARS = 250_000;
     /** The longest cooldown any crown ability allows (a day: Hyperwarp, True Orbital and Whiteout run in real time). */
     public static final int MAX_COOLDOWN_SECONDS = 86_400;

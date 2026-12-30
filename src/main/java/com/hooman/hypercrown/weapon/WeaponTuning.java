@@ -104,9 +104,10 @@ public final class WeaponTuning {
     public static final float RAY_MAX_HARDNESS = 30f;
     /** The held ray heats a spot this many blocks out from where it lands (1: three by three), this much a tick at the middle. */
     public static final int RAY_SPOT = 1, RAY_HEAT = 2;
-    // The flare (attack): a star at the glass for FLARE_WINDUP ticks, a blast where it lands, then a ray that burns
-    // FLARE_DRAIN light a tick, so a full reserve lasts FLARE_TICKS.
-    public static final int FLARE_WINDUP = 8, FLARE_TICKS = 20, FLARE_DRAIN = SUN_MAX / FLARE_TICKS, FLARE_INTERVAL = 4, FLARE_COOLDOWN = 80;
+    // The flare (hold attack): a star at the glass that charges for FLARE_CHARGE ticks and then fires on its own, a blast
+    // where it lands, then a ray that pours out all the stored light while the button is held, a full reserve lasting
+    // FLARE_TICKS.
+    public static final int FLARE_CHARGE = 20, FLARE_TICKS = 60, FLARE_INTERVAL = 4, FLARE_COOLDOWN = 80;
     public static final double FLARE_IMPACT_DAMAGE = 18, FLARE_IMPACT_RADIUS = 4, FLARE_CRATER = 1.5, FLARE_DAMAGE = 12, FLARE_WIDTH = 1.0;
     public static final int MODE_FLARE_STAR = 0, MODE_FLARE_BLAST = 1, MODE_FLARE_RAY = 2;
 

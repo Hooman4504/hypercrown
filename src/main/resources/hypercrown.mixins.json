@@ -8,9 +8,13 @@
     "ItemEntityAccessor",
     "ItemEntityMixin",
     "ItemStackMixin",
+    "LivingEntityAccessor",
     "LivingEntityMixin",
     "MaceItemMixin",
     "PlayerMixin",
+    "ResultSlotMixin",
+    "ServerSwingMixin",
+    "ServerPlayerAccessor",
     "ServerPlayerMixin",
     "SmithingMenuMixin"
   ],

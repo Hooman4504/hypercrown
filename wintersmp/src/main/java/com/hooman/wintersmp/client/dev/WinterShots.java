@@ -321,6 +321,19 @@ public final class WinterShots {
         }), 20);
         shot("winter_end_chat", mc -> mc.setScreen(new ChatScreen("")), 10);
         UiShots.act(mc -> mc.setScreen(null), 3);
+        // The camera lock: third person is left alone, a camera of its own is blacked out.
+        shot("winter_camera_third", mc -> {
+            com.hooman.wintersmp.client.CameraLock.always = true;
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        }, 5);
+        shot("winter_camera_locked", mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(mc.level);
+            stand.moveTo(mc.player.getX() + 12, mc.player.getY() + 6, mc.player.getZ(), 90, 20);
+            mc.setCameraEntity(stand);
+        }, 5);
+        shot("winter_camera_back", mc -> mc.setCameraEntity(mc.player), 5);
+        UiShots.act(mc -> com.hooman.wintersmp.client.CameraLock.always = false, 1);
         // Hypercrown's manual page for the tablet, with the pins and the radar.
         shot("winter_manual_tablet", mc -> com.hooman.hypercrown.client.CrownManualScreen.openFor(
                 new ItemStack(com.hooman.hypercrown.registry.ModRegistries.TRACKER_TABLET.get()), null), 10);

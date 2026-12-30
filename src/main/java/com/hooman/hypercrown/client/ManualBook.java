@@ -442,10 +442,17 @@ public final class ManualBook {
             case PHASE_DASH -> new Object[]{trim(CrownTuning.DASH_LENGTH), trim(CrownTuning.DASH_DAMAGE), trim(CrownTuning.DASH_BLIND_TICKS / 20.0)};
             case ANCHOR -> new Object[]{trim(CrownTuning.ANCHOR_QUAKE_DAMAGE), trim(CrownTuning.ANCHOR_QUAKE_RADIUS), minutes(HypercrownConfig.ESCAPE_LOCK_SECONDS)};
             case TIME_SNARE -> new Object[]{trim(CrownTuning.SNARE_RADIUS), trim(CrownTuning.SNARE_TICKS / 20.0)};
-            case ENERGY_BEAM -> new Object[]{trim(CrownTuning.BEAM_CHARGE_TICKS / 20.0), config(HypercrownConfig.BEAM_DAMAGE, 90), config(HypercrownConfig.BEAM_RANGE, 64),
+            case ENERGY_BEAM -> new Object[]{trim(CrownTuning.BEAM_CHARGE_TICKS / 20.0), config(HypercrownConfig.BEAM_DAMAGE, 25), config(HypercrownConfig.BEAM_RANGE, 64),
                     trim(CrownTuning.BEAM_BLAST_SHARE * 100), trim(CrownTuning.BEAM_BLAST_RADIUS)};
-            case CHAIN_LIGHTNING -> new Object[]{trim(CrownTuning.CHAIN_DAMAGE), CrownTuning.CHAIN_TARGETS, trim((1 - CrownTuning.CHAIN_FALLOFF) * 100),
-                    trim(CrownTuning.CHAIN_RANGE), trim(CrownTuning.CHAIN_JUMP)};
+            case STAR_WHEEL -> new Object[]{trim(CrownTuning.STAR_RANGE), trim(CrownTuning.STAR_DAMAGE), trim((CrownTuning.STAR_DAMAGE_STEP - 1) * 100),
+                    CrownTuning.STAR_THROWS};
+            case LIGHTNING_RUSH -> new Object[]{trim(CrownTuning.RUSH_LENGTH), CrownTuning.RUSH_DASHES, trim(CrownTuning.RUSH_WINDOW / 20.0),
+                    trim(CrownTuning.RUSH_DAMAGE), CrownTuning.RUSH_LEAPS, trim(CrownTuning.RUSH_LEAP), trim(CrownTuning.RUSH_LEAP_DAMAGE)};
+            case SPEEDBLITZ -> new Object[]{trim(CrownTuning.BLITZ_TICKS / 20.0), trim(CrownTuning.BLITZ_DAMAGE), CrownTuning.BLITZ_HITS,
+                    CrownTuning.BLITZ_ZAPS, trim(CrownTuning.BLITZ_LAST_DAMAGE), trim(CrownTuning.BLITZ_LAPSE / 20.0)};
+            case OVERDRIVE -> new Object[]{trim(CrownTuning.OVERDRIVE_TICKS / 20.0), trim(CrownTuning.OVERDRIVE_RADIUS), trim(CrownTuning.OVERDRIVE_SLOW * 100),
+                    trim(CrownTuning.OVERDRIVE_SPEED * 100), trim(CrownTuning.OVERDRIVE_ATTACK * 100), trim(CrownTuning.OVERCHARGE_TICKS / 20.0),
+                    config(HypercrownConfig.OVERDRIVE_DAMAGE, 40), trim(CrownTuning.OVERCHARGE_RANGE)};
             case WEATHER_CONTROL -> new Object[]{CrownTuning.TEMPEST_STRIKES, trim(CrownTuning.TEMPEST_RADIUS), trim(CrownTuning.TEMPEST_DAMAGE)};
             case BACKBLAST -> new Object[]{trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_CHARGE_TICKS / 20.0),
                     trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_DAMAGE_MIN), trim(com.hooman.hypercrown.ability.RubyMoves.BACKBLAST_DAMAGE_MAX)};
@@ -475,6 +482,9 @@ public final class ManualBook {
                     trim(CrownTuning.WARP_WINDUP_TICKS / 20.0), CrownTuning.WARP_NUDGE, CrownTuning.WARP_HEARD};
             case TRUE_ORBITAL -> new Object[]{config(HypercrownConfig.TRUE_ORBITAL_DAMAGE, 72), trim(CrownTuning.ORBITAL_CRATER_RADIUS * 2),
                     trim(CrownTuning.ORBITAL_SHOCK_RADIUS), trim(CrownTuning.ORBITAL_SHOCK_DAMAGE)};
+            case ATOMIC -> new Object[]{trim(CrownTuning.ATOMIC_CHARGE_TICKS / 20.0), (int) CrownTuning.ATOMIC_WARNED,
+                    config(HypercrownConfig.ATOMIC_DAMAGE, 72), trim(CrownTuning.ATOMIC_CORE), trim(CrownTuning.ATOMIC_REACH),
+                    trim(CrownTuning.ATOMIC_SPENT_TICKS / 20.0)};
             case SHADOW_SUMMON -> new Object[]{config(HypercrownConfig.SHADOW_SUMMON_MAX_SIZE, 30),
                     trim(Double.parseDouble(config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)) / 2), config(HypercrownConfig.SHADOW_SUMMON_REACH, 32)};
             case SHADOWSTALK -> new Object[]{config(HypercrownConfig.SHADOWSTALK_SECONDS, 180), minutes(HypercrownConfig.COOLDOWN_SHADOWSTALK_FALLBACK),

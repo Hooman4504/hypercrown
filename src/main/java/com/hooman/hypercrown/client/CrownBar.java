@@ -319,8 +319,13 @@ public final class CrownBar {
         boolean charging = ClientEvents.isCharging(ability);
         boolean ready = !wip && remaining <= 0 && CrownHelper.has(p, ability);
         boolean stalking = ability == Ability.SHADOWSTALK && com.hooman.hypercrown.ability.Shadowstalk.localPhased;
+        // Pressing it again now does something: more dashes, or Overdrive's shot.
+        boolean again = ability == Ability.LIGHTNING_RUSH && com.hooman.hypercrown.client.fx.ThunderClient.dashesLeft() > 0
+                || ability == Ability.OVERDRIVE && com.hooman.hypercrown.client.fx.ThunderClient.overdriveLeft(0) >= 0;
         g.fill(x, y, x + TILE, y + TILE, 0xE00B0A12);
-        if (stalking) {
+        if (again) {
+            g.fill(x + 1, y + 1, x + TILE - 1, y + TILE - 1, GuiShapes.fade(color, 0.55f + 0.4f * Mth.sin(now * 0.012f)));
+        } else if (stalking) {
             // In the shadows: the tile pulses, and drains from the top as the time left runs out.
             float left = Mth.clamp((com.hooman.hypercrown.ability.Shadowstalk.localEndsAt - p.level().getGameTime())
                     / (float) com.hooman.hypercrown.ability.Shadowstalk.localTotal, 0, 1);
@@ -336,7 +341,7 @@ public final class CrownBar {
             int filled = Math.round((TILE - 2) * (1 - left));
             g.fill(x + 1, y + TILE - 1 - filled, x + TILE - 1, y + TILE - 1, GuiShapes.fade(color, 0.4f));
         }
-        int edge = wip ? 0xFF2C2838 : ready ? color : 0xFF4A4460;
+        int edge = again ? 0xFFFFFFFF : wip ? 0xFF2C2838 : ready ? color : 0xFF4A4460;
         g.fill(x, y, x + TILE, y + 1, edge);
         g.fill(x, y + TILE - 1, x + TILE, y + TILE, edge);
         g.fill(x, y, x + 1, y + TILE, edge);
@@ -395,6 +400,16 @@ public final class CrownBar {
                     states[i] = Component.translatable("hud.hypercrown.guiding_short", com.hooman.hypercrown.ability.Shadowstalk.clock(
                             Math.max(0, com.hooman.hypercrown.ability.GuidingLight.localUntil - p.level().getGameTime())));
                     stateColors[i] = 0xA8D4FF;
+                } else if (ability == Ability.LIGHTNING_RUSH && com.hooman.hypercrown.client.fx.ThunderClient.dashesLeft() > 0) {
+                    states[i] = Component.translatable("hud.hypercrown.rush.left", com.hooman.hypercrown.client.fx.ThunderClient.dashesLeft());
+                    stateColors[i] = 0x58DEFF;
+                } else if (ability == Ability.SPEEDBLITZ && com.hooman.hypercrown.client.fx.ThunderClient.blitzLeft(0) >= 0) {
+                    states[i] = Component.translatable("hud.hypercrown.blitz_short", com.hooman.hypercrown.client.fx.ThunderClient.blitzHits(),
+                            com.hooman.hypercrown.crown.CrownTuning.BLITZ_HITS);
+                    stateColors[i] = 0x58DEFF;
+                } else if (ability == Ability.OVERDRIVE && com.hooman.hypercrown.client.fx.ThunderClient.overdriveLeft(0) >= 0) {
+                    states[i] = Component.translatable("hud.hypercrown.fire_short");
+                    stateColors[i] = 0xFFFFFF;
                 } else if (remaining > 0) {
                     // A minute or more (Shadowstalk's run to half an hour) reads better as m:ss.
                     states[i] = remaining >= 1200 ? Component.literal(com.hooman.hypercrown.ability.Shadowstalk.clock(remaining))

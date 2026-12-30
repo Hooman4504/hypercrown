@@ -65,7 +65,7 @@ public final class GemFxRenderer {
             framePartial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             if (shaderPackInUse()) paintOverFinishedImage(event);
             GemFxPost.render(event.getPartialTick().getGameTimeDeltaTicks());
-            if (!shaderPackInUse()) WhiteoutClient.repaintPlayers(event);
+            WhiteoutClient.repaintPlayers(event, shaderPackInUse());
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !shaderPackInUse()) paint(event);
@@ -279,6 +279,7 @@ public final class GemFxRenderer {
             CrownFxPainters.auras(draw, level, camera, partial);
             PocketFxPainters.scenery(draw, level, camera, accents);
             RelicFxPainters.fallenStars(draw, level, camera, partial);
+            StarWheelFx.paint(draw, level, camera, partial);
             WeaponFxPainters.heldEffects(draw, level, camera, partial, accents);
             WeaponFxPainters.missileThrust(draw, camera, partial);
             GemFxPost.aimImpact(draw);

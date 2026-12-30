@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "hypercrown:reap"
+    "hypercrown:reap",
+    "hypercrown:atomic",
+    "hypercrown:speedblitz",
+    "hypercrown:overdrive"
   ]
 }

@@ -37,7 +37,7 @@ public record CrownGemPayload(int action, int gem, int index) implements CustomP
                 return false;
             }
             if (!com.hooman.hypercrown.crown.Hyperswap.select(crown)) return false;
-            CrownHelper.data(player).beamChargeStart = -1;
+            com.hooman.hypercrown.ability.ActiveAbilities.dropBeamCharge(player);
             player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.5f, 1.7f);
             return true;
         }
@@ -55,7 +55,7 @@ public record CrownGemPayload(int action, int gem, int index) implements CustomP
                 }
                 CrownGems.select(crown, gem);
                 // Switching lets go of a beam being charged on the gem it leaves.
-                CrownHelper.data(player).beamChargeStart = -1;
+                com.hooman.hypercrown.ability.ActiveAbilities.dropBeamCharge(player);
                 player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.5f,
                         1.1f + 0.06f * CrownGems.activeIndex(crown));
                 yield true;

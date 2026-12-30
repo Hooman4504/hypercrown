@@ -41,6 +41,9 @@ import java.util.UUID;
  * ridden, used, hit or shot. Gems' powers, the crown's moves and passives and forged weapons' powers check here too
  * ({@link #ban}, {@link #gem}). It can still be crafted, carried, stored, dropped and traded, so nothing is lost.
  *
+ * <p>A crafting ban is the other kind: the thing can be used as ever, but not crafted. Its result can't be taken from a
+ * crafting grid or made by a smithing upgrade ({@link #mayCraft}, from the mixins on those).
+ *
  * <p>Checks run on both sides (the client has the server's list) so nothing flickers; only the server tells the
  * player, on the action bar, at most once a second.
  */
@@ -85,16 +88,40 @@ public final class BanEnforcer {
         return from == null ? null : book.find(from);
     }
 
+    /** The crafting ban on this stack for this player (it can be used, but not crafted), or null. */
+    public static @Nullable Ban craftBan(Player player, ItemStack stack) {
+        if (stack.isEmpty() || exempt(player)) return null;
+        BanBook book = BanBook.of(player.level());
+        return book.isEmpty() ? null : book.craftBan(stack);
+    }
+
+    /**
+     * Whether this player may take this stack from a crafting result (a crafting grid's, or a smithing upgrade's): not
+     * while it is banned from crafting, and they are told so. Asked on both sides; only the server tells.
+     */
+    public static boolean mayCraft(Player player, ItemStack result) {
+        Ban ban = craftBan(player, result);
+        if (ban == null) return true;
+        tell(player, ban, result.getHoverName(), true);
+        return false;
+    }
+
     /** Tells the player (server side, once a second at most) that what they tried is banned. */
     public static void tell(Player player, Ban ban, Component what) {
+        tell(player, ban, what, false);
+    }
+
+    /** As above; {@code crafting}: they tried to craft it, and it is banned from crafting. */
+    private static void tell(Player player, Ban ban, Component what, boolean crafting) {
         if (!(player instanceof ServerPlayer sp)) return;
         long now = sp.getServer().getTickCount();
         Long last = LAST_TOLD.get(sp.getUUID());
         if (last != null && now - last < 20 && now >= last) return;
         LAST_TOLD.put(sp.getUUID(), now);
+        String key = crafting ? "ban.hypercrown.blocked_craft" : "ban.hypercrown.blocked";
         Component line = ban.target().kind() != BanTarget.Kind.ITEM
-                ? Component.translatable("ban.hypercrown.blocked.group", what, ban.target().label(), BanText.remaining(ban, Bans.now()))
-                : Component.translatable("ban.hypercrown.blocked", what, BanText.remaining(ban, Bans.now()));
+                ? Component.translatable(key + ".group", what, ban.target().label(), BanText.remaining(ban, Bans.now()))
+                : Component.translatable(key, what, BanText.remaining(ban, Bans.now()));
         sp.displayClientMessage(Component.literal("⛔ ").append(line).withStyle(ChatFormatting.RED), true);
         sp.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
     }
@@ -116,21 +143,33 @@ public final class BanEnforcer {
         event.setCancellationResult(InteractionResult.FAIL);
     }
 
+    /**
+     * A banned item can't be placed or used on a block, and doesn't go into one either (a pot, a campfire, a lectern, a
+     * jukebox, a shelf): the block's own use with an item in hand is skipped too. The block's use with an empty hand
+     * still happens, so a chest or a door still opens while holding something banned. A banned block can't be used.
+     */
     @SubscribeEvent
     public static void onUseOnBlock(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
         boolean item = refuse(player, event.getItemStack());
-        if (item) event.setUseItem(TriState.FALSE);
         BlockState state = event.getLevel().getBlockState(event.getPos());
         Ban block = block(player, state);
-        if (block != null) {
-            event.setUseBlock(TriState.FALSE);
-            if (!item) tell(player, block, state.getBlock().getName());
+        if (block != null && !item) tell(player, block, state.getBlock().getName());
+        if (!item) {
+            if (block != null) event.setUseBlock(TriState.FALSE);
+            return;
         }
-        if (item && block != null) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+        // The item is banned: nothing of it is used. Only the block's empty-handed use is left (not while sneaking, as
+        // in vanilla when something is held), and not for a banned block.
+        event.setUseItem(TriState.FALSE);
+        event.setUseBlock(TriState.FALSE);
+        event.setCanceled(true);
+        InteractionResult result = InteractionResult.FAIL;
+        if (block == null && !player.isSecondaryUseActive()) {
+            InteractionResult used = state.useWithoutItem(event.getLevel(), player, event.getHitVec());
+            if (used.consumesAction()) result = used;
         }
+        event.setCancellationResult(result);
     }
 
     @SubscribeEvent

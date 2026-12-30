@@ -82,8 +82,20 @@ public final class BanClient {
         }
         for (BanState.VoteView vote : state.votes()) {
             if (!matches(vote.target(), stack)) continue;
-            lines.add(at++, Component.literal("⚖ ").append(Component.translatable(vote.lift() ? "ban.hypercrown.tooltip.vote_lift" : "ban.hypercrown.tooltip.vote",
+            lines.add(at++, Component.literal("⚖ ").append(Component.translatable(vote.lift() ? "ban.hypercrown.tooltip.vote_lift"
+                            : vote.craftOnly() ? "ban.hypercrown.tooltip.vote_craft" : "ban.hypercrown.tooltip.vote",
                     BanText.left(vote.closes() - now()), vote.yes(), vote.no())).withStyle(ChatFormatting.GOLD));
+        }
+        Ban craft = BanBook.client().craftBan(stack);
+        if (craft != null) {
+            lines.add(at++, Component.literal("⛔ ").append(Component.translatable(craft.target().kind() != BanTarget.Kind.ITEM
+                    ? "ban.hypercrown.tooltip.craft_banned_group" : "ban.hypercrown.tooltip.craft_banned", craft.target().label()))
+                    .append(Component.literal(" · ")).append(BanText.remaining(craft, now())).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            MutableComponent how = Component.literal("   ").append(BanText.source(craft)).append(" · ")
+                    .append(Component.translatable("ban.hypercrown.tooltip.since", date(craft.since())));
+            if (!craft.reason().isEmpty()) how.append(Component.literal(" \"" + craft.reason() + "\""));
+            lines.add(at++, how.withStyle(ChatFormatting.GRAY));
+            lines.add(at++, Component.literal("   ").append(Component.translatable("ban.hypercrown.tooltip.cant_craft")).withStyle(ChatFormatting.DARK_GRAY));
         }
         CraftedBy maker = stack.get(ModRegistries.CRAFTED_BY.get());
         if (maker != null) lines.add(Component.translatable("tooltip.hypercrown.crafted_by", maker.name(), date(maker.at())).withStyle(ChatFormatting.GRAY));
@@ -104,6 +116,26 @@ public final class BanClient {
     }
 
     // ------------------------------------------------------------------ the cross over banned items
+
+    /**
+     * A crafting result banned from crafting gets the cross where it waits to be taken (a crafting grid's result, or a
+     * smithing upgrade's), though not elsewhere: it may still be used.
+     */
+    @SubscribeEvent
+    public static void onContainerForeground(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Foreground event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || BanBook.client().isEmpty()) return;
+        var menu = event.getContainerScreen().getMenu();
+        for (int i = 0; i < menu.slots.size(); i++) {
+            var slot = menu.slots.get(i);
+            ItemStack stack = slot.getItem();
+            if (stack.isEmpty()) continue;
+            boolean result = slot instanceof net.minecraft.world.inventory.ResultSlot
+                    || (menu instanceof net.minecraft.world.inventory.SmithingMenu && i == net.minecraft.world.inventory.SmithingMenu.RESULT_SLOT
+                    && !stack.is(menu.slots.get(net.minecraft.world.inventory.SmithingMenu.BASE_SLOT).getItem().getItem()));
+            if (result && com.hooman.hypercrown.ban.BanEnforcer.craftBan(mc.player, stack) != null) drawCross(event.getGuiGraphics(), slot.x, slot.y);
+        }
+    }
 
     /** A red wash and a red stroke across the slot. */
     public static void drawCross(GuiGraphics g, int x, int y) {

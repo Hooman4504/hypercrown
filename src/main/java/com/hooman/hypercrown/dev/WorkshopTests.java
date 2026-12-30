@@ -163,6 +163,42 @@ public final class WorkshopTests {
     }
 
     /** The Config tab can set every number, switch, word and choice: each takes its own current value back. */
+    /** A world saved by an older version still loads (it is read as a player joins, so failing kicks everyone who tries). */
+    @GameTest(template = "test_floor", batch = "workshop")
+    public static void workshopLoadsAWorldFromAnOlderVersion(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Path file = DeveloperToolService.workspacePath(server);
+        String kept = null;
+        try {
+            kept = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+            DeveloperWorkspace old = DeveloperWorkspace.defaults();
+            // Crown Nova, since replaced; a move added since, missing; one of the operator's own; and one of theirs whose name is now taken.
+            DeveloperWorkspace.AbilityDraft nova = draft(old, Ability.BACKBLAST);
+            nova.id = "crown_nova";
+            old.abilities.removeIf(d -> d.id.equals(Ability.ATOMIC.key()));
+            draft(old, Ability.LIFTOFF).core = false;
+            DeveloperWorkspace.AbilityDraft own = DeveloperWorkspace.GSON.fromJson(DeveloperWorkspace.GSON.toJson(nova), DeveloperWorkspace.AbilityDraft.class);
+            own.id = "my_own_move";
+            own.core = false;
+            old.abilities.add(own);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, DeveloperWorkspace.GSON.toJson(old), StandardCharsets.UTF_8);
+
+            DeveloperWorkspace loaded = DeveloperToolService.load(server).workspace;
+            helper.assertTrue(loaded.abilities.stream().noneMatch(d -> d.id.equals("crown_nova")), "Crown Nova is still in the workshop");
+            helper.assertTrue(loaded.abilities.stream().anyMatch(d -> d.id.equals("my_own_move") && !d.core), "an operator's own ability was lost");
+            for (Ability ability : Ability.values()) helper.assertTrue(draft(loaded, ability).core, ability.key() + " isn't a built-in ability");
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException(exception);
+        } finally {
+            try {
+                if (kept != null) Files.writeString(file, kept, StandardCharsets.UTF_8);
+                else Files.deleteIfExists(file);
+            } catch (java.io.IOException ignored) { }
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "test_floor", batch = "workshop")
     public static void workshopConfigTabTakesEverySetting(GameTestHelper helper) {
         int checked = 0;

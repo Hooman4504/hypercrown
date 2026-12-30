@@ -121,6 +121,62 @@
       }
     ]
   },
+  "atomic.charge": {
+    "subtitle": "subtitles.hypercrown.atomic_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:atomic_charge"
+      }
+    ]
+  },
+  "atomic.blast": {
+    "subtitle": "subtitles.hypercrown.atomic_blast",
+    "sounds": [
+      {
+        "name": "hypercrown:atomic_blast"
+      }
+    ]
+  },
+  "thunder.dash": {
+    "subtitle": "subtitles.hypercrown.thunder_dash",
+    "sounds": [
+      {
+        "name": "hypercrown:thunder_dash"
+      }
+    ]
+  },
+  "thunder.zap": {
+    "subtitle": "subtitles.hypercrown.thunder_zap",
+    "sounds": [
+      {
+        "name": "hypercrown:thunder_zap"
+      }
+    ]
+  },
+  "overdrive.on": {
+    "subtitle": "subtitles.hypercrown.overdrive_on",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_on"
+      }
+    ]
+  },
+  "overdrive.charge": {
+    "subtitle": "subtitles.hypercrown.overdrive_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_charge"
+      }
+    ]
+  },
+  "overdrive.fire": {
+    "subtitle": "subtitles.hypercrown.overdrive_fire",
+    "sounds": [
+      {
+        "name": "hypercrown:overdrive_fire"
+      }
+    ]
+  },
   "music.starter": {
     "sounds": [
       {
@@ -134,6 +190,33 @@
     "sounds": [
       {
         "name": "hypercrown:altar_charge"
+      }
+    ]
+  },
+  "helio.charge": {
+    "subtitle": "subtitles.hypercrown.helio_charge",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_charge",
+        "stream": false
+      }
+    ]
+  },
+  "helio.ignite": {
+    "subtitle": "subtitles.hypercrown.helio_ignite",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_ignite",
+        "stream": false
+      }
+    ]
+  },
+  "helio.roar": {
+    "subtitle": "subtitles.hypercrown.helio_roar",
+    "sounds": [
+      {
+        "name": "hypercrown:helio_roar",
+        "stream": false
       }
     ]
   }

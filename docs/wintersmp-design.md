@@ -151,6 +151,14 @@ Hypercrown's gem moves as their user's where the damage names its user, as most 
 lightning or generic damage, which doesn't count). Creative players' hits don't. Dying ends your timer.
 It drives the two below; it is kept in memory, so a restart ends every fight.
 
+**"mb all".** Two players in combat with each other who both say "mb all" in chat (any case, other words round it
+allowed) end their fight (`combat/Truce`). When the first says it, the other is told above their hotbar that saying it
+too ends the fight. It ends only the fight between those two: fights are kept by opponent, so a friend can't talk you
+out of someone else's, and whoever else you were fighting still holds you in combat for what is left of that fight. It
+stands while the fight lasts, but hitting them again takes it back (thorns don't), and a new fight needs it said anew.
+Team chat doesn't count, as the other side can't see it. Out of every fight, Hypercrown's own memory of it (the escape
+lock, and the crown falling when its holder logs out mid-fight) is cleared too.
+
 **Elytra.** In combat an Elytra won't open, and one already gliding closes, with a message (`mixin/PlayerMixin`, on the
 client too, from the timer the server sends). Rockets still work, on foot or once the timer has run out.
 
@@ -269,10 +277,32 @@ and **the egg is given back**: it is needed but not used up (only the awakened H
 Operators: `/winter mace give <mace> <player>` (only if the world hasn't had it), `/winter mace forget <mace>` (it can
 be made again), `/winter mace list`.
 
+## Fair play
+
+Against client mods that show what a player shouldn't see (`fairplay/FairPlay`). All of it is the client's own word: it
+stops the mods people install, not an edited client. Nobody is punished; operators read `/cheatlog` (the last ten,
+everyone) or `/cheatlog <player>` (their last twenty), and those online are told as it happens.
+
+**The camera lock** (`cameraLock`, on; `client/CameraLock`). After the world is drawn and before the HUD
+(`mixin/client/GameRendererMixin`), the game checks where its camera is: within a block of the player, feet to eyes, or 4
+more in third person, never past a wall, and looking from the player. If not, the world is blacked out, with a message,
+until it is back; after half a second the server is told and records it (once a minute at most). It looks at where the
+camera is, not at which mod moved it. The record also names what the camera was, by mod and
+class (the Freecam mod's reads "freecam: FreeCamera"). Operators, creative and spectators are left alone, and so is
+singleplayer, unless `cameraLockSingleplayer` is on to try it out (then for everyone but spectators).
+Hypercrown's `/cam` is a free camera too, so for everyone else its shots are ended (not recorded).
+
+**The mod check** (`blockedMods`). Before joining, in the configuration phase, each game sends its mods' ids and names.
+One with a blocked mod is refused, told which to remove, and recorded; operators may join with them. `*` stands for
+anything, and - and _ are the same. To start: `*freecam*`, `*xray*`, `tweakeroo` (it has a freecam), `wurst`,
+`meteor-client`, `liquidbounce`. Everyone is told of the checks once, the first time they join.
+
+Not covered: x-ray resource packs, and an edited client.
+
 ## Code
 
 `WinterData` (everything saved with the world), `team/` (`Teams`, `TeamChat`, `TeamChestBlock`), `auction/Auction`,
-`combat/` (`Combat`, `Lunge`, `CombatLog`), `season/Season`, `betrayal/Betrayal`, `events/` (`EventData`, saved with
+`combat/` (`Combat`, `Truce`, `Lunge`, `CombatLog`), `fairplay/FairPlay`, `season/Season`, `betrayal/Betrayal`, `events/` (`EventData`, saved with
 the world; `BigEvents`, `Prizes`, `Dragon`), `mace/` (`MaceKind`, `NamedMaceItem`, `Maces`, `FinalVerdictRite`), the
 mixins on `MaceItem` (enchanting, smash cooldowns) and `EndDragonFight` (where the egg is placed), `WinterTracker` (the
 tablet's cards), `command/WinterCommands` and `StageTwoCommands`, `network/` and `client/` (`WinterClient`, `CombatHud`, `AuctionScreen`, and
@@ -285,9 +315,11 @@ team and not the other, saved and loaded; team chat only with a team. The auctio
 time, only leaders bid, the opening price, no outbidding yourself, the minimum raise, the most a team can bid, a late
 bid's clock, the highest bid winning and paying, an offline player told later, no bids going to the smaller team, a full
 team unable to bid. Combat: a wild creature's hit isn't PvP, a player's starts both timers for three minutes, an Elytra
-won't open and one gliding closes, arrows and tamed pets counted as their owners'. The lunge against Vanilla Backport's
+won't open and one gliding closes, arrows and tamed pets counted as their owners'. "mb all": both must say it, a hit takes it back, a new fight needs it
+again, a third player's fight goes on, team chat doesn't count. The lunge against Vanilla Backport's
 own code: the first jab lunges and starts the cooldown, the next doesn't, then it does again. The combat log's
-readings, a crash excusing a leave and an old one not, the last 20 kept. The season: nothing held back without one,
+readings, a crash excusing a leave and an old one not, the last 20 kept. Fair play: blocked mods
+found by id, the camera recorded once a minute, not in creative, and saved. The season: nothing held back without one,
 day 3 with both shut, the way home open, day 4's Nether, an operator moving the End (which still waits for the teams),
 the tablet's cards, stopping it.
 

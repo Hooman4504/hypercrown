@@ -29,6 +29,10 @@ final class CrownFxPainters {
     private static final double AURA_RANGE = 64;
     private static final float[] DARK = Fx.rgb(0.05, 0.02, 0.09);
 
+    /** The Energy Beam is the Thunder Diamond's: its blue, whatever colours the crown is set to, and a paler blue. */
+    private static final float[] THUNDER = Fx.color(com.hooman.hypercrown.gem.CatastropheGem.THUNDER_DIAMOND);
+    private static final float[] THUNDER_PALE = Fx.mix(THUNDER, Fx.WHITE, 0.55);
+
     private static float[] primary(FxEffect e) {
         return e.extra(1, -1) < 0 ? Fx.color(e.gem) : Fx.rgb(e.extra(1, 1), e.extra(2, 0.78f), e.extra(3, 0.2f));
     }
@@ -45,11 +49,12 @@ final class CrownFxPainters {
         float[] a = primary(e), b = secondary(e);
         float k = Fx.intensity(e.gem);
         switch (Math.round(e.extra(0, 0))) {
-            case CrownVisuals.MODE_BEAM -> beam(d, e, pos, age, t, a, b, k, view, accents);
+            case CrownVisuals.MODE_BEAM -> beam(d, e, pos, age, t, THUNDER, THUNDER_PALE, k, view, accents);
+            case CrownVisuals.MODE_BEAM_CHARGE -> beamCharge(d, e, age);
             case CrownVisuals.MODE_WARP -> warp(d, e, pos, t, a, b, k, view, accents);
             case CrownVisuals.MODE_STREAK -> streak(d, e, pos, t, a, b, k);
             case CrownVisuals.MODE_NOVA -> nova(d, e, pos, age, t, a, b, k, view, accents);
-            case CrownVisuals.MODE_CHAIN -> chain(d, e, pos, age, t, a, k);
+            case CrownVisuals.MODE_CHAIN -> chain(d, e, pos, age, t, THUNDER, k);
             case CrownVisuals.MODE_SNARE -> snare(d, e, pos, t, a, b, k, view, accents);
             case CrownVisuals.MODE_PERMAFROST -> permafrost(d, e, pos, t, a, b, k);
             case CrownVisuals.MODE_CORONA -> corona(d, e, pos, age, t, a, b, k, view, accents);
@@ -71,6 +76,15 @@ final class CrownFxPainters {
             case CrownVisuals.MODE_BOW_IMPACT -> HookFxPainters.bowImpact(d, e, pos, age, k);
             case CrownVisuals.MODE_WHITEOUT -> WhiteoutFx.storm(d, e, pos, age, k);
             case CrownVisuals.MODE_ICEFALL -> WhiteoutFx.icefall(d, e, pos, age, k);
+            case CrownVisuals.MODE_ATOMIC_CHARGE -> AtomicFx.charge(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_ATOMIC_BLAST -> AtomicFx.blast(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_RUSH -> ThunderFx.rush(d, e, pos, age, t, k, accents);
+            case CrownVisuals.MODE_BLITZ -> ThunderFx.blitz(d, e, age, k);
+            case CrownVisuals.MODE_ECHO -> ThunderFx.echo(d, e, age, k);
+            case CrownVisuals.MODE_BLITZ_FINISH -> ThunderFx.finish(d, e, age, k, accents);
+            case CrownVisuals.MODE_OVERDRIVE -> ThunderFx.overdrive(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_OVERCHARGE -> ThunderFx.overcharge(d, e, pos, age, k, accents);
+            case CrownVisuals.MODE_OVERBEAM -> ThunderFx.overbeam(d, e, pos, age, t, k, accents);
             case CrownVisuals.MODE_STAR_BOOM -> StarFxPainters.boom(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_STAR_CRASH -> StarFxPainters.crash(d, e, pos, age, t, a, k, view, accents);
             case CrownVisuals.MODE_WARP_CRACK -> UltimateFxPainters.crack(d, e, pos, age, a, b, k, view, accents);
@@ -144,6 +158,19 @@ final class CrownFxPainters {
                     }
                 }
                 default -> { }
+            }
+            if (design != 2) {
+                // The Thunder Diamond's: two thin bolts crawling along it whatever its design.
+                long flicker = e.seed + (long) (age / 2);
+                for (int strand = 0; strand < 2; strand++) {
+                    int arcs = Math.max(2, (int) (length / 9));
+                    for (int i = 0; i < arcs; i++) {
+                        double s0 = length * i / arcs, s1 = length * (i + 1) / arcs;
+                        Vec3 p0 = from.add(axis.scale(s0)).add(offset(across, flicker + strand * 97, i, width * 1.6));
+                        Vec3 p1 = from.add(axis.scale(s1)).add(offset(across, flicker + strand * 97, i + 1, width * 1.6));
+                        d.lightning(p0, p1, flicker * 17 + i + strand * 1000, 0.08, hot, 0.7f * burn * k, 6);
+                    }
+                }
             }
         }
         // Shock rings: thrown off the line as the beam passes, widening and fading. They give the beam its volume
@@ -543,7 +570,7 @@ final class CrownFxPainters {
         Vec3 eye = camera.getPosition();
         Minecraft mc = Minecraft.getInstance();
         for (Player player : level.players()) {
-            if (player.isInvisible() || player.isSpectator() || !CrownHelper.isHypercrown(player) || !CrownHelper.isCrownActive(player)) continue;
+            if (player.isInvisible() || ThunderClient.hidden(player) || player.isSpectator() || !CrownHelper.isHypercrown(player) || !CrownHelper.isCrownActive(player)) continue;
             Vec3 feet = player.getPosition(partial);
             if (feet.distanceToSqr(eye) > AURA_RANGE * AURA_RANGE) continue;
             ItemStack crown = CrownHelper.wornCrown(player);
@@ -557,7 +584,7 @@ final class CrownFxPainters {
             float[] b = rgb(style.secondary());
             if (!own) halo(d, player, feet, partial, style, gems, a, b, strength * fade);
             if (!own || HypercrownClientConfig.get(HypercrownClientConfig.CROWN_AURA_FIRST_PERSON, false)) aura(d, player, feet, style, a, b, strength * fade, own);
-            if (player == mc.player && ClientEvents.isCharging(com.hooman.hypercrown.ability.Ability.ENERGY_BEAM)) charging(d, player, partial, a, b, ClientEvents.beamChargeProgress(), own);
+            if (player == mc.player && ClientEvents.isCharging(com.hooman.hypercrown.ability.Ability.ENERGY_BEAM)) charging(d, player, partial, THUNDER, THUNDER_PALE, ClientEvents.beamChargeProgress(), own);
         }
     }
 
@@ -687,7 +714,24 @@ final class CrownFxPainters {
         }
     }
 
-    /** The Energy Beam gathering: rings closing on a growing point of light just ahead of the wearer's brow. */
+    /**
+     * Another wearer charging the Energy Beam, as the server tells everyone near (your own is drawn from your own key, at
+     * once: {@link #auras}).
+     */
+    private static void beamCharge(FxDraw d, FxEffect e, float age) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        net.minecraft.world.entity.Entity entity = mc.level.getEntity(Math.round(e.extra(CrownVisuals.HEADER, -1)));
+        if (!(entity instanceof Player player) || player == mc.player || !player.isAlive() || player.isInvisible()) return;
+        float full = Math.max(1, e.extra(CrownVisuals.HEADER + 1, 40));
+        float partial = d.time - (float) Math.floor(d.time);
+        charging(d, player, partial, THUNDER, THUNDER_PALE, Math.min(1, age / full), false);
+    }
+
+    /**
+     * The Energy Beam gathering: lightning crawling in from all about onto a growing point of light just ahead of the
+     * wearer's brow, rings closing on it, more of it and brighter as the charge fills.
+     */
     private static void charging(FxDraw d, Player player, float partial, float[] a, float[] b, float charge, boolean own) {
         Vec3 forward = player.getViewVector(partial).normalize();
         Vec3[] across = basis(forward);
@@ -703,5 +747,14 @@ final class CrownFxPainters {
                     d.time * 0.1f * (i % 2 == 0 ? 1 : -1), 32);
         }
         if (charge >= 1) d.hoop(FxLayer.BAND, c, across[0], across[1], 0.5 * scale, 0.56 * scale, hot, 0.9f, d.time * 0.2f, 32);
+        // Lightning crawling in: a few bolts at first, more as it fills, each flickering to a new path every two ticks.
+        long flicker = (long) (d.time / 2) * 7919L + player.getId();
+        int bolts = 2 + Math.round(4 * charge);
+        for (int i = 0; i < bolts; i++) {
+            Vec3 dir = new Vec3(Fx.unit(flicker, i, 1) - 0.5, Fx.unit(flicker, i, 2) - 0.5, Fx.unit(flicker, i, 3) - 0.5);
+            if (dir.lengthSqr() < 1e-4) continue;
+            Vec3 from = c.add(dir.normalize().scale((0.7 + 0.6 * Fx.unit(flicker, i, 4)) * scale));
+            d.lightning(from, c, flicker + i * 131, (0.03 + 0.04 * charge) * scale, i % 2 == 0 ? hot : b, (0.5f + 0.5f * charge) * d.flash, 4);
+        }
     }
 }

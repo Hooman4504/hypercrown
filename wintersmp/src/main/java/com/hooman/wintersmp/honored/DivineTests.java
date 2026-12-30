@@ -218,11 +218,12 @@ public final class DivineTests {
             inv.add(heldKey);
             var patterns=vault.getItem(5).get(net.minecraft.core.component.DataComponents.BANNER_PATTERNS);
             h.assertTrue(patterns!=null && patterns.layers().size()==5,"loom shield");
-            for(int slot=14;slot<=20;slot++) {
+            for(int slot:new int[]{2,3,6,7,8,9,10,11,14,15,16,17,18,19,20,26}) {
                 var contents=vault.getItem(slot).get(net.minecraft.core.component.DataComponents.CONTAINER);
-                int moved=switch(slot) {case 14->2; case 16->3; case 19->10; default->0;};
-                h.assertTrue(contents!=null && contents.stream().filter(s->!s.isEmpty()).count()==27-moved,"supply box "+slot);
+                h.assertTrue(contents!=null && contents.stream().filter(s->!s.isEmpty()).count()==27,"supply box "+slot);
             }
+            h.assertTrue(vault.getItem(4).is(Items.NETHERITE_SWORD) && vault.getItem(4)!=inv.getItem(0)
+                    && vault.getItem(25).is(Items.WIND_CHARGE),"independent equipment reserves");
             vault.removeItemNoUpdate(4);
             h.assertTrue(!d.complete(d.until) && !Honored.pass(p,p,d,105),"offline time and self kill");
             b.getInventory().setItem(7,new ItemStack(ModRegistries.HYPERCROWN.get()));

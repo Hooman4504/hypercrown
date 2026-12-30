@@ -34,6 +34,8 @@ public final class BanBoardScreen extends FittedScreen {
     private static String reason = "";
     private static int chosenHours = Integer.MIN_VALUE;
     private static Mode mode = Mode.ITEM;
+    /** Whether the vote being set up is to ban it only from crafting (it can still be used), not from use. */
+    private static boolean craftOnly;
     /** Which of the held item's tags the Tag choice is on (clicking it again moves to the next). */
     private static int tagIndex;
 
@@ -62,6 +64,11 @@ public final class BanBoardScreen extends FittedScreen {
     /** For screenshots: which choice the "Call a vote" panel is on (ITEM, TAG, SET or MOD). */
     public static void previewChoice(String choice) {
         mode = Mode.valueOf(choice);
+    }
+
+    /** For screenshots: set up a vote on a crafting ban, or on a ban on use. */
+    public static void previewCraftOnly(boolean craft) {
+        craftOnly = craft;
     }
 
     void refresh() {
@@ -191,7 +198,8 @@ public final class BanBoardScreen extends FittedScreen {
         panel(g, left, y, right, y + ROW, vote.lift() ? 0xFF3C7A55 : 0xFF8A6A2A);
         icon(g, vote.target(), left + 6, y + 7, false);
         Component what = vote.lift() ? Component.translatable("screen.hypercrown.bans.vote_lift", name(vote.target()))
-                : Component.translatable("screen.hypercrown.bans.vote_ban", name(vote.target()), BanText.length(vote.hours()));
+                : Component.translatable(vote.craftOnly() ? "screen.hypercrown.bans.vote_ban_craft" : "screen.hypercrown.bans.vote_ban",
+                        name(vote.target()), BanText.length(vote.hours()));
         int textRight = right - 150;
         g.drawString(font, fit(what, textRight - left - 30), left + 28, y + 5, TEXT, false);
         Component by = Component.translatable("screen.hypercrown.bans.called_by", vote.proposerName());
@@ -224,15 +232,15 @@ public final class BanBoardScreen extends FittedScreen {
     }
 
     private void drawBan(GuiGraphics g, Ban ban, BanState state, int y, long now, int mouseX, int mouseY) {
-        panel(g, left, y, right, y + ROW, 0xFF7A2E2E);
-        icon(g, ban.target(), left + 6, y + 7, true);
+        panel(g, left, y, right, y + ROW, ban.craftOnly() ? 0xFF8A5A22 : 0xFF7A2E2E);
+        icon(g, ban.target(), left + 6, y + 7, !ban.craftOnly());
         boolean open = state.votes().stream().anyMatch(v -> v.target().equals(ban.target()));
         boolean allowed = state.rules().votes() && (ban.byVote() || state.rules().liftOperatorBans());
         int textRight = right - (allowed ? 52 : 8);
-        Component name = name(ban.target());
+        Component name = ban.craftOnly() ? Component.translatable("screen.hypercrown.bans.craft_ban_name", name(ban.target())) : name(ban.target());
         Component timeLeft = BanText.remaining(ban, now);
         int timeW = font.width(timeLeft);
-        g.drawString(font, fit(name, textRight - timeW - 8 - left - 28), left + 28, y + 5, 0xFFFF8A80, false);
+        g.drawString(font, fit(name, textRight - timeW - 8 - left - 28), left + 28, y + 5, ban.craftOnly() ? 0xFFFFC27A : 0xFFFF8A80, false);
         g.drawString(font, timeLeft, textRight - timeW, y + 5, ban.lasting() ? MUTED : YELLOW, false);
         Component since = Component.translatable("ban.hypercrown.tooltip.since", BanClient.dateTime(ban.since()));
         Component ends = ban.lasting() ? Component.translatable("ban.hypercrown.length.lasting")
@@ -255,6 +263,13 @@ public final class BanBoardScreen extends FittedScreen {
     private void drawCall(GuiGraphics g, BanState state, long now, int mouseX, int mouseY) {
         panel(g, left, callTop, right, callTop + CALL_H, EDGE);
         g.drawString(font, Component.translatable("screen.hypercrown.bans.call"), left + 8, callTop + 5, GOLD, false);
+        // What kind of ban: on using it, or only on crafting it. Top right.
+        Component useLabel = Component.translatable("screen.hypercrown.bans.kind_use"), craftLabel = Component.translatable("screen.hypercrown.bans.kind_craft");
+        int craftW = font.width(craftLabel) + 10, useW = font.width(useLabel) + 10;
+        chip(g, right - 8 - craftW, callTop + 1, craftW, craftLabel, craftOnly, mouseX, mouseY, () -> craftOnly = true,
+                Component.translatable("screen.hypercrown.bans.kind_craft_tip"));
+        chip(g, right - 8 - craftW - 3 - useW, callTop + 1, useW, useLabel, !craftOnly, mouseX, mouseY, () -> craftOnly = false,
+                Component.translatable("screen.hypercrown.bans.kind_use_tip"));
         ItemStack held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
 
         // What to ban: the held item, one of its tags (click again for the next), the hotbar's items as a set, or its mod.
@@ -324,10 +339,11 @@ public final class BanBoardScreen extends FittedScreen {
         button(g, bx, rowY, bw, 14, Component.translatable("screen.hypercrown.bans.call_button"), GOLD, false, refusal == null, mouseX, mouseY,
                 () -> {
                     if (chosen == null) return;
-                    PacketDistributor.sendToServer(BanAction.propose(chosen, chosenHours, reason));
+                    PacketDistributor.sendToServer(BanAction.propose(chosen, chosenHours, reason, craftOnly));
                     reason = "";
                     reasonBox.setValue("");
-                }, refusal == null ? Component.translatable("screen.hypercrown.bans.call_tip", name(chosen), BanText.length(chosenHours)) : refusal);
+                }, refusal == null ? Component.translatable(craftOnly ? "screen.hypercrown.bans.call_tip_craft" : "screen.hypercrown.bans.call_tip",
+                        name(chosen), BanText.length(chosenHours)) : refusal);
 
         // The reason box sits on the third row (placed in layout); then what stands in the way.
         Component status;
@@ -340,7 +356,7 @@ public final class BanBoardScreen extends FittedScreen {
             status = refusal;
             color = 0xFFE0A060;
         } else {
-            status = Component.translatable("screen.hypercrown.bans.ready_target", name(target));
+            status = Component.translatable(craftOnly ? "screen.hypercrown.bans.ready_target_craft" : "screen.hypercrown.bans.ready_target", name(target));
             color = GREEN;
         }
         g.drawString(font, fit(status, right - left - 16), left + 8, callTop + 73, color, false);
@@ -383,7 +399,7 @@ public final class BanBoardScreen extends FittedScreen {
     }
 
     private static Component historyLine(BanRecord r) {
-        Component name = name(r.target());
+        Component name = r.craftOnly() ? Component.translatable("screen.hypercrown.bans.craft_ban_name", name(r.target())) : name(r.target());
         Component tally = Component.translatable("ban.hypercrown.tally", r.yes(), r.no());
         return switch (r.outcome()) {
             case BANNED -> Component.translatable(r.outcome().langKey(), name, BanText.length(r.hours()), tally);

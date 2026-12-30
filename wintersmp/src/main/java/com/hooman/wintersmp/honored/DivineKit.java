@@ -77,13 +77,14 @@ final class DivineKit {
 
     private static final String OWNER="WinterPersonalGear";
 
-    // Move whole stacks out of the newly generated restocks, retaining empty slots.
+    // Seed the first loadout only. Reserve boxes stay full, with no spare cooldown-bypass maces.
     private static void unpack(SimpleContainer vault,int box,net.minecraft.world.entity.player.Inventory inv,int... pairs) {
         var stack=vault.getItem(box);
         var contents=net.minecraft.core.NonNullList.withSize(27,ItemStack.EMPTY);
         stack.get(DataComponents.CONTAINER).copyInto(contents);
         for(int i=0;i<pairs.length;i+=2) {
-            var item=contents.set(pairs[i],ItemStack.EMPTY);
+            var item=contents.get(pairs[i]).copy();
+            if(item.is(Items.MACE)) contents.set(pairs[i],new ItemStack(i==0?Items.COBWEB:Items.WIND_CHARGE,64));
             inv.setItem(pairs[i+1],item);
         }
         stack.set(DataComponents.CONTAINER,ItemContainerContents.fromItems(contents));
@@ -103,19 +104,28 @@ final class DivineKit {
         }
         int index=0;
         for(var slot:DivineArmor.SLOTS) p.setItemSlot(slot,d.vault.removeItemNoUpdate(index++));
+        // Slots 0 and 1 are reserved for personal property. Use the other vacated armor slots.
+        var utility=new ArrayList<ItemStack>();
+        row(utility,Items.COBWEB,9,64);
+        row(utility,Items.WIND_CHARGE,9,64);
+        row(utility,Items.EXPERIENCE_BOTTLE,9,64);
+        d.vault.setItem(2,box(Items.LIGHT_GRAY_SHULKER_BOX,"Field Restock",DyeColor.YELLOW,utility));
+        var wind=new ArrayList<ItemStack>();
+        row(wind,Items.WIND_CHARGE,27,64);
+        d.vault.setItem(3,box(Items.LIGHT_BLUE_SHULKER_BOX,"Tailwind",DyeColor.LIGHT_BLUE,wind));
         inv.selected=0;
-        inv.setItem(0,d.vault.removeItemNoUpdate(4));
-        inv.setItem(1,d.vault.removeItemNoUpdate(12));
+        inv.setItem(0,d.vault.getItem(4).copy());
+        inv.setItem(1,d.vault.getItem(12).copy());
         // 1 sword, 2 axe, 3 Density, 4 Breach, 5 wind, 6 pearls, 7 gaps, 8 water, 9 key.
         unpack(d.vault,19,inv,13,2,14,3,7,4,4,6,22,7,21,9,8,13,6,15,24,16,25,17);
         unpack(d.vault,14,inv,0,5,1,14);
         unpack(d.vault,16,inv,0,18,1,19,2,20);
         unpack(d.vault,11,inv,0,21,6,22,12,23,15,24,16,25,24,26);
-        inv.setItem(10,d.vault.removeItemNoUpdate(13));
-        inv.setItem(11,d.vault.removeItemNoUpdate(22));
-        inv.setItem(12,d.vault.removeItemNoUpdate(23));
-        inv.setItem(27,d.vault.removeItemNoUpdate(24));
-        inv.setItem(28,d.vault.removeItemNoUpdate(25));
+        inv.setItem(10,d.vault.getItem(13).copy());
+        inv.setItem(11,d.vault.getItem(22).copy());
+        inv.setItem(12,d.vault.getItem(23).copy());
+        inv.setItem(27,d.vault.getItem(24).copy());
+        inv.setItem(28,d.vault.getItem(25).copy());
         inv.setItem(8,key);
         inv.setItem(40,gem);
         for(int start=0;start<old.size();start+=27) {
@@ -229,7 +239,7 @@ final class DivineKit {
         inventory.setItem(22,trident(player));
         inventory.setItem(23,spear(player));
         inventory.setItem(24,new ItemStack(Items.COBWEB,64));
-        inventory.setItem(25,new ItemStack(Items.OBSIDIAN,64));
+        inventory.setItem(25,new ItemStack(Items.WIND_CHARGE,64));
         inventory.setItem(6,potions(Items.RED_SHULKER_BOX,"Strength II",Potions.STRONG_STRENGTH));
         inventory.setItem(7,potions(Items.CYAN_SHULKER_BOX,"Speed II",Potions.STRONG_SWIFTNESS));
         inventory.setItem(8,potions(Items.GREEN_SHULKER_BOX,"Turtle Master",Potions.STRONG_TURTLE_MASTER));

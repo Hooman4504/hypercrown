@@ -101,8 +101,8 @@ public final class DivineEffects {
         }
         if(duration>0) active.add(new Cast(fx,clock,duration,target));
         switch(fx.kind()) {
-            case COUNTER -> burst(fx.start(),1.6,false);
-            case WARD -> burst(fx.end(),.9,false);
+            case COUNTER -> burst(fx.start(),.55,false);
+            case WARD -> {}
             case SLAM -> burst(fx.start(),4,true);
             case LINK -> {
                 int count=Math.clamp((int)Math.ceil(fx.start().distanceTo(fx.end())*8),1,160);
@@ -408,15 +408,11 @@ public final class DivineEffects {
                                 .add(Vec3.directionFromRotation(0,caster.getYRot()-90).scale(side*.29));
                     }
                     if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
-                    chain(out,hand,end,age,alpha,left,up);
-                    if(c.target!=null && active.stream().anyMatch(w->w.fx.kind()==WARD && w.fx.caster()==c.fx.caster())) {
-                        int count=Math.clamp((int)(hand.distanceTo(end)*6),10,140);
-                        for(int i=1;i<=count;i++) {
-                            double t=(i+age*.4)%count/count;
-                            if(t<Math.min(1,age/2))
-                                glint(out,hand.lerp(end,t),left,up,(i%4==0?.054:.029)*alpha/255.);
-                        }
-                    }
+                    boolean paired=c.target!=null && active.stream().anyMatch(w->w.fx.caster()==c.fx.caster()
+                            && (w.fx.kind()==WARD || w.fx.kind()==SEAL || w.fx.kind()==SKY));
+                    if(!paired) chain(out,hand,end,age,alpha,left,up);
+                    else if(active.stream().noneMatch(w->w.target==c.target && (w.fx.kind()==SEAL || w.fx.kind()==SKY)))
+                        sparks(out,hand,end,left,up,age,alpha/255.);
                 }
                 case SLAM -> ring(out,start,age,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case BIND -> {
@@ -531,9 +527,9 @@ public final class DivineEffects {
     private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
-        double progress=Math.clamp(age/5,0,1);
-        Vec3 point=origin.lerp(center,1-.8*Math.pow(1-progress,2));
-        double size=.085+.08*(1-progress);
+        double progress=Math.clamp(age/3,0,1);
+        Vec3 point=origin.lerp(center,1-.24*Math.pow(1-progress,2));
+        double size=.067+.012*(1-progress);
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
                 case 'w' -> WHITE;
@@ -551,12 +547,27 @@ public final class DivineEffects {
         double flash=Math.max(0,1-age/4)+.55*Math.max(0,(age-16)/4);
         if(flash>0) for(int i=1;i<=6;i++)
             square(out,point,across,up,.48+i*.28,WHITE,(int)(42*flash));
-        for(int i=0;i<22;i++) {
+        for(int i=0;i<12;i++) {
             double u=(age+i*.81)%15/15;
             double angle=i*2.39996;
             var star=point.add(across.scale(Math.cos(angle)*(.42+.68*u)))
                     .add(up.scale(Math.sin(angle)*(.42+.68*u)));
-            glint(out,star,across,up,(.02+.017*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+            glint(out,star,across,up,(.011+.011*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+        }
+    }
+
+    private static void sparks(VertexConsumer out,Vec3 hand,Vec3 end,Vec3 left,Vec3 up,double age,double fade) {
+        int n=Math.clamp((int)(hand.distanceTo(end)*8),14,112);
+        for(int i=0;i<n;i++) {
+            double t=(i+age*.62)%n/n;
+            if(t>Math.min(1,(age+1)/3)) continue;
+            double r=(i%3==0?.095:.016)*Math.sin(t*Math.PI);
+            Vec3 at=hand.lerp(end,t).add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
+            double size=(.012+.031*t)*(i%5==0?1.65:.85)*fade;
+            if(i%3==1) {
+                for(int k=-2;k<=2;k++) for(int sign:new int[]{-1,1})
+                    square(out,at.add(left.scale(size*k*.4)).add(up.scale(sign*size*k*.4)),left,up,size*.46,WHITE,240);
+            } else glint(out,at,left,up,size);
         }
     }
 
@@ -564,30 +575,23 @@ public final class DivineEffects {
                                 double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
         Vec3 waist=feet.add(0,height*.51,0);
         double open=Math.clamp(age/4,0,1);
-        if(age<19) {
-            double fade=Math.clamp((19-age)/6,0,1);
-            int count=Math.clamp((int)(start.distanceTo(waist)*5),8,125);
-            for(int i=0;i<=count;i++) {
-                double t=(i+age*.33)%count/count;
-                if(t>open) continue;
-                Vec3 at=start.lerp(waist,t);
-                glint(out,at,left,up,(i%4==0?.049:.027)*fade);
-            }
-        }
-        for(int i=0;i<20;i++) {
+        double fade=Math.clamp((22-age)/8,0,1);
+        if(fade>0) sparks(out,start,waist,left,up,age,fade);
+        for(int i=0;i<12;i++) {
             double u=(age-i%5)/15;
             if(u<=0 || u>=1) continue;
             Vec3 at=waist.add(Math.cos(i*2.4)*(.23+u),u*(i%7-3)*.49,Math.sin(i*2.4)*(.23+u));
-            glint(out,at,left,up,(.07+i%3*.026)*Math.sin(Math.PI*u));
+            glint(out,at,left,up,(.03+i%3*.016)*Math.sin(Math.PI*u));
         }
+        waist=feet.add(0,height*(pin?.59:.51),0);
         // Alternating broad and edge-on links tighten around the moving target.
-        double radius=.49+.28*(1-open);
+        double radius=.39+.25*(1-open);
         for(int i=0;i<14;i++) {
-            double a=i*Math.PI/7+age*.055;
+            double a=i*Math.PI/7+age*.09;
             Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
             Vec3 radial=new Vec3(Math.cos(a),0,Math.sin(a));
             Vec3 axis=i%2==0?new Vec3(0,1,0):radial;
-            Vec3 at=waist.add(radial.scale(radius)).add(0,.07*Math.sin(a*2),0);
+            Vec3 at=waist.add(radial.scale(radius)).add(0,.13*Math.sin(a),0);
             double length=radius*.235;
             for(int sign:new int[]{-1,1}) {
                 bar(out,at.add(axis.scale(sign*.067)),tangent,axis,length,.028,sign>0?WHITE:GOLD,alpha);

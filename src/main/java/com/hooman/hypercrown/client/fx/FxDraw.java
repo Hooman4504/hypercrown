@@ -257,6 +257,26 @@ final class FxDraw implements IceSink {
         }
     }
 
+    /** One flat, solid triangle of one colour (the smoke layer's hard flat fill, as {@link #flatPolygon}). */
+    void solidTriangle(Vec3 a, Vec3 b, Vec3 c, float[] color, float alpha) {
+        if (alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(FxLayer.SMOKE);
+        vertex(vc, a.x, a.y, a.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, b.x, b.y, b.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, c.x, c.y, c.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, a.x, a.y, a.z, 0.5f, 2.5f, color, alpha);
+    }
+
+    /** One flat, solid four-cornered face of one colour, its corners in order round it (as {@link #solidTriangle}). */
+    void solidQuad(Vec3 a, Vec3 b, Vec3 c, Vec3 e, float[] color, float alpha) {
+        if (alpha <= 0.002f) return;
+        VertexConsumer vc = buffer(FxLayer.SMOKE);
+        vertex(vc, a.x, a.y, a.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, b.x, b.y, b.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, c.x, c.y, c.z, 0.5f, 2.5f, color, alpha);
+        vertex(vc, e.x, e.y, e.z, 0.5f, 2.5f, color, alpha);
+    }
+
     /**
      * A teardrop along a frame's up ({@code y}): rounded at the front, {@code front} long, and drawn out behind,
      * {@code back} long and narrowing, {@code radius} across. For glow layers its rim is lit as a sphere's is.
@@ -363,7 +383,7 @@ final class FxDraw implements IceSink {
         if (outer <= 0 || alpha <= 0.002f) return;
         VertexConsumer vc = buffer(layer);
         float a = glow(layer, alpha);
-        int n = Math.max(2, (int) Math.ceil(segments(segs) * span / (Math.PI * 2)));
+        int n = Math.max(2, (int) Math.ceil(segments(segs) * Math.abs(span) / (Math.PI * 2)));
         for (int i = 0; i < n; i++) {
             double a0 = from + span * i / n, a1 = from + span * (i + 1) / n;
             float u0 = (float) i / n * 8 + scroll, u1 = (float) (i + 1) / n * 8 + scroll;
@@ -477,6 +497,32 @@ final class FxDraw implements IceSink {
         vertex(vc, x, y, z, u, v, color, a);
     }
 
+    /**
+     * The sky about the camera, from a little under the horizon up: a flat veil of one colour, and billows of cloud in
+     * another over it, streaming round the zenith. Drawn before an effect's own smoke, it lies behind it.
+     */
+    void sky(double r, float[] veil, float veilAlpha, float[] cloud, float cloudAlpha, float scroll) {
+        VertexConsumer vc = buffer(FxLayer.SMOKE);
+        int lon = segments(48), lat = 10;
+        for (int layer = 0; layer < 2; layer++) {
+            float[] color = layer == 0 ? veil : cloud;
+            float alpha = layer == 0 ? veilAlpha : cloudAlpha;
+            if (alpha <= 0.002f) continue;
+            double radius = r - layer;
+            for (int j = 0; j < lat; j++)
+                for (int i = 0; i < lon; i++)
+                    for (int c = 0; c < 4; c++) {
+                        int di = c == 1 || c == 2 ? 1 : 0, dj = c >= 2 ? 1 : 0;
+                        double t = -0.12 + (Math.PI / 2 + 0.12) * (j + dj) / lat, p = Math.PI * 2 * (i + di) / lon;
+                        // u runs up and back down round the sky, so the billows meet themselves without a seam; v stays off the
+                        // shader's faded edges. The veil uses its flat fill.
+                        float u = layer == 0 ? 0.5f : (float) Math.abs(2.0 * (i + di) / lon - 1) * 3 + scroll;
+                        float v = layer == 0 ? 2.5f : 0.27f + 0.46f * (j + dj) / lat;
+                        vertex(vc, camX + Math.cos(t) * Math.cos(p) * radius, camY + Math.sin(t) * radius, camZ + Math.cos(t) * Math.sin(p) * radius, u, v, color, alpha);
+                    }
+        }
+    }
+
     /** Camera-facing ribbon from a to b. v runs across the ribbon; u along it. */
     void beam(FxLayer layer, Vec3 a, Vec3 b, double width, float[] color, float alpha, float uStart, float uEnd) {
         if (alpha <= 0.002f || width <= 0) return;
@@ -494,6 +540,31 @@ final class FxDraw implements IceSink {
         vertex(vc, b.x - side.x, b.y - side.y, b.z - side.z, uEnd, 0, color, al);
         vertex(vc, b.x + side.x, b.y + side.y, b.z + side.z, uEnd, 1, color, al);
         vertex(vc, a.x + side.x, a.y + side.y, a.z + side.z, uStart, 1, color, al);
+    }
+
+    /**
+     * Like {@link #beam}, but {@code widthA} wide at {@code a} and {@code widthB} at {@code b}, each end turned to the
+     * camera on its own, so pieces laid end to end join without a step.
+     */
+    void taperedBeam(FxLayer layer, Vec3 a, Vec3 b, double widthA, double widthB, float[] color, float alpha, float uStart, float uEnd) {
+        if (alpha <= 0.002f) return;
+        Vec3 axis = b.subtract(a);
+        if (axis.lengthSqr() < 1e-6) return;
+        Vec3 sa = sideAt(axis, a).scale(widthA * 0.5), sb = sideAt(axis, b).scale(widthB * 0.5);
+        VertexConsumer vc = buffer(layer);
+        float al = glow(layer, alpha);
+        vertex(vc, a.x - sa.x, a.y - sa.y, a.z - sa.z, uStart, 0, color, al);
+        vertex(vc, b.x - sb.x, b.y - sb.y, b.z - sb.z, uEnd, 0, color, al);
+        vertex(vc, b.x + sb.x, b.y + sb.y, b.z + sb.z, uEnd, 1, color, al);
+        vertex(vc, a.x + sa.x, a.y + sa.y, a.z + sa.z, uStart, 1, color, al);
+    }
+
+    /** Across a beam along {@code axis} at {@code at}, square to the line to the camera. */
+    private Vec3 sideAt(Vec3 axis, Vec3 at) {
+        Vec3 side = axis.cross(new Vec3(camX - at.x, camY - at.y, camZ - at.z));
+        if (side.lengthSqr() < 1e-9) side = axis.cross(new Vec3(0, 1, 0));
+        if (side.lengthSqr() < 1e-9) side = new Vec3(1, 0, 0);
+        return side.normalize();
     }
 
     /** Jagged lightning between two points, deterministic from the seed and re-rolled every few ticks. */

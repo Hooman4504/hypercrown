@@ -130,6 +130,27 @@ public final class GemFxRenderTypes extends RenderType {
         return GHOST.apply(texture);
     }
 
+    /**
+     * Whiteout's players drawn again over a shader pack's finished image: their textures with the game's plain textured
+     * shader (the one menus use, which no pack takes over), no lighting, fading as the storm's fog takes them, against the
+     * world's depth. One type for each texture, as vanilla's entity types.
+     */
+    private static final java.util.function.Function<net.minecraft.resources.ResourceLocation, RenderType> REPAINT = net.minecraft.Util.memoize(texture ->
+            create("hypercrown_whiteout_repaint", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1 << 16, true, false,
+                    CompositeState.builder()
+                            .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_DEPTH_WRITE)
+                            .setLightmapState(NO_LIGHTMAP)
+                            .createCompositeState(false)));
+
+    public static RenderType repaint(net.minecraft.resources.ResourceLocation texture) {
+        return REPAINT.apply(texture);
+    }
+
     /** For the pass after the hand: the world's depth is gone by then and the particles target has been composed. */
     public static final RenderType ARC_OVER = create("hypercrown_gem_arc_over", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, BUFFER, false, false,
             CompositeState.builder()

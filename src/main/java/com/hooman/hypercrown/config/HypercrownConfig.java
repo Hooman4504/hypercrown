@@ -57,6 +57,8 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.IntValue REAP_RANGE, SHADOW_SUMMON_MAX_SIZE, SHADOW_SUMMON_REACH, POCKET_GATEWAY_SECONDS, SHOOTING_STAR_SECONDS, REAP_MISS_COOLDOWN, ZERO_HOOK_MISS_COOLDOWN, ZERO_HOOK_WAVE_COOLDOWN, ZERO_HOOK_RANGE;
     public static final ModConfigSpec.IntValue HYPERWARP_LIMIT;
     public static final ModConfigSpec.DoubleValue TRUE_ORBITAL_DAMAGE;
+    public static final ModConfigSpec.DoubleValue ATOMIC_DAMAGE;
+    public static final ModConfigSpec.DoubleValue OVERDRIVE_DAMAGE;
     /** Shadowstalk's shortest cooldown, in seconds (the same setting as cooldowns.shadowstalk). */
     public static ModConfigSpec.IntValue COOLDOWN_SHADOWSTALK_FALLBACK;
     public static final ModConfigSpec.DoubleValue POWER_SCALE, SPEED_BONUS, DAMAGE_BONUS, DAMAGE_REDUCTION,
@@ -77,6 +79,8 @@ public final class HypercrownConfig {
     public static final ModConfigSpec.EnumValue<TerrainDamageMode> TERRAIN_DAMAGE_MODE;
     public static final ModConfigSpec.BooleanValue BANS, BAN_VOTES, BAN_ALLOW_MODS, BAN_VOTE_ON_ADMIN_BANS, BAN_EXEMPT_CREATIVE,
             DEATH_DROPS_RESISTANT, DEATH_DROPS_GATHER, CRAFTED_BY;
+    public static final ModConfigSpec.BooleanValue BOT_TERRAIN_DAMAGE;
+    public static final ModConfigSpec.IntValue BOT_MAX;
     public static final ModConfigSpec.IntValue BAN_VOTE_MINUTES, BAN_MIN_VOTERS, BAN_PROPOSAL_COOLDOWN_HOURS, BAN_RETRY_HOURS,
             BAN_MAX_OPEN_VOTES, BAN_MIN_PLAYTIME_MINUTES, DEATH_DROPS_MINUTES;
     public static final ModConfigSpec.DoubleValue BAN_PASS_SHARE, BAN_TURNOUT_SHARE;
@@ -222,12 +226,14 @@ public final class HypercrownConfig {
         COOLDOWN.put(Ability.TACTICAL_AWARENESS, b.defineInRange("tactical_awareness", 15, 1, 3600));
         COOLDOWN.put(Ability.PHASE_DASH, b.defineInRange("phase_dash", 12, 0, 3600));
         COOLDOWN.put(Ability.TIME_SNARE, b.defineInRange("time_snare", 30, 0, 3600));
-        COOLDOWN.put(Ability.CHAIN_LIGHTNING, b.defineInRange("chain_lightning", 20, 0, 3600));
+        COOLDOWN.put(Ability.LIGHTNING_RUSH, b.comment("Lightning Rush (was Chain Lightning), counted from the end of its run of dashes.").defineInRange("lightning_rush", 15, 0, 3600));
+        COOLDOWN.put(Ability.SPEEDBLITZ, b.comment("Counted from when it is switched on.").defineInRange("speedblitz", 40, 0, 3600));
         COOLDOWN.put(Ability.BACKBLAST, b.comment("Backblast (was Crown Nova), counted from when it fires.").defineInRange("backblast", 15, 0, 3600));
         COOLDOWN.put(Ability.THIRD_LAW, b.defineInRange("third_law", 30, 0, 3600));
         COOLDOWN.put(Ability.LIFTOFF, b.comment("Counted from when the target is marked; nothing in reach costs nothing.").defineInRange("liftoff", 60, 0, 3600));
         COOLDOWN.put(Ability.PERMAFROST, b.comment("The Permafrost Bow, counted from when the bow is gone.").defineInRange("permafrost", 20, 0, 3600));
         COOLDOWN.put(Ability.CORONA, b.defineInRange("corona", 40, 0, 3600));
+        COOLDOWN.put(Ability.STAR_WHEEL, b.comment("Star Wheel, counted from when its run of throws ends.").defineInRange("star_wheel", 10, 0, 3600));
         COOLDOWN_SHADOWSTALK_FALLBACK = b.comment("Shadowstalk's shortest cooldown, after a moment in the shadows; it grows to",
                 "tuning.shadowstalk.cooldownMaxSeconds for a stay of the full length. Counted from when Shadowstalk ends.").defineInRange("shadowstalk", 600, 0, 7200);
         COOLDOWN.put(Ability.SHADOWSTALK, COOLDOWN_SHADOWSTALK_FALLBACK);
@@ -251,6 +257,10 @@ public final class HypercrownConfig {
                 .defineInRange("true_orbital", 21600, 0, 86400));
         COOLDOWN.put(Ability.WHITEOUT, b.comment("Counted from the storm's start, in real time: time the server is off counts too.")
                 .defineInRange("whiteout", 21600, 0, 86400));
+        COOLDOWN.put(Ability.ATOMIC, b.comment("Counted from the start of its charge, in real time: time the server is off counts too.")
+                .defineInRange("atomic", 43200, 0, 86400));
+        COOLDOWN.put(Ability.OVERDRIVE, b.comment("Counted from when it is switched on, in real time: time the server is off counts too.")
+                .defineInRange("overdrive", 21600, 0, 86400));
         b.pop();
 
         b.comment("Ability tuning").push("tuning");
@@ -263,7 +273,9 @@ public final class HypercrownConfig {
         IFRAME_TICKS = b.comment("Hypercrown invulnerability after being hurt, in ticks").defineInRange("invincibilityTicks", 40, 0, 400);
         BLINK_RANGE = b.comment("How far Blink reaches, in blocks").defineInRange("blinkDistance", 32, 1, 128);
         BEAM_RANGE = b.comment("How far the Energy Beam reaches, in blocks").defineInRange("energyBeamRange", 64, 1, 128);
-        BEAM_DAMAGE = b.comment("Energy Beam damage along its line at full charge and full resonance").defineInRange("energyBeamDamage", 90.0, 0.0, 10000.0);
+        BEAM_DAMAGE = b.comment("Energy Beam (the Thunder Diamond's second move) damage along its line at full charge and full resonance.",
+                "A new key since it moved from the Celestial Sapphire and was cut from 90, so old configs take the new number.")
+                .defineInRange("thunderBeamDamage", 25.0, 0.0, 10000.0);
         b.comment("Shadowstalk (the Shadow Amethyst's second move): unseen, flying through blocks, unable to touch anything.").push("shadowstalk");
         SHADOWSTALK_SECONDS = b.comment("The longest a wearer can stay in the shadows, in seconds.").defineInRange("seconds", 180, 5, 1800);
         SHADOWSTALK_COOLDOWN_MAX = b.comment("The cooldown after a stay of the full length, in seconds (a short stay gets cooldowns.shadowstalk;",
@@ -313,6 +325,15 @@ public final class HypercrownConfig {
         TRUE_ORBITAL_DAMAGE = b.comment("The damage to everything in the beam at full resonance, all at once, through armour like a blow: 72 is the least",
                 "that kills a player at full health in full Protection IV netherite. Not halved for players by playerDamageFromGems.")
                 .defineInRange("damage", 72.0, 0.0, 10000.0);
+        b.pop();
+        b.comment("ATOMIC (the Apocalyptic Ruby's fourth move, an ultimate): the wearer becomes the bomb.").push("atomic");
+        ATOMIC_DAMAGE = b.comment("The damage within 16 blocks at full resonance, fading to nothing at 64, through armour like a blow: 72 is the least",
+                "that kills a player at full health in full Protection IV netherite. Not halved for players by playerDamageFromGems.")
+                .defineInRange("damage", 72.0, 0.0, 10000.0);
+        b.pop();
+        b.comment("Overdrive (the Thunder Diamond's fourth move, an ultimate), and the overcharged shot that can end it.").push("overdrive");
+        OVERDRIVE_DAMAGE = b.comment("The shot's damage at full resonance, through armour but not Protection. Not halved for players by playerDamageFromGems.")
+                .defineInRange("damage", 40.0, 0.0, 10000.0);
         b.pop();
         ESCAPE_LOCK_SECONDS = b.comment("Moves that take a Hypercrown wearer out of a fight (Shadowstalk, Hyperwarp, Anchor's return) can't be used within",
                 "this many seconds of hitting, or being hit by, another player. Every hit, either way, starts it again, and logging out doesn't",
@@ -457,6 +478,12 @@ public final class HypercrownConfig {
                 "pieces with no heir wait for a later Bequest.").defineInRange("bequestMinPlayers", 2, 1, 1000);
         REGALIA_REPAIR_NETHERITE = b.comment("Netherite ingots to mend one piece of the Old King's Regalia at an anvil.").defineInRange("regaliaRepairNetherite", 4, 1, 64);
         REGALIA_REPAIR_LEVELS = b.comment("Levels to mend one piece of the Old King's Regalia.").defineInRange("regaliaRepairLevels", 20, 0, 1000);
+        b.pop();
+
+        b.comment("Sparring bots (/hypercrown bot): practice opponents that fight like players, with a Hypercrown.").push("sparringBots");
+        BOT_TERRAIN_DAMAGE = b.comment("Whether a sparring bot's crown moves can change blocks (craters and the like), under the same rules as a player's.",
+                "false: they never do, so practice leaves the ground as it was.").define("terrainDamage", false);
+        BOT_MAX = b.comment("The most sparring bots there can be at once.").defineInRange("maxBots", 4, 1, 32);
         b.pop();
 
         b.comment("Bans: players vote to ban an item, a tag's items, a set of items, or a whole mod, for a while. A banned thing can't be used at all: not",

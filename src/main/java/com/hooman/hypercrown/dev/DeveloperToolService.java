@@ -239,6 +239,22 @@ public final class DeveloperToolService {
         return fallback;
     }
 
+    /**
+     * Drops from a workspace read from disk what this version of the mod no longer agrees with: built-in abilities that
+     * have since been replaced or removed, and entries that clash with a built-in one added since (which then comes back as
+     * itself). A world saved by an older version must load: this is read as a player joins, so failing here kicks everyone.
+     */
+    private static void dropRetiredAbilities(DeveloperWorkspace stored) {
+        Map<String, Ability> registered = new HashMap<>();
+        for (Ability ability : Ability.values()) registered.put(ability.key(), ability);
+        stored.abilities.removeIf(draft -> {
+            Ability core = registered.get(draft.id);
+            boolean stale = core == null ? draft.core : !draft.core || draft.active != core.active;
+            if (stale) HypercrownMod.LOGGER.info("Dropped the ability {} from the saved developer workspace: this version has no such built-in ability", draft.id);
+            return stale;
+        });
+    }
+
     private static void preserveRegisteredAbilities(DeveloperWorkspace candidate, DeveloperWorkspace previous) {
         Map<String, Ability> registered = new HashMap<>();
         for (Ability ability : Ability.values()) registered.put(ability.key(), ability);
@@ -304,6 +320,7 @@ public final class DeveloperToolService {
         Path file = workspacePath(server);
         if (!Files.exists(file)) return "No saved developer workspace was found; defaults remain loaded.";
         DeveloperWorkspace reloaded = DeveloperWorkspace.parseStored(Files.readString(file, StandardCharsets.UTF_8));
+        dropRetiredAbilities(reloaded);
         preserveRegisteredAbilities(reloaded, state.workspace);
         reloaded.configBackups = new ArrayList<>(state.workspace.configBackups);
         state.workspace = reloaded;
@@ -823,7 +840,10 @@ public final class DeveloperToolService {
             }
         }
         if (state.workspace == null) state.workspace = DeveloperWorkspace.defaults();
-        if (loadedFromDisk) preserveRegisteredAbilities(state.workspace, DeveloperWorkspace.defaults());
+        if (loadedFromDisk) {
+            dropRetiredAbilities(state.workspace);
+            preserveRegisteredAbilities(state.workspace, DeveloperWorkspace.defaults());
+        }
         // The config is the source for the registered abilities' switches and cooldowns: a world's saved workshop copy
         // never writes over it on load (the config is shared by every world on this install).
         syncCoreFromSpec(state.workspace);
