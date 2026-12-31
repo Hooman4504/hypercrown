@@ -102,7 +102,7 @@ final class FallenRelics {
         for(var item:images) p.connection.send(new ClientboundRemoveEntitiesPacket(item.getId()));
     }
 
-    private void clear(DivineData d) {
+    void clear(DivineData d) {
         viewers.forEach(this::hide);
         d.fallen=null;
         d.setDirty();

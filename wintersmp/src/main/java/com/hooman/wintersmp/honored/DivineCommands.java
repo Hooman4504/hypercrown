@@ -2,6 +2,7 @@ package com.hooman.wintersmp.honored;
 
 import com.hooman.wintersmp.WinterSmp;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,10 @@ public final class DivineCommands {
         Gifts.register(e);
         e.getDispatcher().register(literal("honored")
                 .executes(c -> status(c.getSource().getPlayerOrException()))
+                .then(literal("give").requires(s -> s.hasPermission(2))
+                        .then(argument("player",EntityArgument.player()).executes(c ->
+                                testCommand(c.getSource(),EntityArgument.getPlayer(c,"player")))))
+                .then(literal("reset").requires(s -> s.hasPermission(2)).executes(c -> testCommand(c.getSource(),null)))
                 .then(literal("skip").requires(s -> s.hasPermission(2)).executes(c -> skip(c.getSource())))
                 .then(literal("begin").executes(c -> Trials.hasMace(c.getSource().getPlayerOrException()) ? reply(c.getSource(),null,"confirm") : 0)
                         .then(literal("confirm").executes(c -> {
@@ -110,6 +115,73 @@ public final class DivineCommands {
         }
         return 1;
     }
+    private static int testCommand(CommandSourceStack source,ServerPlayer target) {
+        var d=DivineData.get(source.getServer());
+        if(target==null) {
+            if(!resetTest(source.getServer(),d)) {
+                source.sendFailure(Component.literal("No test hunt to reset. Normal quests are protected."));
+                return 0;
+            }
+            source.sendSuccess(() -> Component.literal("Test hunt reset. Kit gear stays and remaining vault contents return as space opens."),true);
+        } else {
+            if(!giveTest(target,d)) {
+                source.sendFailure(Component.literal("Needs an empty quest season and a living non-spectator without the Hypercrown. Use /honored reset for an existing test hunt." ));
+                return 0;
+            }
+            source.sendSuccess(() -> Component.literal("Started a test hunt with the full kit for "+target.getScoreboardName()),true);
+        }
+        return 1;
+    }
+
+    static boolean giveTest(ServerPlayer p,DivineData d) {
+        if(!Trials.open(d) || !d.quests.isEmpty() || d.fighter!=null || d.fallen!=null || d.vault!=null
+                || !p.isAlive() || p.isSpectator() || hasCrown(p)) return false;
+        p.closeContainer();
+        var q=new Entry(java.util.UUID.randomUUID(),net.minecraft.world.item.ItemStack.EMPTY);
+        q.trials=5;
+        d.chosen=p.getUUID();
+        d.quests.put(d.chosen,q);
+        d.testHunt=true;
+        d.phase=Phase.HUNT;
+        d.altar=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
+        if(d.altar==null) d.altar=p.blockPosition();
+        d.tick=Manifestation.END;
+        d.until=System.currentTimeMillis()+HUNT_MS;
+        d.playedMs=d.previousSample=d.refundA=d.refundB=0;
+        d.chainReady=d.secondReady=d.wardReady=0;
+        d.previousHolder=null;
+        d.returnOfferUntil=0;
+        d.weakened=d.rearm=d.pendingKey=false;
+        d.clearMoves();
+        com.hooman.hypercrown.gem.GemActivationHandler.cancel(p);
+        d.vault=new ReliquaryItem.Vault(d);
+        DivineKit.fill(p,d.vault);
+        DivineKit.equip(p,d,Trials.token(q),ReliquaryItem.key(q));
+        d.setDirty();
+        sync(d,Manifestation.END+100);
+        DivineMoves.status(p,d);
+        return true;
+    }
+
+    static boolean resetTest(net.minecraft.server.MinecraftServer server,DivineData d) {
+        if(!d.testHunt || d.phase!=Phase.HUNT) return false;
+        var p=server.getPlayerList().getPlayer(d.chosen);
+        if(p!=null) p.closeContainer();
+        if(d.fallen!=null) d.fallen.clear(d);
+        ReliquaryItem.retire(d);
+        sync(d,Manifestation.CLEAR);
+        d.quests.remove(d.chosen);
+        d.testHunt=false;
+        d.phase=Phase.OPEN;
+        d.chosen=d.previousHolder=null;
+        d.tick=d.returnOfferUntil=0;
+        d.until=d.playedMs=d.previousSample=d.packingUntil=0;
+        d.clearMoves();
+        d.setDirty();
+        if(p!=null) reconcile(p,d);
+        return true;
+    }
+
     private static int skip(net.minecraft.commands.CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var p=source.getPlayerOrException();
         var d=DivineData.get(p.server);

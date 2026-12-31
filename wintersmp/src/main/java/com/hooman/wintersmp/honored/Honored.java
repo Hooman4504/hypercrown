@@ -249,6 +249,7 @@ public final class Honored {
 
     static void end(MinecraftServer server, DivineData d) {
         if (d.phase!=Phase.HUNT) return;
+        d.testHunt=false;
         d.phase=Phase.SURVIVED;
         closeVault(server.getPlayerList().getPlayer(d.chosen));
         if(d.vault!=null) ReliquaryItem.retire(d);

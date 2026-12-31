@@ -59,6 +59,7 @@ final class DivineData extends SavedData {
 
     boolean complete(long now) { return now>=until && playedMs>=MIN_PLAY_MS; }
 
+    boolean testHunt;
     Phase phase = Phase.OPEN;
     UUID chosen, previousHolder;
     int returnOfferUntil;
@@ -126,6 +127,7 @@ final class DivineData extends SavedData {
         if (altar != null) tag.putLong("altar",altar.asLong());
         if (chosen != null) tag.putUUID("chosen",chosen);
         if (previousHolder != null) tag.putUUID("previousHolder",previousHolder);
+        tag.putBoolean("testHunt",testHunt);
         tag.putString("phase",phase.name());
         tag.putInt("season",season);
         tag.putLong("packing",packingUntil);
@@ -190,6 +192,7 @@ final class DivineData extends SavedData {
         DivineData d = new DivineData();
         d.courtRestyled=tag.getBoolean("courtRestyled");
         d.localWood=tag.getBoolean("localWood");
+        d.testHunt=tag.getBoolean("testHunt");
         d.fallen=FallenRelics.load(tag);
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
         if(tag.contains("ruin")) d.ruin=BlockPos.of(tag.getLong("ruin"));

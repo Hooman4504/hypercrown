@@ -34,6 +34,24 @@ public final class DivineTests {
     private DivineTests() {}
 
     @GameTest(template="test_floor",batch="winter_divine")
+    public static void testHuntKit(GameTestHelper h) {
+        var p=candidate(h,"test_kit");
+        var d=new DivineData();
+        h.assertTrue(DivineCommands.giveTest(p,d) && d.host(p.getUUID()) && d.vault!=null
+                && p.getOffhandItem().is(WinterRegistries.DIVINITAS.get())
+                && p.getInventory().getItem(8).is(WinterRegistries.RELIQUARY.get())
+                && p.getMainHandItem().is(Items.NETHERITE_SWORD),"test gear");
+        h.assertTrue(!DivineCommands.giveTest(p,d),"no repeat grant");
+        var copy=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+        FallenRelics.drop(p,copy);
+        h.assertTrue(DivineCommands.resetTest(p.server,copy) && Trials.open(copy) && copy.fallen==null
+                && copy.vault==null && copy.quests.isEmpty(),"reset after drop and reload");
+        copy.phase=DivineData.Phase.HUNT;
+        h.assertTrue(!DivineCommands.resetTest(p.server,copy),"protect normal hunt");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
     public static void divinePlayTime(GameTestHelper h) {
         var d=new DivineData();
         d.until=100;

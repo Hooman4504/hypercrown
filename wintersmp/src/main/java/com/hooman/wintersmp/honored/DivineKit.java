@@ -92,8 +92,11 @@ final class DivineKit {
     }
 
     static void equip(ServerPlayer p,DivineData d,int gemSlot,ItemStack key) {
+        equip(p,d,p.getInventory().removeItemNoUpdate(gemSlot),key);
+    }
+
+    static void equip(ServerPlayer p,DivineData d,ItemStack gem,ItemStack key) {
         var inv=p.getInventory();
-        var gem=inv.removeItemNoUpdate(gemSlot);
         var old=new ArrayList<ItemStack>();
         var separate=new ArrayList<ItemStack>();
         for(int i=0;i<inv.getContainerSize();i++) {
