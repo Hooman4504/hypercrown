@@ -1,16 +1,22 @@
 package com.hooman.wintersmp.client;
 
 import com.hooman.wintersmp.WinterSmp;
+import com.hooman.wintersmp.WinterRegistries;
 import com.hooman.wintersmp.combat.Combat;
+import com.hooman.wintersmp.honored.Manifestation;
 import com.hooman.wintersmp.network.AuctionStatePayload;
 import com.hooman.wintersmp.network.CombatStatePayload;
 import com.hooman.wintersmp.network.CrashNotePayload;
+import com.hooman.wintersmp.network.DivineMove;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -58,34 +64,74 @@ public final class WinterClient {
         return (int) Math.max(0, lungeUntil - Combat.ClientClock.now());
     }
 
-    private static boolean useHeld,attackHeld;
+    private static boolean useHeld, attackHeld, pendingParry, mining;
+    private static @Nullable InteractionHand pendingChain;
+    private static int linkTicks;
 
-    @SubscribeEvent public static void chainClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
-        var mc=Minecraft.getInstance();
-        var p=mc.player;
-        if(p==null || DivineScene.tick()<com.hooman.wintersmp.honored.Manifestation.END) return;
-        var gem=com.hooman.wintersmp.WinterRegistries.DIVINITAS.get();
-        if(event.isUseItem() && p.getItemInHand(event.getHand()).is(gem)) {
-            if(useHeld) event.setCanceled(true);
-            useHeld=true;
-            return;
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void chainClick(InputEvent.InteractionKeyMappingTriggered event) {
+        var mc = Minecraft.getInstance();
+        var p = mc.player;
+        if (p == null || p.isSpectator() || !p.isAlive() || DivineScene.tick() < Manifestation.END) return;
+        var gem = WinterRegistries.DIVINITAS.get();
+        if (!p.isHolding(gem)) return;
+
+        // Key mappings update before LocalPlayer refreshes its crouch flag this tick.
+        boolean crouch = mc.options.keyShift.isDown();
+        if (event.isAttack()) {
+            if (!attackHeld) {
+                // Vanilla also sends this event every tick while mining. Never turn an
+                // existing swing into a parry when Shift goes down or the ward recharges.
+                if (mining || !crouch || !DivineHud.wardReady()) {
+                    mining = true;
+                    return;
+                }
+                pendingParry = attackHeld = true;
+            }
+        } else if (event.isUseItem()) {
+            if (!useHeld) {
+                // The main hand normally goes first. Reserve the click for the gem during
+                // a combo, even when the main hand could place a block or fire a rocket.
+                if (!crouch && !pendingParry && linkTicks == 0) {
+                    if (p.getItemInHand(event.getHand()).is(gem)) useHeld = true;
+                    return;
+                }
+                pendingChain = p.getMainHandItem().is(gem) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+                useHeld = true;
+            }
+        } else return;
+        event.setCanceled(true);
+        event.setSwingHand(false);
+    }
+
+    // Send after vanilla's crouch and rotation packets. Simultaneous presses always
+    // send parry before use. The server still validates both casts and their order.
+    private static void flushMoves(Minecraft mc) {
+        var p = mc.player;
+        if (p == null || mc.gameMode == null || !p.isAlive() || p.isSpectator()
+                || !p.isHolding(WinterRegistries.DIVINITAS.get()) || DivineScene.tick() < Manifestation.END) {
+            linkTicks = 0;
+        } else {
+            if (linkTicks > 0) linkTicks--;
+            if (pendingParry && p.isShiftKeyDown()) {
+                PacketDistributor.sendToServer(new DivineMove(true));
+                linkTicks = 20;
+            }
+            if (pendingChain != null && p.getItemInHand(pendingChain).is(WinterRegistries.DIVINITAS.get())) {
+                mc.gameMode.useItem(p, pendingChain);
+                linkTicks = 0;
+            }
         }
-        if(!event.isAttack() || !p.isShiftKeyDown()) return;
-        if(p.getMainHandItem().is(gem) || p.getOffhandItem().is(gem)) {
-            // Reserve the triggering click, but allow new melee/mining inputs during cooldown.
-            if(!attackHeld && !DivineHud.wardReady()) return;
-            event.setCanceled(true);
-            event.setSwingHand(false);
-            if(!attackHeld) PacketDistributor.sendToServer(new com.hooman.wintersmp.network.DivineMove(true));
-            attackHeld=true;
-        }
+        pendingParry = false;
+        pendingChain = null;
     }
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
+        flushMoves(Minecraft.getInstance());
         var options=Minecraft.getInstance().options;
         if(!options.keyUse.isDown()) useHeld=false;
-        if(!options.keyAttack.isDown()) attackHeld=false;
+        if (!options.keyAttack.isDown()) attackHeld = mining = false;
         while (JournalScreen.KEY.consumeClick()) {
             if (Minecraft.getInstance().screen==null && Minecraft.getInstance().player!=null) JournalScreen.request(0);
         }
@@ -94,6 +140,9 @@ public final class WinterClient {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        useHeld = attackHeld = pendingParry = mining = false;
+        pendingChain = null;
+        linkTicks = 0;
         combatUntil = lungeUntil = 0;
         Combat.clientReceive(0, Combat.ClientClock.now());
         auction = null;

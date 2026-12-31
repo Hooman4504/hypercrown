@@ -3,6 +3,13 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.39
+
+- Reworked the two-stage parry, chain sparks and expanding slam. Fixed Return by Death playback by removing the embedded video stream.
+- Shift + left-click to parry, then right-click a foe through the ring within one second. Main-hand Divinitas lifts them. Offhand Divinitas blocks jumping, and a successful parry against that foe also blocks wind charges.
+- Outside a combo, right-click a foe to pull them close or Shift + right-click to pull yourself toward them. Grapple open sky while airborne or aim up from the ground.
+- Every successful slam restores its own charge, including consecutive rebounds. Use `/honored` during the hunt for controls.
+
 ## 0.2.0-honored.7 (local test build)
 
 - Downward airborne chains slam on landing. Sneak to add a lower rebound and refund a charge when ready.

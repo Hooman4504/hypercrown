@@ -176,7 +176,7 @@ public final class DivineTests {
             var cards=new java.util.ArrayList<com.hooman.hypercrown.network.TrackerPayload.Card>();
             Honored.tracker(server,cards);
             h.assertTrue(cards.size()==1,"public hunt card");
-            h.assertTrue(DivineRules.radius(d)==5 && DivineRules.cooldown(d)==30,"full power before death");
+            h.assertTrue(DivineRules.radius(d)==5 && DivineMoves.chainSeconds(d)==8,"full power before death");
             Teams.assign(server,p.getUUID(),"divine_first",TeamId.RED);
             h.assertTrue(Teams.of(p)==null,"cannot join during hunt");
             d.playedMs=5000;
@@ -437,9 +437,10 @@ public final class DivineTests {
         target.setHealth(100);
         p.moveTo(p.getX(),p.getY()+24,p.getZ(),0,0);
         target.moveTo(p.getX(),p.getY(),p.getZ()+4);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,p.getInventory().removeItemNoUpdate(40));
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
-        h.assertTrue(d.wardTarget==target && target.getDeltaMovement().y<.5,"no lift before counter");
+        h.assertTrue(d.wardTarget==target && target.getDeltaMovement().y>.5,"main hand launches immediately");
         for(int clearance=0;clearance<=9;clearance++) {
             for(int t=0;t<28;t++) {
                 double dip=DivineMoves.sag(t,clearance);
@@ -448,9 +449,9 @@ public final class DivineTests {
         }
         h.assertTrue(DivineMoves.sag(10,9)>DivineMoves.sag(21,9) &&
                 DivineMoves.sag(21,9)>DivineMoves.sag(16,9),"catch rebounds and settles");
-        d.wardEnd=0;
-        DivineMoves.resolveWard(p,d,target);
-        h.assertTrue(d.chainReady>0 && d.wardReady>0 && target.getDeltaMovement().y>.5,"counter lifts hooked target");
+        h.assertTrue(d.chainReady>0 && d.wardReady>0,"automatic catch spends both abilities");
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.secondReady==0,"ward cannot bypass cooldown twice");
         d.nextInput=0;
         target.invulnerableTime=0;
         DivineMoves.cast(p,false,d);
@@ -458,11 +459,12 @@ public final class DivineTests {
         d.clearMoves();
         d.wardReady=d.chainReady=d.secondReady=0;
         target.invulnerableTime=0;
-        DivineMoves.cast(p,false,d);
+        p.getInventory().setItem(40,p.getInventory().removeItemNoUpdate(p.getInventory().selected));
         DivineMoves.cast(p,true,d);
+        DivineMoves.cast(p,false,d);
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)==0,
-                "chain then ward blocks jumps");
+                "offhand ward then chain blocks jumps");
         h.assertTrue(target.getDeltaMovement().lengthSqr()<.001,"ground combo holds before release");
         target.tickCount+=20;
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
@@ -471,6 +473,82 @@ public final class DivineTests {
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"pin expires");
         target.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_divine")
+    public static void chainRouting(GameTestHelper h) {
+        // NeoForge's default FakePlayer disallows all PvP. Model an opposing player in this fixture.
+        var p=new net.neoforged.neoforge.common.util.FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"route")) {
+            @Override public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) {
+                return other!=this && !isAlliedTo(other);
+            }
+        };
+        p.moveTo(h.absolutePos(new BlockPos(1,2,1)),0,0);
+        var d=new DivineData();
+        var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
+        d.phase=DivineData.Phase.HUNT;
+        d.chosen=p.getUUID();
+        d.quests.put(d.chosen,q);
+        d.until=System.currentTimeMillis()+60000;
+        p.getInventory().setItem(40,Trials.token(q));
+        p.moveTo(p.getX(),p.getY()+35,p.getZ(),0,0);
+        var eye=p.getEyePosition();
+        var normal=p.getLookAngle();
+        var center=eye.add(normal.scale(1.5));
+        h.assertTrue(DivineMoves.throughRing(center,normal,eye,normal,.6),"point blank through ring");
+        h.assertTrue(!DivineMoves.throughRing(center,normal,eye,normal.add(.6,0,0).normalize(),10),"outside ring");
+        h.assertTrue(!DivineMoves.throughRing(center,normal,eye,normal.scale(-1),10),"behind ring");
+        p.setOnGround(true);
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.chainReady==0,"empty horizontal grounded cast is free");
+        p.setOnGround(false);
+        d.nextInput=0;
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.chainReady>0 && p.getDeltaMovement().z>1,"open air grapples forward");
+        d.clearMoves();
+        d.chainReady=0;
+        var target=h.spawn(net.minecraft.world.entity.EntityType.HUSK,new BlockPos(1,2,2));
+        target.moveTo(p.getX(),p.getY(),p.getZ()+16);
+        p.setDeltaMovement(0,0,0);
+        p.setShiftKeyDown(true);
+        DivineMoves.cast(p,false,d);
+        h.assertTrue(d.pullTarget==target && p.getDeltaMovement().z>2,"crouched cast reels caster");
+        p.setDeltaMovement(0,0,0);
+        DivineMoves.tick(p,d);
+        h.assertTrue(p.getDeltaMovement().z>2,"pull persists over several ticks");
+        target.discard();
+        DivineMoves.tick(p,d);
+        h.assertTrue(d.pullTarget==null,"removed target stops pull");
+        d.nextInput=0;
+        DivineMoves.cast(p,true,d);
+        h.assertTrue(d.wardTarget==null,"a previous chain cannot bind retroactively");
+        var other=candidate(h,"wind_target");
+        other.moveTo(p.getX(),p.getY(),p.getZ()+2);
+        d.wardTarget=other;
+        d.groundWard=true;
+        boolean oldPvp=p.server.isPvpAllowed();
+        try {
+            p.server.setPvpAllowed(true);
+            other.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            DivineMoves.bind(p,d,other,true);
+            DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(other));
+            h.assertTrue(other.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)==0,
+                    "linked survival target cannot jump: "+p.server.isPvpAllowed()+" "+p.canHarmPlayer(other)+" "+p.hasLineOfSight(other));
+        } finally {
+            p.server.setPvpAllowed(oldPvp);
+        }
+        h.assertTrue(!other.getCooldowns().isOnCooldown(Items.WIND_CHARGE),"grounding alone leaves wind available");
+        DivineMoves.resolveWard(p,d,p);
+        h.assertTrue(!other.getCooldowns().isOnCooldown(Items.WIND_CHARGE),"unrelated attacker cannot trigger wind lock");
+        DivineMoves.resolveWard(p,d,other);
+        h.assertTrue(other.getCooldowns().isOnCooldown(Items.WIND_CHARGE),"linked attacker gets wind lock");
+        other.getCooldowns().addCooldown(Items.WIND_CHARGE,200);
+        DivineMoves.resolveWard(p,d,other);
+        h.assertTrue(other.getCooldowns().getCooldownPercent(Items.WIND_CHARGE,120)>0,"longer wind lock preserved");
+        d.clearMoves();
+        DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(other));
+        h.assertTrue(other.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"cleanup releases pin");
         h.succeed();
     }
 
@@ -673,26 +751,26 @@ public final class DivineTests {
         d.landingEnd=p.server.getTickCount()+10;
         d.chainReady=System.currentTimeMillis()+10000;
         DivineMoves.tick(p,d);
-        h.assertTrue(!d.slamming && d.landingEnd==0 && d.reboundEnd==0 && d.pulseReady==0
-                && d.chainReady>System.currentTimeMillis(),"standing slam ends without bounce or refund");
+        h.assertTrue(!d.slamming && d.landingEnd==0 && d.reboundEnd==0
+                && d.chainReady==0,"standing slam refunds without a bounce");
         var floor=h.absolutePos(new BlockPos(1,1,1));
         p.serverLevel().setBlockAndUpdate(floor,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-        long refund=0;
+
         for(int i=0;i<2;i++) {
             p.moveTo(floor.getX()+.5,floor.getY()+1.25,floor.getZ()+.5,0,90);
             p.setOnGround(false);
             p.setShiftKeyDown(true);
-            d.chainReady=System.currentTimeMillis()+8000;
-            h.assertTrue(DivineMoves.grapple(p,d) && d.reboundQueued,"downward Shift cast queues rebound "+i);
+            long first=System.currentTimeMillis()+8000;
+            d.chainReady=first;
+            d.nextInput=0;
+            DivineMoves.cast(p,false,d);
+            h.assertTrue(d.secondReady>0 && d.reboundQueued,"downward Shift cast queues rebound "+i);
             p.setShiftKeyDown(false);
             p.setOnGround(true);
             p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
             DivineMoves.tick(p,d);
             h.assertTrue(!d.reboundQueued && p.getDeltaMovement().y>1.7 && p.getDeltaMovement().z>0 && p.getDeltaMovement().z<.5,"looking down limits drift");
-            if(i==0) {
-                refund=d.pulseReady;
-                h.assertTrue(d.chainReady==0 && refund>System.currentTimeMillis(),"first bounce refunds");
-            } else h.assertTrue(d.chainReady>0 && d.pulseReady==refund,"second bounce costs a charge");
+            h.assertTrue(d.chainReady==first && d.secondReady==0,"landing refunds only the spent second charge");
         }
         p.getInventory().setItem(40,Trials.token(new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY)));
         h.assertTrue(!DivineMoves.equipped(p,d),"foreign gem");

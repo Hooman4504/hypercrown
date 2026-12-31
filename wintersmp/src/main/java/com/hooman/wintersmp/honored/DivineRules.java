@@ -39,7 +39,6 @@ public final class DivineRules {
     public static boolean bound(ItemStack s) { return s.getItem() instanceof DivinityItem || s.getItem() instanceof ReliquaryItem || temporary(s); }
 
     static int radius(DivineData d) { return d.weakened ? 3 : 5; }
-    static int cooldown(DivineData d) { return d.weakened ? 60 : 30; }
 
     static void use(ServerPlayer p, ItemStack s) {
         DivineData d=DivineData.get(p.server);
@@ -55,7 +54,6 @@ public final class DivineRules {
     }
 
     static void slam(ServerPlayer p,DivineData d) {
-        long now=System.currentTimeMillis();
         com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.SLAM,p.position(),p.position());
         int r=radius(d);
 

@@ -55,12 +55,14 @@ final class DivineData extends SavedData {
     UUID chosen, previousHolder;
     int returnOfferUntil;
     int season, tick;
-    long until, pulseReady, packingUntil, chainReady, secondReady, wardReady;
+    long until, packingUntil, chainReady, secondReady, wardReady;
     // Short combat windows expire on logout, death and restart. Cooldowns survive all three.
-    int comboUntil;
-    net.minecraft.world.entity.LivingEntity wardTarget;
-    boolean groundWard;
-    net.minecraft.world.entity.LivingEntity chainTarget;
+    net.minecraft.world.entity.LivingEntity wardTarget, counteredBy;
+    boolean groundWard, firstAfterWard;
+    net.minecraft.world.entity.LivingEntity pullTarget;
+    int pullEnd;
+    // Each new move session invalidates pending effects on other entities.
+    Object moveSession=new Object();
     int anchorEnd;
     net.minecraft.world.phys.Vec3 anchor;
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> anchorLevel;
@@ -76,10 +78,11 @@ final class DivineData extends SavedData {
         lastGrapplePos=carry=null;
         wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=reboundQueued=false;
-        comboUntil=0;
-        wardTarget=null;
-        groundWard=false;
-        chainTarget=null;
+        wardTarget=counteredBy=null;
+        groundWard=firstAfterWard=false;
+        pullTarget=null;
+        pullEnd=0;
+        moveSession=new Object();
         anchorEnd=0;
         anchor=null;
         wardCenter=wardNormal=null;
@@ -112,7 +115,6 @@ final class DivineData extends SavedData {
         tag.putLong("until",until);
         tag.putLong("playedMs",playedMs);
         ReliquaryItem.save(this,tag,provider);
-        tag.putLong("pulse",pulseReady);
         tag.putLong("chain",chainReady);
         tag.putLong("second",secondReady);
         tag.putLong("ward",wardReady);
@@ -171,7 +173,6 @@ final class DivineData extends SavedData {
         d.until = tag.getLong("until");
         d.playedMs = Math.clamp(tag.getLong("playedMs"),0L,MIN_PLAY_MS);
         ReliquaryItem.load(d,tag,provider);
-        d.pulseReady = tag.getLong("pulse");
         d.chainReady=tag.getLong("chain");
         d.secondReady=tag.getLong("second");
         d.wardReady=tag.getLong("ward");

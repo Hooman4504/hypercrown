@@ -173,7 +173,7 @@ public final class DivineIntegration {
         d.nextInput=0;
         DivineMoves.cast(p,false);
         if(d.chainReady!=ready || d.secondReady!=second) throw new IllegalStateException("Third chain bypassed cooldown");
-        d.nextInput=d.comboUntil=0;
+        d.nextInput=0;
         DivineMoves.cast(p,true);
         if(d.nextInput!=p.server.getTickCount()+2) throw new IllegalStateException("Shared cast delay missing");
         if(d.wardEnd<=p.server.getTickCount()) throw new IllegalStateException("No ward");
@@ -193,11 +193,12 @@ public final class DivineIntegration {
             throw new IllegalStateException("Anchor grapple failed");
         WinterSmp.LOGGER.info("Parry anchor consumed with upward launch");
         d.chainReady=d.nextInput=0;
-        // The court has a roof. Test the miss above the upper shrine.
+        // An open-sky cast needs no solid block or parry anchor.
         p.connection.teleport(p.getX(),d.altar.getY()+37,p.getZ(),0,-90);
         p.setXRot(-90);
         DivineMoves.cast(p,false);
-        if(d.chainReady!=0) throw new IllegalStateException("Miss spent cooldown");
+        if(d.chainReady==0 || p.getDeltaMovement().y<1) throw new IllegalStateException("Open-air launch failed");
+        d.chainReady=0;
         p.connection.teleport(d.altar.getX()+.5,d.altar.getY()+2,d.altar.getZ()+.5,0,35);
         p.setXRot(35);
         d.nextInput=0;
@@ -208,8 +209,8 @@ public final class DivineIntegration {
         p.setShiftKeyDown(true);
         DivineMoves.tick(p,d);
         p.setShiftKeyDown(false);
-        if(d.landingEnd!=0 || d.pulseReady<=System.currentTimeMillis() || p.getDeltaMovement().y<=0 || p.getDeltaMovement().z<1.5 || d.chainReady!=0 || d.secondReady!=second) throw new IllegalStateException("Landing combo failed");
-        WinterSmp.LOGGER.info("Divinitas passed enemy pull, cooldown, parry direction, single hit, miss, grapple and landing combo");
+        if(d.landingEnd!=0 || p.getDeltaMovement().y<=0 || p.getDeltaMovement().z<1.5 || d.chainReady!=0 || d.secondReady!=second) throw new IllegalStateException("Landing combo failed");
+        WinterSmp.LOGGER.info("Divinitas passed enemy pull, cooldown, parry direction, single hit, open air, grapple and landing combo");
     }
 
     private static boolean blocked(ServerPlayer p,Zombie zombie) {
@@ -221,7 +222,7 @@ public final class DivineIntegration {
 
     public static void previewCombo(ServerPlayer p,boolean pin) {
         var pad=data(p).altar.offset(42,4,10);
-        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-1.3,0,0);
+        p.connection.teleport(pad.getX()+.5,pad.getY(),pad.getZ()-5.5,0,0);
         p.setDeltaMovement(0,0,0);
         var enemy=new Zombie(p.serverLevel());
         enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
@@ -232,23 +233,35 @@ public final class DivineIntegration {
         d.clearMoves();
         d.chainReady=d.secondReady=d.wardReady=0;
         DivineMoves.status(p,d);
-        p.getInventory().selected=0;
+        var inv=p.getInventory();
+        inv.selected=0;
+        previewWeapon=inv.removeItemNoUpdate(0);
+        // The offhand combo must beat an ordinary usable item in the main hand.
+        if(pin) inv.setItem(0,new ItemStack(net.minecraft.world.item.Items.SHIELD));
+        else {
+            inv.setItem(0,inv.removeItemNoUpdate(40));
+            inv.setItem(40,new ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
+        }
         previewPin=pin;
     }
     public static void bindPreview(ServerPlayer p,boolean pin) {
         var d=data(p);
-        if(d.wardTarget!=preview || d.groundWard!=pin || d.chainReady==0 || d.wardReady==0)
+        if(d.wardTarget!=preview || d.groundWard!=pin || d.chainReady==0 || d.secondReady!=0 || d.wardReady==0 || p.isUsingItem())
             throw new IllegalStateException("Combo input failed pin="+pin+" ward="+d.wardReady+" chain="+d.chainReady);
-        if(!pin && !blocked(p,preview)) throw new IllegalStateException("Front attack not parried, offset "+preview.position().subtract(p.position())+" ward left "+(d.wardEnd-p.server.getTickCount()));
         if(pin && preview.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0)
             throw new IllegalStateException("Target can still jump");
         WinterSmp.LOGGER.info("Mouse combo accepted pin={}",pin);
     }
     private static Zombie preview;
     private static boolean previewPin;
+    private static ItemStack previewWeapon;
     public static void clearPreview(ServerPlayer p) {
         WinterSmp.LOGGER.info("Combo preview height {}",preview.getY()-data(p).altar.getY()-4);
-        if(!previewPin && preview.getY()<data(p).altar.getY()+8) throw new IllegalStateException("No lift on counter");
+        if(!previewPin && preview.getY()<data(p).altar.getY()+8) throw new IllegalStateException("No lift on main-hand link");
+        var inv=p.getInventory();
+        if(!previewPin) inv.setItem(40,inv.removeItemNoUpdate(0));
+        inv.setItem(0,previewWeapon);
+        previewWeapon=null;
         if(preview!=null) preview.discard();
         preview=null;
     }

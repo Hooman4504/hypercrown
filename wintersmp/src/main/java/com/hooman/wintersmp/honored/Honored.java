@@ -180,7 +180,7 @@ public final class Honored {
         d.until=now+HUNT_MS;
         d.weakened=false;
         d.rearm=false;
-        d.pulseReady=d.chainReady=d.secondReady=d.wardReady=0;
+        d.chainReady=d.secondReady=d.wardReady=0;
         DivineMoves.status(p,d);
         d.clearMoves();
         d.setDirty();
@@ -363,7 +363,7 @@ public final class Honored {
         }
         if(d.phase==Phase.HUNT && d.reboundEnd!=0)
             DivineMoves.rebound(server.getPlayerList().getPlayer(d.chosen),d);
-        if (d.phase==Phase.HUNT && (d.wardEnd!=0 || d.landingEnd!=0 || d.anchorEnd!=0))
+        if (d.phase==Phase.HUNT && (d.wardEnd!=0 || d.landingEnd!=0 || d.anchorEnd!=0 || d.pullTarget!=null))
             DivineMoves.tick(server.getPlayerList().getPlayer(d.chosen),d);
         if (d.phase==Phase.READY && d.packingUntil>0 && now>=d.packingUntil) {
             var chosen=server.getPlayerList().getPlayer(d.chosen);

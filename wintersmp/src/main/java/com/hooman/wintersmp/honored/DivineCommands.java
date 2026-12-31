@@ -109,7 +109,11 @@ public final class DivineCommands {
         if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("remaining",Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000),(DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000));
         if (q==null && (d.phase==Phase.HUNT || d.phase==Phase.OPEN && !Trials.hasMace(p))) return 1;
         if (q==null) p.sendSystemMessage(msg(d.phase==Phase.OPEN ? "confirm" : "closed"));
-        else if (d.phase==Phase.HUNT) p.sendSystemMessage(msg("pulse", DivineRules.radius(d),DivineRules.cooldown(d)));
+        else if (d.phase==Phase.HUNT) {
+            p.sendSystemMessage(msg("grapple", DivineMoves.range(d)));
+            p.sendSystemMessage(msg("link"));
+            p.sendSystemMessage(msg("pulse", DivineRules.radius(d)));
+        }
         else {
             if (d.phase==Phase.READY) p.sendSystemMessage(msg("packing",Math.max(0,(d.packingUntil-System.currentTimeMillis()+59999)/60000)));
             else if (d.phase==Phase.CEREMONY) p.sendSystemMessage(msg("gather",Math.max(0,(Manifestation.GATHER-d.tick+19)/20)));

@@ -59,7 +59,7 @@ public final class DivineEffects {
         if(scene!=level) active.clear();
         scene=level;
         Entity target=null;
-        if(fx.kind()==CHAIN && fx.item()!=0) target=level.getEntity(fx.item());
+        if(fx.kind()==CHAIN && fx.item()>0) target=level.getEntity(fx.item());
         if(fx.kind()==SEAL || fx.kind()==SKY || fx.kind()==UNBIND) {
             target=level.getEntity(fx.item());
             if(target==null) return;
@@ -77,7 +77,7 @@ public final class DivineEffects {
             announcements.addLast(303);
             return;
         }
-        if(fx.kind()==COUNTER || fx.kind()==WARD)
+        if(fx.kind()==WARD)
             active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
         int duration=switch(fx.kind()) {
             case OATH -> 492;
@@ -400,11 +400,12 @@ public final class DivineEffects {
                 }
                 case COUNTER -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
-                    for(int i=0;i<7;i++) square(out,start,left,up,.28+i*.145,WHITE,(int)(alpha*.14));
+                    glow(out,start,left,up,1.25,alpha/255.);
                 }
                 case SEAL, SKY -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
                     Vec3 feet=c.target.getPosition(partial).subtract(eye);
+                    Vec3 socket=start;
                     var caster=scene.getEntity(c.fx.caster());
                     if(caster!=null) start=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.3,0);
                     if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
@@ -413,7 +414,7 @@ public final class DivineEffects {
                         start=new Vec3(e.getCamera().getLookVector()).scale(.66)
                                 .add(left.scale(southpaw?.81:-.81)).add(up.scale(-.17));
                     }
-                    binding(out,start,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
+                    binding(out,start,socket,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
                 }
                 case CHAIN -> {
                     var caster=scene.getEntity(c.fx.caster());
@@ -434,10 +435,16 @@ public final class DivineEffects {
                     }
                     if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
                     boolean paired=c.target!=null && active.stream().anyMatch(w->w.fx.caster()==c.fx.caster()
-                            && (w.fx.kind()==WARD || w.fx.kind()==SEAL || w.fx.kind()==SKY));
+                            && w.target==c.target && (w.fx.kind()==SEAL || w.fx.kind()==SKY));
                     if(!paired) chain(out,hand,end,age,alpha,left,up);
-                    else if(active.stream().noneMatch(w->w.target==c.target && (w.fx.kind()==SEAL || w.fx.kind()==SKY)))
-                        sparks(out,hand,end,left,up,age,alpha/255.);
+                    if(c.fx.item()==-1 && age>1 && age<9) {
+                        double spark=Math.sin((age-1)*Math.PI/8);
+                        glint(out,end,left,up,.34*spark);
+                        for(int i=0;i<8;i++) {
+                            Vec3 ray=left.scale(Math.cos(i*Math.PI/4)).add(up.scale(Math.sin(i*Math.PI/4)));
+                            square(out,end.add(ray.scale(age*.1)),left,up,.125*spark,GOLD,alpha);
+                        }
+                    }
                 }
                 case SLAM -> ring(out,start,age,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case BIND -> {
@@ -545,6 +552,18 @@ public final class DivineEffects {
         }
     }
 
+    // Stacked stepped disks give the short flashes a soft, round edge.
+    private static void glow(VertexConsumer out, Vec3 center, Vec3 across, Vec3 up, double size, double light) {
+        if(light<=0) return;
+        for(int layer=0;layer<5;layer++) {
+            double cell=size*(.23+layer*.19)/13;
+            for(int row=-6;row<=6;row++) {
+                double halfWidth=(.5+Math.floor(Math.sqrt(42.25-row*row)))*cell;
+                bar(out,center.add(up.scale(row*cell)),across,up,halfWidth,cell*.501,WHITE,(int)(light*49));
+            }
+        }
+    }
+
     // One quarter of the open sun reticle, reflected around the two clear axes.
     private static final String[] QUADRANT={
             "......p", ".w..gpw", "..wag.w", "..aw...", ".gg.w..", ".p...w.", "pww...p"
@@ -554,8 +573,9 @@ public final class DivineEffects {
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double progress=Math.clamp(age/3,0,1);
         Vec3 point=origin.lerp(center,1-.09*Math.pow(1-progress,2));
-        double size=.093+.004*(1-progress);
-        point=point.add(across.scale(-.17));
+        double closing=Math.clamp((age-15)/5,0,1);
+        double size=.076*(1+.29*(1-progress))*(1-.64*closing*closing);
+        point=point.add(across.scale(-.255));
         for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
             int colour=switch(QUADRANT[y].charAt(x)) {
                 case 'w' -> 0xd8d1bd;
@@ -570,6 +590,19 @@ public final class DivineEffects {
                 square(out,pixel,across,up,size,colour,alpha);
             }
         }
+        // Secondary aperture stays centered on the server's chain intersection.
+        double spread=Math.clamp((age-1)/7,0,1);
+        double radius=(.12+.43*(1-Math.pow(1-spread,3)))*(1-.8*closing);
+        Vec3 aperture=center;
+        for(int i=0;i<48;i++) {
+            double angle=i*Math.PI/24+age*.035;
+            if(i%12==0 || spread==0) continue;
+            Vec3 spoke=across.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+            square(out,aperture.add(spoke.scale(radius)),across,up,.049,
+                    i%4==0?WHITE:i%2==0?GOLD:PALE,(int)(alpha*.76*spread));
+            if(i%4==0 && age<12)
+                glint(out,aperture.add(spoke.scale(radius+.4*spread)),across,up,.04*Math.sin(Math.PI*age/12));
+        }
         // Small faceted arrow on the chain side of the reticle.
         for(int i=0;i<6;i++) for(int sign:new int[]{-1,1}) {
             Vec3 tip=point.add(across.scale(-i*.034)).add(up.scale(sign*i*.021));
@@ -577,8 +610,7 @@ public final class DivineEffects {
             square(out,tip.add(across.scale(-.032)),across,up,.033,AMBER,alpha);
         }
         double flash=Math.max(0,1-age/3)+.55*Math.max(0,(age-16)/4);
-        if(flash>0) for(int i=1;i<=6;i++)
-            square(out,point,across,up,.48+i*.28,WHITE,(int)(42*flash));
+        glow(out,point,across,up,1.95,flash);
         for(int i=0;i<27;i++) {
             double u=(age+i*.57)%15/15;
             double angle=i*2.39996;
@@ -591,14 +623,15 @@ public final class DivineEffects {
     private static void sparks(VertexConsumer out,Vec3 hand,Vec3 end,Vec3 left,Vec3 up,double age,double fade) {
         // Space stars in projected distance so they stay distinct near the far end.
         double near=Math.max(.4,hand.length()), far=Math.max(.4,end.length());
-        int n=Math.clamp((int)(hand.distanceTo(end)*3),14,36);
+        double span=hand.normalize().distanceTo(end.normalize());
+        int n=Math.clamp((int)Math.round(span*14),2,24);
         for(int i=0;i<n;i++) {
             double u=(i+age*.36)%n/n;
             if(u>Math.min(1,(age+1)/3)) continue;
             double t=u*near/(far*(1-u)+u*near);
             double r=(i%3==0?.095:.016)*Math.sin(t*Math.PI);
             Vec3 at=hand.lerp(end,t).add(left.scale(r*Math.cos(i*2.4))).add(up.scale(r*Math.sin(i*2.4)));
-            double size=Math.min(.15,at.length()*.036)*(i%5==0?1.45:.86)*fade;
+            double size=Math.min(.15,at.length()*.029)*(i%5==0?1.45:.86)*fade;
             if(i%3==1) {
                 for(int k=-2;k<=2;k++) for(int sign:new int[]{-1,1})
                     square(out,at.add(left.scale(size*k*.4)).add(up.scale(sign*size*k*.4)),left,up,size*.46,WHITE,240);
@@ -606,13 +639,21 @@ public final class DivineEffects {
         }
     }
 
-    private static void binding(VertexConsumer out,Vec3 start,Vec3 feet,Vec3 anchor,double height,
+    private static void binding(VertexConsumer out,Vec3 start,Vec3 socket,Vec3 feet,Vec3 anchor,double height,
                                 double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
         // The white trace marks the hit in the world, even after the victim leaves it.
         double release=pin?20:0;
         double elapsed=age-release;
-        if(elapsed<12) sparks(out,start,anchor.add(0,height*.49,0),left,up,age,
-                Math.clamp((12-elapsed)/7,0,1));
+        if(elapsed<12) {
+            double fade=Math.clamp((12-elapsed)/7,0,1);
+            Vec3 hit=anchor.add(0,height*.49,0);
+            // Keep the hand, gate and original hit connected as the victim moves away.
+            if(age<18 && socket.subtract(start).dot(hit.subtract(start))>0) {
+                sparks(out,start,socket,left,up,age,fade);
+                sparks(out,socket,hit,left,up,age-1,fade);
+                if(age<5) glint(out,socket,left,up,.052*Math.sin(Math.PI*age/5));
+            } else sparks(out,start,hit,left,up,age,fade);
+        }
         for(int i=0;i<18;i++) {
             double t=(age-i%4)/14;
             if(t<=0 || t>=1) continue;
@@ -620,7 +661,7 @@ public final class DivineEffects {
             glint(out,at,left,up,(.04+i%3*.029)*Math.sin(Math.PI*t));
         }
         if(!pin && age<5) {
-            for(int i=0;i<6;i++) square(out,anchor.add(0,height*.52,0),left,up,.45+i*.32,WHITE,(int)(32*(1-age/5)));
+            glow(out,anchor.add(0,height*.52,0),left,up,2.1,1-age/5);
         }
         if(elapsed<0) return;
         // Crossed, tapered gold fins burst from the contact point. The small clasp follows the waist.
@@ -666,12 +707,15 @@ public final class DivineEffects {
         double step=ringRadius(age)/12.5;
         for(int x=-12;x<=12;x++) for(int z=-12;z<=12;z++) {
             double r=Math.hypot(x,z);
-            if(r>12.45 || r<8) continue;
-            if(Math.abs(Math.sin(6*Math.atan2(z,x)))<.14 && r<11.4) continue;
+            if(r>12.45 || r<7.8) continue;
+            // Four stepped inlays on a continuous ivory rim.
+            double diagonal=Math.abs(Math.abs(x)-Math.abs(z));
             int colour;
-            if(r>11.4) colour=WHITE;
-            else if(r>10.4) colour=PALE;
-            else if(r>9.45 || Math.abs(Math.cos(4*Math.atan2(z,x)))<.35) colour=GOLD;
+            if(r>=10.85) colour=WHITE;
+            else if(r>=10.1) colour=PALE;
+            else if(diagonal<=1 && r>=8.35) colour=WHITE;
+            else if(diagonal<=3 && r>=8.35) colour=GOLD;
+            else if(diagonal<=5 && r>=9.4) colour=AMBER;
             else continue;
             square(out,at.add(x*step,0,z*step),EAST,SOUTH,step,colour,alpha);
         }

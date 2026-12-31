@@ -170,14 +170,8 @@ final class DivineShots {
         for(boolean pin:new boolean[]{true,false}) {
             UiShots.act(mc -> UiShots.server(mc,p->DivineIntegration.previewCombo(p,pin)),14);
             UiShots.act(mc -> mc.options.keyShift.setDown(true),4);
-            UiShots.act(mc -> {
-                if(pin) mc.options.keyUse.setDown(true);
-                else net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
-            },3);
-            UiShots.act(mc -> {
-                mc.options.keyUse.setDown(!pin);
-                if(pin) net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
-            },4);
+            UiShots.act(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey()),6);
+            UiShots.act(mc -> mc.options.keyUse.setDown(true),4);
             UiShots.step(pin?"honored_groundseal":"honored_skytether",mc -> {
                 mc.options.keyUse.setDown(false);
                 mc.options.keyShift.setDown(false);
