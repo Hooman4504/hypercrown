@@ -88,7 +88,7 @@ public final class Honored {
         BlockPos a = WeaponQuestData.get(server).altar();
         if (a==null || !(server.overworld().getBlockEntity(a) instanceof ForgingAltarBlockEntity altar)
                 || altar.busy()) return "altar";
-        if (!a.closerThan(p.blockPosition(),5) && !CrownSpawn.atUpper(p,a)) return "approach";
+        if (!a.closerThan(p.blockPosition(),5) && !CrownSpawn.atUpper(p,a) && !(AltarRuin.stands(p.serverLevel(),a) && AltarRuin.atHeart(p,a))) return "approach";
         for (int y=1;y<=7;y++) if (!server.overworld().isEmptyBlock(a.above(y))) return "altar";
         p.closeContainer();
         p.stopUsingItem();

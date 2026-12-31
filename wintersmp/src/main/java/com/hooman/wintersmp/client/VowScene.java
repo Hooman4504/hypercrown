@@ -159,6 +159,15 @@ public final class VowScene {
             if(mine()) speak();
         } else if(is(BROKEN)) broken();
         move();
+        if(is(KEPT) && ended>=GIVEN || is(BROKEN) && ended>=MERGED) return;
+        for(int i=0;i<7;i++) {
+            if(age<PART+i*3) continue;
+            Vec3 point=path[i][0];
+            if(point.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition())<.25) continue;
+            int gold=DivineScene.VOICES[i];
+            DivineScene.star(point,gold,.85f,7);
+            DivineScene.glint(point,gold,(float)(.68+.35*talk[i]));
+        }
     }
 
     /** Counts as the server does, so the lights close in with it. */
@@ -383,54 +392,9 @@ public final class VowScene {
             DivineLight.disc(out,gem,left,up,.95+.06*Math.sin(t*.09)+.25*close,DivineLight.mix(0xffe9b8,hue,close),(.2+.12*close)*Math.min(1,t/40));
         }
 
-        double gone=is(KEPT)?DivineLight.smooth((end-GIVEN+8)/10):is(BROKEN)?DivineLight.smooth((end-MERGED+2)/8):0;
-        double loudest=0;
-        for(double one:talk) loudest=Math.max(loudest,one);
-        for(int i=0;i<7;i++) {
-            int color=COUNCIL[i].color;
-            Vec3 here=at(i,0,partial).subtract(eye);
-            // Not in the face of someone standing in its way.
-            double shine=Math.clamp((t-PART-i*3)/8,0,1)*(1-gone)*Math.clamp((here.length()-.4)/.8,0,1);
-            if(shine<=0) continue;
-            double loud=talk[i], quiet=1-.3*(1-loud)*loudest;
-            double k=1+.7*loud+.55*u+.25*beat*u+.06*Math.sin(t*.13+i)+loud*.12*Math.sin(t*.8);
-            for(int j=0;j<TRAIL-2;j++) {
-                Vec3 a=at(i,j,partial).subtract(eye), b=at(i,j+1,partial).subtract(eye), way=a.subtract(b);
-                if(way.lengthSqr()<1e-6) continue;
-                Vec3 side=way.cross(a).normalize();
-                double f=1-j/(double)(TRAIL-2), g=1-(j+1)/(double)(TRAIL-2);
-                DivineLight.ribbon(out,a,b,side.scale(.09*k*f),side.scale(.09*k*g),color,color,.75*f*shine*quiet,.75*g*shine*quiet);
-            }
-            double pull=is(HELD)?.5*close:there?end<HUSH?.55+.45*u:1-DivineLight.smooth((end-HUSH)/6):0;
-            if(pull>.02) stream(out,gem,here,t,i,hue,color,Math.min(1,1.5*pull)*shine,.06+.06*u);
-            if(loud>.02) {
-                Vec3 side=gem.subtract(here).cross(here).normalize().scale(.045);
-                DivineLight.ribbon(out,here,gem,side,side.scale(.4),color,color,.6*loud*shine,.15*loud*shine);
-            }
-            DivineLight.disc(out,here,left,up,.36*k,color,.5*shine*quiet);
-            DivineLight.disc(out,here,left,up,.13*k,DivineLight.mix(color,0xffffff,.45),.95*shine*quiet);
-            DivineLight.disc(out,here,left,up,.055*k,0xffffff,shine);
-        }
         // In front of the gem itself, so its light covers it.
         if(there && is(BROKEN)) unstable(out,gem.subtract(gem.normalize().scale(.4)),left,up,end,u,beat,hue,hot);
         if(is(BROKEN)) blast(out,center,left,up,end,hue,hot);
-    }
-
-    /** Power drawn out of the gem to one of them, wound round by the way they go. */
-    private static void stream(VertexConsumer out,Vec3 gem,Vec3 to,double t,int i,int from,int color,double alpha,double wide) {
-        int n=12;
-        Vec3 way=to.subtract(gem), across=new Vec3(-way.z,0,way.x);
-        Vec3 last=gem;
-        for(int k=1;k<=n;k++) {
-            double s=k/(double)n, before=(k-1)/(double)n;
-            Vec3 point=gem.add(way.scale(s)).add(across.scale(-.55*Math.sin(Math.PI*s))).add(0,.07*Math.sin(s*9-t*.5+i)*Math.sin(Math.PI*s),0);
-            Vec3 side=point.subtract(last).cross(point);
-            if(side.lengthSqr()<1e-10) continue;
-            side=side.normalize().scale(wide);
-            double a=.45+.55*Math.sin(before*7-t*.95+i*1.7), b=.45+.55*Math.sin(s*7-t*.95+i*1.7);
-            DivineLight.ribbon(out,last,point,side,side,DivineLight.mix(from,color,before),DivineLight.mix(from,color,s),Math.max(0,a)*alpha,Math.max(0,b)*alpha);
-            last=point;
-        }
     }
 
     /** A gem that can't hold what is left in it: light through its cracks, and sparks that leap from it. */

@@ -38,7 +38,7 @@ final class DivineData extends SavedData {
     FallenRelics fallen;
     boolean localWood;
     boolean courtRestyled;
-    BlockPos shrine, altar;
+    BlockPos shrine, altar, ruin;
     final Map<UUID, Entry> quests = new HashMap<>();
     final Map<UUID, ItemStack> returns = new HashMap<>();
     final Map<UUID,UUID> rewards = new HashMap<>();
@@ -122,6 +122,7 @@ final class DivineData extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         if (shrine != null) tag.putLong("shrine",shrine.asLong());
+        if(ruin!=null) tag.putLong("ruin",ruin.asLong());
         if (altar != null) tag.putLong("altar",altar.asLong());
         if (chosen != null) tag.putUUID("chosen",chosen);
         if (previousHolder != null) tag.putUUID("previousHolder",previousHolder);
@@ -191,6 +192,7 @@ final class DivineData extends SavedData {
         d.localWood=tag.getBoolean("localWood");
         d.fallen=FallenRelics.load(tag);
         if (tag.contains("shrine")) d.shrine = BlockPos.of(tag.getLong("shrine"));
+        if(tag.contains("ruin")) d.ruin=BlockPos.of(tag.getLong("ruin"));
         if (tag.contains("altar")) d.altar = BlockPos.of(tag.getLong("altar"));
         if (tag.hasUUID("chosen")) d.chosen = tag.getUUID("chosen");
         if (tag.hasUUID("previousHolder")) d.previousHolder = tag.getUUID("previousHolder");

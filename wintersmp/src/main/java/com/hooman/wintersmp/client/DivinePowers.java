@@ -93,6 +93,7 @@ public final class DivinePowers {
         double aim=to.lengthSqr()<.01?1:p.getLookAngle().dot(to.normalize());
         dimmer=dim;
         dim+=((speaking?1:1-.72*DivineLight.smooth((aim-.93)/.06))-dim)*.15;
+        body(at,age,fade*dim*VowScene.whole(0),size);
         if(age%9==0 && fade>.5 && VowScene.whole(0)>.5) spark(mc);
     }
 
@@ -170,38 +171,16 @@ public final class DivinePowers {
 
     // ------------------------------------------------------------------ looks
 
-    @SubscribeEvent public static void draw(RenderLevelStageEvent event) {
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL || at==null) return;
-        float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        var camera=event.getCamera();
-        Vec3 eye=camera.getPosition(), left=new Vec3(camera.getLeftVector()), up=new Vec3(camera.getUpVector());
-        Vec3 pos=was.lerp(at,partial).subtract(eye);
-        double shine=Mth.lerp(partial,faded,fade)*Mth.lerp(partial,dimmer,dim)*VowScene.whole(partial), voice=Mth.lerp(partial,louder,loud), scale=Mth.lerp(partial,sized,size);
-        if(shine<.01) return;
-        double t=age+partial;
-        DivineLight.paint(event,out->{
-            int i=0;
-            for(Vec3 old:tail) {
-                double k=1-(++i)/(double)(TAIL+1);
-                DivineLight.disc(out,old.subtract(eye),left,up,.3*k*scale,DivineLight.mix(WARM,VOICES[(age-i>>2)%7],.5),.13*k*shine);
-            }
-            body(out,pos,left,up,t,shine,voice,scale,Mth.lerp(partial,forwards,forward));
-        });
-    }
-
-    /** {@code alone} is how far one of them has come forward: its light leaves the others, and theirs takes its colour. */
-    static void body(VertexConsumer out,Vec3 pos,Vec3 left,Vec3 up,double t,double shine,double voice,double scale,double alone) {
-        double core=scale*(.29+.05*voice);
-        DivineLight.disc(out,pos,left,up,core*2,WARM,.24*shine);
-        DivineLight.star(out,pos,left,up,0,core,WHITE,shine);
+    static void body(Vec3 pos,double age,double shine,double scale) {
+        if(shine<.04) return;
+        float strength=(float)(Math.sqrt(shine)*scale);
+        DivineScene.glint(pos,WHITE,1.3f*strength);
         for(int i=0;i<7;i++) {
-            for(int j=0;j<7;j++) {
-                double age=t-j*1.4, angle=i*2*Math.PI/7+age*.021;
-                double r=(1.68+.19*Math.sin(i*3.1+age*.047))*scale;
-                Vec3 mote=pos.add(Math.cos(angle)*r,Math.sin(angle*1.9+i)*.76*scale,Math.sin(angle)*r);
-                if(j==0) DivineLight.star(out,mote,left,up,0,.14*scale,VOICES[i],shine);
-                else DivineLight.disc(out,mote,left,up,.065*scale,VOICES[i],shine*(7-j)/9);
-            }
+            double a=i*2*Math.PI/7+age*.021;
+            double r=(1.68+.19*Math.sin(i*3.1+age*.047))*scale;
+            var mote=pos.add(Math.cos(a)*r,Math.sin(a*1.9+i)*.76*scale,Math.sin(a)*r);
+            DivineScene.star(mote,VOICES[i],strength*.9f,7);
+            DivineScene.glint(mote,VOICES[i],strength*.73f);
         }
     }
 }

@@ -20,6 +20,7 @@ public final class WinterSmp {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public WinterSmp(IEventBus modBus, ModContainer container) {
+        com.hooman.wintersmp.honored.AltarRuin.protect();
         WinterRegistries.register(modBus);
         com.hooman.hypercrown.event.CrownContest.excludeRole(com.hooman.wintersmp.honored.Honored::excluded);
         modBus.addListener(WinterNetwork::register);

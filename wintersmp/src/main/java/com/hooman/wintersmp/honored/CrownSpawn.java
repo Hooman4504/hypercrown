@@ -70,12 +70,6 @@ public final class CrownSpawn {
             }
             return;
         }
-        if(data.altarPlaced() || !ForgingQuests.enabled()) return;
-        ServerLevel level=server.overworld();
-        level.getChunkAt(BlockPos.ZERO);
-        BlockPos floor=surface(level,BlockPos.ZERO);
-        int height=Math.min(floor.getY(),level.getMaxBuildHeight()-39);
-        build(level,new BlockPos(0,height,0));
     }
 
     static String wood(String biome) {

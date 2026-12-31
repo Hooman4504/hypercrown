@@ -62,6 +62,7 @@ public final class DivineWatch {
             return;
         }
         age++;
+        DivinePowers.body(at.add(Math.sin(age*.021)*1.6,Math.sin(age*.047)*.7,Math.cos(age*.017)*1.6),age,light*FAINT,SIZE);
         Vec3 to=at.subtract(p.getEyePosition());
         double far=to.length();
         if(far>FARTHEST*2) { at=null; light=before=0; return; } // A teleport, or another dimension.
@@ -91,13 +92,4 @@ public final class DivineWatch {
         return null;
     }
 
-    @SubscribeEvent public static void draw(RenderLevelStageEvent event) {
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL || at==null) return;
-        float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        double shine=DivineLight.smooth(Mth.lerp(partial,before,light))*FAINT, t=age+partial;
-        if(shine<.01) return;
-        var camera=event.getCamera();
-        Vec3 pos=at.add(Math.sin(t*.021)*1.6,Math.sin(t*.047)*.7,Math.cos(t*.017)*1.6).subtract(camera.getPosition());
-        DivineLight.paint(event,out->DivinePowers.body(out,pos,new Vec3(camera.getLeftVector()),new Vec3(camera.getUpVector()),t,shine,0,SIZE,0));
-    }
 }

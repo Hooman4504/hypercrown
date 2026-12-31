@@ -57,7 +57,7 @@ public final class DivineScene {
         double u=Math.clamp(x,0,1);
         return u*u*(3-2*u);
     }
-    private static void star(Vec3 p,int color,float size,int life) {
+    static void star(Vec3 p,int color,float size,int life) {
         var fx=Minecraft.getInstance().particleEngine.createParticle(ParticleTypes.END_ROD,p.x,p.y,p.z,0,0,0);
         if (fx==null) return;
         fx.setColor((color>>16)/255f,((color>>8)&255)/255f,(color&255)/255f);
@@ -65,7 +65,7 @@ public final class DivineScene {
         fx.setParticleSpeed(0,0,0);
         fx.setLifetime(life);
     }
-    private static void glint(Vec3 p,int hue,float strength) {
+    static void glint(Vec3 p,int hue,float strength) {
         star(p,hue,2.6f*strength,5);
         for(int i=-3;i<=3;i++) {
             float size=strength*(1.3f-.23f*Math.abs(i));

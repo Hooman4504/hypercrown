@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.48
+
+- New worlds use the ruined rotunda and its underground chamber from Vexius. Existing altar locations are preserved.
+- The Divine Powers use vanilla gold and white end-rod particles at the shrine, during the vow and in distant appearances.
+
 ## 0.2.0-honored.46
 
 - Carry a mace and follow your private star to the distant shrine. Drop your bound gem there. After the prompt, hold Sneak for three seconds or walk away to reclaim it.
