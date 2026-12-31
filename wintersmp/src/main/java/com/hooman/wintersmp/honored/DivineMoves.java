@@ -193,10 +193,12 @@ public final class DivineMoves {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
             // A normal dive stays in flight. Commit to a landing only on a crouched dive.
-            boolean glide=p.isFallFlying() && !(downward && p.isShiftKeyDown());
+            boolean high=downward && p.getY()-end.y>=8;
+            boolean glide=p.isFallFlying() && !(high && p.isShiftKeyDown());
             if(!glide && p.isFallFlying()) p.stopFallFlying();
-            d.slamming=downward && !glide;
-            d.reboundQueued=downward && p.isShiftKeyDown();
+            d.grapplePeak=p.getY();
+            d.slamming=high && !glide;
+            d.reboundQueued=high && p.isShiftKeyDown();
             Vec3 launch=glide ? dir.scale(pullSpeed(distance,d.weakened)) : launch(dir,distance,d.weakened,d.slamming);
             if(!d.weakened && !p.onGround()) {
                 boolean linked=d.landingEnd>p.server.getTickCount() || d.reboundEnd>p.server.getTickCount();
@@ -505,7 +507,8 @@ public final class DivineMoves {
         d.lastGrapplePos=p.position();
         if(!p.onGround()) {
             d.airborne=true;
-            if(!d.slamming && p.isShiftKeyDown() && descending) {
+            d.grapplePeak=Math.max(d.grapplePeak,p.getY());
+            if(d.grapplePeak-p.getY()>=8 && !d.slamming && p.isShiftKeyDown() && descending) {
                 d.slamming=true;
                 p.setDeltaMovement((d.carry==null?Vec3.ZERO:d.carry).add(0,-2.35,0));
                 p.hurtMarked=true;
@@ -517,13 +520,16 @@ public final class DivineMoves {
             d.landingEnd=0;
             boolean bounce=d.reboundQueued || p.isShiftKeyDown();
             d.reboundQueued=false;
+            if(d.grapplePeak-p.getY()<8) {
+                d.slamming=false;
+                return;
+            }
             if(d.slamming || bounce) {
                 DivineRules.slam(p,d);
                 p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),SoundSource.PLAYERS,.62f,.75f);
                 d.slamming=false;
                 // The landing is consumed above. Refund only the charge that created it.
-                if(d.usedSecond) d.secondReady=0;
-                else d.chainReady=0;
+                refund(d,System.currentTimeMillis());
                 status(p,d);
                 if(!bounce) return;
                 d.bouncing=false;
@@ -581,6 +587,24 @@ public final class DivineMoves {
         if(a<0 || b>0 || a-b<1e-6) return null;
         Vec3 point=start.lerp(end,a/(a-b));
         return point.distanceToSqr(center)<=DivineFx.WARD_RADIUS*DivineFx.WARD_RADIUS?point:null;
+    }
+
+    static void refund(DivineData d,long now) {
+        long ready=d.usedSecond?d.secondReady:d.chainReady;
+        if(ready<=now || Math.min(d.refundA,d.refundB)>now) return;
+        long until=now+1000L*chainSeconds(d);
+        if(d.refundA<=now) d.refundA=until;
+        else d.refundB=until;
+        if(d.usedSecond) d.secondReady=0;
+        else d.chainReady=0;
+        d.setDirty();
+    }
+
+    public static void strikeWard(ServerPlayer p) {
+        var d=DivineData.get(p.server);
+        if(!equipped(p,d)) return;
+        Vec3 eye=p.getEyePosition();
+        boost(p,d,eye,eye.add(p.getLookAngle().scale(3)));
     }
 
     private static boolean canBoost(ServerPlayer p,DivineData d) {

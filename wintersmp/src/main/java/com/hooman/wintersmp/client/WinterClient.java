@@ -82,6 +82,13 @@ public final class WinterClient {
             if (!attackHeld) {
                 // Vanilla also sends this event every tick while mining. Never turn an
                 // existing swing into a parry when Shift goes down or the ward recharges.
+                if (!mining && linkTicks>0) {
+                    PacketDistributor.sendToServer(new DivineMove(false));
+                    attackHeld=true;
+                    event.setCanceled(true);
+                    event.setSwingHand(false);
+                    return;
+                }
                 if (mining || !crouch || !DivineHud.wardReady()) {
                     mining = true;
                     return;

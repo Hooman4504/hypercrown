@@ -204,6 +204,7 @@ public final class DivineIntegration {
         d.nextInput=0;
         DivineMoves.cast(p,false);
         if(d.chainReady==0 || p.getDeltaMovement().z<=0) throw new IllegalStateException("No terrain grapple");
+        d.grapplePeak=p.getY()+8;
         d.airborne=true;
         p.setOnGround(true);
         p.setShiftKeyDown(true);

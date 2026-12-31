@@ -68,6 +68,8 @@ final class DivineData extends SavedData {
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> anchorLevel;
     int linkDue;
     double linkDistance;
+    double grapplePeak;
+    long refundA,refundB;
     int wardEnd, landingEnd, nextInput;
     int reboundEnd;
     boolean bouncing;

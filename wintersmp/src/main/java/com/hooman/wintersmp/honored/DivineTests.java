@@ -685,6 +685,9 @@ public final class DivineTests {
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new ItemStack(Items.ELYTRA));
         var floor=h.absolutePos(new BlockPos(1,1,1));
         p.serverLevel().setBlockAndUpdate(floor,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        // The test enclosure's barrier ceiling otherwise intercepts the downward cast.
+        for(int dy=1;dy<=12;dy++) p.serverLevel().setBlockAndUpdate(floor.above(dy),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         p.moveTo(floor.getX()+.5,floor.getY()+10,floor.getZ()+.5,0,90);
         p.setOnGround(false);
         p.startFallFlying();
@@ -704,6 +707,7 @@ public final class DivineTests {
         d.chainReady=d.nextInput=0;
         DivineMoves.cast(p,false,d);
         h.assertTrue(!p.isFallFlying() && d.slamming && d.reboundQueued,"crouched dive queues rebound");
+        p.setPos(p.getX(),floor.getY()+1,p.getZ());
         p.setOnGround(true);
         DivineMoves.tick(p,d);
         h.assertTrue(p.getDeltaMovement().y>1.7,"dive rebounds on landing");
@@ -828,6 +832,13 @@ public final class DivineTests {
         h.assertTrue(DivineMoves.equipped(p,d),"bound offhand");
         p.setOnGround(true);
         p.setShiftKeyDown(false);
+        d.grapplePeak=p.getY()+1.25;
+        d.slamming=d.airborne=d.reboundQueued=true;
+        d.landingEnd=p.server.getTickCount()+10;
+        d.chainReady=System.currentTimeMillis()+10000;
+        DivineMoves.tick(p,d);
+        h.assertTrue(d.reboundEnd==0 && d.chainReady>0 && !d.slamming,"short jump cannot rebound or refund");
+        d.grapplePeak=p.getY()+8;
         d.slamming=d.airborne=true;
         d.landingEnd=p.server.getTickCount()+10;
         d.chainReady=System.currentTimeMillis()+10000;
@@ -836,9 +847,12 @@ public final class DivineTests {
                 && d.chainReady==0,"standing slam refunds without a bounce");
         var floor=h.absolutePos(new BlockPos(1,1,1));
         p.serverLevel().setBlockAndUpdate(floor,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        // The test enclosure's barrier ceiling otherwise intercepts the downward cast.
+        for(int dy=1;dy<=12;dy++) p.serverLevel().setBlockAndUpdate(floor.above(dy),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
 
         for(int i=0;i<2;i++) {
-            p.moveTo(floor.getX()+.5,floor.getY()+1.25,floor.getZ()+.5,0,90);
+            p.moveTo(floor.getX()+.5,floor.getY()+9,floor.getZ()+.5,0,90);
             p.setOnGround(false);
             p.setShiftKeyDown(true);
             long first=System.currentTimeMillis()+8000;
@@ -847,11 +861,12 @@ public final class DivineTests {
             DivineMoves.cast(p,false,d);
             h.assertTrue(d.secondReady>0 && d.reboundQueued,"downward Shift cast queues rebound "+i);
             p.setShiftKeyDown(false);
+            p.setPos(p.getX(),floor.getY()+1,p.getZ());
             p.setOnGround(true);
             p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
             DivineMoves.tick(p,d);
             h.assertTrue(!d.reboundQueued && p.getDeltaMovement().y>1.7 && p.getDeltaMovement().z>0 && p.getDeltaMovement().z<.5,"looking down limits drift");
-            h.assertTrue(d.chainReady==first && d.secondReady==0,"landing refunds only the spent second charge");
+            h.assertTrue(d.chainReady==first && (i==0?d.secondReady==0:d.secondReady>0),"only two refunds per cooldown");
         }
         p.getInventory().setItem(40,Trials.token(new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY)));
         h.assertTrue(!DivineMoves.equipped(p,d),"foreign gem");

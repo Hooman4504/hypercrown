@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.44
+
+- Slam and rebound require an eight-block drop during the grapple. Each of two refunds recharges independently. The slam rim follows nearby solid surfaces.
+- Both rings advance along the cast direction. The smaller ring moves ahead faster. Release attack after casting and left-click through the active ward within three blocks to recoil. Wind charges still work.
+
 ## 0.2.0-honored.43
 
 - Both parry rings grow from the same small circle. The outer ring expands faster. Both fade at full size.

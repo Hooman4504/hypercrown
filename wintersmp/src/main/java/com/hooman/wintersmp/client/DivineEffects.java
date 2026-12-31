@@ -413,14 +413,19 @@ public final class DivineEffects {
                         Vec3 normal=end.subtract(start).normalize();
                         Vec3 across=right(normal);
                         // Follow the outer ring's right edge even when fired on the first tick.
-                        double radius=WARD_RADIUS;
+                        double radius=WARD_RADIUS, gateAge=age;
                         for(var ward:active) {
                             if(ward.fx.kind()==WARD && ward.fx.caster()==c.fx.caster()) {
-                                radius=outerRadius(clock-ward.born+partial);
+                                double elapsed=clock-ward.born+partial;
+                                gateAge=elapsed;
+                                radius=outerRadius(elapsed);
+                                end=end.add(normal.scale(drift(elapsed)));
+
                                 break;
                             }
                         }
                         Vec3 rim=end.subtract(across.scale(radius*7/7.6));
+                        end=end.add(normal.scale(drift(gateAge)*3));
                         thread(out,rim,end,hit,age,alpha,left,up);
                         continue;
                     }
@@ -456,7 +461,7 @@ public final class DivineEffects {
                         }
                     }
                 }
-                case SLAM -> ring(out,start,age,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
+                case SLAM -> ring(out,start,eye,age,new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case BIND -> {
                     var center=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.51,0);
                     for(int k=0;k<3;k++) {
@@ -604,8 +609,13 @@ public final class DivineEffects {
     // Start on one outline, then split radially without moving the common center.
     private static final double OPENING_RADIUS=.16;
 
+    private static double drift(double age) {
+        double t=Math.clamp((age-3)/42,0,1);
+        return .36*t*(2-t);
+    }
+
     private static double outerRadius(double age) {
-        double t=Math.clamp((age-3)/19,0,1);
+        double t=Math.clamp((age-3)/33,0,1);
         return OPENING_RADIUS+(WARD_RADIUS-OPENING_RADIUS)*t*(2-t);
     }
 
@@ -613,13 +623,15 @@ public final class DivineEffects {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double closing=Math.clamp((age-WARD_TICKS+9)/9,0,1);
+        center=center.add(forward.scale(drift(age)));
         double radius=outerRadius(age);
         rim(out,center,across,up,radius,alpha);
         square(out,center.subtract(across.scale(radius*7/7.6)),across,up,radius/7.6,GOLD,alpha);
 
         // Both rings share one stationary center. Only their radii change.
-        double spread=Math.clamp((age-3)/27,0,1);
+        double spread=Math.clamp((age-3)/15,0,1);
         double inner=OPENING_RADIUS+(GATE_RADIUS-OPENING_RADIUS)*spread*spread*(3-2*spread);
+        center=center.add(forward.scale(3*drift(age)));
         if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87));
         if(spread>0) for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
             Vec3 tip=center.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
@@ -793,7 +805,7 @@ public final class DivineEffects {
         return 2.5+2.75*t*(1.35-.35*t);
     }
 
-    private static void ring(VertexConsumer out,Vec3 start,double age,Vec3 left,Vec3 up) {
+    private static void ring(VertexConsumer out,Vec3 start,Vec3 eye,double age,Vec3 left,Vec3 up) {
         // Each glint lifts from the rim at its birth, then drifts independently.
         for(int i=0;i<48;i++) {
             int born=i*17%49;
@@ -805,7 +817,9 @@ public final class DivineEffects {
         }
         if(age>=SLAM_RING_TICKS) return;
         int alpha=(int)(255*Math.min(1,(SLAM_RING_TICKS-age)/3));
-        Vec3 at=start.add(0,.042,0);
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        if(level==null) return;
+        Vec3 at=start.add(eye);
         double step=ringRadius(age)/12.5;
         for(int x=-12;x<=12;x++) for(int z=-12;z<=12;z++) {
             double r=Math.hypot(x,z);
@@ -819,7 +833,12 @@ public final class DivineEffects {
             else if(diagonal<=3 && r>=8.35) colour=GOLD;
             else if(diagonal<=5 && r>=9.4) colour=AMBER;
             else continue;
-            square(out,at.add(x*step,0,z*step),EAST,SOUTH,step,colour,alpha);
+            Vec3 pos=at.add(x*step,0,z*step);
+            var floor=level.clip(new net.minecraft.world.level.ClipContext(pos.add(0,1.05,0),pos.add(0,-2.1,0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            if(floor.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK && floor.getDirection()==net.minecraft.core.Direction.UP)
+                square(out,floor.getLocation().subtract(eye).add(0,.006,0),EAST,SOUTH,step,colour,alpha);
         }
     }
 
