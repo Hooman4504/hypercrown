@@ -602,7 +602,7 @@ public final class DivineEffects {
     }
 
     // Start on one outline, then split radially without moving the common center.
-    private static final double OPENING_RADIUS=1.02;
+    private static final double OPENING_RADIUS=.16;
 
     private static double outerRadius(double age) {
         double t=Math.clamp((age-3)/19,0,1);
@@ -613,13 +613,13 @@ public final class DivineEffects {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double closing=Math.clamp((age-WARD_TICKS+9)/9,0,1);
-        double radius=outerRadius(age)*(1-.85*closing*closing);
+        double radius=outerRadius(age);
         rim(out,center,across,up,radius,alpha);
         square(out,center.subtract(across.scale(radius*7/7.6)),across,up,radius/7.6,GOLD,alpha);
 
         // Both rings share one stationary center. Only their radii change.
         double spread=Math.clamp((age-3)/27,0,1);
-        double inner=(OPENING_RADIUS+(GATE_RADIUS-OPENING_RADIUS)*spread*spread*(3-2*spread))*(1-.75*closing);
+        double inner=OPENING_RADIUS+(GATE_RADIUS-OPENING_RADIUS)*spread*spread*(3-2*spread);
         if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87));
         if(spread>0) for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
             Vec3 tip=center.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));

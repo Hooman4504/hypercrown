@@ -3,6 +3,10 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.43
+
+- Both parry rings grow from the same small circle. The outer ring expands faster. Both fade at full size.
+
 ## 0.2.0-honored.42
 
 - The parry blocks for 1.5 seconds. The rings split from one outline around a fixed center and remain visible for 3.2 seconds including the fade.
