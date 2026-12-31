@@ -1,0 +1,19 @@
+{
+  "criteria": {
+    "material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "wintersmp:resin_clump"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "wintersmp:orange_dye_from_resin"
+    ]
+  }
+}

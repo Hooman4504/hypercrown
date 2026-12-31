@@ -623,7 +623,7 @@ public final class DivineEffects {
         rim(out,center,across,up,radius,alpha);
 
 
-        // Keep the far ring nested even from the caster’s perspective.
+        // Keep the far ring nested even from the casterâ€™s perspective.
         double spread=Math.clamp((age-3)/15,0,1);
         double inner=radius*(.78+.08*spread);
         center=center.add(forward.scale(.8*drift(age)));

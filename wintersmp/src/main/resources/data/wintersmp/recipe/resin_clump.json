@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "result": {
+    "id": "wintersmp:resin_clump",
+    "count": 4
+  },
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:orange_dye"
+    },
+    {
+      "tag": "minecraft:saplings"
+    }
+  ]
+}

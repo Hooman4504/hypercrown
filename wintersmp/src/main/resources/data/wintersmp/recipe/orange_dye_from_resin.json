@@ -1,0 +1,22 @@
+{
+  "category": "misc",
+  "result": {
+    "id": "minecraft:orange_dye",
+    "count": 1
+  },
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "wintersmp:resin_clump"
+    },
+    {
+      "item": "wintersmp:resin_clump"
+    },
+    {
+      "item": "wintersmp:resin_clump"
+    },
+    {
+      "item": "wintersmp:resin_clump"
+    }
+  ]
+}

@@ -237,7 +237,7 @@ final class Trials {
                 case 3 -> "Check your trial book for the sacrifice";
                 default -> "Bring your mace and four fragments to the shrine";
             };
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Trial "+q.trials+"/5 complete · "+next).withColor(0xffd16b),true);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Trial "+q.trials+"/5 complete Â· "+next).withColor(0xffd16b),true);
             p.playNotifySound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
                     net.minecraft.sounds.SoundSource.PLAYERS,.65f,.85f+.15f*q.trials);
         }
