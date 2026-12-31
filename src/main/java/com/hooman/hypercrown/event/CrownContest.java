@@ -290,7 +290,7 @@ public final class CrownContest {
         item.discard();
         claim(player, crown);
         wear(player, crown);
-        player.displayClientMessage(Component.translatable("message.hypercrown.crown.reclaimed").withStyle(ChatFormatting.GOLD), false);
+        player.displayClientMessage(Component.translatable("message.hypercrown.crown.reclaimed").withStyle(ChatFormatting.GOLD), true);
         return true;
     }
 

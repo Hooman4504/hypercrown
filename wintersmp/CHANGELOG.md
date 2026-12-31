@@ -3,6 +3,12 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.45
+
+- Pair with Hypercrown 0.10.1-honored.6 for the mace smash cap, Breach swap fix, updated gem poses and private dialogue.
+- Stronghold library chests can contain lore books. Camera and prize notices use the action bar. Bundles cannot conceal bound gear.
+- Retains Oath 44's Divinitas, quest, spawn, combat, kit and hunt progression in place of the alternate Stage 3 rules from 7385684.
+
 ## 0.2.0-honored.44
 
 - Slam and rebound require an eight-block drop during the grapple. Each of two refunds recharges independently. The slam rim follows nearby solid surfaces.

@@ -276,9 +276,11 @@ final class BotBrain {
 
     void hit(LivingEntity target) {
         // The attribute swap: the hit keeps the sword's speed and damage (its attributes change only next tick) but is
-        // the mace's (Breach, a smash if falling); against a raised shield, the axe's, which disables it.
+        // the mace's (a smash if falling, and Breach); against a raised shield, the axe's, which disables it. With Breach
+        // only on smashes, a mace that wouldn't smash is worth less than the sword, so it keeps the sword.
         if (bot.kit.swaps() && bot.getMainHandItem().getItem() instanceof SwordItem) {
-            int other = target.isBlocking() ? hotbar(s -> s.getItem() instanceof AxeItem) : hotbar(s -> s.getItem() instanceof MaceItem);
+            int other = target.isBlocking() ? hotbar(s -> s.getItem() instanceof AxeItem)
+                    : !com.hooman.hypercrown.config.HypercrownConfig.BREACH_ONLY_ON_SMASH.get() || MaceItem.canSmashAttack(bot) ? hotbar(s -> s.getItem() instanceof MaceItem) : -1;
             if (other >= 0) select(other);
         }
         boolean wasSprinting = bot.isSprinting();

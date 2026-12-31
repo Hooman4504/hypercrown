@@ -12,6 +12,18 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
 
 ## Unreleased
 
+- **A mace smash can't kill a fully armored player from full health.** With all four pieces on (a crown counts as the helmet,
+  an elytra doesn't count as a chestplate), one smash takes at most 80% of your full health, absorption hearts first.
+  `maceSmashCap` sets the share; 1 turns the limit off.
+- **Breach only counts on a mace smash** (a fall of more than 1.5 blocks). Swapping from a sword to a Breach mace on the
+  tick you hit did over double a sword's damage to full netherite on every hit, and skipped the Breach Mace's cooldown.
+  Swaps still work, axe swaps on shields too. `breachOnlyOnSmash = false` brings the old way back.
+- **Gems are held by their left side**, edge forward and centred in the fist, instead of lying flat. In first person
+  they are held as before, a third smaller.
+- **Messages to you alone now appear in one place**, above the hotbar. Each comes in with a click and moves the ones before it
+  up instead of covering them; a cooldown or countdown just changes its number. Several that used to be in chat are there
+  now: questline steps, gems returning or losing quality, artifacts, soul shards, trades. Chat keeps announcements, lists
+  and anything you can click. `clickVolume` in the client settings turns the click down or off.
 - **Fixed: a world from an older version could kick everyone who joined** with "Invalid player data". The Developer
   Workshop's saved copy in the world still listed Crown Nova, which Backblast replaced, and the mod refused to read it.
   Moves that no longer exist are now dropped from it when it loads.
@@ -85,12 +97,11 @@ them still called itself `1.0-SNAPSHOT`. The dates are when each jar was built.
   `/bans admin ban craft ...`. Crafting bans show in amber on the board, with their own announcements, bar and tooltip.
 - **Fixed:** a banned item could still be put into a block that takes items (a flower pot, campfire, lectern, jukebox
   or shelf). A chest or door still opens while holding something banned.
-### 0.10.1-honored.1 test pair
-
-- CrownContest now accepts an optional server role exclusion. Excluded players cannot inherit the crown on a kill,
-  take it from its pedestal, or activate ordinary gem powers. With no role provider, the contest rules are unchanged.
-- Fixed a gem aura shader variable name rejected by the test PC's graphics driver.
-
+- **Gems show their wear**: a worn, cracked or dormant gem's icon has cracks in it, deeper the worse it is.
+- Another mod can close the crown to some players (`CrownContest.excludeRole`): they can't inherit or take it, or use gem
+  powers. Winter SMP does, for the Honored One.
+- Another mod can protect what it builds round the Forging Altar (`AltarProtection.extend`). Winter SMP does, for its ruin.
+- **Fixed**: the gem auras could fail to draw on some graphics drivers (a shader variable was named `half`).
 - **Winter SMP**, the server's own mod, is now built beside Hypercrown from this repository (`wintersmp/`; its own
   changelog is `wintersmp/CHANGELOG.md`). For it, other mods can add cards to the Tracker Tablet's screen, worked out
   for whoever is looking, and hold their own rituals at the Forging Altar (Winter SMP's Final Verdict is one).

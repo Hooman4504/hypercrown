@@ -38,9 +38,36 @@ public final class AltarProtection {
         return entity instanceof Player player && player.isCreative() && player.hasPermissions(2);
     }
 
+    /** What another mod has built round the altar, to be protected with it. */
+    public interface Surroundings {
+        /** Whether this is one of its blocks, for the altar at {@code altar}. */
+        boolean isPart(ServerLevel level, BlockPos altar, BlockPos pos);
+        /** Whether this is where nothing may be placed. */
+        boolean inZone(ServerLevel level, BlockPos altar, BlockPos pos);
+    }
+
+    private static final java.util.List<Surroundings> SURROUNDINGS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Protects what another mod builds round the altar as the altar is (but its blocks may be used). Call during setup. */
+    public static void extend(Surroundings surroundings) {
+        SURROUNDINGS.add(surroundings);
+    }
+
+    private static boolean part(LevelAccessor level, BlockPos altar, BlockPos pos) {
+        if (AltarStructure.isPart(altar, pos)) return true;
+        for (Surroundings s : SURROUNDINGS) if (s.isPart((ServerLevel) level, altar, pos)) return true;
+        return false;
+    }
+
+    private static boolean zone(LevelAccessor level, BlockPos altar, BlockPos pos) {
+        if (AltarStructure.inZone(altar, pos)) return true;
+        for (Surroundings s : SURROUNDINGS) if (s.inZone((ServerLevel) level, altar, pos)) return true;
+        return false;
+    }
+
     public static boolean protects(@Nullable LevelAccessor level, BlockPos pos) {
         BlockPos altar = altar(level);
-        return altar != null && AltarStructure.isPart(altar, pos);
+        return altar != null && part(level, altar, pos);
     }
 
     @SubscribeEvent
@@ -51,13 +78,13 @@ public final class AltarProtection {
     @SubscribeEvent
     public static void onPlace(BlockEvent.EntityPlaceEvent event) {
         BlockPos altar = altar(event.getLevel());
-        if (altar != null && AltarStructure.inZone(altar, event.getPos()) && !exempt(event.getEntity())) event.setCanceled(true);
+        if (altar != null && zone(event.getLevel(), altar, event.getPos()) && !exempt(event.getEntity())) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onExplosion(ExplosionEvent.Detonate event) {
         BlockPos altar = altar(event.getLevel());
-        if (altar != null) event.getAffectedBlocks().removeIf(pos -> AltarStructure.isPart(altar, pos));
+        if (altar != null) event.getAffectedBlocks().removeIf(pos -> part(event.getLevel(), altar, pos));
     }
 
     @SubscribeEvent
@@ -67,13 +94,13 @@ public final class AltarProtection {
         PistonStructureResolver resolver = event.getStructureHelper();
         if (resolver == null || !resolver.resolve()) return;
         for (BlockPos pos : resolver.getToPush()) {
-            if (AltarStructure.isPart(altar, pos) || AltarStructure.inZone(altar, pos.relative(resolver.getPushDirection()))) {
+            if (part(event.getLevel(), altar, pos) || zone(event.getLevel(), altar, pos.relative(resolver.getPushDirection()))) {
                 event.setCanceled(true);
                 return;
             }
         }
         for (BlockPos pos : resolver.getToDestroy()) {
-            if (AltarStructure.isPart(altar, pos)) {
+            if (part(event.getLevel(), altar, pos)) {
                 event.setCanceled(true);
                 return;
             }
@@ -95,7 +122,7 @@ public final class AltarProtection {
         boolean part = AltarStructure.isPart(altar, pos) && !pos.equals(altar);
         var held = event.getItemStack().getItem();
         boolean building = (held instanceof BlockItem || held instanceof BucketItem) && event.getFace() != null
-                && AltarStructure.inZone(altar, pos.relative(event.getFace()));
+                && zone(event.getLevel(), altar, pos.relative(event.getFace()));
         if (part || building) event.setCanceled(true);
     }
 }

@@ -22,7 +22,9 @@ public abstract class DivineMenuMixin {
         boolean inventory=slot!=null && slot.container instanceof Inventory;
         boolean swap=type==ClickType.SWAP && (button==40 || button>=0 && button<9)
                 && DivineRules.bound(player.getInventory().getItem(button));
-        if (carried && (!inventory || type==ClickType.QUICK_CRAFT)
+        boolean bundle=slot!=null && (carried && slot.getItem().getItem() instanceof net.minecraft.world.item.BundleItem
+                || target && menu.getCarried().getItem() instanceof net.minecraft.world.item.BundleItem);
+        if (bundle || carried && (!inventory || type==ClickType.QUICK_CRAFT)
                 || target && (type==ClickType.THROW || type==ClickType.QUICK_MOVE && menu!=player.inventoryMenu || type==ClickType.CLONE)
                 || swap && !inventory) {
             ci.cancel();

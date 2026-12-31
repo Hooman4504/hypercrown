@@ -79,12 +79,12 @@ public final class HeldGems {
                     seen.arms[arm.ordinal()] = null;
                     continue;
                 }
-                // As the held item layer places the item in the hand, then the middle of a flat item as held in third person.
+                // As the held item layer places the item in the hand, then the middle of the gem (item/held_gem.json's third person translation).
                 pose.pushPose();
                 getParentModel().translateToHand(arm, pose);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));
-                pose.translate((arm == HumanoidArm.LEFT ? -1 : 1) / 16f, 0.125f + 3 / 16f, -0.625f + 1 / 16f);
+                pose.translate((arm == HumanoidArm.LEFT ? -1 : 1) / 16f, 0.125f - 2 / 16f, -0.625f - 2.2f / 16f);
                 Vector3f at = pose.last().pose().transformPosition(0, 0, 0, new Vector3f());
                 pose.popPose();
                 seen.arms[arm.ordinal()] = camera.add(at.x, at.y, at.z);

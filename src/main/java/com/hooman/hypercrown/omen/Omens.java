@@ -187,7 +187,7 @@ public final class Omens {
                 int count = candidates.size() >= 6 ? 2 : 1;
                 for (ServerPlayer player : candidates.subList(0, Math.min(count, candidates.size()))) {
                     data.mark(player.getUUID(), player.getGameProfile().getName());
-                    player.displayClientMessage(Component.translatable("message.hypercrown.omen.you_are_marked").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
+                    player.displayClientMessage(Component.translatable("message.hypercrown.omen.you_are_marked").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
                 }
             }
             case STARFALL -> starfall(server);

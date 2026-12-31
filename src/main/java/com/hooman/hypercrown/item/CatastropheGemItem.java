@@ -30,7 +30,7 @@ public final class CatastropheGemItem extends Item {
     public CatastropheGemItem(Properties properties, CatastropheGem gem, boolean enhanced) {
         super(itemProperties(properties, gem));
         this.gem = gem;
-        this.enhanced = enhanced && !net.neoforged.fml.ModList.get().isLoaded("wintersmp");
+        this.enhanced = enhanced;
     }
 
     private static Properties itemProperties(Properties properties, CatastropheGem gem) {

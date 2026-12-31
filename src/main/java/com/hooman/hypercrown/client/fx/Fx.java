@@ -6,7 +6,7 @@ import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.CraterProfile;
 
 /** Small math and colour helpers for gem effect painters. */
-final class Fx {
+public final class Fx {
     private Fx() {}
 
     static float clamp01(double v) { return (float) Math.max(0, Math.min(1, v)); }
@@ -39,6 +39,12 @@ final class Fx {
         DeveloperWorkspace.VisualEffect profile = DeveloperToolClient.gemVisualProfile(gem);
         if (profile != null) return rgb(profile.red, profile.green, profile.blue);
         return defaultColor(gem);
+    }
+
+    /** A gem's colour as 0xRRGGBB. */
+    public static int hue(CatastropheGem gem) {
+        float[] c = color(gem);
+        return (int) (Math.min(1, c[0]) * 255) << 16 | (int) (Math.min(1, c[1]) * 255) << 8 | (int) (Math.min(1, c[2]) * 255);
     }
 
     static float[] defaultColor(CatastropheGem gem) {

@@ -93,7 +93,7 @@ public final class Prizes {
         List<ItemStack> owed = data.owed.remove(player.getUUID());
         if (owed == null) return;
         data.setDirty();
-        player.sendSystemMessage(Component.translatable("message.wintersmp.prize_owed").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.translatable("message.wintersmp.prize_owed").withStyle(ChatFormatting.GOLD),true);
         for (ItemStack stack : owed) give(player, stack);
     }
 }

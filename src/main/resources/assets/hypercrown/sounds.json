@@ -1,4 +1,12 @@
 {
+  "dialogue.click": {
+    "sounds": [
+      {
+        "name": "hypercrown:dialogue_click",
+        "preload": true
+      }
+    ]
+  },
   "missile.flight": {
     "subtitle": "subtitles.hypercrown.missile_flight",
     "sounds": [

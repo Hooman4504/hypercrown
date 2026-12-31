@@ -1,0 +1,108 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.35
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": {
+                    "raw": "The Remnants"
+                  },
+                  "author": "A Remnant",
+                  "resolved": true,
+                  "pages": [
+                    {
+                      "raw": "{\"text\": \"How many realms the Host has made, none can say. Some stood for years. Some were forgotten before their first winter.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"No realm was unmade while it was loved. Each soured from within. The strong grew too strong, and the rest had nothing left to reach for. One by one its people went silent, and the Host’s joy went with them.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"He never looked back upon what he had unmade. And so he never saw what was gathering behind him.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"The Divine Powers are not one voice, but every voice. Every home that was built. Every oath that was broken. Every work that was left unfinished.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"They bear the Host no hatred, and no love. They remember. He does not.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"The Creator took much of their strength, but not all of it. What remains is faint, and older than time. It has not gone silent.\"}"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.35
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": {
+                    "raw": "The Hypercrown"
+                  },
+                  "author": "A Remnant",
+                  "resolved": true,
+                  "pages": [
+                    {
+                      "raw": "{\"text\": \"The Creator had lived in many realms, and had watched each of them end. He did not grieve for what he had built in them. He grieved for all that he never got to.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"He saw that every realm had carried its own ruin from the start. So he resolved to shape one that did not. A perfect realm, in his eyes.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"He pressed the power he had taken into ten gems. So great was it that a single one, set loose, could lay waste to all around it. Thus they were called catastrophes.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"The crown holds no power of its own. Without its gems, it is only metal. But it gave every soul in the realm something to strive for, and that was its purpose.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"He knew that some powers would prove too great. So he gave the people a voice, that together they might cast out what no one should wield.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"The Host has not unmade this realm, nor will he. So the crown must do it in his stead. When one has held it long enough, it shatters, and the struggle begins anew.\"}"
+                    },
+                    {
+                      "raw": "{\"text\": \"Whether this is the realm he sought, not even the Creator can say.\"}"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

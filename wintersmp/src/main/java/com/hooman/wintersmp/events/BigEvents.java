@@ -360,8 +360,13 @@ public final class BigEvents {
     }
 
     public static List<Need> raceList() {
+        return items(WinterConfig.RACE_ITEMS.get());
+    }
+
+    /** A setting's list of "item count" lines; ones that name no item are left out. */
+    public static List<Need> items(List<? extends String> lines) {
         List<Need> list = new ArrayList<>();
-        for (String line : WinterConfig.RACE_ITEMS.get()) {
+        for (String line : lines) {
             String[] parts = line.trim().split("\\s+");
             ResourceLocation id = ResourceLocation.tryParse(parts[0]);
             if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;

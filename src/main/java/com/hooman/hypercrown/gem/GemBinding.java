@@ -131,7 +131,7 @@ public final class GemBinding {
             if (!hasRoom(player)) break;
             ItemStack taken = world.takeReturningGem(player.getUUID(), i);
             if (give(player, taken)) {
-                player.displayClientMessage(Component.translatable("message.hypercrown.gem.returned", taken.getHoverName()).withStyle(ChatFormatting.AQUA), false);
+                player.displayClientMessage(Component.translatable("message.hypercrown.gem.returned", taken.getHoverName()).withStyle(ChatFormatting.AQUA), true);
             } else {
                 world.addReturningGem(player.getUUID(), taken); // no room after all: back to waiting, nothing lost
                 break;
@@ -142,7 +142,7 @@ public final class GemBinding {
         long now = player.getServer().overworld().getGameTime();
         if (left > 0 && player.isAlive() && now - data.gemReturnNotice >= WAITING_NOTICE_TICKS) {
             data.gemReturnNotice = now;
-            player.displayClientMessage(Component.translatable("message.hypercrown.gem.waiting", left).withStyle(ChatFormatting.YELLOW), false);
+            player.displayClientMessage(Component.translatable("message.hypercrown.gem.waiting", left).withStyle(ChatFormatting.YELLOW), true);
         }
         return left;
     }
@@ -234,7 +234,7 @@ public final class GemBinding {
         if (GemQuality.of(stack) == GemQuality.DORMANT) return false;
         GemQuality now = GemQuality.degrade(stack);
         player.displayClientMessage(Component.translatable(now.dormant() ? "message.hypercrown.gem.degraded_dormant" : "message.hypercrown.gem.degraded",
-                stack.getHoverName(), now.label()).withStyle(ChatFormatting.RED), false);
+                stack.getHoverName(), now.label()).withStyle(ChatFormatting.RED), true);
         return true;
     }
 

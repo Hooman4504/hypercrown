@@ -93,7 +93,7 @@ public final class CameraLock {
         // Hypercrown's /cam is a free camera too: its shot is ended, which is no offence.
         if (CineCamera.active() && applies(mc)) {
             CineCamera.stop();
-            mc.player.displayClientMessage(Component.translatable("message.wintersmp.cam_locked").withStyle(ChatFormatting.RED), false);
+            mc.player.displayClientMessage(Component.translatable("message.wintersmp.cam_locked").withStyle(ChatFormatting.RED), true);
             out = false;
         }
         if (!out || mc.player == null) {

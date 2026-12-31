@@ -12,4 +12,8 @@ public interface LivingEntityAccessor {
 
     @Accessor("lastHurt")
     void hypercrown$setLastHurt(float amount);
+
+    /** Ticks since its last swing: a player's attack charge. */
+    @Accessor("attackStrengthTicker")
+    void hypercrown$setAttackStrengthTicker(int ticks);
 }

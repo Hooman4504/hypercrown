@@ -65,7 +65,7 @@ public final class HypercrownJeiPlugin implements IModPlugin {
                 .map(GemGuideCategory.GemGuideRecipe::new).toList());
         registration.addRecipes(CROWN_FORGE, java.util.Arrays.stream(com.hooman.hypercrown.forge.CrownWeaponKind.values())
                 .map(CrownForgeCategory.ForgeRecipe::new).toList());
-        if (!net.neoforged.fml.ModList.get().isLoaded("wintersmp")) registration.addRecipes(CELESTIAL_FOCUSING, java.util.Arrays.stream(CatastropheGem.values())
+        registration.addRecipes(CELESTIAL_FOCUSING, java.util.Arrays.stream(CatastropheGem.values())
                 .map(CelestialFocusingCategory.FocusRecipe::new).toList());
         style(registration);
     }

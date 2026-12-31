@@ -79,11 +79,11 @@ public final class ForgingQuests {
         QuestBook.sync(player, quest);
         if (finished == null) return;
         player.displayClientMessage(Component.translatable("message.hypercrown.quest.step_done",
-                Component.translatable(finished.key(quest.kind))).withStyle(ChatFormatting.GREEN), false);
+                Component.translatable(finished.key(quest.kind))).withStyle(ChatFormatting.GREEN), true);
         if (quest.complete()) {
             player.displayClientMessage(Component.translatable("message.hypercrown.quest.complete", quest.kind.kindName(),
                     quest.kind.gemStack().getHoverName(), new ItemStack(quest.kind.baseWeapon()).getHoverName(),
-                    new ItemStack(quest.kind.catalyst()).getHoverName()).withStyle(ChatFormatting.GOLD), false);
+                    new ItemStack(quest.kind.catalyst()).getHoverName()).withStyle(ChatFormatting.GOLD), true);
             player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1f);
         } else {
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.4f);

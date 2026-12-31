@@ -136,7 +136,7 @@ public final class CrownSeasons {
                 }
         if (!shattered) return;
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.5f, 0.5f);
-        player.displayClientMessage(Component.translatable("message.hypercrown.season.shattered").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        player.displayClientMessage(Component.translatable("message.hypercrown.season.shattered").withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
     /** Sets a Dragon Egg on top of the End's exit portal, unless one is already there. */

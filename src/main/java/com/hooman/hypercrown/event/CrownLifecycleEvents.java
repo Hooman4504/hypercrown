@@ -98,7 +98,7 @@ public final class CrownLifecycleEvents {
             CrownHelper.data(sp).killedDragon = true;
             if (HypercrownConfig.RITUAL_NEEDS_DRAGON_KILL.get())
                 sp.displayClientMessage(Component.translatable("message.hypercrown.boss_credit", dead.getDisplayName())
-                        .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+                        .withStyle(ChatFormatting.LIGHT_PURPLE), true);
         }
     }
 
@@ -211,7 +211,7 @@ public final class CrownLifecycleEvents {
         } else {
             world.recordForge(sp.getUUID(), crownId);
         }
-        sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.awakened").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        sp.displayClientMessage(Component.translatable("message.hypercrown.ritual.awakened").withStyle(ChatFormatting.LIGHT_PURPLE), true);
         com.hooman.hypercrown.ability.ActiveAbilities.award(sp, "awakened");
         ModNetwork.syncTo(sp);
 
@@ -239,7 +239,7 @@ public final class CrownLifecycleEvents {
     }
 
     private static void fail(ServerPlayer sp, Component msg) {
-        sp.displayClientMessage(msg.copy().withStyle(ChatFormatting.RED), false);
+        sp.displayClientMessage(msg.copy().withStyle(ChatFormatting.RED), true);
     }
 
     /** keepOnDeath: pull the crown out of the death drops and return it on respawn. */

@@ -281,6 +281,6 @@ public final class BanEnforcer {
 
     private static void tellOff(ServerPlayer player, Ban ban, ItemStack worn) {
         player.displayClientMessage(Component.literal("⛔ ").append(Component.translatable("ban.hypercrown.taken_off", worn.getHoverName(),
-                BanText.remaining(ban, Bans.now()))).withStyle(ChatFormatting.RED), false);
+                BanText.remaining(ban, Bans.now()))).withStyle(ChatFormatting.RED), true);
     }
 }
