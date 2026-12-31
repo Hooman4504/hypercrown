@@ -352,11 +352,28 @@ public final class DivineTests {
         inv.setItem(40,ItemStack.EMPTY);
         h.assertTrue("mace".equals(Trials.begin(p,d)) && inv.getItem(0)==gem && d.quests.isEmpty(),"failed oath mutated inventory");
         inv.setItem(1,new ItemStack(Items.MACE));
-        h.assertTrue(Trials.begin(p,d)==null && Trials.begin(p,d)!=null,"sapphire oath must commit once");
+        h.assertTrue(Vow.hold(p,d)==null && inv.getItem(0).isEmpty(),"offer held outside hotbar");
+        var pending=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+        h.assertTrue(pending.returns.size()==1 && pending.quests.isEmpty(),"unconfirmed offer recoverable");
+        Vow.left(p,d);
+        h.assertTrue(inv.countItem(gem.getItem())==1 && d.vow==null,"cancel returns exactly one gem");
+        h.assertTrue(Vow.hold(p,d)==null,"second offering after cancellation");
+        p.setShiftKeyDown(true);
+        for(int i=0;i<150;i++) d.vow.tick(p,d);
+        h.assertTrue(d.quests.isEmpty(),"already sneaking must not confirm");
+        p.setShiftKeyDown(false);
+        d.vow.tick(p,d);
+        p.setShiftKeyDown(true);
+        for(int i=0;i<59;i++) d.vow.tick(p,d);
+        h.assertTrue(d.quests.isEmpty(),"wait for all sixty ticks");
+        d.vow.tick(p,d);
+        p.setShiftKeyDown(false);
+        h.assertTrue(d.vow.broken() && d.quests.size()==1 && Vow.hold(p,d)!=null,"sapphire oath commits once");
         var q=d.quests.get(p.getUUID());
         h.assertTrue(!GemDuplicates.verified(p.server,gem),"surrendered copy still usable");
         var saved=DivineData.load(d.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
         var entry=saved.quests.get(p.getUUID());
+        h.assertTrue(saved.returns.isEmpty() && entry.book,"committed sacrifice owes book only");
         h.assertTrue(entry.revealAt==p.server.overworld().getGameTime()+231,"reveal survives restart");
         Honored.reconcile(p,saved);
         Honored.reconcileGem(p,entry,true);
@@ -372,6 +389,12 @@ public final class DivineTests {
         h.assertTrue(inv.getItem(0).is(Items.STONE) && inv.getItem(4).is(Items.SHIELD) && Trials.belongs(inv.getItem(40),entry),"preserve replacement");
         h.assertTrue(q.original.is(gem.getItem()) && inv.countItem(gem.getItem())==0
                 && inv.countItem(WinterRegistries.DIVINITAS.get())==1 && Trials.belongs(inv.getItem(40),q),"sapphire exchanged once");
+        TrialBook.deliver(p,saved,entry);
+        h.assertTrue(entry.book,"full inventory keeps trial book pending");
+        inv.setItem(5,ItemStack.EMPTY);
+        TrialBook.deliver(p,saved,entry);
+        TrialBook.deliver(p,saved,entry);
+        h.assertTrue(!entry.book && TrialBook.carries(p,entry) && inv.countItem(Items.WRITTEN_BOOK)==1,"one trial book after recovery");
         h.succeed();
     }
 

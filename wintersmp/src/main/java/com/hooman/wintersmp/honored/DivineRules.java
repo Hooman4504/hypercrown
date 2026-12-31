@@ -100,6 +100,11 @@ public final class DivineRules {
                 || d.tick>=Manifestation.GATHER && source instanceof ServerPlayer sp && d.host(sp.getUUID())) e.setCanceled(true);
     }
 
+    @SubscribeEvent public static void resetGuide(net.neoforged.neoforge.event.server.ServerStartingEvent e) {
+        Guide.restart();
+        RemoteShrine.restart();
+    }
+
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if(p.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME))==0)
@@ -120,6 +125,8 @@ public final class DivineRules {
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var d=DivineData.get(p.server);
+        Vow.left(p,d);
+        Guide.left(p);
         if (p.getUUID().equals(d.chosen)) {
             d.returnOfferUntil=0;
             d.clearMoves();
@@ -236,6 +243,13 @@ public final class DivineRules {
     }
 
     @SubscribeEvent public static void toss(ItemTossEvent e) {
+        if(e.getPlayer() instanceof ServerPlayer owner && e.getEntity().getItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem
+                && ((com.hooman.hypercrown.mixin.ItemEntityAccessor)e.getEntity()).hypercrown$thrower()!=null) {
+            var state=DivineData.get(owner.server);
+            if(Trials.near(owner,state) && Guide.welcome(owner,state)
+                    && Vow.begin(owner,state,e.getEntity().getItem())==null) e.setCanceled(true);
+            return;
+        }
         if (e.getPlayer() instanceof ServerPlayer p && bound(e.getEntity().getItem())) {
             e.setCanceled(true);
             var item=e.getEntity().getItem();
@@ -352,6 +366,7 @@ public final class DivineRules {
         if (e.getPlayer().level().dimension()==DivineArena.KEY) e.setCanceled(true);
         if(e.getPlayer() instanceof ServerPlayer p && p.level().dimension()==Level.OVERWORLD && !p.hasPermissions(2)) {
             var altar=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar();
+            if(RemoteShrine.part(DivineData.get(p.server),e.getPos())) e.setCanceled(true);
             if(altar!=null && (e.getPos().equals(altar.above(22)) || e.getPos().equals(altar.above(23))
                     || e.getPos().equals(altar.offset(-2,22,0))) && p.level().getBlockState(altar.above(22))
                     .is(net.minecraft.world.level.block.Blocks.LODESTONE)) e.setCanceled(true);

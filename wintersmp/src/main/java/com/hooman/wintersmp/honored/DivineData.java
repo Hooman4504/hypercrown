@@ -16,6 +16,13 @@ import java.util.UUID;
 /** One record per world. Quest identity is independent of both the player's name and the gem item. */
 final class DivineData extends SavedData {
     enum Phase { OPEN, READY, CEREMONY, HUNT, SURVIVED }
+    Vow vow;
+    static final class Star {
+        int left;
+        long again;
+        Star(int left, long again) { this.left=left; this.again=again; }
+    }
+    final Map<UUID,Star> stars=new HashMap<>();
     static final class Entry {
         final UUID run;
         final ItemStack original;
@@ -23,6 +30,7 @@ final class DivineData extends SavedData {
         long revealAt;
         int offeringSlot;
         boolean pendingGem; // Retry if the inventory was full at a safe recovery point.
+        boolean book=true;
         boolean explored;
         Entry(UUID run, ItemStack original) { this.run = run; this.original = original; }
     }
@@ -147,13 +155,24 @@ final class DivineData extends SavedData {
             one.putLong("revealAt",q.revealAt);
             one.putInt("offeringSlot",q.offeringSlot);
             one.putInt("owed",q.owed);
+            one.putBoolean("book",q.book);
             one.putBoolean("explored",q.explored);
             one.put("original",q.original.saveOptional(provider));
             entries.add(one);
         });
         tag.put("entries",entries);
+        var sky=new CompoundTag();
+        stars.forEach((id,star) -> {
+            var one=new CompoundTag();
+            one.putInt("left",star.left);
+            one.putLong("again",star.again);
+            sky.put(id.toString(),one);
+        });
+        tag.put("stars",sky);
         ListTag refunds = new ListTag();
-        returns.forEach((id,stack) -> {
+        var owed=new HashMap<>(returns);
+        if(vow!=null && !vow.broken()) owed.put(vow.owner,vow.gem);
+        owed.forEach((id,stack) -> {
             CompoundTag one = new CompoundTag();
             one.putUUID("id",id);
             one.put("gem",stack.save(provider));
@@ -200,9 +219,12 @@ final class DivineData extends SavedData {
             q.revealAt=one.getLong("revealAt");
             q.offeringSlot=Math.clamp(one.getInt("offeringSlot"),0,8);
             q.owed = one.getInt("owed");
+            q.book=one.getBoolean("book");
             q.explored = one.getBoolean("explored");
             d.quests.put(one.getUUID("id"),q);
         }
+        var sky=tag.getCompound("stars");
+        for (String id : sky.getAllKeys()) d.stars.put(UUID.fromString(id),new Star(sky.getCompound(id).getInt("left"),sky.getCompound(id).getLong("again")));
         for (Tag row : tag.getList("returns",Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag)row;
             ItemStack stack = ItemStack.parseOptional(provider,one.getCompound("gem"));

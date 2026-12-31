@@ -75,6 +75,7 @@ final class DivineDialogue {
 
     private static final net.minecraft.sounds.SoundEvent VOICE=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             com.hooman.wintersmp.WinterSmp.id("divine.voice"));
+    static void voice(DivineTongue.Power by) { oathVoice(); }
     static void oathVoice() {
         Minecraft.getInstance().getSoundManager().play(
                 net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(VOICE,1f,.22f));

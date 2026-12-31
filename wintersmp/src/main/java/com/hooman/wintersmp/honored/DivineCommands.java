@@ -26,7 +26,7 @@ public final class DivineCommands {
                         .then(literal("confirm").executes(c -> {
                             var p=c.getSource().getPlayerOrException();
                             if (!Trials.hasMace(p)) return 0;
-                            return reply(c.getSource(),Trials.begin(p,DivineData.get(p.server)),"stage.0");
+                            return reply(c.getSource(),Vow.hold(p,DivineData.get(p.server)),"vow.ask");
                         })))
                 .then(literal("return").executes(c -> DivineRules.offerReturn(c.getSource().getPlayerOrException())))
                 .then(literal("reclaim").executes(c -> DivineRules.reclaim(c.getSource().getPlayerOrException())))

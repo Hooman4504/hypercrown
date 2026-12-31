@@ -3,6 +3,13 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.46
+
+- Carry a mace and follow your private star to the distant shrine. Drop your bound gem there. After the prompt, hold Sneak for three seconds or walk away to reclaim it.
+- Seven lights converge as the old gem fractures. Their blast shares the existing oath track's Lionheart timing at tick 156. Divinitas appears in the offhand at tick 231 before the gold dome.
+- A written trial book supplements the journal. The race, combat, kit and hunt rules are unchanged. Ongoing tower quests retain their destination.
+- Install alongside Hypercrown 0.10.1-honored.6.
+
 ## 0.2.0-honored.45
 
 - Pair with Hypercrown 0.10.1-honored.6 for the mace smash cap, Breach swap fix, updated gem poses and private dialogue.

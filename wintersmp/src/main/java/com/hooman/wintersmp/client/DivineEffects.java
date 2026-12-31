@@ -379,7 +379,7 @@ public final class DivineEffects {
                 double scale=.68+.22*Math.min(1,age/67);
                 gem(c,age,orbit(c,age,partial).subtract(eye),false,scale*Math.min(1,(age+1)/8),buffers);
                 double shake=Math.max(0,1-Math.min(Math.abs(age-FIRST_CRACK),Math.abs(age-SECOND_CRACK))/4);
-                gem(c,age,focus.add(.056*shake*Math.sin(age*4),.045*Math.sin(age*.12),0),true,
+                if(!VowScene.projecting(c.fx.caster())) gem(c,age,focus.add(.056*shake*Math.sin(age*4),.045*Math.sin(age*.12),0),true,
                         1.05*Math.clamp((age-72)/14,0,1),buffers);
             } else if(age>=FORM && age<OATH_REVEAL) {
                 double scale=Math.min(1,(age-FORM+1)/6)*Math.min(1,(OATH_REVEAL-age)/12);

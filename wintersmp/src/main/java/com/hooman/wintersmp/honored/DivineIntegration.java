@@ -36,8 +36,10 @@ public final class DivineIntegration {
         var d=data(p);
         DivineShrine.find(p.serverLevel(),d);
         var b=d.shrine;
-        if(!b.equals(com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar().above(22)))
-            throw new IllegalStateException("Quest shrine not on tower");
+        if(b==null) {
+            b=com.hooman.hypercrown.quest.WeaponQuestData.get(p.server).altar().above(22);
+            d.shrine=b;
+        }
         var q=new DivineData.Entry(UUID.randomUUID(),ItemStack.EMPTY);
         d.quests.put(p.getUUID(),q);
         p.getInventory().setItem(0,Trials.token(q));

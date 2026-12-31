@@ -44,7 +44,7 @@ public final class CrownSpawn {
             if(world.getBlockState(altar.above(22)).is(Blocks.LODESTONE)
                     && world.getBlockState(altar).getBlock() instanceof ForgingAltarBlock) {
                 var state=DivineData.get(server);
-                DivineShrine.connect(world,state,altar.above(22));
+
                 if(!state.localWood) {
                     adaptCourt(world,altar.below(3),true);
                     state.localWood=true;
@@ -244,8 +244,8 @@ public final class CrownSpawn {
         data.localWood=true;
         data.courtRestyled=true;
         data.setDirty();
-        DivineShrine.connect(level,data,top);
-        WinterSmp.LOGGER.info("Pale Court at {} with upper shrine at {}",altar,top);
+
+        WinterSmp.LOGGER.info("Pale Court at {} with upper inscription at {}",altar,top);
     }
 
     static void arrive(ServerPlayer player) {
@@ -265,7 +265,7 @@ public final class CrownSpawn {
                 "Keepers of the Crown",0,List.of(
                 Filterable.passThrough(Component.literal("Kasen watched two banners rise beneath one Crown. Each swore to end the war. Each reached for the same throne.")),
                 Filterable.passThrough(Component.literal("A mace may draw divine eyes. It promises no throne. A star guides the chosen to a shrine. Five trials measure the bearer.")),
-                Filterable.passThrough(Component.literal("Surrender the old gem to awaken a new power. The shrine beside these pages answers to the chosen. One must walk alone."))),true));
+                Filterable.passThrough(Component.literal("Surrender the old gem to awaken a new power. Follow the star beyond these walls. One must walk alone."))),true));
         return book;
     }
 
@@ -290,7 +290,7 @@ public final class CrownSpawn {
         if(!(pos.equals(altar.above(22)) || pos.equals(altar.above(23))) || !atUpper(p,altar)) return false;
         var d=DivineData.get(p.server);
         if(d.phase==DivineData.Phase.OPEN && d.quests.containsKey(p.getUUID())) {
-            if(p.isShiftKeyDown()) {
+            if(p.isShiftKeyDown() && altar.above(22).equals(d.shrine)) {
                 var error=Trials.offer(p,d);
                 if(error!=null) p.displayClientMessage(Honored.msg(error),true);
             } else Journal.act(p,0);

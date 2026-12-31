@@ -52,11 +52,12 @@ public final class Journal {
                             +(q==null?"":DivineMoves.timers(d)),q==null?"The balance hangs by a thread.":"Offhand + sneak for Haste II and melee pull.",0);
         if (d.phase!=Phase.OPEN) return new JournalPage(5,"The Honored One","The trials have closed.","","",0);
         if(q==null) {
+            if(Vow.by(p,d)) return new JournalPage(-1,"The Oath","When the seven ask, hold Sneak for three seconds. Walk away to recover your gem.","","",0);
             if(!Trials.hasMace(p)) return new JournalPage(-1,"Journal","No entries yet.","","",0);
             boolean gem=p.getMainHandItem().getItem() instanceof com.hooman.hypercrown.item.CatastropheGemItem
                     && com.hooman.hypercrown.gem.GemBinding.ownedBy(p.getMainHandItem(),p);
             return new JournalPage(-1,"The Honored One","Five trials. One chance to stand against the Hypercrown. The first to finish Final Judgement becomes the Honored One.",
-                    count("Carry a mace",1,1)+"\n"+count("Hold bound gem",gem?1:0,1),"Read the inscription by the Forging Altar.",1);
+                    count("Carry a mace",1,1)+"\n"+count("Hold bound gem",gem?1:0,1),"Follow the star. Drop your gem at the shrine, then hold Sneak for three seconds.",1);
         }
         if (p.getUUID().equals(d.fighter)) return new JournalPage(2,"Trial of Strength","Defeat five sentinels, the guardian and the champion. Leaving resets this attempt.",
                 "+Defeated  "+d.kills+"/7\n+Time   "+time(d.arenaDeadline),"Victory returns you to the shrine.",8);
@@ -97,7 +98,7 @@ public final class Journal {
         var view=page(p,d);
         if(action!=0 && action==view.action()) {
             String error=switch(action) {
-                case 1 -> Trials.begin(p,d);
+                case 1 -> Vow.hold(p,d);
                 case 7 -> Honored.start(p,d);
                 case 8 -> { DivineArena.reset(p.server,d,true); yield null; }
                 default -> Trials.offer(p,d);

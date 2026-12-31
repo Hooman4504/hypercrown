@@ -10,7 +10,10 @@ final class DivineShrine {
 
     static void find(ServerLevel level,DivineData d) {
         var altar=WeaponQuestData.get(level.getServer()).altar();
-        if(altar!=null) connect(level,d,altar.above(22));
+        if(altar!=null && altar.above(22).equals(d.shrine) && d.quests.isEmpty() && d.vow==null && d.phase==DivineData.Phase.OPEN) {
+            d.shrine=null;
+            d.setDirty();
+        }
     }
 
     static void connect(ServerLevel level,DivineData d,BlockPos top) {

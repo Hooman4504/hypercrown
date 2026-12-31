@@ -46,7 +46,7 @@ public final class JournalScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(label),b->{
             if (!confirm && (page.action()==1 || page.action()==8)) {
                 confirm=true;
-                b.setMessage(Component.literal(page.action()==1?"Surrender my gem":"Confirm forfeit"));
+                b.setMessage(Component.literal(page.action()==1?"Offer at shrine":"Confirm forfeit"));
                 return;
             }
             onClose();

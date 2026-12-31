@@ -22,6 +22,9 @@ public final class WinterNetwork {
         r.playToServer(CameraLeftPayload.TYPE, CameraLeftPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) FairPlay.cameraLeft(player, p.blocks(), p.with());
         }));
+        r.playToClient(DivineGuide.TYPE, DivineGuide.CODEC, (p, ctx) -> ctx.enqueueWork(() -> com.hooman.wintersmp.client.DivinePowers.receive(p)));
+        r.playToClient(DivineSay.TYPE, DivineSay.CODEC, (p, ctx) -> ctx.enqueueWork(() -> com.hooman.wintersmp.client.DivineVoice.receive(p)));
+        r.playToClient(VowPayload.TYPE, VowPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> com.hooman.wintersmp.client.VowScene.receive(p)));
         r.playToClient(DivineFx.TYPE, DivineFx.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineEffects.receive(p)));
         r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->

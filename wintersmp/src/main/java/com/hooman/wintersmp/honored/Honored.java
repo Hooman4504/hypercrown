@@ -350,6 +350,8 @@ public final class Honored {
         MinecraftServer server=event.getServer();
         DivineData d=DivineData.get(server);
         long now=System.currentTimeMillis();
+        Vow.tick(server,d);
+        if(server.getTickCount()%10==0 && d.shrine==null && Trials.open(d) && !d.stars.isEmpty()) RemoteShrine.search(server.overworld(),d);
         if(d.fallen!=null) d.fallen.tick(server,d);
         if (d.phase==Phase.HUNT && d.fallen==null) {
             var holder=server.getPlayerList().getPlayer(d.chosen);
@@ -447,6 +449,11 @@ public final class Honored {
             if (!p.isAlive()) continue;
             if (p.level().dimension()==DivineArena.KEY && !p.getUUID().equals(d.fighter)) DivineArena.exit(p,d);
             Entry q=d.quests.get(p.getUUID());
+            Guide.tick(p,d,now);
+            if(q!=null && q.revealAt==0 && (d.phase==Phase.OPEN || d.phase==Phase.READY || d.phase==Phase.HUNT)) {
+                if(d.phase==Phase.OPEN) TrialBook.deliver(p,d,q);
+                if(server.getTickCount()%20==0) TrialBook.sync(p,d,q);
+            }
             if (q==null && server.getTickCount()%10==0 && Trials.discover(p,d))
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
                         .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))

@@ -51,15 +51,32 @@ final class Trials {
     }
 
     static String begin(ServerPlayer p, DivineData d) {
+        var gem=p.getMainHandItem();
+        String why=refusal(p,d,gem);
+        if(why!=null) return why;
+        p.getInventory().setItem(p.getInventory().selected,ItemStack.EMPTY);
+        start(p,d,gem);
+        return null;
+    }
+
+    static boolean open(DivineData d) { return d.vow==null && unclaimed(d); }
+    static boolean unclaimed(DivineData d) { return d.phase==Phase.OPEN; }
+
+    static String refusal(ServerPlayer p,DivineData d,ItemStack gem) {
+        if(d.vow!=null) return "busy";
         if (d.shrine == null) return "no_shrine";
         if (d.quests.containsKey(p.getUUID())) return "entered";
         if (d.phase != Phase.OPEN || d.returns.containsKey(p.getUUID())) return "closed";
         if (!p.isAlive() || p.isSpectator() || Combat.inCombat(p) || hasCrown(p)) return "busy";
         if (!hasMace(p)) return "mace";
-        ItemStack gem = p.getMainHandItem();
+
         if (com.hooman.hypercrown.gem.GemQuality.broken(gem)) return "gem";
         if (!(gem.getItem() instanceof CatastropheGemItem) || !GemBinding.ownedBy(gem,p)
                 || !GemDuplicates.verified(p.server,gem) || gem.getCount()!=1) return "gem";
+        return null;
+    }
+
+    static void start(ServerPlayer p,DivineData d,ItemStack gem) {
         GemActivationHandler.cancel(p);
         Entry entry = new Entry(UUID.randomUUID(),gem.copy());
         d.season = CrownWorldData.get(p.server).season();
@@ -70,7 +87,7 @@ final class Trials {
         d.quests.put(p.getUUID(),entry);
         entry.offeringSlot=p.getInventory().selected;
         entry.revealAt=p.server.overworld().getGameTime()+com.hooman.wintersmp.network.DivineFx.OATH_REVEAL;
-        p.getInventory().setItem(entry.offeringSlot,ItemStack.EMPTY);
+
         p.getInventory().setChanged();
         d.setDirty();
         // The client only projects the gems. The server delivers the real token on impact.
@@ -81,9 +98,9 @@ final class Trials {
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
         if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
             center=eye.lerp(hit.getLocation(),.76);
+        if(Vow.by(p,d)) center=net.minecraft.world.phys.Vec3.atCenterOf(d.shrine).add(0,2.1,0);
         com.hooman.wintersmp.network.DivineFx.send(p,com.hooman.wintersmp.network.DivineFx.OATH,
                 eye,center,(Item.getId(gem.getItem()) << 2) | com.hooman.hypercrown.gem.GemQuality.of(gem).tier());
-        return null;
     }
 
     static void reveal(ServerPlayer p,DivineData d,Entry q,long now) {
