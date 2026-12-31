@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.41
+
+- Wind charges hitting your ward dash you directly away from the impact, including horizontal and vertical shots.
+- Restored white stars for the slow synergy chain and pull. The chain starts on the outer ring and resolves even if you switch items or walk away. The hook and suspended anchor keep their gold fittings.
+
 ## 0.2.0-honored.40
 
 - Fixed missing parry controls and cooldown indicators when joining a hunt without a ceremony on the client.

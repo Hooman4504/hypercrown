@@ -58,9 +58,13 @@ public final class DivineMoves {
         return stack.getItem() instanceof DivinityItem && stack.getCount()==1 && Trials.belongs(stack,q);
     }
 
+    private static boolean activeHolder(ServerPlayer p,DivineData d) {
+        return p!=null && p.isAlive() && !p.isRemoved() && !p.isSpectator() && !p.isSleeping()
+                && d.phase==DivineData.Phase.HUNT && d.host(p.getUUID()) && !d.complete(System.currentTimeMillis());
+    }
+
     static boolean equipped(ServerPlayer p,DivineData d) {
-        if(p==null || !p.isAlive() || p.isSpectator() || p.isSleeping() || d.phase!=DivineData.Phase.HUNT
-                || !d.host(p.getUUID()) || d.complete(System.currentTimeMillis())) return false;
+        if(!activeHolder(p,d)) return false;
         var q=d.quests.get(p.getUUID());
         return bound(p.getMainHandItem(),q) || bound(p.getOffhandItem(),q);
     }
@@ -163,7 +167,7 @@ public final class DivineMoves {
                 d.linkDistance=distance;
                 d.landingEnd=0;
                 d.slamming=d.airborne=d.reboundQueued=false;
-                DivineFx.send(p,DivineFx.THREAD,eye,d.wardCenter,target.getId());
+                DivineFx.send(p,DivineFx.THREAD,d.wardCenter.subtract(d.wardNormal.scale(1.5)),d.wardCenter,target.getId());
                 p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.85f,1.05f);
                 return true;
             }
@@ -331,8 +335,7 @@ public final class DivineMoves {
     private static final java.util.Map<LivingEntity,Tether> tethers=new java.util.WeakHashMap<>();
 
     static void bind(ServerPlayer p,DivineData d,LivingEntity target,boolean pin) {
-        if(target.level()!=p.level() || !hostile(p,target) || !p.hasLineOfSight(target)
-                || p.distanceTo(target)>range(d)+3) return;
+        if(!reachableFromWard(p,d,target)) return;
         var point=target.position();
         double height=0;
         if(!pin) {
@@ -473,15 +476,15 @@ public final class DivineMoves {
 
     static void tick(ServerPlayer p,DivineData d) {
         int tick=p.server.getTickCount();
+        if(!activeHolder(p,d)) { d.clearMoves(); return; }
+        // Once fired, the ring owns the shot, including its hand and counter result.
+        if(d.linkDue!=0 && tick>=d.linkDue) finishLink(p,d);
         if(!equipped(p,d)) {
-            // Allow a quick hotbar swap from the gem to the charge shown in the cast.
-            if(d.wardEnd>tick && d.linkDue==0 && canBoost(p,d)) return;
-            d.clearMoves();
+            if(d.linkDue==0 && !canBoost(p,d)) d.clearInputs();
             return;
         }
         anchor(p,d);
         pullCaster(p,d);
-        if(d.linkDue!=0 && tick>=d.linkDue) finishLink(p,d);
         if(tick>=d.wardEnd && d.linkDue==0) {
             d.wardEnd=0;
             d.wardTarget=d.counteredBy=null;
@@ -597,9 +600,10 @@ public final class DivineMoves {
         if(!canBoost(p,d)) return false;
         var hit=crossing(d.wardCenter,d.wardNormal,to,from);
         if(hit==null || !WeaponTrace.clearLine(p.level(),from,hit,p)) return false;
-        var away=p.getEyePosition().subtract(hit).multiply(1,0,1);
-        var recoil=away.scale(.92/Math.max(1,away.length())).add(0,1.38,0);
-        p.setDeltaMovement(recoil.scale(d.weakened?.7:1));
+        // Recoil is radial. Keep pitch, including a downward dash off an overhead ward.
+        var away=p.getEyePosition().subtract(hit);
+        if(away.lengthSqr()<1e-6) away=d.wardNormal.reverse();
+        p.setDeltaMovement(away.normalize().scale(d.weakened?1.75:2.5));
         p.hurtMarked=true;
         p.fallDistance=0;
         d.wardEnd=0;
@@ -623,12 +627,18 @@ public final class DivineMoves {
         }
     }
 
+    private static boolean reachableFromWard(ServerPlayer p,DivineData d,LivingEntity target) {
+        if(target==null || target.level()!=p.level() || target.isRemoved() || target.isPassenger()
+                || !hostile(p,target)) return false;
+        Vec3 source=d.wardCenter==null?p.getEyePosition():d.wardCenter;
+        return source.distanceTo(target.getEyePosition())<=range(d)+3
+                && WeaponTrace.clearLine(p.level(),source,target.getEyePosition(),p);
+    }
+
     private static void finishLink(ServerPlayer p,DivineData d) {
         d.linkDue=0;
         var target=d.wardTarget;
-        if(target==null || target.level()!=p.level() || target.isRemoved() || !hostile(p,target)
-                || target.isPassenger() || p.distanceTo(target)>range(d)+3 || !p.hasLineOfSight(target)
-                || !hitChain(p,target,d.linkDistance,false,false) || !target.isAlive()) {
+        if(!reachableFromWard(p,d,target) || !hitChain(p,target,d.linkDistance,false,false) || !target.isAlive()) {
             d.wardTarget=null;
             return;
         }

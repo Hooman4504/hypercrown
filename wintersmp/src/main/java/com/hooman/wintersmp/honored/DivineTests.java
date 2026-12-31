@@ -510,7 +510,13 @@ public final class DivineTests {
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
         h.assertTrue(d.groundWard && d.linkDue==p.server.getTickCount()+15,"offhand chain also waits for arrival");
+        var fixedRing=d.wardCenter;
+        p.getInventory().setItem(8,p.getInventory().removeItemNoUpdate(40));
+        p.getInventory().setItem(0,new ItemStack(Items.DIAMOND_SWORD));
+        p.moveTo(p.getX()+4,p.getY(),p.getZ()-3,110,0);
         DivineMoves.tick(p,d);
+        h.assertTrue(d.linkDue!=0 && fixedRing.equals(d.wardCenter) && d.groundWard,
+                "moving, turning and swapping to a sword preserves a fired offhand link");
         DivineMoves.tether(pre);
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"no pin in flight");
         d.linkDue=p.server.getTickCount();
@@ -579,9 +585,18 @@ public final class DivineTests {
         var from=d.wardCenter.subtract(d.wardNormal);
         var to=d.wardCenter.add(d.wardNormal);
         h.assertTrue(!DivineMoves.boost(p,d,to,from),"incoming charge cannot self-boost");
-        h.assertTrue(DivineMoves.boost(p,d,from,to) && p.getDeltaMovement().y>1.3
-                && p.getDeltaMovement().z<0 && d.counteredBy==null,"own outgoing charge boosts away without counter credit");
-        h.assertTrue(!DivineMoves.boost(p,d,from,to),"one boost per ward");
+        for(var direction:new net.minecraft.world.phys.Vec3[]{normal,new net.minecraft.world.phys.Vec3(1,-1,1).normalize(),
+                new net.minecraft.world.phys.Vec3(0,-1,0),new net.minecraft.world.phys.Vec3(0,1,0)}) {
+            d.wardNormal=direction;
+            d.wardCenter=p.getEyePosition().add(direction.scale(1.5));
+            d.wardEnd=p.server.getTickCount()+20;
+            from=d.wardCenter.subtract(direction);
+            to=d.wardCenter.add(direction);
+            h.assertTrue(DivineMoves.boost(p,d,from,to) && d.counteredBy==null
+                    && p.getDeltaMovement().distanceToSqr(direction.scale(-2.5))<1e-8,
+                    "reverse dash follows impact pitch and yaw without counter credit");
+            h.assertTrue(!DivineMoves.boost(p,d,from,to),"one boost per ward");
+        }
         d.wardReady=0;
         d.nextInput=0;
         DivineMoves.cast(p,true,d);

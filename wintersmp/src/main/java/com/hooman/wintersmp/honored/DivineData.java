@@ -77,6 +77,11 @@ final class DivineData extends SavedData {
     net.minecraft.world.phys.Vec3 wardCenter,wardNormal;
     net.minecraft.world.phys.Vec3 lastGrapplePos,carry;
     void clearMoves() {
+        moveSession=new Object();
+        clearInputs();
+    }
+    // A hotbar swap ends local movement controls, not a cast already on another entity.
+    void clearInputs() {
         lastGrapplePos=carry=null;
         linkDue=wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=reboundQueued=false;
@@ -84,7 +89,6 @@ final class DivineData extends SavedData {
         groundWard=firstAfterWard=false;
         pullTarget=null;
         pullEnd=0;
-        moveSession=new Object();
         anchorEnd=0;
         anchor=null;
         wardCenter=wardNormal=null;
