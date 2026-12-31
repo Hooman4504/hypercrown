@@ -15,6 +15,7 @@
   ],
   "client": [
     "client.GameRendererMixin",
+    "client.OathCloudMixin",
     "client.MinecraftMixin",
     "client.DivineTrimMixin"
   ],

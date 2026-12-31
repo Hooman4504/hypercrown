@@ -1,5 +1,7 @@
 package com.hooman.wintersmp.honored;
 
+import com.hooman.wintersmp.network.DivineFx;
+
 import com.hooman.hypercrown.event.CrownContest;
 import com.hooman.hypercrown.gem.CatastropheGem;
 import com.hooman.hypercrown.gem.GemDuplicates;
@@ -438,20 +440,65 @@ public final class DivineTests {
         p.moveTo(p.getX(),p.getY()+24,p.getZ(),0,0);
         target.moveTo(p.getX(),p.getY(),p.getZ()+4);
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,p.getInventory().removeItemNoUpdate(40));
-        DivineMoves.cast(p,true,d);
-        DivineMoves.cast(p,false,d);
-        h.assertTrue(d.wardTarget==target && target.getDeltaMovement().y>.5,"main hand launches immediately");
-        for(int clearance=0;clearance<=9;clearance++) {
-            for(int t=0;t<28;t++) {
+        var other=h.spawn(net.minecraft.world.entity.EntityType.HUSK,new BlockPos(1,2,2));
+        other.moveTo(p.getX()+2,p.getY(),p.getZ()+4);
+        var pre=new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target);
+        for(var attacker:new net.minecraft.world.entity.LivingEntity[]{null,other,target}) {
+            d.clearMoves();
+            d.wardReady=d.chainReady=d.secondReady=0;
+            target.invulnerableTime=0;
+            target.setDeltaMovement(0,0,0);
+            float before=target.getHealth();
+            int tick=p.server.getTickCount();
+            DivineMoves.cast(p,true,d);
+            h.assertTrue(d.wardEnd==tick+20,"ward protects for one second");
+            d.wardEnd=tick+1;
+            DivineMoves.cast(p,false,d);
+            h.assertTrue(d.wardTarget==target && d.linkDue==tick+15,"last-tick chain schedules a 15-tick flight");
+            // Simulate the melee/projectile counter recorded during the same ward.
+            d.counteredBy=attacker;
+            d.wardEnd=tick;
+            d.linkDue=tick+1;
+            DivineMoves.tick(p,d);
+            h.assertTrue(d.wardTarget==target && d.counteredBy==attacker && target.getHealth()==before
+                    && target.getDeltaMovement().lengthSqr()<.001,"expired ward retains the pending hit without early damage or movement");
+            d.linkDue=tick;
+            DivineMoves.tick(p,d);
+            h.assertTrue(d.linkDue==0 && target.getHealth()<before,"chain damages on arrival");
+            target.tickCount+=99;
+            if(attacker!=target) {
+                double rise=0;
+                for(double vy=target.getDeltaMovement().y;vy>0;vy=(vy-.08)*.98) rise+=vy;
+                h.assertTrue(Math.abs(rise-10)<.6,"unmatched or missing parry launches about ten blocks under vanilla gravity");
+                target.setDeltaMovement(0,0,0);
+                DivineMoves.tether(pre);
+                h.assertTrue(target.getDeltaMovement().lengthSqr()<.001,"unmatched parry cannot suspend");
+            } else {
+                target.setDeltaMovement(0,0,0);
+                DivineMoves.tether(pre);
+                h.assertTrue(target.getDeltaMovement().y>0,"matching parry still pulls toward the anchor after 99 ticks");
+                target.tickCount++;
+                target.setDeltaMovement(0,0,0);
+                DivineMoves.tether(pre);
+                h.assertTrue(target.getDeltaMovement().lengthSqr()<.001,"suspension ends at exactly 100 ticks");
+            }
+        }
+        other.discard();
+        for(int clearance=0;clearance<=22;clearance++) {
+            for(int t=0;t<DivineFx.HANG_TICKS;t++) {
                 double dip=DivineMoves.sag(t,clearance);
                 h.assertTrue(dip>=0 && dip<=clearance,"swing within available headroom");
             }
         }
-        h.assertTrue(DivineMoves.sag(10,9)>DivineMoves.sag(21,9) &&
-                DivineMoves.sag(21,9)>DivineMoves.sag(16,9),"catch rebounds and settles");
-        h.assertTrue(d.chainReady>0 && d.wardReady>0,"automatic catch spends both abilities");
+        double height=9+DivineMoves.anchorOffset(1.8)+8-.9;
+        double first=DivineMoves.sag(26,height),second=DivineMoves.sag(63,height),last=DivineMoves.sag(99,height);
+        h.assertTrue(first>18 && first>second && second>last && last>13,"three diminishing drops");
+        h.assertTrue(DivineMoves.sag(45,height)>5 && DivineMoves.sag(82,height)>8,
+                "each rebound loses height");
+        h.assertTrue(d.chainReady>0 && d.wardReady>0,"threading spends both abilities");
         DivineMoves.cast(p,false,d);
         h.assertTrue(d.secondReady==0,"ward cannot bypass cooldown twice");
+        DivineMoves.bind(p,d,target,false);
         d.nextInput=0;
         target.invulnerableTime=0;
         DivineMoves.cast(p,false,d);
@@ -462,6 +509,12 @@ public final class DivineTests {
         p.getInventory().setItem(40,p.getInventory().removeItemNoUpdate(p.getInventory().selected));
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
+        h.assertTrue(d.groundWard && d.linkDue==p.server.getTickCount()+15,"offhand chain also waits for arrival");
+        DivineMoves.tick(p,d);
+        DivineMoves.tether(pre);
+        h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0,"no pin in flight");
+        d.linkDue=p.server.getTickCount();
+        DivineMoves.tick(p,d);
         DivineMoves.tether(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(target));
         h.assertTrue(target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)==0,
                 "offhand ward then chain blocks jumps");
@@ -523,6 +576,15 @@ public final class DivineTests {
         d.nextInput=0;
         DivineMoves.cast(p,true,d);
         h.assertTrue(d.wardTarget==null,"a previous chain cannot bind retroactively");
+        var from=d.wardCenter.subtract(d.wardNormal);
+        var to=d.wardCenter.add(d.wardNormal);
+        h.assertTrue(!DivineMoves.boost(p,d,to,from),"incoming charge cannot self-boost");
+        h.assertTrue(DivineMoves.boost(p,d,from,to) && p.getDeltaMovement().y>1.3
+                && p.getDeltaMovement().z<0 && d.counteredBy==null,"own outgoing charge boosts away without counter credit");
+        h.assertTrue(!DivineMoves.boost(p,d,from,to),"one boost per ward");
+        d.wardReady=0;
+        d.nextInput=0;
+        DivineMoves.cast(p,true,d);
         var other=candidate(h,"wind_target");
         other.moveTo(p.getX(),p.getY(),p.getZ()+2);
         d.wardTarget=other;
@@ -543,6 +605,8 @@ public final class DivineTests {
         h.assertTrue(!other.getCooldowns().isOnCooldown(Items.WIND_CHARGE),"unrelated attacker cannot trigger wind lock");
         DivineMoves.resolveWard(p,d,other);
         h.assertTrue(other.getCooldowns().isOnCooldown(Items.WIND_CHARGE),"linked attacker gets wind lock");
+        h.assertTrue(other.getCooldowns().getCooldownPercent(Items.WIND_CHARGE,99)>0
+                && other.getCooldowns().getCooldownPercent(Items.WIND_CHARGE,100)==0,"wind lock lasts five seconds");
         other.getCooldowns().addCooldown(Items.WIND_CHARGE,200);
         DivineMoves.resolveWard(p,d,other);
         h.assertTrue(other.getCooldowns().getCooldownPercent(Items.WIND_CHARGE,120)>0,"longer wind lock preserved");
@@ -712,7 +776,9 @@ public final class DivineTests {
         var origin=net.minecraft.world.phys.Vec3.ZERO;
         h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5),origin)!=null,"front crossing");
         h.assertTrue(DivineMoves.crossing(center,forward,origin,forward.scale(5))==null,"rear passes");
-        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5).add(1.21,0,0),origin.add(1.21,0,0))==null,"outside disk");
+        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5).add(1.5,0,0),origin.add(1.5,0,0))!=null,"three-block disk includes its rim");
+        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5).add(1.1,1.1,0),origin.add(1.1,1.1,0))==null,"disk excludes square corners");
+        h.assertTrue(DivineMoves.crossing(center,forward,forward.scale(5).add(1.51,0,0),origin.add(1.51,0,0))==null,"outside disk");
         double previous=0;
         for(int distance:new int[]{5,8,13,20,30,40,50,56}) {
             var pull=DivineMoves.launch(forward,distance,false,false);

@@ -66,6 +66,8 @@ final class DivineData extends SavedData {
     int anchorEnd;
     net.minecraft.world.phys.Vec3 anchor;
     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> anchorLevel;
+    int linkDue;
+    double linkDistance;
     int wardEnd, landingEnd, nextInput;
     int reboundEnd;
     boolean bouncing;
@@ -76,7 +78,7 @@ final class DivineData extends SavedData {
     net.minecraft.world.phys.Vec3 lastGrapplePos,carry;
     void clearMoves() {
         lastGrapplePos=carry=null;
-        wardEnd=landingEnd=nextInput=reboundEnd=0;
+        linkDue=wardEnd=landingEnd=nextInput=reboundEnd=0;
         airborne=slamming=reboundQueued=false;
         wardTarget=counteredBy=null;
         groundWard=firstAfterWard=false;

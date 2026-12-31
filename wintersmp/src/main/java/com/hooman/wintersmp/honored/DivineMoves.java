@@ -90,7 +90,7 @@ public final class DivineMoves {
             d.groundWard=false;
             d.firstAfterWard=true;
             d.wardReady=now+1000L*wardSeconds(d);
-            d.wardEnd=tick+20;
+            d.wardEnd=tick+DivineFx.WARD_ACTIVE;
             d.wardNormal=p.getLookAngle().normalize();
             d.wardCenter=p.getEyePosition().add(d.wardNormal.scale(1.5));
             DivineFx.send(p,DivineFx.WARD,p.getEyePosition(),d.wardCenter);
@@ -155,19 +155,24 @@ public final class DivineMoves {
             var tether=tethers.get(target);
             boolean combo=tether!=null && tether.owner.equals(p.getUUID()) && target.tickCount<tether.end;
             double distance=eye.distanceTo(end);
+            if(!combo && d.wardEnd>p.server.getTickCount() && d.wardTarget==null
+                    && throughRing(d.wardCenter,d.wardNormal,eye,p.getLookAngle(),distance)) {
+                d.wardTarget=target;
+                d.groundWard=bound(p.getOffhandItem(),d.quests.get(p.getUUID()));
+                d.linkDue=p.server.getTickCount()+DivineFx.GATE_TRAVEL;
+                d.linkDistance=distance;
+                d.landingEnd=0;
+                d.slamming=d.airborne=d.reboundQueued=false;
+                DivineFx.send(p,DivineFx.THREAD,eye,d.wardCenter,target.getId());
+                p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.85f,1.05f);
+                return true;
+            }
             if(hitChain(p,target,distance,combo,combo && tether.pin) && target.isAlive()) {
                 if(combo) {
                     release(target);
                     DivineFx.send(p,DivineFx.UNBIND,target.position(),end,target.getId());
                 }
-                boolean linked=!combo && d.wardEnd>p.server.getTickCount() && d.wardTarget==null
-                        && throughRing(d.wardCenter,d.wardNormal,eye,p.getLookAngle(),distance);
-                if(linked) {
-                    d.wardTarget=target;
-                    d.groundWard=bound(p.getOffhandItem(),d.quests.get(p.getUUID()));
-                    bind(p,d,target,d.groundWard);
-                    if(d.counteredBy==target) resolveWard(p,d,target);
-                } else if(!combo && p.isShiftKeyDown()) {
+                if(!combo && p.isShiftKeyDown()) {
                     reels.remove(target);
                     d.pullTarget=target;
                     d.pullEnd=p.server.getTickCount()+(d.weakened?14:20);
@@ -329,15 +334,20 @@ public final class DivineMoves {
         if(target.level()!=p.level() || !hostile(p,target) || !p.hasLineOfSight(target)
                 || p.distanceTo(target)>range(d)+3) return;
         var point=target.position();
+        double height=0;
         if(!pin) {
-            int rise=0;
-            while(rise<9 && target.level().noCollision(target,target.getBoundingBox().move(0,rise+1,0))) rise++;
-            point=point.add(0,rise,0);
+            // Keep the anchor fixed, with room for the body to pass above it.
+            int clear=0;
+            double goal=9+anchorOffset(target.getBbHeight())+8-target.getBbHeight()*.5;
+            while(clear<goal && target.level().noCollision(target,target.getBoundingBox().move(0,clear+1,0))) clear++;
+            height=Math.min(goal,clear);
+            point=point.add(0,Math.min(9,Math.max(0,clear-4)),0);
         }
         release(target);
         if(pin) reels.put(target,new Reel(p,target.tickCount+34,d.weakened,true,d,d.moveSession));
-        tethers.put(target,new Tether(target.tickCount+(pin?40:28),point,pin,p.getUUID(),point.y-target.getY(),d,d.moveSession));
-        target.setDeltaMovement(0,pin?0:Math.min(1.15,(point.y-target.getY())*.3),0);
+        tethers.put(target,new Tether(target.tickCount+(pin?DivineFx.PIN_TICKS:DivineFx.HANG_TICKS),
+                target.position().add(0,height,0),pin,p.getUUID(),height,d,d.moveSession));
+        target.setDeltaMovement(0,pin?0:Math.min(3.25,height*.32),0);
         target.hurtMarked=true;
         var world=p.serverLevel();
         world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_PLACE,SoundSource.PLAYERS,.85f,pin?.87f:1.18f);
@@ -346,15 +356,28 @@ public final class DivineMoves {
         DivineFx.send(p,pin?DivineFx.SEAL:DivineFx.SKY,d.wardCenter,point,target.getId());
     }
 
-    // Distance below the collision-checked peak. Two progressively smaller swings in the existing window.
+    static double anchorOffset(double height) { return height+1.5+12*.094; }
+
+    // Three diminishing drops over five seconds. The first stretches nearly
+    // to the ground, the last releases into free fall. All stops are relative
+    // to the available clearance so a low ceiling cannot drive a player underground.
+    private static final double[] ROPE_STOPS={0,.92,.27,.80,.44,.68};
     static double sag(int tick,double rise) {
-        double age=Math.max(0,tick-5);
-        double amplitude=Math.min(1.45,rise*.17);
-        return amplitude*(1-Math.exp(-age*.056)*Math.cos(age*Math.PI/5.5));
+        double phase=Math.clamp((tick-8)/18.4,0,5);
+        int i=Math.min(4,(int)phase);
+        double u=.5-.5*Math.cos((phase-i)*Math.PI);
+        return rise*(ROPE_STOPS[i]+(ROPE_STOPS[i+1]-ROPE_STOPS[i])*u);
     }
 
     @SubscribeEvent
     public static void tether(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
+        if(event.getEntity() instanceof net.minecraft.world.entity.projectile.windcharge.WindCharge charge
+                && charge.getOwner() instanceof ServerPlayer owner && !charge.isRemoved()
+                && boost(owner,DivineData.get(owner.server),charge.position(),charge.position().add(charge.getDeltaMovement()))) {
+            charge.discard();
+            event.setCanceled(true);
+            return;
+        }
         if(!(event.getEntity() instanceof LivingEntity target) || !(target.level() instanceof net.minecraft.server.level.ServerLevel world)) return;
         var reel=reels.get(target);
         if(reel!=null) reel(target,reel);
@@ -362,20 +385,20 @@ public final class DivineMoves {
         if(effect==null) return;
         var jump=target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
         var offset=effect.at.subtract(target.position());
-        if(effect.data.moveSession!=effect.session || target.tickCount>=effect.end || (!effect.pin && offset.lengthSqr()>100) || !target.isAlive()
+        if(effect.data.moveSession!=effect.session || target.tickCount>=effect.end || (!effect.pin && (offset.horizontalDistanceSqr()>100 || Math.abs(offset.y)>effect.rise+5)) || !target.isAlive()
                 || target instanceof ServerPlayer player && DivineRules.sanctuary(player)) {
             tethers.remove(target);
             if(jump!=null) jump.removeModifier(PIN);
             return;
         }
         int remaining=effect.end-target.tickCount;
-        int elapsed=(effect.pin?40:28)-remaining;
+        int elapsed=(effect.pin?DivineFx.PIN_TICKS:DivineFx.HANG_TICKS)-remaining;
         if(effect.pin && elapsed==20) {
             world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_BREAK,SoundSource.PLAYERS,.85f,1.25f);
             world.playSound(null,target.blockPosition(),SoundEvents.FISHING_BOBBER_RETRIEVE,SoundSource.PLAYERS,.7f,.9f);
         }
-        if(!effect.pin && (elapsed==5 || elapsed==16))
-            world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_PLACE,SoundSource.PLAYERS,elapsed==5?.62f:.34f,1.1f);
+        if(!effect.pin && (elapsed==8 || elapsed==45 || elapsed==82))
+            world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_PLACE,SoundSource.PLAYERS,elapsed==8?.62f:.34f,1.1f);
         if(elapsed==3 || elapsed==7 || elapsed==12)
             world.playSound(null,target.blockPosition(),SoundEvents.CHAIN_HIT,SoundSource.PLAYERS,.6f-elapsed*.025f,.9f+elapsed*.035f);
         if(effect.pin) {
@@ -384,7 +407,7 @@ public final class DivineMoves {
                         net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         } else {
             double dy=offset.y-sag(elapsed,effect.rise);
-            double vy=Math.clamp(dy*.83,-1.15,2.25);
+            double vy=Math.clamp(dy*.86,-2.2,3.25);
             target.setDeltaMovement(offset.x*.36,vy,offset.z*.36);
             target.hurtMarked=true;
             target.fallDistance=0;
@@ -449,15 +472,21 @@ public final class DivineMoves {
     }
 
     static void tick(ServerPlayer p,DivineData d) {
-        if(!equipped(p,d)) { d.clearMoves(); return; }
         int tick=p.server.getTickCount();
+        if(!equipped(p,d)) {
+            // Allow a quick hotbar swap from the gem to the charge shown in the cast.
+            if(d.wardEnd>tick && d.linkDue==0 && canBoost(p,d)) return;
+            d.clearMoves();
+            return;
+        }
         anchor(p,d);
         pullCaster(p,d);
-        if(tick>=d.wardEnd) {
+        if(d.linkDue!=0 && tick>=d.linkDue) finishLink(p,d);
+        if(tick>=d.wardEnd && d.linkDue==0) {
             d.wardEnd=0;
             d.wardTarget=d.counteredBy=null;
         }
-        else if(d.counteredBy==null) intercept(p,d);
+        else if(tick<d.wardEnd && d.counteredBy==null) intercept(p,d);
         if(tick>=d.landingEnd || p.isPassenger() || p.isFallFlying() || p.isInWater()) {
             d.landingEnd=0;
             d.reboundQueued=false;
@@ -539,7 +568,7 @@ public final class DivineMoves {
         if(facing<=.001) return false;
         double travel=center.subtract(eye).dot(normal)/facing;
         return travel>=0 && travel<=Math.max(distance,1.85)
-                && eye.add(aim.scale(travel)).distanceToSqr(center)<=.58*.58;
+                && eye.add(aim.scale(travel)).distanceToSqr(center)<=DivineFx.GATE_RADIUS*DivineFx.GATE_RADIUS;
     }
 
     // The visible disk stays where it was cast. Clip incoming paths to its front face.
@@ -548,7 +577,40 @@ public final class DivineMoves {
         double a=start.subtract(center).dot(normal), b=end.subtract(center).dot(normal);
         if(a<0 || b>0 || a-b<1e-6) return null;
         Vec3 point=start.lerp(end,a/(a-b));
-        return point.distanceToSqr(center)<=1.2*1.2?point:null;
+        return point.distanceToSqr(center)<=DivineFx.WARD_RADIUS*DivineFx.WARD_RADIUS?point:null;
+    }
+
+    private static boolean canBoost(ServerPlayer p,DivineData d) {
+        if(p==null || !p.isAlive() || p.isSpectator() || p.isPassenger() || p.isSleeping()
+                || d.phase!=DivineData.Phase.HUNT || !d.host(p.getUUID()) || d.complete(System.currentTimeMillis())
+                || d.wardEnd<=p.server.getTickCount() || d.counteredBy!=null || d.wardTarget!=null
+                || d.wardCenter==null || p.distanceToSqr(d.wardCenter)>25) return false;
+        if(equipped(p,d)) return true;
+        var q=d.quests.get(p.getUUID());
+        for(var item:p.getInventory().items) if(bound(item,q)) return true;
+        return false;
+    }
+
+    // The caster's own charge crosses the ward from behind. Consume it once, with
+    // no reflected damage, healing, enemy counter credit or free chain charge.
+    static boolean boost(ServerPlayer p,DivineData d,Vec3 from,Vec3 to) {
+        if(!canBoost(p,d)) return false;
+        var hit=crossing(d.wardCenter,d.wardNormal,to,from);
+        if(hit==null || !WeaponTrace.clearLine(p.level(),from,hit,p)) return false;
+        var away=p.getEyePosition().subtract(hit).multiply(1,0,1);
+        var recoil=away.scale(.92/Math.max(1,away.length())).add(0,1.38,0);
+        p.setDeltaMovement(recoil.scale(d.weakened?.7:1));
+        p.hurtMarked=true;
+        p.fallDistance=0;
+        d.wardEnd=0;
+        d.firstAfterWard=false;
+        d.landingEnd=d.reboundEnd=0;
+        d.pullTarget=null;
+        d.airborne=d.slamming=d.reboundQueued=false;
+        DivineFx.send(p,DivineFx.COUNTER,hit,hit);
+        p.serverLevel().sendParticles(ParticleTypes.GUST,hit.x,hit.y,hit.z,3,.2,.2,.2,0);
+        p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.WIND_CHARGE_BURST.value(),SoundSource.PLAYERS,.85f,1f);
+        return true;
     }
 
     private static void intercept(ServerPlayer p,DivineData d) {
@@ -558,6 +620,26 @@ public final class DivineMoves {
             if(!(shot instanceof net.minecraft.world.entity.projectile.AbstractArrow)
                     && !(shot instanceof net.minecraft.world.entity.projectile.ThrownPotion)) continue;
             if(shot.getOwner() instanceof LivingEntity foe && redirect(shot,foe,p,shot.position().add(shot.getDeltaMovement()))) return;
+        }
+    }
+
+    private static void finishLink(ServerPlayer p,DivineData d) {
+        d.linkDue=0;
+        var target=d.wardTarget;
+        if(target==null || target.level()!=p.level() || target.isRemoved() || !hostile(p,target)
+                || target.isPassenger() || p.distanceTo(target)>range(d)+3 || !p.hasLineOfSight(target)
+                || !hitChain(p,target,d.linkDistance,false,false) || !target.isAlive()) {
+            d.wardTarget=null;
+            return;
+        }
+        if(d.groundWard || d.counteredBy==target) {
+            bind(p,d,target,d.groundWard);
+            if(d.counteredBy==target) resolveWard(p,d,target);
+        } else {
+            release(target);
+            target.setDeltaMovement(0,1.38,0);
+            target.hurtMarked=true;
+            DivineFx.send(p,DivineFx.LINK,d.wardCenter,target.getEyePosition());
         }
     }
 
@@ -583,7 +665,8 @@ public final class DivineMoves {
         // Blocking consumes the defense, not the remaining time to thread a chain.
         if(d.counteredBy!=null) return false;
         d.counteredBy=foe;
-        resolveWard(p,d,foe);
+        if(d.linkDue==0 && d.wardTarget==foe && !d.groundWard) bind(p,d,foe,false);
+        else if(d.linkDue==0) resolveWard(p,d,foe);
         if(foe instanceof ServerPlayer other) Combat.tag(p,other);
         DivineFx.send(p,DivineFx.COUNTER,d.wardCenter,d.wardCenter);
         DivineFx.send(p,DivineFx.LINK,d.wardCenter,foe.getEyePosition());
@@ -627,7 +710,7 @@ public final class DivineMoves {
         Vec3 eye=p.getEyePosition(), source=foe.getEyePosition();
         if(!WeaponTrace.inCone(eye,d.wardNormal,source,75)) return false;
         // A point-blank attack can originate just inside the front of the ward.
-        if(source.distanceToSqr(d.wardCenter)<=1.44) return true;
+        if(source.distanceToSqr(d.wardCenter)<=DivineFx.WARD_RADIUS*DivineFx.WARD_RADIUS) return true;
         return crossing(d.wardCenter,d.wardNormal,source,eye)!=null;
     }
 

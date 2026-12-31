@@ -29,7 +29,7 @@ import java.util.List;
 
 import static com.hooman.wintersmp.network.DivineFx.*;
 
-/** Casts stay in world space. Only the dotted trail faces the observer. */
+/** Casts stay in world space, with camera-facing highlights and pixel art. */
 @EventBusSubscriber(modid=WinterSmp.MODID, value=Dist.CLIENT)
 public final class DivineEffects {
     private DivineEffects() {}
@@ -59,7 +59,7 @@ public final class DivineEffects {
         if(scene!=level) active.clear();
         scene=level;
         Entity target=null;
-        if(fx.kind()==CHAIN && fx.item()>0) target=level.getEntity(fx.item());
+        if((fx.kind()==CHAIN || fx.kind()==THREAD) && fx.item()>0) target=level.getEntity(fx.item());
         if(fx.kind()==SEAL || fx.kind()==SKY || fx.kind()==UNBIND) {
             target=level.getEntity(fx.item());
             if(target==null) return;
@@ -81,10 +81,11 @@ public final class DivineEffects {
             active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
         int duration=switch(fx.kind()) {
             case OATH -> 492;
-            case SEAL -> 40;
-            case SKY -> 28;
+            case SEAL -> PIN_TICKS;
+            case SKY -> HANG_TICKS;
             case CHAIN -> 15;
-            case WARD -> 20;
+            case THREAD -> GATE_TRAVEL+5;
+            case WARD -> WARD_TICKS;
             case COUNTER -> 4;
             case SLAM -> SLAM_RING_TICKS+12;
             case BIND -> 100;
@@ -93,7 +94,7 @@ public final class DivineEffects {
         String sample=switch(fx.kind()) {
             case OATH -> "oath";
             case WARD,COUNTER -> "ward";
-            case CHAIN -> "chain";
+            case CHAIN, THREAD -> "chain";
             case SLAM -> "impact";
             default -> null;
         };
@@ -354,6 +355,16 @@ public final class DivineEffects {
         buffers.endBatch();
     }
 
+    public static boolean goldenSkyActive() {
+        if(scene==null || scene!=Minecraft.getInstance().level) return false;
+        for(var cast:active) {
+            if(cast.fx.kind()!=OATH) continue;
+            long elapsed=clock-cast.born-DOME_START;
+            if(elapsed>=0 && elapsed<GoldenSky.DURATION) return true;
+        }
+        return false;
+    }
+
     @SubscribeEvent public static void draw(RenderLevelStageEvent e) {
         if(active.isEmpty() || e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var mc=Minecraft.getInstance();
@@ -388,35 +399,12 @@ public final class DivineEffects {
                     Vec3 up=new Vec3(e.getCamera().getUpVector());
                     oath(out,start,end,age,alpha,left,up);
                 }
-                case WARD -> {
-                    var caster=scene.getEntity(c.fx.caster());
-                    // Keep the first-person reticle aligned when the caster uncrouches.
-                    if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
-                        double dy=Math.clamp(-start.y,-.36,.36);
-                        start=start.add(0,dy,0);
-                        end=end.add(0,dy,0);
-                    }
-                    ward(out,start,end,age,alpha);
-                }
+                case WARD -> ward(out,start,end,age,alpha);
                 case COUNTER -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
                     glow(out,start,left,up,1.25,alpha/255.);
                 }
-                case SEAL, SKY -> {
-                    Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
-                    Vec3 feet=c.target.getPosition(partial).subtract(eye);
-                    Vec3 socket=start;
-                    var caster=scene.getEntity(c.fx.caster());
-                    if(caster!=null) start=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.3,0);
-                    if(caster==e.getCamera().getEntity() && !e.getCamera().isDetached()) {
-                        boolean southpaw=caster instanceof net.minecraft.world.entity.LivingEntity living &&
-                                living.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
-                        start=new Vec3(e.getCamera().getLookVector()).scale(.66)
-                                .add(left.scale(southpaw?.81:-.81)).add(up.scale(-.17));
-                    }
-                    binding(out,start,socket,feet,c.contact.subtract(eye),c.target.getBbHeight(),age,alpha,c.fx.kind()==SEAL,left,up);
-                }
-                case CHAIN -> {
+                case CHAIN, THREAD, SEAL, SKY -> {
                     var caster=scene.getEntity(c.fx.caster());
                     Vec3 left=new Vec3(e.getCamera().getLeftVector());
                     Vec3 up=new Vec3(e.getCamera().getUpVector());
@@ -433,7 +421,18 @@ public final class DivineEffects {
                         hand=caster.getPosition(partial).subtract(eye).add(0,caster.getEyeHeight()-.37,0)
                                 .add(Vec3.directionFromRotation(0,caster.getYRot()-90).scale(side*.29));
                     }
-                    if(c.target!=null) end=c.target.getPosition(partial).subtract(eye).add(0,c.target.getBbHeight()*.57,0);
+                    Vec3 feet=c.target==null?null:c.target.getPosition(partial).subtract(eye);
+                    if(c.fx.kind()==THREAD) {
+                        Vec3 hit=feet==null?null:feet.add(0,c.target.getBbHeight()*.57,0);
+                        thread(out,hand,end,hit,age,alpha,left,up);
+                        continue;
+                    }
+                    if(c.fx.kind()==SEAL || c.fx.kind()==SKY) {
+                        binding(out,hand,start,feet,c.contact.subtract(eye),end,c.target.getBbHeight(),
+                                c.target.getBbWidth(),age,alpha,c.fx.kind()==SEAL,left,up);
+                        continue;
+                    }
+                    if(feet!=null) end=feet.add(0,c.target.getBbHeight()*.57,0);
                     boolean paired=c.target!=null && active.stream().anyMatch(w->w.fx.caster()==c.fx.caster()
                             && w.target==c.target && (w.fx.kind()==SEAL || w.fx.kind()==SKY));
                     if(!paired) chain(out,hand,end,age,alpha,left,up);
@@ -564,60 +563,82 @@ public final class DivineEffects {
         }
     }
 
-    // One quarter of the open sun reticle, reflected around the two clear axes.
+
+    // One quarter of a broken gold rim, reflected around two clear axes.
     private static final String[] QUADRANT={
-            "......p", ".w..gpw", "..wag.w", "..aw...", ".gg.w..", ".p...w.", "pww...p"
+            "......p", "....gpw", "..wag.w", "..aw...", ".gg....", ".p.....", "pww...."
     };
-    private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
-        Vec3 forward=center.subtract(origin).normalize();
-        Vec3 across=right(forward),up=forward.cross(across).normalize();
-        double progress=Math.clamp(age/3,0,1);
-        Vec3 point=origin.lerp(center,1-.09*Math.pow(1-progress,2));
-        double closing=Math.clamp((age-15)/5,0,1);
-        double size=.076*(1+.29*(1-progress))*(1-.64*closing*closing);
-        point=point.add(across.scale(-.255));
-        for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
-            int colour=switch(QUADRANT[y].charAt(x)) {
-                case 'w' -> 0xd8d1bd;
-                case 'p' -> 0xbea04d;
-                case 'g' -> 0xa47d0a;
-                case 'a' -> 0x855018;
+    private static int metal(char pixel) {
+        return switch(pixel) {
+                case 'w' -> WHITE;
+                case 'p' -> PALE;
+                case 'g' -> GOLD;
+                case 'a' -> AMBER;
                 default -> 0;
-            };
+        };
+    }
+
+    private static void rim(VertexConsumer out,Vec3 center,Vec3 across,Vec3 up,double radius,int alpha) {
+        double size=radius/7.6;
+        for(int y=0;y<7;y++) for(int x=0;x<7;x++) {
+            int colour=metal(QUADRANT[y].charAt(x));
             if(colour==0) continue;
             for(int sx=-1;sx<=1;sx+=2) for(int sy=-1;sy<=1;sy+=2) {
-                Vec3 pixel=point.add(across.scale(sx*(7-x)*size)).add(up.scale(sy*(7-y)*size));
+                Vec3 pixel=center.add(across.scale(sx*(7-x)*size)).add(up.scale(sy*(7-y)*size));
                 square(out,pixel,across,up,size,colour,alpha);
             }
         }
-        // Secondary aperture stays centered on the server's chain intersection.
-        double spread=Math.clamp((age-1)/7,0,1);
-        double radius=(.12+.43*(1-Math.pow(1-spread,3)))*(1-.8*closing);
-        Vec3 aperture=center;
-        for(int i=0;i<48;i++) {
-            double angle=i*Math.PI/24+age*.035;
-            if(i%12==0 || spread==0) continue;
-            Vec3 spoke=across.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            square(out,aperture.add(spoke.scale(radius)),across,up,.049,
-                    i%4==0?WHITE:i%2==0?GOLD:PALE,(int)(alpha*.76*spread));
-            if(i%4==0 && age<12)
-                glint(out,aperture.add(spoke.scale(radius+.4*spread)),across,up,.04*Math.sin(Math.PI*age/12));
+    }
+
+    private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
+        Vec3 forward=center.subtract(origin).normalize();
+        Vec3 across=right(forward),up=forward.cross(across).normalize();
+        double opening=Math.min(1,age/8);
+        double closing=Math.clamp((age-WARD_TICKS+5)/5,0,1);
+        double radius=WARD_RADIUS*(1-.92*Math.pow(1-opening,2))*(1-.85*closing*closing);
+        rim(out,center,across,up,radius,alpha);
+
+        // The second ring rises from the lower edge, overshoots, then seats in
+        // the exact plane tested by throughRing, even if the caster moves.
+        double spread=Math.clamp((age-2)/10,0,1);
+        if(spread>0) {
+            double slide=1-spread*spread*(3-2*spread);
+            Vec3 gate=center.add(up.scale(-.46*slide)).add(forward.scale(-.44*slide));
+            double inner=GATE_RADIUS*(spread+.42*Math.sin(spread*Math.PI))*(1-.75*closing);
+            rim(out,gate,across,up,inner,(int)(alpha*.87));
+            // Point inward from the edge, leaving the shot and crosshair clear.
+            for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
+                Vec3 tip=gate.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
+                square(out,tip,across,up,inner*.062,PALE,alpha);
+                square(out,tip.add(across.scale(-inner*.055)),across,up,inner*.06,AMBER,alpha);
+            }
         }
-        // Small faceted arrow on the chain side of the reticle.
-        for(int i=0;i<6;i++) for(int sign:new int[]{-1,1}) {
-            Vec3 tip=point.add(across.scale(-i*.034)).add(up.scale(sign*i*.021));
-            square(out,tip,across,up,.036,PALE,alpha);
-            square(out,tip.add(across.scale(-.032)),across,up,.033,AMBER,alpha);
-        }
-        double flash=Math.max(0,1-age/3)+.55*Math.max(0,(age-16)/4);
-        glow(out,point,across,up,1.95,flash);
+        double flash=Math.max(0,1-age/3)+.7*Math.sin(Math.PI*closing);
+        glow(out,center,across,up,2.45,flash);
         for(int i=0;i<27;i++) {
             double u=(age+i*.57)%15/15;
             double angle=i*2.39996;
-            var star=point.add(across.scale(Math.cos(angle)*(.42+.68*u)))
-                    .add(up.scale(Math.sin(angle)*(.42+.68*u)));
+            double r=radius*(.33+.83*u);
+            Vec3 star=center.add(across.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r));
             glint(out,star,across,up,(.026+.032*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
         }
+    }
+
+    private static void thread(VertexConsumer out,Vec3 hand,Vec3 gate,Vec3 hit,double age,int alpha,Vec3 left,Vec3 up) {
+        double reach=Math.min(1,age/GATE_TRAVEL);
+        Vec3 tip=hand.lerp(gate,reach);
+        links(out,hand,tip,.142,true,alpha);
+        glint(out,tip,left,up,.044+.025*reach);
+        if(age<GATE_TRAVEL) return;
+        double t=age-GATE_TRAVEL;
+        glow(out,gate,left,up,1.2,1-t/5);
+        if(hit==null) return;
+        Vec3 front=gate.lerp(hit,Math.min(1,t/1.5));
+        Vec3 shaft=front.subtract(gate);
+        Vec3 side=shaft.cross(gate).normalize();
+        if(side.lengthSqr()<.001) side=left;
+        bar(out,gate.lerp(front,.5),shaft,side,.5,.021,0xffffff,alpha);
+        glint(out,front,left,up,.22*alpha/255.);
     }
 
     private static void sparks(VertexConsumer out,Vec3 hand,Vec3 end,Vec3 left,Vec3 up,double age,double fade) {
@@ -639,48 +660,119 @@ public final class DivineEffects {
         }
     }
 
-    private static void binding(VertexConsumer out,Vec3 start,Vec3 socket,Vec3 feet,Vec3 anchor,double height,
-                                double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
-        // The white trace marks the hit in the world, even after the victim leaves it.
-        double release=pin?20:0;
-        double elapsed=age-release;
+    private static final String[] ANCHOR={
+            ".......gwwwg.......","......ww...ww......","......p.....p......",
+            "......g.....g......","......ag...ga......",".......agwga.......",
+            "........gpg........",".pw.....gpg.....wp.","gwgpppppwwwpppppgwg",
+            ".aggggggggggggggga.","........gpg........","........gpg........",
+            "........gpg........","........gpg........","w.......gpg.......w",
+            "pw......gpg......wp","gpw.....gpg.....wpg","appw....gpg....wppa",
+            "agw.....gpg.....wga",".pgw....gwg....wgp.",".gppw..wwpww..wppg.",
+            "..agppwppgppwppga..","....agppgagppga....",".......agwga.......",
+            ".........g........."
+    };
+    private static final String[] HOOK={
+            "....wppg....","...wp..g....","..wp........",
+            "..pg....w...","..pg...wp...","..wg..wwpg..",
+            "...pg..pg...","....pg.pg...",".....wgg....",
+            ".....pg.....","....wwp.....","...wp.ga....",
+            "...pg.ga....","....gga....."
+    };
+
+    // The last row is the link attachment, so both fittings stay connected as they grow.
+    private static void fitting(VertexConsumer out,String[] art,Vec3 eyelet,Vec3 side,Vec3 up,double size,int alpha) {
+        double middle=(art[0].length()-1)*.5;
+        for(int y=0;y<art.length;y++) {
+            Vec3 row=eyelet.add(up.scale((art.length-1-y)*size));
+            for(int x=0;x<art[y].length();x++) {
+                int colour=metal(art[y].charAt(x));
+                if(colour!=0) square(out,row.add(side.scale((x-middle)*size)),side,up,size,colour,alpha);
+            }
+        }
+    }
+
+    // Hollow octagonal links, alternating between two perpendicular planes.
+    private static final double[] LONG={-.69,-.69,-.44,.44,.69,.69,.44,-.44};
+    private static final double[] SHORT={-.12,.12,.33,.33,.12,-.12,-.33,-.33};
+    private static void links(VertexConsumer out,Vec3 from,Vec3 to,double spacing,boolean white,int alpha) {
+        double distance=from.distanceTo(to);
+        if(distance<.04) return;
+        int count=Math.clamp((int)Math.round(distance/spacing),1,96);
+        Vec3 axis=to.subtract(from).scale(1/distance);
+        Vec3 side=axis.cross(from).normalize();
+        if(side.lengthSqr()<.001) side=right(axis);
+        Vec3 depth=axis.cross(side);
+        Vec3 wide=side.scale(.88).add(depth.scale(.475));
+        Vec3 narrow=side.scale(.475).subtract(depth.scale(.88));
+        double pitch=distance/count;
+        for(int i=0;i<count;i++) {
+            Vec3 center=from.lerp(to,(i+.5)/count);
+            Vec3 across=(i&1)==0?wide:narrow;
+            for(int k=0;k<8;k++) {
+                int colour=white?(k<4?0xffffff:0xdedff4):(k<2?WHITE:k<4?PALE:k==6?AMBER:GOLD);
+                int argb=alpha<<24|colour;
+                for(int v=0;v<4;v++) {
+                    int j=(v==0 || v==3)?k:(k+1)%8;
+                    double a=LONG[j]*(v<2?1:.77)*pitch;
+                    double b=SHORT[j]*(v<2?1:.56)*pitch;
+                    out.addVertex((float)(center.x+axis.x*a+across.x*b),
+                            (float)(center.y+axis.y*a+across.y*b),
+                            (float)(center.z+axis.z*a+across.z*b)).setColor(argb);
+                }
+            }
+        }
+    }
+
+    private static void binding(VertexConsumer out,Vec3 hand,Vec3 socket,Vec3 feet,Vec3 contact,Vec3 peak,
+                                double height,double width,double age,int alpha,boolean pin,Vec3 left,Vec3 up) {
+        double elapsed=age-(pin?20:0);
+        Vec3 hit=contact.add(0,height*.49,0);
         if(elapsed<12) {
             double fade=Math.clamp((12-elapsed)/7,0,1);
-            Vec3 hit=anchor.add(0,height*.49,0);
-            // Keep the hand, gate and original hit connected as the victim moves away.
-            if(age<18 && socket.subtract(start).dot(hit.subtract(start))>0) {
-                sparks(out,start,socket,left,up,age,fade);
-                sparks(out,socket,hit,left,up,age-1,fade);
-                if(age<5) glint(out,socket,left,up,.052*Math.sin(Math.PI*age/5));
-            } else sparks(out,start,hit,left,up,age,fade);
+            if(age<18 && socket.subtract(hand).dot(hit.subtract(hand))>0) {
+                sparks(out,hand,socket,left,up,age,fade);
+                sparks(out,socket,hit,left,up,age,fade);
+            } else sparks(out,hand,hit,left,up,age,fade);
         }
         for(int i=0;i<18;i++) {
             double t=(age-i%4)/14;
             if(t<=0 || t>=1) continue;
-            Vec3 at=anchor.add(Math.cos(i*2.4)*(.22+1.15*t),height*.5+t*(i%7-3)*.52,Math.sin(i*2.4)*(.22+1.15*t));
+            Vec3 at=hit.add(Math.cos(i*2.4)*(.22+1.15*t),t*(i%7-3)*.52,Math.sin(i*2.4)*(.22+1.15*t));
             glint(out,at,left,up,(.04+i%3*.029)*Math.sin(Math.PI*t));
         }
-        if(!pin && age<5) {
-            glow(out,anchor.add(0,height*.52,0),left,up,2.1,1-age/5);
+        if(!pin) {
+            // The server's end is the peak of the target's feet, not their
+            // current height. The anchor stays overhead as the target bounces.
+            Vec3 crown=peak.add(0,height+1.5,0);
+            Vec3 shoulder=feet.add(0,height*.9,0);
+            links(out,crown,shoulder,.245,false,alpha);
+            double roll=.13*Math.cos(age*.22)*Math.exp(-age*.033);
+            Vec3 side=left.scale(Math.cos(roll)).add(up.scale(Math.sin(roll)));
+            Vec3 vertical=up.scale(Math.cos(roll)).subtract(left.scale(Math.sin(roll)));
+            double size=.094*Math.min(1,(age+1)/5);
+            fitting(out,ANCHOR,crown,side,vertical,size,alpha);
+            glint(out,crown.add(vertical.scale(size*23)),left,up,.08+.04*Math.sin(age*.37));
+            if(age<5) glow(out,hit,left,up,2.1,1-age/5);
+            return;
         }
-        if(elapsed<0) return;
-        // Crossed, tapered gold fins burst from the contact point. The small clasp follows the waist.
-        double flare=Math.max(0,1-elapsed/5);
-        if(flare>0) {
-            Vec3 base=anchor.add(0,.14,0);
-            for(Vec3 axis:new Vec3[]{EAST,SOUTH,UP}) for(int sign:new int[]{-1,1})
-                for(int k=0;k<10;k++) {
-                    Vec3 at=base.add(axis.scale(sign*k*.115*flare));
-                    square(out,at,left,up,(.28-.017*k)*flare,k%3==0?WHITE:GOLD,alpha);
-                }
-        }
-        {
-            Vec3 waist=feet.add(0,height*.54,0);
-            for(int i=0;i<32;i++) {
-                double a=i*Math.PI/16+elapsed*.12;
-                Vec3 at=waist.add(.408*Math.cos(a),.075*Math.sin(2*a),.408*Math.sin(a));
-                square(out,at,left,up,.108,i%4==0?WHITE:i%2==0?PALE:GOLD,alpha);
-            }
+
+        // Seat the barb just outside the chest, with a short chain down to the
+        // ground while jumping is locked. At tick 20 it snaps taut to the hand.
+        Vec3 facing=hand.subtract(feet).multiply(1,0,1).normalize();
+        if(facing.lengthSqr()<.001) facing=SOUTH;
+        double size=Math.clamp(height*.032,.025,.075);
+        Vec3 eyelet=feet.add(facing.scale(width*.54+.08)).add(0,height*.32,0);
+        Vec3 side=right(facing);
+        fitting(out,HOOK,eyelet,side,UP,size,alpha);
+        Vec3 barb=eyelet.add(UP.scale(size*10)).add(side.scale(size*2.5));
+        bar(out,barb.add(facing.scale(-.09)),facing,UP,.10,size*.8,GOLD,alpha);
+        Vec3 stake=feet.add(facing.scale(width*.54+.31)).add(0,.035,0);
+        if(elapsed<0) {
+            links(out,eyelet,stake,.16,false,alpha);
+            spear(out,stake,UP.scale(-1),.031,alpha);
+        } else {
+            if(elapsed<5) glow(out,stake,left,up,1.55,1-elapsed/5);
+            if(elapsed<14) links(out,eyelet,hand,.22,false,(int)(alpha*Math.min(1,(14-elapsed)/4)));
         }
     }
 

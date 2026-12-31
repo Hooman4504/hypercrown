@@ -3,7 +3,6 @@ package com.hooman.wintersmp.client;
 import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.WinterRegistries;
 import com.hooman.wintersmp.combat.Combat;
-import com.hooman.wintersmp.honored.Manifestation;
 import com.hooman.wintersmp.network.AuctionStatePayload;
 import com.hooman.wintersmp.network.CombatStatePayload;
 import com.hooman.wintersmp.network.CrashNotePayload;
@@ -72,7 +71,7 @@ public final class WinterClient {
     public static void chainClick(InputEvent.InteractionKeyMappingTriggered event) {
         var mc = Minecraft.getInstance();
         var p = mc.player;
-        if (p == null || p.isSpectator() || !p.isAlive() || DivineScene.tick() < Manifestation.END) return;
+        if (p == null || p.isSpectator() || !p.isAlive() || DivineScene.inRitual()) return;
         var gem = WinterRegistries.DIVINITAS.get();
         if (!p.isHolding(gem)) return;
 
@@ -96,7 +95,10 @@ public final class WinterClient {
                     if (p.getItemInHand(event.getHand()).is(gem)) useHeld = true;
                     return;
                 }
-                pendingChain = p.getMainHandItem().is(gem) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+                if ((linkTicks > 0 || pendingParry) && p.isHolding(net.minecraft.world.item.Items.WIND_CHARGE)) {
+                    pendingChain = p.getMainHandItem().is(net.minecraft.world.item.Items.WIND_CHARGE)
+                            ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+                } else pendingChain = p.getMainHandItem().is(gem) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
                 useHeld = true;
             }
         } else return;
@@ -109,7 +111,7 @@ public final class WinterClient {
     private static void flushMoves(Minecraft mc) {
         var p = mc.player;
         if (p == null || mc.gameMode == null || !p.isAlive() || p.isSpectator()
-                || !p.isHolding(WinterRegistries.DIVINITAS.get()) || DivineScene.tick() < Manifestation.END) {
+                || !p.isHolding(WinterRegistries.DIVINITAS.get()) || DivineScene.inRitual()) {
             linkTicks = 0;
         } else {
             if (linkTicks > 0) linkTicks--;
@@ -117,7 +119,8 @@ public final class WinterClient {
                 PacketDistributor.sendToServer(new DivineMove(true));
                 linkTicks = 20;
             }
-            if (pendingChain != null && p.getItemInHand(pendingChain).is(WinterRegistries.DIVINITAS.get())) {
+            if (pendingChain != null && (p.getItemInHand(pendingChain).is(WinterRegistries.DIVINITAS.get())
+                    || p.getItemInHand(pendingChain).is(net.minecraft.world.item.Items.WIND_CHARGE))) {
                 mc.gameMode.useItem(p, pendingChain);
                 linkTicks = 0;
             }

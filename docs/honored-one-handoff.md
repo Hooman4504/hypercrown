@@ -1,16 +1,17 @@
 # Honored One handoff
 
-## Winter SMP 0.2.0-honored.39
+## Winter SMP 0.2.0-honored.40
 
 On awakening the hotbar holds Heaven’s Mandate, Sunbreaker, Falling Star, Sunder, wind charges, pearls, golden apples, water and the Reliquary. The offhand holds Divinitas. The backpack includes a shield, Silk Touch pick, Riptide trident, spear, extra charges and pearls, food, XP, three totems, six splash potions and webs. Fresh hunts start with full reserve boxes. Existing hunts keep their current inventory.
 
-The grounding combo deals the stronger follow-up. At 5, 20 and 40 blocks the two hits total 6.63, 7.02 and 7.50 hearts against Protection IV netherite. The lift combo deals half a heart less and suspends the target. Both variants show a gold waist chain and a white trail. The waist chain or suspended hook disappears when a follow-up releases the target.
+The grounding combo deals the stronger follow-up. A successful main-hand counter suspends the target from a golden anchor for five seconds. In open air the first launch carries their center eight blocks above the anchor. Expect three progressively shorter drops before release. A normal launch has no tether. An offhand link plants a hook and pulls after one second. A second chain releases a tethered target early.
 
 Minecraft 1.21.1, NeoForge 21.1.264, Java 21. Keep Vanilla Backport 1.2.2 and Platform 1.4.2 installed. Pair with Hypercrown 0.10.1-honored.5 on both sides. Start a fresh hunt to test the Solar Reliquary. Hunts started in .8 or .9 keep their inventory and play credit. Earlier versions keep legacy equipment and start accruing play credit on upgrade.
 
 - Update Winter SMP on both client and server together. Auction bids from the screen now include the targeted player. Changing a live price or reducing the budget below a valid bid cancels the lot without charging either team.
 - During the hunt, `/honored` shows the controls. Right-click a foe to pull them in or Shift + right-click to pull yourself toward them. Try an upward launch from the ground and a second grapple into open air. A level miss from the ground should leave both timers unchanged.
-- Shift + left-click to parry, then right-click a foe through the ring within one second. The hand holding Divinitas on the chain hit selects the result. Main hand lifts the target immediately and lets them bob. Offhand blocks jumping for two seconds and pulls them toward you after one second. Parrying the linked target's hit while grounded also locks their wind charges for five seconds. A follow-up chain releases the target and reels them in.
+- Shift + left-click to parry. Fire a chain through the ring at a foe during the first second. It takes 15 ticks to arrive. With Divinitas in the main hand, check for a roughly ten-block launch or a five-second suspension if that foe hit the ward. In the offhand, check for a two-second jump lock and, after a matching parry, a five-second wind charge cooldown.
+- Raise the ward while looking down, then throw a wind charge through it. Expect upward and backward recoil. This consumes the ward without using either grapple charge. The visual lasts two seconds, including the inactive closing phase.
 - Awakening equips armor, sword and tools, puts Divinitas in the offhand and the key in slot nine. Old gear goes into Before the Oath shulkers. Existing non-nestable items stay separate. On death the personal boxes still in the vault return to their owner as space opens.
 - Right-click to steer during Elytra flight. Shift and grapple down to leave flight and rebound. Looking down reduces horizontal kick to 10%. Holding Divinitas repairs one durability per equipped item every five seconds.
 - During the gathering and speech, the courtyard and tower block damage and new combat tags. In chat, mb all or mb NAME removes your contribution to other players’ combat timers. They must reciprocate to release yours.

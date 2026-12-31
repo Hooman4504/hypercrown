@@ -3,6 +3,14 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.40
+
+- Fixed missing parry controls and cooldown indicators when joining a hunt without a ceremony on the client.
+- The awakening fills the sky with shifting, opaque gold panes and bright seams. Vanilla clouds disappear for the duration of the canopy.
+- The three-block-wide ward blocks for one second and remains visible for two. Thread a chain during the active window for a delayed hit.
+- Main hand launches a foe. A matching parry throws them up to eight blocks above a nautical anchor, then bounces them on the chain until release at five seconds. Offhand hooks and pulls a foe. A matching parry also locks wind charges for five seconds.
+- Throw a wind charge through your own fresh ward to boost away without spending a chain.
+
 ## 0.2.0-honored.39
 
 - Reworked the two-stage parry, chain sparks and expanding slam. Fixed Return by Death playback by removing the embedded video stream.

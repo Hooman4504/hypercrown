@@ -27,6 +27,8 @@ public final class DivineScene {
         at = Combat.ClientClock.now();
     }
     static void clear() { scene = null; }
+    // A player joining an existing hunt may never have seen the ceremony.
+    static boolean inRitual() { return scene!=null && tick()<END; }
     public static int tick() {
         if (scene == null) return CLEAR;
         int t = scene.tick() + (int)(Combat.ClientClock.now() - at);

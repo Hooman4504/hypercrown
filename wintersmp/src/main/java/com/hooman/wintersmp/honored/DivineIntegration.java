@@ -248,8 +248,7 @@ public final class DivineIntegration {
         var d=data(p);
         if(d.wardTarget!=preview || d.groundWard!=pin || d.chainReady==0 || d.secondReady!=0 || d.wardReady==0 || p.isUsingItem())
             throw new IllegalStateException("Combo input failed pin="+pin+" ward="+d.wardReady+" chain="+d.chainReady);
-        if(pin && preview.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0)
-            throw new IllegalStateException("Target can still jump");
+        if(d.linkDue<=p.server.getTickCount()) throw new IllegalStateException("Missing chain travel time");
         WinterSmp.LOGGER.info("Mouse combo accepted pin={}",pin);
     }
     private static Zombie preview;
@@ -257,6 +256,8 @@ public final class DivineIntegration {
     private static ItemStack previewWeapon;
     public static void clearPreview(ServerPlayer p) {
         WinterSmp.LOGGER.info("Combo preview height {}",preview.getY()-data(p).altar.getY()-4);
+        if(previewPin && preview.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH)>0)
+            throw new IllegalStateException("Target can still jump after hook arrived");
         if(!previewPin && preview.getY()<data(p).altar.getY()+8) throw new IllegalStateException("No lift on main-hand link");
         var inv=p.getInventory();
         if(!previewPin) inv.setItem(40,inv.removeItemNoUpdate(0));

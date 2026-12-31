@@ -57,7 +57,7 @@ public final class DivineHud {
     private static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         int tick = DivineScene.tick();
-        if (!received || tick < Manifestation.END || mc.player == null || mc.options.hideGui
+        if (!received || DivineScene.inRitual() || mc.player == null || mc.options.hideGui
                 || !mc.player.isAlive() || mc.player.isSpectator() || mc.getCameraEntity() != mc.player
                 || !mc.player.isHolding(WinterRegistries.DIVINITAS.get())) return;
 
@@ -69,7 +69,7 @@ public final class DivineHud {
         int x = (g.guiWidth() - width) / 2;
         int offset = Math.max(mc.gui.leftHeight, mc.gui.rightHeight) + 10;
         // Leave the final line of the awakening unobstructed while combat is already live.
-        if (tick < Manifestation.END + 80) offset = Math.max(offset, 92);
+        if (tick >= Manifestation.END && tick < Manifestation.END + 80) offset = Math.max(offset, 92);
         int y = g.guiHeight() - offset;
         // Reserve room above this row for vanilla item names and action-bar messages.
         mc.gui.leftHeight = offset + (mc.player.isCreative() ? 26 : 12);

@@ -176,7 +176,7 @@ final class DivineShots {
                 mc.options.keyUse.setDown(false);
                 mc.options.keyShift.setDown(false);
                 UiShots.server(mc,p->DivineIntegration.bindPreview(p,pin));
-            },12);
+            },26);
             UiShots.act(mc -> UiShots.server(mc,DivineIntegration::clearPreview),5);
         }
         UiShots.step("honored_drops",mc -> UiShots.server(mc,DivineIntegration::dropPreview),26);
