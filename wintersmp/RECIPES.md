@@ -13,6 +13,7 @@ Use a crafting table. Mix ingredients in any order unless a grid is shown. Each 
 | 1 ender pearl | lapis lazuli, amethyst shard, obsidian | Any |
 | 1 shulker shell | bone block, purple dye | Any |
 | 1 totem of undying | A = gold ingot, B = emerald | AAA / ABA / AAA |
+| 1 slime ball | kelp, sugar | Any |
 | 1 slime block | 4 x slime ball | Any |
 | 4 slime ball | slime block | Any |
 | 4 string | any wool | Any |
