@@ -385,14 +385,6 @@ public final class DivineEffects {
         float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 eye=e.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
-        for(var c:active) if(c.fx.kind()==THREAD) {
-            int t=(int)(clock-c.born);
-            if(t>0 && t<GATE_TRAVEL && t%5==1) {
-                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(1.44*t/GATE_TRAVEL));
-                scene.playLocalSound(pos.x,pos.y,pos.z,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,
-                        net.minecraft.sounds.SoundSource.PLAYERS,.38f,1f+t*.015f,false);
-            }
-        }
         for(var c:active) if(c.fx.kind()==OATH) {
             double age=clock-c.born+partial;
             Vec3 focus=c.fx.end().subtract(eye);

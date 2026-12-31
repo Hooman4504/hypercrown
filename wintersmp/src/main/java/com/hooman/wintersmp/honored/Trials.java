@@ -230,6 +230,16 @@ final class Trials {
         deliver(p,q,d);
         d.setDirty();
         if(q.trials==5) Guide.say(p,10,"stage.5");
-        else p.displayClientMessage(net.minecraft.network.chat.Component.literal("Trial "+q.trials+"/5 complete").withColor(0xffd16b),true);
+        else {
+            String next=switch(q.trials) {
+                case 1 -> "Enter a structure 2,000+ blocks from the shrine";
+                case 2 -> "Return to the shrine ready for combat";
+                case 3 -> "Check your trial book for the sacrifice";
+                default -> "Bring your mace and four fragments to the shrine";
+            };
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Trial "+q.trials+"/5 complete · "+next).withColor(0xffd16b),true);
+            p.playNotifySound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    net.minecraft.sounds.SoundSource.PLAYERS,.65f,.85f+.15f*q.trials);
+        }
     }
 }

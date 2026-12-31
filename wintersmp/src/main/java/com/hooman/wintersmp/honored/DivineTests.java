@@ -690,6 +690,14 @@ public final class DivineTests {
         h.assertTrue(copy.host(next.getUUID()) && next.getInventory().countItem(WinterRegistries.DIVINITAS.get())==1
                 && next.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1
                 && copy.vault.getItem(12).is(Items.DIAMOND),"pickup once with remaining contents");
+        FallenRelics.release(next,copy);
+        var pair=copy.fallen;
+        h.assertTrue(pair!=null && !copy.host(next.getUUID()),"voluntary release");
+        FallenRelics.release(next,copy);
+        h.assertTrue(copy.fallen==pair,"second release cannot duplicate");
+        pair.claim(next,copy);
+        h.assertTrue(copy.host(next.getUUID()) && next.getInventory().countItem(WinterRegistries.DIVINITAS.get())==1
+                && next.getInventory().countItem(WinterRegistries.RELIQUARY.get())==1,"owner recovery");
         h.assertTrue(CrownSpawn.wood("snowy_taiga").equals("spruce") && CrownSpawn.wood("forest").equals("oak")
                 && CrownSpawn.wood("dark_forest").equals("dark_oak"),"court palette");
         h.succeed();

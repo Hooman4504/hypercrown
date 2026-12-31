@@ -297,8 +297,9 @@ public final class DivineRules {
 
     public static boolean preventDrop(net.minecraft.world.entity.player.Player player) {
         if(player instanceof ServerPlayer p) {
-            p.containerMenu.sendAllDataToRemote();
             if(p.isShiftKeyDown()) offerReturn(p);
+            else if(p.containerMenu==p.inventoryMenu) FallenRelics.release(p,DivineData.get(p.server));
+            p.containerMenu.sendAllDataToRemote();
         }
         return false;
     }

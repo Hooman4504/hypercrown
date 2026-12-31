@@ -16,6 +16,14 @@ import net.minecraft.world.phys.Vec3;
 final class FallenRelics {
     final ResourceKey<Level> level;
     final Vec3 pos;
+    private int pickupDelay;
+
+    static void release(ServerPlayer p, DivineData d) {
+        if(d.phase!=DivineData.Phase.HUNT || !d.host(p.getUUID()) || !p.isAlive()
+                || p.getY()<p.level().getMinBuildHeight()) return;
+        drop(p,d);
+        d.fallen.pickupDelay=40;
+    }
     private final List<ItemEntity> images=new ArrayList<>();
     private final Set<ServerPlayer> viewers=new HashSet<>();
 
@@ -65,6 +73,7 @@ final class FallenRelics {
             }
             return false;
         });
+        if(pickupDelay>0) pickupDelay--;
         for(var p:world.players()) {
             if(p.distanceToSqr(pos)>64*64) continue;
             if(viewers.add(p)) for(var item:images) {
@@ -73,7 +82,7 @@ final class FallenRelics {
                 var values=item.getEntityData().getNonDefaultValues();
                 if(values!=null) p.connection.send(new ClientboundSetEntityDataPacket(item.getId(),values));
             }
-            if(p.distanceToSqr(pos)>2.25 || !eligible(p)) continue;
+            if(pickupDelay>0 || p.distanceToSqr(pos)>2.25 || !eligible(p)) continue;
             claim(p,d);
             return;
         }
@@ -100,6 +109,7 @@ final class FallenRelics {
     }
 
     void save(CompoundTag tag) {
+        tag.putInt("pickupDelay",pickupDelay);
         tag.putString("fallenLevel",level.location().toString());
         tag.putDouble("fallenX",pos.x);
         tag.putDouble("fallenY",pos.y);
@@ -107,8 +117,11 @@ final class FallenRelics {
     }
 
     static FallenRelics load(CompoundTag tag) {
-        return tag.contains("fallenLevel") ? new FallenRelics(ResourceKey.create(Registries.DIMENSION,
+        if(!tag.contains("fallenLevel")) return null;
+        var pair=new FallenRelics(ResourceKey.create(Registries.DIMENSION,
                 ResourceLocation.parse(tag.getString("fallenLevel"))),
-                new Vec3(tag.getDouble("fallenX"),tag.getDouble("fallenY"),tag.getDouble("fallenZ"))) : null;
+                new Vec3(tag.getDouble("fallenX"),tag.getDouble("fallenY"),tag.getDouble("fallenZ")));
+        pair.pickupDelay=tag.getInt("pickupDelay");
+        return pair;
     }
 }
