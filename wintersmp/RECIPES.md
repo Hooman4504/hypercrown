@@ -28,5 +28,4 @@ Use a crafting table. Mix ingredients in any order unless a grid is shown. Each 
 | 1 prismarine shard | lapis lazuli, flint | Any |
 | 1 sponge | A = yellow wool, B = kelp, C = slime ball | BAB / ACA / BAB |
 | 1 dragon breath | glass bottle, ghast tear, blaze powder, amethyst shard | Any |
-| 4 resin clump | orange dye, #saplings | Any |
-| 1 orange dye | 4 x resin clump | Any |
+| 4 resin clump (Vanilla Backport) | orange dye, #saplings | Any |

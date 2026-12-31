@@ -15,5 +15,11 @@
     "recipes": [
       "wintersmp:resin_clump"
     ]
-  }
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "vanillabackport"
+    }
+  ]
 }

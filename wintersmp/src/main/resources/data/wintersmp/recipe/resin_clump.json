@@ -1,7 +1,7 @@
 {
   "category": "misc",
   "result": {
-    "id": "wintersmp:resin_clump",
+    "id": "minecraft:resin_clump",
     "count": 4
   },
   "type": "minecraft:crafting_shapeless",
@@ -11,6 +11,12 @@
     },
     {
       "tag": "minecraft:saplings"
+    }
+  ],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "vanillabackport"
     }
   ]
 }
