@@ -22,6 +22,7 @@ public final class DivineCommands {
         Gifts.register(e);
         e.getDispatcher().register(literal("honored")
                 .executes(c -> status(c.getSource().getPlayerOrException()))
+                .then(literal("skip").requires(s -> s.hasPermission(2)).executes(c -> skip(c.getSource())))
                 .then(literal("begin").executes(c -> Trials.hasMace(c.getSource().getPlayerOrException()) ? reply(c.getSource(),null,"confirm") : 0)
                         .then(literal("confirm").executes(c -> {
                             var p=c.getSource().getPlayerOrException();
@@ -50,20 +51,7 @@ public final class DivineCommands {
                 })));
         e.getDispatcher().register(literal("winter").requires(s -> s.hasPermission(2))
                 .then(literal("honored")
-                        .then(literal("skip").executes(c -> {
-                            var p=c.getSource().getPlayerOrException();
-                            var d=DivineData.get(p.server);
-                            var q=d.quests.get(p.getUUID());
-                            if(d.phase!=Phase.OPEN || q==null || q.revealAt!=0 || d.quests.size()!=1
-                                    || d.fighter!=null || Trials.gemSlot(p.getInventory(),q)<0) {
-                                c.getSource().sendFailure(Component.literal("Finish the oath first. Skip requires a solo trial outside the arena with Divinitas."));
-                                return 0;
-                            }
-                            q.owed=0;
-                            q.trials=4;
-                            Trials.select(p,d,q);
-                            return 1;
-                        }))
+                        .then(literal("skip").executes(c -> skip(c.getSource())))
                         .then(literal("shrine").then(argument("pos",BlockPosArgument.blockPos()).executes(c -> {
                             var s=c.getSource();
                             var d=DivineData.get(s.getServer());
@@ -120,6 +108,20 @@ public final class DivineCommands {
             else p.sendSystemMessage(msg("stage."+q.trials));
             if (q.explored && q.trials==1) p.sendSystemMessage(msg("found"));
         }
+        return 1;
+    }
+    private static int skip(net.minecraft.commands.CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var p=source.getPlayerOrException();
+        var d=DivineData.get(p.server);
+        var q=d.quests.get(p.getUUID());
+        if(d.phase!=Phase.OPEN || q==null || q.revealAt!=0 || d.quests.size()!=1
+                || d.fighter!=null || Trials.gemSlot(p.getInventory(),q)<0) {
+            source.sendFailure(Component.literal("Finish the oath first. Skip requires a solo trial outside the arena with Divinitas."));
+            return 0;
+        }
+        q.owed=0;
+        q.trials=4;
+        Trials.select(p,d,q);
         return 1;
     }
 }

@@ -168,7 +168,7 @@
   "book.wintersmp.trials.awakening.seen": "Sneak and use Divinitas at the Forging Altar to call the gathering.",
   "book.wintersmp.trials.hunt": "The Hunt",
   "book.wintersmp.trials.hunt.moves": "Hold Divinitas. Right-click to chain. Sneak and left-click to parry.",
-  "book.wintersmp.trials.hunt.sneak": "Drop at least eight blocks for a slam. Sneak to rebound.",
+  "book.wintersmp.trials.hunt.sneak": "Fall six blocks after grappling. Hold Sneak on landing to rebound.",
   "itemGroup.wintersmp": "Winter SMP",
   "block.wintersmp.team_chest": "Team Chest",
   "container.wintersmp.team_stash": "%s Team Stash",

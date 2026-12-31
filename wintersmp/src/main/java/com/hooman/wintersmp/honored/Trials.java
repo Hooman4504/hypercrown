@@ -229,7 +229,7 @@ final class Trials {
         if (q.trials <= 4) q.owed++;
         deliver(p,q,d);
         d.setDirty();
-        broadcast(p.server,"trial",q.trials);
-        p.sendSystemMessage(msg("stage."+q.trials));
+        if(q.trials==5) Guide.say(p,10,"stage.5");
+        else p.displayClientMessage(net.minecraft.network.chat.Component.literal("Trial "+q.trials+"/5 complete").withColor(0xffd16b),true);
     }
 }

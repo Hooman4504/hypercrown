@@ -30,7 +30,7 @@ import java.util.ArrayDeque;
 public final class DivinePowers {
     private DivinePowers() {}
 
-    private static final int[] VOICES=java.util.Arrays.stream(DivineTongue.Power.values()).mapToInt(power->power.color).toArray();
+    private static final int[] VOICES=DivineScene.VOICES;
     private static final int WHITE=0xffffff, WARM=0xffe9b8;
     private static final int TAIL=14, POINTS=112, SHAPES=5, SHIFT=64;
 
@@ -191,68 +191,17 @@ public final class DivinePowers {
 
     /** {@code alone} is how far one of them has come forward: its light leaves the others, and theirs takes its colour. */
     static void body(VertexConsumer out,Vec3 pos,Vec3 left,Vec3 up,double t,double shine,double voice,double scale,double alone) {
-        int warm=DivineLight.mix(WARM,VOICES[first],.75*alone);
-        double pulse=voice*(.5+.5*Math.sin(t*.9)*Math.sin(t*.37));
-        DivineLight.disc(out,pos,left,up,(1.15+.2*pulse)*scale,warm,(.2+.12*pulse)*shine);
-        Vec3 view=pos.normalize();
-        double radius=(.44+.05*Math.sin(t*.07)+.07*pulse)*scale;
-        var points=new Vec3[POINTS+1];
-        for(int i=0;i<=POINTS;i++) points[i]=pos.add(shape(i%POINTS/(double)POINTS,t).scale(radius));
-        var sides=new Vec3[POINTS+1];
-        for(int i=0;i<=POINTS;i++) {
-            Vec3 along=points[(i+1)%POINTS].subtract(points[(i+POINTS-1)%POINTS]), side=along.cross(view);
-            sides[i]=side.lengthSqr()<1e-8?left:side.normalize();
-        }
-        // Seven voices, one after another along a single line of light.
-        for(int pass=0;pass<2;pass++) for(int i=0;i<POINTS;i++) {
-            double a=i*7./POINTS, b=(i+1)*7./POINTS;
-            double glowA=.62+.38*Math.sin(a*2.6-t*.16), glowB=.62+.38*Math.sin(b*2.6-t*.16);
-            double wide=(pass==0?.085:.026)*scale;
-            int from=DivineLight.mix(voice(a),VOICES[first],.8*alone), to=DivineLight.mix(voice(b),VOICES[first],.8*alone);
-            if(pass==1) { from=DivineLight.mix(from,WHITE,.75); to=DivineLight.mix(to,WHITE,.75); }
-            DivineLight.ribbon(out,points[i],points[i+1],sides[i].scale(wide*(.6+.4*glowA)),sides[i+1].scale(wide*(.6+.4*glowB)),
-                    from,to,glowA*(pass==0?.75:.95)*shine,glowB*(pass==0?.75:.95)*shine);
-        }
+        double core=scale*(.29+.05*voice);
+        DivineLight.disc(out,pos,left,up,core*2,WARM,.24*shine);
+        DivineLight.star(out,pos,left,up,0,core,WHITE,shine);
         for(int i=0;i<7;i++) {
-            int n=(int)Math.floorMod((long)(POINTS*(i/7.+t*.0021)),(long)POINTS);
-            double k=i==first?1+alone:1-.45*alone;
-            Vec3 light=i==first?pos.add(points[n].subtract(pos).scale(1+.8*alone)):points[n];
-            DivineLight.disc(out,light,left,up,.13*k*scale,VOICES[i],.8*shine);
-            DivineLight.disc(out,light,left,up,.05*k*scale,WHITE,shine);
+            for(int j=0;j<7;j++) {
+                double age=t-j*1.4, angle=i*2*Math.PI/7+age*.021;
+                double r=(1.68+.19*Math.sin(i*3.1+age*.047))*scale;
+                Vec3 mote=pos.add(Math.cos(angle)*r,Math.sin(angle*1.9+i)*.76*scale,Math.sin(angle)*r);
+                if(j==0) DivineLight.star(out,mote,left,up,0,.14*scale,VOICES[i],shine);
+                else DivineLight.disc(out,mote,left,up,.065*scale,VOICES[i],shine*(7-j)/9);
+            }
         }
-        // Small, so it never hides the lines: their changing shape is what they look like.
-        DivineLight.disc(out,pos,left,up,(.33+.06*pulse)*scale,warm,.55*shine);
-        DivineLight.disc(out,pos,left,up,(.17+.05*pulse+.012*Math.sin(t*.13))*scale,WHITE,shine);
-    }
-
-    private static int voice(double where) {
-        int i=(int)where;
-        return DivineLight.mix(VOICES[Math.floorMod(i,7)],VOICES[Math.floorMod(i+1,7)],DivineLight.smooth(where-i));
-    }
-
-    /** A point on their outline, which passes slowly from one figure to the next and turns as it goes. */
-    private static Vec3 shape(double u,double t) {
-        double stage=t/SHIFT;
-        int k=(int)stage;
-        Vec3 p=figure(Math.floorMod(k,SHAPES),u).lerp(figure(Math.floorMod(k+1,SHAPES),u),DivineLight.smooth((stage-k)*1.5-.25));
-        p=p.add(Math.sin(u*12.57+t*.09)*.05,Math.sin(u*18.85-t*.07)*.07,Math.cos(u*12.57+t*.05)*.05);
-        return p.yRot((float)(t*.021)).xRot((float)(.4*Math.sin(t*.013)));
-    }
-
-    private static Vec3 figure(int k,double u) {
-        double a=u*2*Math.PI;
-        return switch(k) {
-            case 0 -> new Vec3(Math.cos(a),.42*Math.sin(3*a),Math.sin(a)); // A crown.
-            case 1 -> new Vec3(Math.sin(a)+2*Math.sin(2*a),Math.cos(a)-2*Math.cos(2*a),-1.4*Math.sin(3*a)).scale(.36); // A knot.
-            case 2 -> { // Wings.
-                double wing=Math.sin(a);
-                yield new Vec3(1.35*wing,.75*Math.sin(2*a)+.55*Math.abs(wing)-.3,.35*Math.cos(3*a));
-            }
-            case 3 -> { // A star.
-                double r=.68+.42*Math.cos(5*a);
-                yield new Vec3(r*Math.sin(a),r*Math.cos(a),.3*Math.sin(5*a));
-            }
-            default -> new Vec3(.75*Math.sin(2*a),1.15*Math.cos(a),.75*Math.sin(3*a)); // A flame.
-        };
     }
 }

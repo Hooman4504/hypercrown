@@ -370,7 +370,7 @@ public final class Honored {
         if (d.phase==Phase.READY && d.packingUntil>0 && now>=d.packingUntil) {
             var chosen=server.getPlayerList().getPlayer(d.chosen);
             if (chosen!=null) {
-                chosen.sendSystemMessage(msg("packing",0));
+                chosen.displayClientMessage(msg("packing",0),true);
                 d.packingUntil=0;
                 d.setDirty();
             }
@@ -455,9 +455,9 @@ public final class Honored {
                 if(server.getTickCount()%20==0) TrialBook.sync(p,d,q);
             }
             if (q==null && server.getTickCount()%10==0 && Trials.discover(p,d))
-                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
                         .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
-                        .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD));
+                        .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD),true);
             if (server.getTickCount()%20==0 && q!=null && server.getTickCount()>=q.oathUntil && d.phase==Phase.OPEN) {
                 String hint=null;
                 if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);
@@ -472,7 +472,7 @@ public final class Honored {
                 }
                 if(hint!=null) p.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.GOLD),true);
             }
-            if (q!=null && Trials.explore(p,d,q)) p.sendSystemMessage(msg("found"));
+            if (q!=null && Trials.explore(p,d,q)) p.displayClientMessage(msg("found"),true);
             if (q!=null || d.leftovers.containsKey(p.getUUID()) || p.getInventory().countItem(WinterRegistries.RELIQUARY.get())>0
                     || p.containerMenu.getCarried().getItem() instanceof ReliquaryItem || d.returns.containsKey(p.getUUID()) || d.rewards.containsKey(p.getUUID())) reconcile(p,d);
             else if(p.getInventory().countItem(WinterRegistries.DIVINITAS.get())>0

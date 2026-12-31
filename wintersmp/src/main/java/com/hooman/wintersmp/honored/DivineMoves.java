@@ -38,6 +38,7 @@ public final class DivineMoves {
         return Math.clamp((end-now+49)/50,0,1200);
     }
 
+    static final double SLAM_DROP=6;
     static int range(DivineData d) { return d.weakened?12:56; }
     static int chainSeconds(DivineData d) { return d.weakened?18:8; }
     static int wardSeconds(DivineData d) { return d.weakened?30:10; }
@@ -193,7 +194,7 @@ public final class DivineMoves {
             Vec3 dir=end.subtract(eye).normalize();
             double distance=eye.distanceTo(end);
             // A normal dive stays in flight. Commit to a landing only on a crouched dive.
-            boolean high=downward && p.getY()-end.y>=8;
+            boolean high=downward && p.getY()-end.y>=SLAM_DROP;
             boolean glide=p.isFallFlying() && !(high && p.isShiftKeyDown());
             if(!glide && p.isFallFlying()) p.stopFallFlying();
             d.grapplePeak=p.getY();
@@ -445,7 +446,7 @@ public final class DivineMoves {
     static Vec3 launch(Vec3 dir,double distance,boolean weak,boolean slam) {
         double speed=pullSpeed(distance,weak);
         double lift=Math.clamp(dir.y*speed+.44,-.45,weak?1.16:Math.min(2.75,Math.sqrt(.19*distance)));
-        return new Vec3(dir.x*speed,slam?-2.35:lift,dir.z*speed);
+        return new Vec3(dir.x*speed,slam?dir.y*speed:lift,dir.z*speed);
     }
 
     static Vec3 redirect(Vec3 pull,Vec3 incoming) {
@@ -508,11 +509,7 @@ public final class DivineMoves {
         if(!p.onGround()) {
             d.airborne=true;
             d.grapplePeak=Math.max(d.grapplePeak,p.getY());
-            if(d.grapplePeak-p.getY()>=8 && !d.slamming && p.isShiftKeyDown() && descending) {
-                d.slamming=true;
-                p.setDeltaMovement((d.carry==null?Vec3.ZERO:d.carry).add(0,-2.35,0));
-                p.hurtMarked=true;
-            }
+            // Sneaking never changes the flight path. Resolve the rebound at contact.
             if(d.slamming) {
                 p.fallDistance=0;
             }
@@ -520,7 +517,7 @@ public final class DivineMoves {
             d.landingEnd=0;
             boolean bounce=d.reboundQueued || p.isShiftKeyDown();
             d.reboundQueued=false;
-            if(d.grapplePeak-p.getY()<8) {
+            if(d.grapplePeak-p.getY()<SLAM_DROP) {
                 d.slamming=false;
                 return;
             }

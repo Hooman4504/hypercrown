@@ -67,12 +67,8 @@ final class DivineTongue {
         return text.copy().withStyle(DivineTongue::letters).withColor(power==null?ALL:power.color);
     }
 
-    static Style letters(Style style) { return font(style,"divine_"); }
-    static Style bold(Style style) { return font(style,"divine_bold_").withBold(false); }
-
-    private static Style font(Style style,String name) {
-        return style.withFont(WinterSmp.id(name+Mth.clamp((int)Math.round(Minecraft.getInstance().getWindow().getGuiScale()),1,6)));
-    }
+    static Style letters(Style style) { return style.withFont(Style.DEFAULT_FONT); }
+    static Style bold(Style style) { return letters(style).withBold(true); }
 
     // ------------------------------------------------------------------ pace
 
@@ -150,21 +146,5 @@ final class DivineTongue {
         Dialogue.speak(text,speech.at,DivineTongue::ink,speech.length()+stay,age);
     }
 
-    /**
-     * The colour of a letter. All of them together pass through the seven colours, a slow tide in warm light; one alone
-     * keeps its own, with a gleam running along it. Every letter arrives white and cools.
-     */
-    static int ink(int letter,double since,int color) {
-        double t=net.minecraft.Util.getMillis()/50.;
-        int ink;
-        if(color==ALL) {
-            var powers=Power.values();
-            double where=letter*.11-t*.035;
-            int i=Mth.floor(where);
-            ink=DivineLight.mix(WARM,DivineLight.mix(powers[Math.floorMod(i,7)].color,powers[Math.floorMod(i+1,7)].color,DivineLight.smooth(where-i)),.62);
-        } else ink=color;
-        double gleam=Math.pow(Math.max(0,Math.sin(letter*.2-t*.11)),4);
-        ink=DivineLight.mix(ink,0xffffff,(color==ALL?.35:.6)*gleam);
-        return DivineLight.mix(0xffffff,ink,DivineLight.smooth(since/9));
-    }
+    static int ink(int letter,double since,int color) { return 0xffd16b; }
 }
