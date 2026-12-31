@@ -224,7 +224,7 @@ public final class DivineEffects {
         for(var c:active) if(c.fx.kind()==THREAD) {
             int t=(int)(clock-c.born);
             if(t>0 && t<GATE_TRAVEL && t%5==1) {
-                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(1.44*t/GATE_TRAVEL));
+                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(.648*t/GATE_TRAVEL));
                 scene.playLocalSound(pos.x,pos.y,pos.z,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,
                         net.minecraft.sounds.SoundSource.PLAYERS,.38f,1f+t*.015f,false);
             }
@@ -430,7 +430,7 @@ public final class DivineEffects {
                             break;
                         }
                         Vec3 rim=end.add(normal.scale(drift(elapsed)));
-                        end=end.add(normal.scale(4*drift(elapsed)));
+                        end=end.add(normal.scale(1.8*drift(elapsed)));
                         thread(out,rim,end,hit,age,alpha,left,up);
                         continue;
                     }
@@ -605,7 +605,7 @@ public final class DivineEffects {
     private static final double OPENING_RADIUS=.16;
 
     private static double drift(double age) {
-        double t=Math.clamp((age-3)/42,0,1);
+        double t=Math.clamp((age-3)/21,0,1);
         return .36*t*(2-t);
     }
 
@@ -623,10 +623,10 @@ public final class DivineEffects {
         rim(out,center,across,up,radius,alpha);
 
 
-        // Both rings share one stationary center. Only their radii change.
+        // Keep the far ring nested even from the caster’s perspective.
         double spread=Math.clamp((age-3)/15,0,1);
-        double inner=OPENING_RADIUS+(GATE_RADIUS-OPENING_RADIUS)*spread*spread*(3-2*spread);
-        center=center.add(forward.scale(3*drift(age)));
+        double inner=radius*(.78+.08*spread);
+        center=center.add(forward.scale(.8*drift(age)));
         if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87));
         if(spread>0) for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
             Vec3 tip=center.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
