@@ -53,7 +53,7 @@ public final class VowScene {
     private static final Power[] COUNCIL={Power.SHOCK,Power.HAPPINESS,Power.LOVE,Power.HATE,Power.DREAD,Power.HONOR,Power.SORROW};
     private static final int[] BEATS={6,30,50,67,81,93,103,111,118,123};
     private static final int TRAIL=11, PART=10, GIVEN=34, LAST=BOOK+60;
-    private static final double RING=1.3;
+    private static final double RING=.92;
     private static final Vec3 UP=new Vec3(0,1,0);
 
     private static VowPayload vow;
@@ -134,7 +134,7 @@ public final class VowScene {
     /** Where the player's own Divine Powers hold themselves, until they have dropped the book, or null when they are free to fly. */
     static Focus focus() {
         if(!mine() || is(KEPT) && ended>GIVEN || is(BROKEN) && ended>BOOK+40) return null;
-        return new Focus(vow.center().add(0,.1,0),!is(BROKEN) || ended<MERGED-8?1:ended<SPEECH+20?1.9:1.3);
+        return new Focus(vow.center().add(0,.1,0),.68);
     }
 
     /** How much of them is in one body, from 0 (seven lights) to 1. */
@@ -164,9 +164,9 @@ public final class VowScene {
             if(age<PART+i*3) continue;
             Vec3 point=path[i][0];
             if(point.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition())<.25) continue;
-            int gold=DivineScene.VOICES[i];
-            DivineScene.star(point,gold,.85f,7);
-            DivineScene.glint(point,gold,(float)(.68+.35*talk[i]));
+            int hue=DivineScene.VOICES[i];
+            DivineScene.star(point,hue,.55f,6);
+            DivineScene.glint(point,hue,(float)(.39+.19*talk[i]));
         }
     }
 

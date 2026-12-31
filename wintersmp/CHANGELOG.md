@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.49
+
+- Pair with Hypercrown 0.10.1-honored.7. The rotunda uses its original stone platform. Existing generated ruins replace matching blackstone platform blocks on startup.
+- A single smaller rainbow formation accompanies the sacrifice and gold dome. The synergy chain travels from the middle of the first ring with vanilla chain sounds.
+
 ## 0.2.0-honored.48
 
 - New worlds use the ruined rotunda and its underground chamber from Vexius. Existing altar locations are preserved.

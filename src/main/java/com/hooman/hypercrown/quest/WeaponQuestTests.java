@@ -315,7 +315,7 @@ public final class WeaponQuestTests {
                 BlockPos brazier = AltarStructure.brazier(altar, i);
                 braziers.add(brazier);
                 var state = level.getBlockState(brazier);
-                helper.assertTrue(state.is(net.minecraft.world.level.block.Blocks.GILDED_BLACKSTONE), "pillar " + i + " is capped with gilded blackstone");
+                helper.assertTrue(state.is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "pillar " + i + " is capped with chiseled stone bricks");
             }
             helper.assertTrue(braziers.size() == 10, "ten pillars, each in its own place");
             ServerPlayer player = player(helper, "altar_breaker", new BlockPos(1, 1, 1));

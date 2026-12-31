@@ -410,7 +410,7 @@ public final class DivineTests {
         level.setBlock(glass,Blocks.TINTED_GLASS.defaultBlockState(),2);
         level.setBlock(changed,Blocks.EMERALD_BLOCK.defaultBlockState(),2);
         level.setBlock(upper,Blocks.BLACK_STAINED_GLASS.defaultBlockState(),2);
-        level.setBlock(arm,Blocks.POLISHED_ANDESITE.defaultBlockState(),2);
+        level.setBlock(arm,Blocks.CALCITE.defaultBlockState(),2);
         level.setBlock(custom,Blocks.DIAMOND_BLOCK.defaultBlockState(),2);
         CrownSpawn.upgradeCourt(level,altar);
         var shrineData=new DivineData();
@@ -423,7 +423,7 @@ public final class DivineTests {
                 "move quest to tower and preserve modified sites");
         h.assertTrue(level.isEmptyBlock(glass) && level.getBlockState(changed).is(Blocks.EMERALD_BLOCK),"only pen glass removed");
         h.assertTrue(level.getBlockState(upper).is(Blocks.BLACK_STAINED_GLASS),"upper tower glass preserved");
-        h.assertTrue(level.getBlockState(arm).is(Blocks.CALCITE)
+        h.assertTrue(level.getBlockState(arm).is(Blocks.POLISHED_ANDESITE)
                 && level.getBlockState(custom).is(Blocks.DIAMOND_BLOCK),"only original paving replaced");
         h.succeed();
     }

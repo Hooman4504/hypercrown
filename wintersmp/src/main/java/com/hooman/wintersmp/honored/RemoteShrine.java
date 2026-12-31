@@ -109,7 +109,7 @@ final class RemoteShrine {
         var center=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING,chunk.getMiddleBlockPosition(0));
         if(center.getY()+5>=level.getMaxBuildHeight()) center=center.atY(level.getMaxBuildHeight()-6);
         for(var b:BlockPos.betweenClosed(center.offset(-3,-1,-3),center.offset(3,-1,3)))
-            level.setBlock(b,Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(),2);
+            level.setBlock(b,Blocks.STONE_BRICKS.defaultBlockState(),2);
         return center;
     }
 
@@ -124,7 +124,7 @@ final class RemoteShrine {
                 level.setBlockAndUpdate(foot.above(3),Blocks.SEA_LANTERN.defaultBlockState());
                 level.setBlockAndUpdate(foot.above(4),Blocks.AMETHYST_CLUSTER.defaultBlockState());
             } else if(x*x+z*z==1) level.setBlockAndUpdate(foot,Blocks.QUARTZ_SLAB.defaultBlockState());
-            else if(x*x+z*z==5) level.setBlockAndUpdate(foot,Blocks.POLISHED_BLACKSTONE_BRICK_SLAB.defaultBlockState());
+            else if(x*x+z*z==5) level.setBlockAndUpdate(foot,Blocks.STONE_BRICK_SLAB.defaultBlockState());
         }
         level.setBlockAndUpdate(center,Blocks.CRYING_OBSIDIAN.defaultBlockState());
         d.shrine=center.immutable();

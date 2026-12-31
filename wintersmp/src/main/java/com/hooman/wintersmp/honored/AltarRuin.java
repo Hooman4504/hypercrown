@@ -75,6 +75,8 @@ public final class AltarRuin {
         var server=event.getServer();
         if(net.neoforged.neoforge.gametest.GameTestHooks.isGametestServer()) return;
         var data=WeaponQuestData.get(server);
+        if(data.altar()!=null && stands(server.overworld(),data.altar()))
+            com.hooman.hypercrown.block.AltarStructure.upgradeCourt(server.overworld(),data.altar());
         if(data.altarPlaced() || data.altar()!=null || !ForgingQuests.enabled()) return;
         var level=server.overworld();
         var site=findSite(level);

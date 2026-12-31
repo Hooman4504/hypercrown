@@ -17,9 +17,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The Forging Altar's platform: a blackstone dais 11 blocks across, one block above the ground with a bevel of slabs
+ * The Forging Altar's platform: a stone brick dais 11 blocks across, one block above the ground with a bevel of slabs
  * round its edge, a compass rose of calcite and gold (a ring, and arms pointing north, east, south and west), ten pillars
- * round the edge (one per catastrophe gem, in the gem order), basalt capped with gilded blackstone (during a ritual each
+ * round the edge (one per catastrophe gem, in the gem order), stone walls capped with chiseled bricks (during a ritual each
  * burns with its gem's ghost), and the altar on a raised step in the middle.
  *
  * <p>Positions are given from the centre of the base, at ground level {@code f}: the floor is at {@code f + 1}, the
@@ -73,6 +73,10 @@ public final class AltarStructure {
 
     /** The structure's block at (dx, dy, dz) from the centre of its base (the ground level), or null where it has none. */
     public static @Nullable BlockState stateAt(int dx, int dy, int dz) {
+        return legacyStateAt(dx,dy,dz);
+    }
+
+    private static @Nullable BlockState blackstoneAt(int dx,int dy,int dz) {
         var old=legacyStateAt(dx,dy,dz);
         if(old==null || dy==0 || (dy==3 && dx==0 && dz==0)) return old;
         int x=Math.abs(dx), z=Math.abs(dz);
@@ -96,7 +100,7 @@ public final class AltarStructure {
     public static void upgradeCourt(ServerLevel level,BlockPos altar) {
         var base=altar.below(3);
         for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) for(int y=1;y<=3;y++) {
-            var old=legacyStateAt(x,y,z);
+            var old=blackstoneAt(x,y,z);
             if(old==null || (x==0 && z==0 && y==3)) continue;
             var pos=base.offset(x,y,z);
             var actual=level.getBlockState(pos);

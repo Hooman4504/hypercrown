@@ -49,7 +49,7 @@ public final class DivineScene {
 
 
     // Each voice follows its own tilted orbit. A speaking voice trades places with the white core.
-    static final int[] VOICES={0xffb124,0xffdf7b,0xfff2bb,0xffce51,0xffe59b,0xffba40,0xffd161};
+    static final int[] VOICES={0xff4646,0xff932d,0xffdf39,0x43ed71,0x36dfff,0x526bff,0xea54ff};
     private static int mix(int a,int b,double f) {
         return net.minecraft.util.FastColor.ARGB32.lerp((float)f,a,b)&0xffffff;
     }
@@ -139,7 +139,7 @@ public final class DivineScene {
             double y=Math.sin(angle*1.9+i)*(.76-.6*spread+.46*tighten)*(1-fall)+Math.sin(fall*Math.PI)*1.4;
             Vec3 pos=center.add(Math.cos(angle)*r,y,Math.sin(angle)*r);
             if(i==lead) pos=pos.lerp(center,mood*(1-release));
-            int color=mix(VOICES[i],mix(primary,lead==0?VOICES[1]:VOICES[6],i/8.),mood);
+            int color=VOICES[i];
             star(pos,color,.9f,7);
             glint(pos,color,.73f);
         }

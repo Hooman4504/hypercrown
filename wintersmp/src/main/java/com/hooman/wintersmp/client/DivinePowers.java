@@ -93,7 +93,7 @@ public final class DivinePowers {
         double aim=to.lengthSqr()<.01?1:p.getLookAngle().dot(to.normalize());
         dimmer=dim;
         dim+=((speaking?1:1-.72*DivineLight.smooth((aim-.93)/.06))-dim)*.15;
-        body(at,age,fade*dim*VowScene.whole(0),size);
+        if(!DivineEffects.goldenSkyActive()) body(at,age,fade*dim*VowScene.whole(0),size*.76);
         if(age%9==0 && fade>.5 && VowScene.whole(0)>.5) spark(mc);
     }
 

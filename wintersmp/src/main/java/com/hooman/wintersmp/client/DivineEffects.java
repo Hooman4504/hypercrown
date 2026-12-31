@@ -221,10 +221,23 @@ public final class DivineEffects {
             clear();
             return;
         }
+        for(var c:active) if(c.fx.kind()==THREAD) {
+            int t=(int)(clock-c.born);
+            if(t>0 && t<GATE_TRAVEL && t%5==1) {
+                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(1.44*t/GATE_TRAVEL));
+                scene.playLocalSound(pos.x,pos.y,pos.z,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,
+                        net.minecraft.sounds.SoundSource.PLAYERS,.38f,1f+t*.015f,false);
+            }
+        }
         for(var c:active) if(c.fx.kind()==OATH) {
             int t=(int)(clock-c.born);
             Vec3 center=c.fx.end();
             oathImpact(c,t);
+            int sky=t-DOME_START;
+            if(sky>=0 && sky<GoldenSky.DURATION) {
+                double fade=Math.clamp((GoldenSky.DURATION-sky)/24.,0,1);
+                DivinePowers.body(center.add(0,.35,0),t,fade,.76);
+            }
             // Impact peaks in the supplied 24.6-second recording, measured in 50ms frames.
             if(t==440) burst(center,1.2,false);
             if(t<150 && t%4==0) particle(ParticleTypes.END_ROD,center.add(Math.cos(t*2.4)*1.1,-1.2,Math.sin(t*2.4)*1.1),
@@ -372,6 +385,14 @@ public final class DivineEffects {
         float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 eye=e.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
+        for(var c:active) if(c.fx.kind()==THREAD) {
+            int t=(int)(clock-c.born);
+            if(t>0 && t<GATE_TRAVEL && t%5==1) {
+                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(1.44*t/GATE_TRAVEL));
+                scene.playLocalSound(pos.x,pos.y,pos.z,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,
+                        net.minecraft.sounds.SoundSource.PLAYERS,.38f,1f+t*.015f,false);
+            }
+        }
         for(var c:active) if(c.fx.kind()==OATH) {
             double age=clock-c.born+partial;
             Vec3 focus=c.fx.end().subtract(eye);
@@ -411,21 +432,13 @@ public final class DivineEffects {
                     if(c.fx.kind()==THREAD) {
                         Vec3 hit=feet==null?null:feet.add(0,c.target.getBbHeight()*.57,0);
                         Vec3 normal=end.subtract(start).normalize();
-                        Vec3 across=right(normal);
-                        // Follow the outer ring's right edge even when fired on the first tick.
-                        double radius=WARD_RADIUS, gateAge=age;
-                        for(var ward:active) {
-                            if(ward.fx.kind()==WARD && ward.fx.caster()==c.fx.caster()) {
-                                double elapsed=clock-ward.born+partial;
-                                gateAge=elapsed;
-                                radius=outerRadius(elapsed);
-                                end=end.add(normal.scale(drift(elapsed)));
-
-                                break;
-                            }
+                        double elapsed=age;
+                        for(var ward:active) if(ward.fx.kind()==WARD && ward.fx.caster()==c.fx.caster()) {
+                            elapsed=clock-ward.born+partial;
+                            break;
                         }
-                        Vec3 rim=end.subtract(across.scale(radius*7/7.6));
-                        end=end.add(normal.scale(drift(gateAge)*3));
+                        Vec3 rim=end.add(normal.scale(drift(elapsed)));
+                        end=end.add(normal.scale(4*drift(elapsed)));
                         thread(out,rim,end,hit,age,alpha,left,up);
                         continue;
                     }
@@ -519,23 +532,13 @@ public final class DivineEffects {
             if(t>=DOME_START) GoldenSky.draw(out,origin,center,t-DOME_START);
             return;
         }
-        double radius=Math.min(1,t/15)*Math.clamp((162-t)/30,0,1);
+
         if(t<78) {
             double w=.039*Math.sin(Math.PI*t/78);
             for(int sign=-1;sign<=1;sign+=2) for(int i=0;i<180;i++) {
                 var pos=center.add(0,i*.065-1.55,0).add(left.scale(sign*w*2*Math.sin(i*.085-t*.16)));
                 square(out,pos,left,up,w*1.6,GOLD,164);
                 square(out,pos,left,up,w,WHITE,alpha);
-            }
-        }
-        for(int k=0;k<7 && t<162;k++) for(int j=0;j<22;j++) {
-            double u=t-j*.34, a=k*2*Math.PI/7+u*.055+Math.pow(Math.max(0,u-90),2)*.002;
-            double r=radius*(1.12+.14*Math.sin(k*4.3));
-            Vec3 pos=center.add(Math.cos(a)*r,Math.sin(a*2+k)*.52*r-.95*Math.max(0,1-t/67),Math.sin(a)*r);
-            square(out,pos,left,up,.045-j*.0018,k%2==0?PALE:GOLD,alpha*(22-j)/22);
-            if(j==0) for(int i=-3;i<=3;i++) {
-                square(out,pos.add(left.scale(i*.021)),left,up,.023,WHITE,alpha);
-                square(out,pos.add(up.scale(i*.025)),left,up,.027,WHITE,alpha);
             }
         }
     }
@@ -626,7 +629,7 @@ public final class DivineEffects {
         center=center.add(forward.scale(drift(age)));
         double radius=outerRadius(age);
         rim(out,center,across,up,radius,alpha);
-        square(out,center.subtract(across.scale(radius*7/7.6)),across,up,radius/7.6,GOLD,alpha);
+
 
         // Both rings share one stationary center. Only their radii change.
         double spread=Math.clamp((age-3)/15,0,1);
@@ -650,10 +653,17 @@ public final class DivineEffects {
     }
 
     private static void thread(VertexConsumer out,Vec3 rim,Vec3 gate,Vec3 hit,double age,int alpha,Vec3 left,Vec3 up) {
-        double reach=Math.min(1,age/GATE_TRAVEL);
+        double reach=Math.min(1,(age+.5)/GATE_TRAVEL);
         // World-space travel is identical for the caster and every observer.
         Vec3 tip=rim.lerp(gate,reach);
         double fade=alpha/255.;
+        // Even looking directly through the rings the advancing links remain visible.
+        int links=Math.max(1,(int)Math.ceil(rim.distanceTo(tip)/.105));
+        for(int i=0;i<links;i++) {
+            Vec3 link=rim.lerp(tip,(i+.5)/links);
+            double size=i%2==0?.033:.021;
+            square(out,link,left,up,size,WHITE,(int)(215*fade));
+        }
         sparks(out,rim,tip,left,up,age,fade);
         glint(out,tip,left,up,.052*fade);
         if(age<GATE_TRAVEL) return;
