@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public record DivineFx(int caster, int kind, Vec3 start, Vec3 end, int item) implements CustomPacketPayload {
     public static final int OATH_REVEAL=231;
     // Durations shared between the simulation and the client animations, in game ticks.
-    public static final int WARD_ACTIVE=20, WARD_TICKS=40, GATE_TRAVEL=15, PIN_TICKS=40, HANG_TICKS=100;
+    public static final int WARD_ACTIVE=30, WARD_TICKS=64, GATE_TRAVEL=22, PIN_TICKS=40, HANG_TICKS=100;
     public static final double WARD_RADIUS=1.5, GATE_RADIUS=.58;
     public static final int CHAIN=0, SLAM=1, WARD=2, COUNTER=3, LINK=4, BIND=5, OATH=6, OATH_LINE=7, RETURN=8, SEAL=9, SKY=10, UNBIND=11, THREAD=12;
     public static final Type<DivineFx> TYPE=new Type<>(WinterSmp.id("divine_fx"));

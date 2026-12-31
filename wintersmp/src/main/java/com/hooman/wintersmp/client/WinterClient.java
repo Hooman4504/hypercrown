@@ -6,6 +6,7 @@ import com.hooman.wintersmp.combat.Combat;
 import com.hooman.wintersmp.network.AuctionStatePayload;
 import com.hooman.wintersmp.network.CombatStatePayload;
 import com.hooman.wintersmp.network.CrashNotePayload;
+import com.hooman.wintersmp.network.DivineFx;
 import com.hooman.wintersmp.network.DivineMove;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
@@ -117,7 +118,7 @@ public final class WinterClient {
             if (linkTicks > 0) linkTicks--;
             if (pendingParry && p.isShiftKeyDown()) {
                 PacketDistributor.sendToServer(new DivineMove(true));
-                linkTicks = 20;
+                linkTicks = DivineFx.WARD_ACTIVE;
             }
             if (pendingChain != null && (p.getItemInHand(pendingChain).is(WinterRegistries.DIVINITAS.get())
                     || p.getItemInHand(pendingChain).is(net.minecraft.world.item.Items.WIND_CHARGE))) {

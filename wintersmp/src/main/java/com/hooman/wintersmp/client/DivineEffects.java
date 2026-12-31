@@ -84,7 +84,7 @@ public final class DivineEffects {
             case SEAL -> PIN_TICKS;
             case SKY -> HANG_TICKS;
             case CHAIN -> 15;
-            case THREAD -> GATE_TRAVEL+5;
+            case THREAD -> GATE_TRAVEL+10;
             case WARD -> WARD_TICKS;
             case COUNTER -> 4;
             case SLAM -> SLAM_RING_TICKS+12;
@@ -412,8 +412,15 @@ public final class DivineEffects {
                         Vec3 hit=feet==null?null:feet.add(0,c.target.getBbHeight()*.57,0);
                         Vec3 normal=end.subtract(start).normalize();
                         Vec3 across=right(normal);
-                        Vec3 rim=end.subtract(across.scale(WARD_RADIUS*.93))
-                                .subtract(normal.cross(across).scale(WARD_RADIUS*.25));
+                        // Follow the outer ring's right edge even when fired on the first tick.
+                        double radius=WARD_RADIUS;
+                        for(var ward:active) {
+                            if(ward.fx.kind()==WARD && ward.fx.caster()==c.fx.caster()) {
+                                radius=outerRadius(clock-ward.born+partial);
+                                break;
+                            }
+                        }
+                        Vec3 rim=end.subtract(across.scale(radius*7/7.6));
                         thread(out,rim,end,hit,age,alpha,left,up);
                         continue;
                     }
@@ -594,28 +601,30 @@ public final class DivineEffects {
         }
     }
 
+    // Start on one outline, then split radially without moving the common center.
+    private static final double OPENING_RADIUS=1.02;
+
+    private static double outerRadius(double age) {
+        double t=Math.clamp((age-3)/19,0,1);
+        return OPENING_RADIUS+(WARD_RADIUS-OPENING_RADIUS)*t*(2-t);
+    }
+
     private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
         Vec3 forward=center.subtract(origin).normalize();
         Vec3 across=right(forward),up=forward.cross(across).normalize();
-        double opening=Math.min(1,age/8);
-        double closing=Math.clamp((age-WARD_TICKS+5)/5,0,1);
-        double radius=WARD_RADIUS*(1-.92*Math.pow(1-opening,2))*(1-.85*closing*closing);
+        double closing=Math.clamp((age-WARD_TICKS+9)/9,0,1);
+        double radius=outerRadius(age)*(1-.85*closing*closing);
         rim(out,center,across,up,radius,alpha);
+        square(out,center.subtract(across.scale(radius*7/7.6)),across,up,radius/7.6,GOLD,alpha);
 
-        // The second ring rises from the lower edge, overshoots, then seats in
-        // the exact plane tested by throughRing, even if the caster moves.
-        double spread=Math.clamp((age-2)/10,0,1);
-        if(spread>0) {
-            double slide=1-spread*spread*(3-2*spread);
-            Vec3 gate=center.add(up.scale(-.46*slide)).add(forward.scale(-.44*slide));
-            double inner=GATE_RADIUS*(spread+.42*Math.sin(spread*Math.PI))*(1-.75*closing);
-            rim(out,gate,across,up,inner,(int)(alpha*.87));
-            // Point inward from the edge, leaving the shot and crosshair clear.
-            for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
-                Vec3 tip=gate.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
-                square(out,tip,across,up,inner*.062,PALE,alpha);
-                square(out,tip.add(across.scale(-inner*.055)),across,up,inner*.06,AMBER,alpha);
-            }
+        // Both rings share one stationary center. Only their radii change.
+        double spread=Math.clamp((age-3)/27,0,1);
+        double inner=(OPENING_RADIUS+(GATE_RADIUS-OPENING_RADIUS)*spread*spread*(3-2*spread))*(1-.75*closing);
+        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87));
+        if(spread>0) for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
+            Vec3 tip=center.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
+            square(out,tip,across,up,inner*.062,PALE,alpha);
+            square(out,tip.add(across.scale(-inner*.055)),across,up,inner*.06,AMBER,alpha);
         }
         double flash=Math.max(0,1-age/3)+.7*Math.sin(Math.PI*closing);
         glow(out,center,across,up,2.45,flash);
@@ -637,7 +646,7 @@ public final class DivineEffects {
         glint(out,tip,left,up,.052*fade);
         if(age<GATE_TRAVEL) return;
         double t=age-GATE_TRAVEL;
-        glow(out,gate,left,up,1.2,1-t/5);
+        glow(out,gate,left,up,1.2,Math.max(0,1-t/5));
         if(hit==null) return;
         Vec3 front=gate.lerp(hit,Math.min(1,t/1.5));
         sparks(out,gate,front,left,up,t,fade);

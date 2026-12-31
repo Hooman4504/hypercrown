@@ -451,10 +451,10 @@ public final class DivineTests {
             float before=target.getHealth();
             int tick=p.server.getTickCount();
             DivineMoves.cast(p,true,d);
-            h.assertTrue(d.wardEnd==tick+20,"ward protects for one second");
+            h.assertTrue(d.wardEnd==tick+30,"ward protects for 1.5 seconds");
             d.wardEnd=tick+1;
             DivineMoves.cast(p,false,d);
-            h.assertTrue(d.wardTarget==target && d.linkDue==tick+15,"last-tick chain schedules a 15-tick flight");
+            h.assertTrue(d.wardTarget==target && d.linkDue==tick+22,"last-tick chain schedules a 22-tick flight");
             // Simulate the melee/projectile counter recorded during the same ward.
             d.counteredBy=attacker;
             d.wardEnd=tick;
@@ -509,7 +509,7 @@ public final class DivineTests {
         p.getInventory().setItem(40,p.getInventory().removeItemNoUpdate(p.getInventory().selected));
         DivineMoves.cast(p,true,d);
         DivineMoves.cast(p,false,d);
-        h.assertTrue(d.groundWard && d.linkDue==p.server.getTickCount()+15,"offhand chain also waits for arrival");
+        h.assertTrue(d.groundWard && d.linkDue==p.server.getTickCount()+22,"offhand chain also waits for arrival");
         var fixedRing=d.wardCenter;
         p.getInventory().setItem(8,p.getInventory().removeItemNoUpdate(40));
         p.getInventory().setItem(0,new ItemStack(Items.DIAMOND_SWORD));
@@ -589,7 +589,7 @@ public final class DivineTests {
                 new net.minecraft.world.phys.Vec3(0,-1,0),new net.minecraft.world.phys.Vec3(0,1,0)}) {
             d.wardNormal=direction;
             d.wardCenter=p.getEyePosition().add(direction.scale(1.5));
-            d.wardEnd=p.server.getTickCount()+20;
+            d.wardEnd=p.server.getTickCount()+DivineFx.WARD_ACTIVE;
             from=d.wardCenter.subtract(direction);
             to=d.wardCenter.add(direction);
             h.assertTrue(DivineMoves.boost(p,d,from,to) && d.counteredBy==null

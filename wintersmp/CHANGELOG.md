@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.42
+
+- The parry blocks for 1.5 seconds. The rings split from one outline around a fixed center and remain visible for 3.2 seconds including the fade.
+- The white chain travels from the outer ring's right edge to the center in 1.1 seconds. Recharge and wind charge recoil are unchanged.
+
 ## 0.2.0-honored.41
 
 - Wind charges hitting your ward dash you directly away from the impact, including horizontal and vertical shots.

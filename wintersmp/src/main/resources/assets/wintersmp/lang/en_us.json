@@ -76,7 +76,7 @@
   "divine.wintersmp.guard.1": "Divine Guardian",
   "divine.wintersmp.guard.2": "Divine Champion",
   "divine.wintersmp.grapple": "Right-click to pull a foe or grapple terrain up to %s blocks away. Shift + right-click a foe to pull yourself toward them. Aim up from the ground or cast in midair to grapple open sky.",
-  "divine.wintersmp.link": "Shift + left-click, then right-click through the ring within 1s. Main hand launches, offhand blocks jumps. Parry that foe to suspend them or lock wind charges for 5s. Fire your own wind charge through the ward to boost instead.",
+  "divine.wintersmp.link": "Shift + left-click, then right-click through the ring within 1.5s. Main hand launches, offhand blocks jumps. Parry that foe to suspend them or lock wind charges for 5s. Fire your own wind charge through the ward to boost instead.",
   "divine.wintersmp.remaining": "Hunt remaining • %s min on the clock • %s min in game",
   "divine.wintersmp.pulse": "In midair, right-click the ground to slam within %s blocks. Hold Shift at cast or landing to rebound. Each slam restores the chain you spent.",
   "divine.wintersmp.site": "The Divine Shrine is set. Keep its coordinates secret.",
