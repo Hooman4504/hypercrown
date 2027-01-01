@@ -224,7 +224,7 @@ public final class DivineEffects {
         for(var c:active) if(c.fx.kind()==THREAD) {
             int t=(int)(clock-c.born);
             if(t>0 && t<GATE_TRAVEL && t%5==1) {
-                Vec3 pos=c.fx.end().add(c.fx.end().subtract(c.fx.start()).normalize().scale(.648*t/GATE_TRAVEL));
+                Vec3 pos=c.fx.start().add(0,-.42,0).lerp(c.fx.end(),(double)t/GATE_TRAVEL);
                 scene.playLocalSound(pos.x,pos.y,pos.z,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,
                         net.minecraft.sounds.SoundSource.PLAYERS,.38f,1f+t*.015f,false);
             }
@@ -430,8 +430,8 @@ public final class DivineEffects {
                             break;
                         }
                         Vec3 rim=end.add(normal.scale(drift(elapsed)));
-                        end=end.add(normal.scale(1.8*drift(elapsed)));
-                        thread(out,rim,end,hit,age,alpha,left,up);
+                        Vec3 chest=start.add(0,-.42,0);
+                        thread(out,chest,rim,hit,age,alpha,left,up);
                         continue;
                     }
                     if(c.fx.kind()==SEAL || c.fx.kind()==SKY) {
@@ -577,7 +577,7 @@ public final class DivineEffects {
 
     // One quarter of a broken gold rim, reflected around two clear axes.
     private static final String[] QUADRANT={
-            "......p", "....gpw", "..wag.w", "..aw...", ".gg....", ".p.....", "pww...."
+            "......p", ".p..ggp", "..pag.w", "..aw...", ".gg....", ".p.....", "pww...."
     };
     private static int metal(char pixel) {
         return switch(pixel) {
@@ -602,7 +602,7 @@ public final class DivineEffects {
     }
 
     // Start on one outline, then split radially without moving the common center.
-    private static final double OPENING_RADIUS=.16;
+    private static final double OPENING_RADIUS=WARD_RADIUS;
 
     private static double drift(double age) {
         double t=Math.clamp((age-3)/21,0,1);
@@ -610,8 +610,8 @@ public final class DivineEffects {
     }
 
     private static double outerRadius(double age) {
-        double t=Math.clamp((age-3)/33,0,1);
-        return OPENING_RADIUS+(WARD_RADIUS-OPENING_RADIUS)*t*(2-t);
+        double t=Math.clamp((age-3)/17,0,1);
+        return OPENING_RADIUS+(.18*WARD_RADIUS)*t*(2-t);
     }
 
     private static void ward(VertexConsumer out,Vec3 origin,Vec3 center,double age,int alpha) {
@@ -623,16 +623,11 @@ public final class DivineEffects {
         rim(out,center,across,up,radius,alpha);
 
 
-        // Keep the far ring nested even from the caster’s perspective.
-        double spread=Math.clamp((age-3)/15,0,1);
-        double inner=radius*(.78+.08*spread);
-        center=center.add(forward.scale(.8*drift(age)));
-        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87));
-        if(spread>0) for(int i=0;i<6;i++) for(int sign=-1;sign<=1;sign+=2) {
-            Vec3 tip=center.add(across.scale(-inner*(.58+i*.055))).add(up.scale(sign*i*inner*.035));
-            square(out,tip,across,up,inner*.062,PALE,alpha);
-            square(out,tip.add(across.scale(-inner*.055)),across,up,inner*.06,AMBER,alpha);
-        }
+        // A single full-size crest opens, then its second outline travels ahead.
+        double spread=Math.clamp((age-4)/10,0,1);
+        double inner=radius*(1-.14*spread);
+        center=center.add(forward.scale(.8*drift(age)*spread));
+        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87*spread));
         double flash=Math.max(0,1-age/3)+.7*Math.sin(Math.PI*closing);
         glow(out,center,across,up,2.45,flash);
         for(int i=0;i<27;i++) {
@@ -640,24 +635,25 @@ public final class DivineEffects {
             double angle=i*2.39996;
             double r=radius*(.33+.83*u);
             Vec3 star=center.add(across.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r));
-            glint(out,star,across,up,(.026+.032*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+            glint(out,star,across,up,(.042+.046*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
         }
     }
 
-    private static void thread(VertexConsumer out,Vec3 rim,Vec3 gate,Vec3 hit,double age,int alpha,Vec3 left,Vec3 up) {
-        double reach=Math.min(1,(age+.5)/GATE_TRAVEL);
-        // World-space travel is identical for the caster and every observer.
-        Vec3 tip=rim.lerp(gate,reach);
+    private static void thread(VertexConsumer out,Vec3 chest,Vec3 gate,Vec3 hit,double age,int alpha,Vec3 left,Vec3 up) {
+        double reach=Math.clamp(age/GATE_TRAVEL,0,1);
+        Vec3 tip=chest.lerp(gate,reach);
         double fade=alpha/255.;
-        // Even looking directly through the rings the advancing links remain visible.
-        int links=Math.max(1,(int)Math.ceil(rim.distanceTo(tip)/.105));
-        for(int i=0;i<links;i++) {
-            Vec3 link=rim.lerp(tip,(i+.5)/links);
-            double size=i%2==0?.033:.021;
-            square(out,link,left,up,size,WHITE,(int)(215*fade));
+        Vec3 direction=gate.subtract(chest).normalize();
+        for(double distance=.06;distance<chest.distanceTo(tip);distance+=.115) {
+            Vec3 link=chest.add(direction.scale(distance));
+            if(link.lengthSqr()<.16) continue;
+            square(out,link,left,up,.036,PALE,alpha);
         }
-        sparks(out,rim,tip,left,up,age,fade);
-        glint(out,tip,left,up,.052*fade);
+        sparks(out,chest,tip,left,up,age,fade);
+        if(tip.lengthSqr()>.20) {
+            spear(out,tip,direction,Math.min(.042,tip.length()*.026),alpha);
+            glint(out,tip,left,up,.057*fade);
+        }
         if(age<GATE_TRAVEL) return;
         double t=age-GATE_TRAVEL;
         glow(out,gate,left,up,1.2,Math.max(0,1-t/5));
