@@ -73,6 +73,20 @@ public final class WinterClient {
         var mc = Minecraft.getInstance();
         var p = mc.player;
         if (p == null || p.isSpectator() || !p.isAlive() || DivineScene.inRitual()) return;
+        if(p.isHolding(WinterRegistries.ARATIX.get()) && !p.isHolding(WinterRegistries.DIVINITAS.get())) {
+            boolean dash=event.isAttack() && mc.options.keyShift.isDown();
+            if(!dash && !event.isUseItem()) return;
+            if(event.isUseItem() && !p.getMainHandItem().is(WinterRegistries.ARATIX.get())
+                    && event.getHand()==InteractionHand.MAIN_HAND) return;
+            if(dash ? !attackHeld && !mining : !useHeld) {
+                PacketDistributor.sendToServer(new com.hooman.wintersmp.network.AratixMove(dash));
+                if(dash) attackHeld=true;
+                else useHeld=true;
+            }
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         var gem = WinterRegistries.DIVINITAS.get();
         if (!p.isHolding(gem)) return;
 
@@ -210,7 +224,7 @@ public final class WinterClient {
                     return DivineGemRenderer.get();
                 }
             };
-            event.registerItem(renderer,com.hooman.wintersmp.WinterRegistries.DIVINITAS.get());
+            event.registerItem(renderer,WinterRegistries.DIVINITAS.get(),WinterRegistries.ARATIX.get());
         }
 
         @SubscribeEvent

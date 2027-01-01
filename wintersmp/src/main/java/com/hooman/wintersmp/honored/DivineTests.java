@@ -33,6 +33,83 @@ import static com.hooman.wintersmp.honored.Manifestation.*;
 public final class DivineTests {
     private DivineTests() {}
 
+    @GameTest(template="test_floor",batch="winter_aratix")
+    public static void crimsonCharge(GameTestHelper h) {
+        var a=new Aratix();
+        var id=UUID.randomUUID();
+        h.assertTrue(a.charge(id,50) && !a.combo && a.charge(id,58) && a.combo,"two quick shots open Spore");
+        h.assertTrue(!a.charge(id,59) && !a.charge(id,349),"cannot fire third saw");
+        var saved=Aratix.load(a.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(saved.charge(id,350) && !saved.combo && !saved.charge(id,357)
+                && saved.charge(UUID.randomUUID(),358) && !saved.combo,"independent cooldowns and holder swap");
+        var v=new net.minecraft.world.phys.Vec3(1,-1,0).normalize();
+        var bounced=Aratix.reflect(v,new net.minecraft.world.phys.Vec3(0,1,0));
+        h.assertTrue(bounced.x==v.x && bounced.y==-v.y,"bounce preserves incidence angle");
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_aratix")
+    public static void crimsonDamage(GameTestHelper h) {
+        var p=candidate(h,"red_caster");
+        var a=Aratix.get(p.server);
+        var inv=p.getInventory();
+        inv.clearContent();
+        h.assertTrue(a.issue(p) && !a.issue(p),"one test gem");
+        try {
+            h.assertTrue(a.vault.getItem(4).is(Items.NETHERITE_SWORD) && a.vault.stillValid(p),"holder vault");
+            a.vault.removeItem(4,1);
+            var reload=Aratix.load(a.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+            h.assertTrue(reload.vault.getItem(4).isEmpty() && reload.vault.getItem(0).is(Items.NETHERITE_HELMET)
+                    && !reload.vault.canPlaceItem(4,new ItemStack(Items.DIRT)),"crimson vault persists withdrawals");
+            var gem=inv.getItem(0);
+            h.assertTrue(a.matches(gem) && !a.matches(new ItemStack(WinterRegistries.ARATIX.get())),"ignore unsealed item");
+            for(boolean dive:new boolean[]{true,false}) {
+                var z=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
+                z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+                for(var piece:java.util.List.of(Items.NETHERITE_BOOTS,Items.NETHERITE_LEGGINGS,Items.NETHERITE_CHESTPLATE,Items.NETHERITE_HELMET)) {
+                    var stack=new ItemStack(piece);
+                    stack.enchant(p.registryAccess().holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION),4);
+                    z.setItemSlot(z.getEquipmentSlotForItem(stack),stack);
+                }
+                z.tick();
+                Aratix.strike(p,z,dive);
+                float hearts=(20-z.getHealth())*.5f;
+                WinterSmp.LOGGER.info("Aratix dive={} Protection IV hearts={}",dive,hearts);
+                h.assertTrue(Math.abs(hearts-(dive?3:3.3))<.12,"mitigated hearts "+hearts);
+                z.discard();
+            }
+            var one=h.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,new BlockPos(1,2,1));
+            var two=h.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,new BlockPos(2,2,1));
+            a.linkTargets(p,java.util.Set.of(one.getUUID(),two.getUUID()),h.getLevel().getGameTime());
+            float before=one.getHealth(), other=two.getHealth();
+            one.hurt(p.damageSources().generic(),6);
+            float direct=before-one.getHealth(), shared=other-two.getHealth();
+            h.assertTrue(direct>0 && Math.abs(direct*.5f-shared)<.001,"shared damage "+direct+" -> "+shared);
+            one.discard();
+            two.discard();
+            var miss=new Aratix.Flight(p);
+            miss.windup=0;
+            var ground=p.blockPosition().below();
+            h.getLevel().setBlockAndUpdate(ground,Blocks.STONE.defaultBlockState());
+            p.setOnGround(true);
+            h.assertTrue(!miss.advance(a,0) && miss.impacts==0,"landing alone must not rebound");
+            var friend=candidate(h,"red_ally");
+            Teams.assign(p.server,p.getUUID(),"red_caster",TeamId.RED);
+            Teams.assign(p.server,friend.getUUID(),"red_ally",TeamId.RED);
+            h.assertTrue(!Aratix.enemy(p,friend),"allies excluded");
+            Teams.assign(p.server,p.getUUID(),"red_caster",null);
+            Teams.assign(p.server,friend.getUUID(),"red_ally",null);
+            inv.setItem(1,new ItemStack(ModRegistries.HYPERCROWN.get()));
+            h.assertTrue(!a.held(p),"Crown disables Aratix");
+        } finally {
+            a.vault=null;
+            a.clearTransient();
+            a.seal=null;
+            inv.clearContent();
+        }
+        h.succeed();
+    }
+
     @GameTest(template="test_floor",batch="winter_divine")
     public static void testHuntKit(GameTestHelper h) {
         var p=candidate(h,"test_kit");

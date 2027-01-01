@@ -38,6 +38,8 @@ public final class WinterRegistries {
             ITEMS.register("divine_reliquary", () -> new com.hooman.wintersmp.honored.ReliquaryItem(
                     props().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
 
+    public static final DeferredItem<Item> ARATIX = ITEMS.registerSimpleItem("aratix",
+            props().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC));
     public static final DeferredItem<Item> FRAGMENT = ITEMS.registerSimpleItem("divine_fragment", props().fireResistant());
     public static final DeferredItem<net.minecraft.world.item.SwordItem> MANDATE = ITEMS.register("heavens_mandate",
             () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.NETHERITE,

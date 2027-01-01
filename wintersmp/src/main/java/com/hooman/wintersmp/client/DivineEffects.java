@@ -80,6 +80,11 @@ public final class DivineEffects {
         if(fx.kind()==WARD)
             active.removeIf(c -> c.fx.caster()==fx.caster() && c.fx.kind()==WARD);
         int duration=switch(fx.kind()) {
+            case SAW -> 5;
+            case SPORE -> 160;
+            case RUSH -> 9;
+            case SPLASH -> 16;
+            case VEIN -> 4;
             case OATH -> 492;
             case SEAL -> PIN_TICKS;
             case SKY -> HANG_TICKS;
@@ -244,6 +249,15 @@ public final class DivineEffects {
                     UP.scale(.075),26);
         }
         active.removeIf(c -> clock-c.born>=c.duration || c.target!=null && !c.target.isAlive());
+    }
+
+    @SubscribeEvent public static void rushInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
+        for(var cast:active) if(cast.fx.kind()==RUSH && cast.fx.caster()==e.getEntity().getId() && clock-cast.born<=2) {
+            var input=e.getInput();
+            input.forwardImpulse=input.leftImpulse=0;
+            input.up=input.down=input.left=input.right=input.jumping=false;
+            return;
+        }
     }
 
     private static void clear() { active.clear(); scene=null; }
@@ -412,6 +426,8 @@ public final class DivineEffects {
                     Vec3 up=new Vec3(e.getCamera().getUpVector());
                     oath(out,start,end,age,alpha,left,up);
                 }
+                case SAW,SPORE,RUSH,SPLASH,VEIN -> CrimsonEffects.draw(out,c.fx,start,end,age,alpha,
+                        new Vec3(e.getCamera().getLeftVector()),new Vec3(e.getCamera().getUpVector()));
                 case WARD -> ward(out,start,end,age,alpha);
                 case COUNTER -> {
                     Vec3 left=new Vec3(e.getCamera().getLeftVector()), up=new Vec3(e.getCamera().getUpVector());
@@ -910,7 +926,7 @@ public final class DivineEffects {
         }
     }
 
-    private static void square(VertexConsumer out,Vec3 center,Vec3 a,Vec3 b,double size,int colour,int alpha) {
+    static void square(VertexConsumer out,Vec3 center,Vec3 a,Vec3 b,double size,int colour,int alpha) {
         double r=size*.5;
         int argb=alpha<<24 | colour;
         for(int i=0;i<4;i++) {

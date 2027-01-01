@@ -42,7 +42,7 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
     private record Edge(int x,int y,int dx,int dy) {}
     private record Mesh(List<Strip> strips,List<Edge> edges) {}
     private static final ResourceLocation GOLD=WinterSmp.id("textures/divine/gems/divinitas.png");
-    private Mesh mesh;
+    private Mesh goldMesh, redMesh;
     // The supplied 250px image is a 22 by 22 pixel sprite with three cells of margin.
     // Align faces and edges on the same grid so the white backing cannot bleed through.
     private static final int N=22;
@@ -102,10 +102,13 @@ final class DivineGemRenderer extends BlockEntityWithoutLevelRenderer {
                                        int light, int overlay) {
         if (resources != Minecraft.getInstance().getResourceManager()) {
             resources = Minecraft.getInstance().getResourceManager();
-            mesh=null;
+            goldMesh=redMesh=null;
         }
-        if(mesh==null) mesh=outline(GOLD);
-        var file=GOLD;
+        boolean red=stack.is(com.hooman.wintersmp.WinterRegistries.ARATIX.get());
+        var file=red?WinterSmp.id("textures/divine/gems/aratix.png"):GOLD;
+        if(red && redMesh==null) redMesh=outline(file);
+        if(!red && goldMesh==null) goldMesh=outline(file);
+        Mesh mesh=red?redMesh:goldMesh;
         boolean gui=display==ItemDisplayContext.GUI;
         var out=buffers.getBuffer(gui?RenderType.entityTranslucentEmissive(file):RenderType.entityCutoutNoCull(file));
         int brightness=gui?LightTexture.FULL_BRIGHT:LightTexture.pack(Math.max(13,LightTexture.block(light)),LightTexture.sky(light));

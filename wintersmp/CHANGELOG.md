@@ -3,6 +3,17 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.59 — Aratix combat preview
+
+Requires Hypercrown 0.10.1-honored.7. Install the same Winter build on the server and clients.
+
+- Operators can run `/aratix give @s` or name one player. A world can issue one test seal at a time. Ordinary /give copies have no powers. Use a test world. The production quest and cinematic are still undecided.
+- Hold Aratix and run `/aratix kit` to withdraw supplies from the Crimson Reliquary. No automatic equipment swap. The kit follows the seal. `/aratix reset` (operator) retires the seal and deletes unused test stock. Items already taken stay in circulation.
+- Right-click twice within nine ticks for Spore. Two Bloodsaws recharge independently in 15 seconds and ricochet up to three times each. The eight-second field amplifies enemy damage taken by 60%. Allies are excluded.
+- Shift + left-click launches Bloodlinking. Aim with the crosshair, even after swapping to a weapon. Enemy contact rebounds up to twice for three hits total. A miss into terrain ends the dash. Distinct targets within 64 blocks of each other share 50% damage for eight seconds. Cooldown is 45 seconds.
+- Hold the gem for the 6.5-heart damage ceiling, Strength extension and gradual armor repair. Automatic crits require the offhand and a charged attack. Maces keep their normal crit rules.
+- Ordinary item drop rules apply, including keepInventory. Crown and Divinitas holders cannot use Aratix. Divinitas combat tuning remains at Oath 58.
+
 ## 0.2.0-honored.49
 
 - Pair with Hypercrown 0.10.1-honored.7. The rotunda uses its original stone platform. Existing generated ruins replace matching blackstone platform blocks on startup.

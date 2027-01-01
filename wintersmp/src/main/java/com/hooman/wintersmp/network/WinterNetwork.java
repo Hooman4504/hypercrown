@@ -29,6 +29,10 @@ public final class WinterNetwork {
                 com.hooman.wintersmp.client.DivineEffects.receive(p)));
         r.playToClient(DivineStatus.TYPE, DivineStatus.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.DivineHud.receive(p)));
+        r.playToServer(AratixMove.TYPE, AratixMove.CODEC, (move, ctx) -> ctx.enqueueWork(() -> {
+            if(ctx.player() instanceof ServerPlayer player)
+                com.hooman.wintersmp.honored.Aratix.cast(player,move.dash());
+        }));
         r.playToServer(DivineMove.TYPE, DivineMove.CODEC, (move, ctx) -> ctx.enqueueWork(() -> {
             if(!(ctx.player() instanceof ServerPlayer p)) return;
             if(!move.parry()) com.hooman.wintersmp.honored.DivineMoves.strikeWard(p);
