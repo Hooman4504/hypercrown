@@ -626,10 +626,11 @@ public final class DivineEffects {
 
 
         // A single full-size crest opens, then its second outline travels ahead.
-        double spread=Math.clamp((age-4)/10,0,1);
+        double progress=Math.clamp((age-3)/16,0,1);
+        double spread=progress*progress*(3-2*progress);
         double inner=radius*(1-.18*spread);
-        center=center.add(forward.scale(.8*drift(age)*spread));
-        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.72*spread));
+        center=center.add(forward.scale(2.0*spread));
+        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87*Math.min(1,spread*3)));
         double flash=Math.max(0,1-age/3)+.7*Math.sin(Math.PI*closing);
         glow(out,center,across,up,2.45*viewScale,flash);
         for(int i=0;i<27;i++) {
