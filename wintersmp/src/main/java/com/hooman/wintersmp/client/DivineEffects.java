@@ -619,23 +619,25 @@ public final class DivineEffects {
         Vec3 across=right(forward),up=forward.cross(across).normalize();
         double closing=Math.clamp((age-WARD_TICKS+9)/9,0,1);
         center=center.add(forward.scale(drift(age)));
-        double radius=outerRadius(age);
+        // Limit apparent size near the camera while preserving the full world-space crest at range.
+        double viewScale=Math.min(1,center.length()*.285);
+        double radius=outerRadius(age)*viewScale;
         rim(out,center,across,up,radius,alpha);
 
 
         // A single full-size crest opens, then its second outline travels ahead.
         double spread=Math.clamp((age-4)/10,0,1);
-        double inner=radius*(1-.14*spread);
+        double inner=radius*(1-.18*spread);
         center=center.add(forward.scale(.8*drift(age)*spread));
-        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.87*spread));
+        if(spread>0) rim(out,center,across,up,inner,(int)(alpha*.72*spread));
         double flash=Math.max(0,1-age/3)+.7*Math.sin(Math.PI*closing);
-        glow(out,center,across,up,2.45,flash);
+        glow(out,center,across,up,2.45*viewScale,flash);
         for(int i=0;i<27;i++) {
             double u=(age+i*.57)%15/15;
             double angle=i*2.39996;
             double r=radius*(.33+.83*u);
             Vec3 star=center.add(across.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r));
-            glint(out,star,across,up,(.042+.046*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
+            glint(out,star,across,up,viewScale*(.042+.046*(i%3))*Math.sin(Math.PI*u)*alpha/255.);
         }
     }
 
