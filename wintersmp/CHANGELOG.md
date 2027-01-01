@@ -3,6 +3,14 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.60 - Aratix combat audio
+
+Requires Hypercrown 0.10.1-honored.7.
+
+- Bloodsaws have separate launch, pierce and ricochet sounds. Spore pulses every 21 ticks while active.
+- Bloodlinking cues the ascent, dive, impacts, rebounds and links. The third hit has a heavier finish.
+- All cues use vanilla player sounds. Combat values and cooldowns are unchanged.
+
 ## 0.2.0-honored.59 — Aratix combat preview
 
 Requires Hypercrown 0.10.1-honored.7. Install the same Winter build on the server and clients.

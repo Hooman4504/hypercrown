@@ -174,8 +174,11 @@ public final class Aratix extends SavedData {
         return target instanceof Enemy;
     }
 
-    private static void sound(ServerPlayer p,Vec3 at,SoundEvent sound,float pitch) {
-        p.serverLevel().playSound(null,at.x,at.y,at.z,sound,SoundSource.PLAYERS,1f,pitch);
+    private static void sound(ServerPlayer p,Vec3 at,SoundEvent sound,float volume,float pitch) {
+        // Keep attacks positional for bystanders. A diving caster can outrun the impact sound.
+        p.serverLevel().playSound(p,at.x,at.y,at.z,sound,SoundSource.PLAYERS,volume,pitch);
+        float gain=(float)Math.clamp((32-p.position().distanceTo(at))/28,0,1);
+        if(gain>0) p.playNotifySound(sound,SoundSource.PLAYERS,volume*gain,pitch);
     }
 
     private static String timer(long ready,long now) {
@@ -202,13 +205,14 @@ public final class Aratix extends SavedData {
             if(!a.charge(p.getUUID(),now)) return;
             var from=p.getEyePosition().add(0,-.18,0);
             a.saws.add(new Saw(p,from,p.getLookAngle()));
-            sound(p,from,SoundEvents.TRIDENT_THROW.value(),.72f);
+            sound(p,from,SoundEvents.PLAYER_ATTACK_SWEEP,.9f,.72f);
+            sound(p,from,SoundEvents.WARDEN_ATTACK_IMPACT,.65f,1.42f);
             if(a.combo) {
                 var block=p.pick(20,0,false);
                 Vec3 pos=block.getType()==HitResult.Type.BLOCK?block.getLocation():p.position();
                 a.bloom=new Bloom(p,p.serverLevel(),pos,now+160);
                 DivineFx.send(p,SPORE,pos,pos);
-                sound(p,pos,SoundEvents.WARDEN_SONIC_BOOM,.65f);
+                sound(p,pos,SoundEvents.WARDEN_SONIC_BOOM,.58f,1.28f);
             }
         }
         a.nextInput=now+3;
@@ -252,11 +256,12 @@ public final class Aratix extends SavedData {
                 if(!box.contains(at) && box.clip(at,end).isEmpty()) continue;
                 if(owner.level().clip(new ClipContext(at,t.getBoundingBox().getCenter(),ClipContext.Block.COLLIDER,
                         ClipContext.Fluid.NONE,owner)).getType()!=HitResult.Type.MISS) continue;
-                if(pierced.add(t.getUUID())) strike(owner,t,false);
+                if(pierced.add(t.getUUID()) && strike(owner,t,false))
+                    sound(owner,t.getBoundingBox().getCenter(),SoundEvents.PLAYER_ATTACK_CRIT,.8f,.8f);
             }
             at=end;
             if(wall.getType()==HitResult.Type.BLOCK) {
-                sound(owner,at,SoundEvents.ANVIL_LAND,1.85f);
+                sound(owner,at,SoundEvents.TRIDENT_HIT,.38f,1.5f-.12f*bounces);
                 if(bounces>=3) return false;
                 bounces++;
                 Vec3 normal=Vec3.atLowerCornerOf(wall.getDirection().getNormal());
@@ -298,7 +303,8 @@ public final class Aratix extends SavedData {
         void launch() {
             velocity(owner,new Vec3(0,1.65,0));
             DivineFx.send(owner,SPLASH,last,last);
-            sound(owner,last,SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),.55f);
+            sound(owner,last,SoundEvents.BREEZE_JUMP,.9f,.75f);
+            sound(owner,last,SoundEvents.TRIDENT_RIPTIDE_3.value(),.78f,1.2f);
         }
 
         boolean advance(Aratix state,long now) {
@@ -311,7 +317,10 @@ public final class Aratix extends SavedData {
             owner.fallDistance=0;
             if(windup>0) {
                 if(owner.verticalCollision && !owner.onGround() && ticks>1) return false;
+                if(impacts>0 && windup==7)
+                    sound(owner,pos,SoundEvents.BREEZE_JUMP,.65f,1.45f);
                 if(--windup>0) return true;
+                sound(owner,pos,SoundEvents.PLAYER_ATTACK_SWEEP,.95f,.65f);
             } else {
                 LivingEntity target=null;
                 double nearest=Double.POSITIVE_INFINITY;
@@ -326,10 +335,13 @@ public final class Aratix extends SavedData {
                 }
                 if(target!=null) {
                     if(!strike(owner,target,true) || !owner.isAlive()) return false;
-                    hits.add(target.getUUID());
+                    if(hits.add(target.getUUID()) && hits.size()>1)
+                        sound(owner,pos,SoundEvents.WARDEN_HEARTBEAT,.85f,1.4f);
                     state.linkTargets(owner,hits,now);
                     DivineFx.send(owner,SPLASH,pos,pos);
-                    sound(owner,pos,SoundEvents.TRIDENT_HIT, .65f);
+                    sound(owner,pos,impacts==2 ? SoundEvents.MACE_SMASH_GROUND_HEAVY
+                            : SoundEvents.MACE_SMASH_GROUND,1f,1.18f-.1f*impacts);
+                    sound(owner,pos,SoundEvents.WARDEN_ATTACK_IMPACT,.84f,1.1f-.1f*impacts);
                     if(++impacts==3) {
                         velocity(owner,Vec3.ZERO);
                         return false;
@@ -342,7 +354,10 @@ public final class Aratix extends SavedData {
                 // The client can flag a landing one movement packet ahead of its feet.
                 // Wait for physical contact so the final swept segment can still hit.
                 if(owner.horizontalCollision || ((owner.onGround() || owner.verticalCollision)
-                        && !world.noCollision(owner,owner.getBoundingBox().move(0,-.08,0)))) return false;
+                        && !world.noCollision(owner,owner.getBoundingBox().move(0,-.08,0)))) {
+                    sound(owner,pos,SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),.6f,.8f);
+                    return false;
+                }
             }
             velocity(owner,owner.getLookAngle().scale(1.65));
             return true;
@@ -365,8 +380,13 @@ public final class Aratix extends SavedData {
                 bloom=null;
                 bleeding.clear();
             }
-            else if(now%4==0) {
-                for(var t:b.world.getEntitiesOfClass(LivingEntity.class,AABB.ofSize(b.point,24,20,24),
+            else {
+                long elapsed=160-(b.until-now);
+                if(elapsed%21==6) {
+                    sound(b.owner,b.point,SoundEvents.EVOKER_CAST_SPELL,.7f,1.55f);
+                    sound(b.owner,b.point,SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),.42f,1.6f);
+                }
+                if(now%4==0) for(var t:b.world.getEntitiesOfClass(LivingEntity.class,AABB.ofSize(b.point,24,20,24),
                         x->enemy(b.owner,x))) {
                     var delta=t.position().subtract(b.point);
                     if(delta.horizontalDistanceSqr()<=144) bleeding.put(t.getUUID(),now+20);
