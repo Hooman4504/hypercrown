@@ -327,7 +327,7 @@ public final class DivineRules {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if(locked(p)) { e.setCanceled(true); return; }
         if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND || p.level().dimension()!=Level.OVERWORLD) return;
-        if(Restoration.begin(p,e.getPos()) || AltarRuin.interact(p,e.getPos()) || CrownSpawn.interact(p,e.getPos())) {
+        if(Restoration.begin(p,e.getPos()) || CrimsonQuest.interact(p,e.getPos()) || AltarRuin.interact(p,e.getPos()) || CrownSpawn.interact(p,e.getPos())) {
             e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             e.setCanceled(true);
             return;

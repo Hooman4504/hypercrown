@@ -1,0 +1,9 @@
+{
+  "parent": "wintersmp:item/divine_reliquary",
+  "textures": {
+    "shell": "minecraft:block/polished_blackstone",
+    "gold": "minecraft:block/redstone_block",
+    "star": "minecraft:block/shroomlight",
+    "particle": "#gold"
+  }
+}

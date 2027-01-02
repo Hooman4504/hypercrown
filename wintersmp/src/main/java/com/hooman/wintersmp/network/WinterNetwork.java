@@ -14,7 +14,7 @@ public final class WinterNetwork {
     private WinterNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("6");
+        PayloadRegistrar r = event.registrar("7");
         r.playToClient(GiftView.TYPE, GiftView.CODEC, (p, ctx) -> ctx.enqueueWork(() ->
                 com.hooman.wintersmp.client.GiftScreen.show(p)));
         r.configurationToClient(ModListRequestPayload.TYPE, ModListRequestPayload.STREAM_CODEC, (p, ctx) -> ctx.reply(ModListPayload.ofThisGame()));

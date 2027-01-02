@@ -49,6 +49,10 @@ public final class DivineEffects {
     private static int returnDelay;
 
     public static void receive(DivineFx fx) {
+        if(fx.kind()==MOCK) {
+            CrimsonVision.begin();
+            return;
+        }
         if(fx.kind()==RETURN) {
             returnConnection=Minecraft.getInstance().getConnection();
             returnDelay=3;

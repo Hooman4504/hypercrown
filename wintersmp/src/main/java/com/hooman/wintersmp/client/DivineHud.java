@@ -23,14 +23,17 @@ public final class DivineHud {
     private static final int READY = 0xff55ff55, WAIT = 0xffef4545;
     private static final int GOLD = 0xffffc63d, LIGHT = 0xfffff5c9, BRONZE = 0xff96631f;
     private static long firstUntil, secondUntil, wardUntil;
-    private static boolean received;
+    private static boolean received, crimson;
+    private static long lastUpdate;
 
     static boolean wardReady() {
-        return !received || Util.getMillis() >= wardUntil;
+        return !received || crimson || Util.getMillis() >= wardUntil;
     }
 
     public static void receive(DivineStatus status) {
         long now = Util.getMillis();
+        crimson = status.crimson();
+        lastUpdate = now;
         firstUntil = now + status.firstTicks() * 50L;
         secondUntil = now + status.secondTicks() * 50L;
         wardUntil = now + status.wardTicks() * 50L;
@@ -38,6 +41,7 @@ public final class DivineHud {
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        CrimsonVision.stop();
         received = false;
         firstUntil = secondUntil = wardUntil = 0;
     }
@@ -56,10 +60,12 @@ public final class DivineHud {
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        CrimsonVision.draw(g,mc);
         int tick = DivineScene.tick();
         if (!received || DivineScene.inRitual() || mc.player == null || mc.options.hideGui
                 || !mc.player.isAlive() || mc.player.isSpectator() || mc.getCameraEntity() != mc.player
-                || !mc.player.isHolding(WinterRegistries.DIVINITAS.get())) return;
+                || !mc.player.isHolding(crimson ? WinterRegistries.ARATIX.get() : WinterRegistries.DIVINITAS.get())
+                || (crimson && Util.getMillis()-lastUpdate>1800)) return;
 
         long now = Util.getMillis();
         int charges = (firstUntil <= now ? 1 : 0) + (secondUntil <= now ? 1 : 0);
@@ -74,8 +80,8 @@ public final class DivineHud {
         // Reserve room above this row for vanilla item names and action-bar messages.
         mc.gui.leftHeight = offset + (mc.player.isCreative() ? 26 : 12);
 
-        icon(g, x, y, CHAIN);
-        g.fill(x + 17, y + 3, x + 25, y + 17, BRONZE);
+        icon(g, x, y, crimson ? SAW : CHAIN);
+        g.fill(x + 17, y + 3, x + 25, y + 17, border());
         g.fill(x + 17, y + 4, x + 24, y + 16, 0xff090704);
         g.drawString(font, Integer.toString(charges), x + 18, y + 6, 0xffffffff, true);
         x += 30;
@@ -85,9 +91,46 @@ public final class DivineHud {
         x += font.width(" | ");
         g.drawString(font, second, x, y + 6, secondUntil <= now ? READY : WAIT, true);
         x += font.width(second) + 9;
-        icon(g, x, y, WARD);
+        icon(g, x, y, crimson ? DIVE : WARD);
         g.drawString(font, ward, x + 21, y + 6, wardUntil <= now ? READY : WAIT, true);
     }
+
+    private static int border() { return crimson ? 0xffac2042 : BRONZE; }
+
+    private static final String[] SAW = {
+            ".......gg......",
+            "...g..wgg...g..",
+            "...gwwgggg.gg..",
+            "...wgggbbgggg..",
+            ".gwggb..bbgg...",
+            "gwggb.....bgg..",
+            "..ggb..w..bggg.",
+            "..gg..wgw..ggg.",
+            ".gggb..w..bgg..",
+            "..ggb.....bggwg",
+            "...ggbb..bggwg.",
+            "..ggggbbgggw...",
+            "..gg.ggggwwg...",
+            "..g...ggw..g...",
+            "......gg......."
+    };
+    private static final String[] DIVE = {
+            "...b...g...b...",
+            "...g...w...g...",
+            "...g..gwg..g...",
+            "......gwg......",
+            ".....ggwgg.....",
+            "....ggwwggg....",
+            "....gwwwggb....",
+            "....ggwgggb....",
+            ".g...ggggb...g.",
+            "..wg..bbb..gw..",
+            "g..gw.....wg..g",
+            ".gg..gwwwg..gg.",
+            "...ggggggggg...",
+            ".ggb..bbb..bgg.",
+            "b.............b"
+    };
 
     private static final String[] CHAIN = {
             "..........www..",
@@ -125,14 +168,15 @@ public final class DivineHud {
     };
 
     private static void icon(GuiGraphics g, int x, int y, String[] pixels) {
-        g.fill(x, y, x + 17, y + 17, BRONZE);
+        g.fill(x, y, x + 17, y + 17, border());
         g.fill(x + 1, y + 1, x + 16, y + 16, 0xff090704);
         for (int row = 0; row < pixels.length; row++) {
             String line = pixels[row];
             for (int col = 0; col < line.length(); col++) {
                 char c = line.charAt(col);
                 if (c != '.') g.fill(x + col + 1, y + row + 1, x + col + 2, y + row + 2,
-                        c == 'w' ? LIGHT : c == 'g' ? GOLD : BRONZE);
+                        c == 'w' ? (crimson ? 0xffffd8e3 : LIGHT)
+                                : c == 'g' ? (crimson ? 0xffff3559 : GOLD) : border());
             }
         }
     }

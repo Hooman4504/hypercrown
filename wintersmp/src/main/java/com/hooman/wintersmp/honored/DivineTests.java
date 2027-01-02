@@ -34,6 +34,40 @@ public final class DivineTests {
     private DivineTests() {}
 
     @GameTest(template="test_floor",batch="winter_aratix")
+    public static void crimsonForge(GameTestHelper h) {
+        var p=candidate(h,"red_smith");
+        var id=p.getUUID();
+        var inv=p.getInventory();
+        inv.clearContent();
+        var a=new Aratix();
+        h.assertTrue(a.quest.join(id) && !a.quest.join(id),"join once");
+        var w=a.quest.progress(id);
+        inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(40,new ItemStack(Items.REDSTONE,7));
+        h.assertTrue(!CrimsonQuest.forge(p,a,w) && !inv.getItem(0).isEmpty(),"no partial offerings");
+        inv.getItem(40).grow(1);
+        h.assertTrue(CrimsonQuest.forge(p,a,w) && inv.getItem(40).isEmpty(),"forge shard");
+        var victim=UUID.randomUUID();
+        h.assertTrue(w.credit(victim) && !w.credit(victim),"cannot farm a single victim");
+        a=Aratix.load(a.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
+        w=a.quest.progress(id);
+        h.assertTrue(!w.credit(victim) && w.credit(UUID.randomUUID()) && w.credit(UUID.randomUUID()),
+                "distinct kills survive reload");
+        inv.setItem(0,new ItemStack(Items.NETHERITE_SCRAP,2));
+        inv.setItem(40,new ItemStack(Items.GHAST_TEAR));
+        h.assertTrue(CrimsonQuest.forge(p,a,w),"bind core");
+        inv.setItem(0,new ItemStack(Items.NETHER_STAR,2));
+        for(int i=1;i<35;i++) inv.setItem(i,new ItemStack(Items.STONE));
+        h.assertTrue(!CrimsonQuest.forge(p,a,w) && inv.getItem(0).getCount()==2,"reserve two slots before spending star");
+        inv.setItem(34,ItemStack.EMPTY);
+        h.assertTrue(CrimsonQuest.forge(p,a,w) && !CrimsonQuest.forge(p,a,w) && inv.getItem(0).getCount()==1
+                && a.matches(inv.getItem(34)) && a.key(inv.getItem(35)) && a.vault.stillValid(p)
+                && a.quest.progress(id)==null,"one star, one gem, one functioning key");
+        inv.clearContent();
+        h.succeed();
+    }
+
+    @GameTest(template="test_floor",batch="winter_aratix")
     public static void crimsonCharge(GameTestHelper h) {
         var a=new Aratix();
         var id=UUID.randomUUID();
@@ -56,6 +90,7 @@ public final class DivineTests {
         inv.clearContent();
         h.assertTrue(a.issue(p) && !a.issue(p),"one test gem");
         try {
+            h.assertTrue(a.key(inv.getItem(1)) && !a.matches(inv.getItem(1)),"separate sealed reliquary");
             h.assertTrue(a.vault.getItem(4).is(Items.NETHERITE_SWORD) && a.vault.stillValid(p),"holder vault");
             a.vault.removeItem(4,1);
             var reload=Aratix.load(a.save(new CompoundTag(),p.registryAccess()),p.registryAccess());
@@ -92,7 +127,16 @@ public final class DivineTests {
             var ground=p.blockPosition().below();
             h.getLevel().setBlockAndUpdate(ground,Blocks.STONE.defaultBlockState());
             p.setOnGround(true);
-            h.assertTrue(!miss.advance(a,0) && miss.impacts==0,"landing alone must not rebound");
+            p.setXRot(85);
+            h.assertTrue(miss.advance(a,0) && miss.impacts==0 && p.getDeltaMovement().y==0
+                    && p.getDeltaMovement().horizontalDistance()>1.6,"skim floor without spending a rebound");
+            p.setXRot(-30);
+            h.assertTrue(miss.advance(a,1) && p.getDeltaMovement().y>0,"can steer off the floor");
+            for(int count=1;count<=3;count++) {
+                boolean more=miss.rebound(new net.minecraft.world.phys.Vec3(1,-1,0));
+                h.assertTrue(more==(count<3) && p.getDeltaMovement().y>1.19 && p.getDeltaMovement().x<0,
+                        "rebound including final impact "+count);
+            }
             var friend=candidate(h,"red_ally");
             Teams.assign(p.server,p.getUUID(),"red_caster",TeamId.RED);
             Teams.assign(p.server,friend.getUUID(),"red_ally",TeamId.RED);

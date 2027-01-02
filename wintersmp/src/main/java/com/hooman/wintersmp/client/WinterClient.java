@@ -74,6 +74,7 @@ public final class WinterClient {
         var p = mc.player;
         if (p == null || p.isSpectator() || !p.isAlive() || DivineScene.inRitual()) return;
         if(p.isHolding(WinterRegistries.ARATIX.get()) && !p.isHolding(WinterRegistries.DIVINITAS.get())) {
+            if(event.isUseItem() && p.isHolding(WinterRegistries.CRIMSON_RELIQUARY.get())) return;
             boolean dash=event.isAttack() && mc.options.keyShift.isDown();
             if(!dash && !event.isUseItem()) return;
             if(event.isUseItem() && !p.getMainHandItem().is(WinterRegistries.ARATIX.get())

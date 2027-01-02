@@ -3,6 +3,8 @@ package com.hooman.wintersmp.honored;
 import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.WinterRegistries;
 import com.hooman.wintersmp.network.DivineFx;
+import com.hooman.wintersmp.network.DivineStatus;
+import net.neoforged.neoforge.network.PacketDistributor;
 import com.hooman.wintersmp.team.Teams;
 import java.util.*;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -36,10 +38,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import static net.minecraft.commands.Commands.*;
 import static com.hooman.wintersmp.network.DivineFx.*;
 
-/** One test relic per world. Cooldowns follow the relic across drops, transfers and restarts. */
+/** One relic per world. Cooldowns follow the relic across drops, transfers and restarts. */
 @EventBusSubscriber(modid=WinterSmp.MODID)
 public final class Aratix extends SavedData {
     UUID seal;
+    private boolean keyIssued;
+    final CrimsonQuest quest=new CrimsonQuest();
     CrimsonVault vault;
     long first,second,link;
     private long lastShot=-100, nextInput;
@@ -78,6 +82,8 @@ public final class Aratix extends SavedData {
             a.vault=new CrimsonVault(a);
             a.vault.load(tag.getCompound("vault"),provider);
         }
+        a.keyIssued=tag.getBoolean("keyIssued");
+        a.quest.load(tag);
         a.first=tag.getLong("first");
         a.second=tag.getLong("second");
         a.link=tag.getLong("link");
@@ -87,6 +93,8 @@ public final class Aratix extends SavedData {
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider provider) {
         if(seal!=null) tag.putUUID("seal",seal);
         if(vault!=null) tag.put("vault",vault.save(provider));
+        tag.putBoolean("keyIssued",keyIssued);
+        quest.save(tag);
         tag.putLong("first",first);
         tag.putLong("second",second);
         tag.putLong("link",link);
@@ -95,6 +103,11 @@ public final class Aratix extends SavedData {
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
         e.getDispatcher().register(literal("aratix")
+            .then(literal("quest").executes(c->{
+                var p=c.getSource().getPlayerOrException();
+                get(p.server).quest.show(p);
+                return 1;
+            }))
             .then(literal("kit").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 var a=get(p.server);
@@ -108,10 +121,10 @@ public final class Aratix extends SavedData {
             .then(literal("give").requires(s->s.hasPermission(2)).then(argument("player",EntityArgument.player()).executes(c->{
                 var p=EntityArgument.getPlayer(c,"player");
                 if(!get(p.server).issue(p)) {
-                    c.getSource().sendFailure(Component.literal("Needs a free slot, an eligible player and no active Aratix. /aratix reset retires the current test gem."));
+                    c.getSource().sendFailure(Component.literal("Needs two free slots, an eligible player and no active Aratix. /aratix reset retires the current gem."));
                     return 0;
                 }
-                c.getSource().sendSuccess(()->Component.literal("Granted test Aratix to "+p.getScoreboardName()),true);
+                c.getSource().sendSuccess(()->Component.literal("Granted Aratix to "+p.getScoreboardName()),true);
                 return 1;
             })))
             .then(literal("reset").requires(s->s.hasPermission(2)).executes(c->{
@@ -119,39 +132,58 @@ public final class Aratix extends SavedData {
                 var a=get(server);
                 for(var p:server.getPlayerList().getPlayers()) {
                     var inv=p.getInventory();
-                    for(int i=0;i<inv.getContainerSize();i++) if(a.matches(inv.getItem(i))) inv.setItem(i,ItemStack.EMPTY);
+                    for(int i=0;i<inv.getContainerSize();i++) if(a.matches(inv.getItem(i)) || a.key(inv.getItem(i))) inv.setItem(i,ItemStack.EMPTY);
                 }
                 a.vault=null;
                 a.seal=null;
+                a.keyIssued=false;
+                a.quest.reset();
                 a.first=a.second=a.link=a.nextInput=0;
                 a.clearTransient();
                 a.setDirty();
-                c.getSource().sendSuccess(()->Component.literal("Retired test Aratix. Any remaining copies are inert."),true);
+                c.getSource().sendSuccess(()->Component.literal("Retired Aratix and reset its quest. Old copies are inert."),true);
                 return 1;
             })));
     }
 
     boolean issue(ServerPlayer p) {
-        if(seal!=null || !eligible(p) || p.getInventory().getFreeSlot()<0) return false;
+        var inv=p.getInventory();
+        if(seal!=null || !eligible(p) || inv.items.stream().filter(ItemStack::isEmpty).count()<2) return false;
         UUID id=UUID.randomUUID();
         var item=new ItemStack(WinterRegistries.ARATIX.get());
         CustomData.update(DataComponents.CUSTOM_DATA,item,t->t.putUUID("winterAratix",id));
         var stock=new CrimsonVault(this);
         stock.fill(p);
-        if(!p.getInventory().add(item)) return false;
+        inv.setItem(inv.getFreeSlot(),item);
+        inv.setItem(inv.getFreeSlot(),CrimsonKey.make(id));
+        inv.setChanged();
         seal=id;
+        keyIssued=true;
+        quest.finish();
         vault=stock;
         setDirty();
         return true;
     }
 
     boolean matches(ItemStack s) {
-        if(seal==null || !s.is(WinterRegistries.ARATIX.get())) return false;
+        return s.is(WinterRegistries.ARATIX.get()) && sealed(s);
+    }
+
+    boolean key(ItemStack s) {
+        return s.is(WinterRegistries.CRIMSON_RELIQUARY.get()) && sealed(s);
+    }
+
+    boolean carrying(ServerPlayer p) {
+        return eligible(p) && p.getInventory().contains(this::matches);
+    }
+
+    private boolean sealed(ItemStack s) {
+        if(seal==null) return false;
         var tag=s.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
         return tag.hasUUID("winterAratix") && tag.getUUID("winterAratix").equals(seal);
     }
 
-    private static boolean eligible(ServerPlayer p) {
+    static boolean eligible(ServerPlayer p) {
         return p.isAlive() && !p.isSpectator() && !Honored.hasCrown(p)
                 && !DivineData.get(p.server).host(p.getUUID())
                 && p.getInventory().countItem(WinterRegistries.DIVINITAS.get())==0;
@@ -181,13 +213,9 @@ public final class Aratix extends SavedData {
         if(gain>0) p.playNotifySound(sound,SoundSource.PLAYERS,volume*gain,pitch);
     }
 
-    private static String timer(long ready,long now) {
-        return ready<=now?"Ready":((ready-now+19)/20)+"s";
-    }
-
     private void status(ServerPlayer p,long now) {
-        p.displayClientMessage(Component.literal("Bloodsaws  "+timer(Math.min(first,second),now)+" / "
-                +timer(Math.max(first,second),now)+"   ·   Bloodlinking  "+timer(link,now)).withColor(0xff5266),true);
+        PacketDistributor.sendToPlayer(p,new DivineStatus((int)Math.max(0,Math.min(first,second)-now),
+                (int)Math.max(0,Math.max(first,second)-now),(int)Math.max(0,link-now),true));
     }
 
     public static void cast(ServerPlayer p,boolean dash) {
@@ -316,7 +344,8 @@ public final class Aratix extends SavedData {
             last=pos;
             owner.fallDistance=0;
             if(windup>0) {
-                if(owner.verticalCollision && !owner.onGround() && ticks>1) return false;
+                // A low ceiling shortens the rise instead of cancelling the entire cast.
+                if(owner.verticalCollision && !owner.onGround() && ticks>1) windup=1;
                 if(impacts>0 && windup==7)
                     sound(owner,pos,SoundEvents.BREEZE_JUMP,.65f,1.45f);
                 if(--windup>0) return true;
@@ -333,8 +362,9 @@ public final class Aratix extends SavedData {
                     double distance=hit.distanceToSqr(from);
                     if(distance<nearest) {nearest=distance;target=t;}
                 }
-                if(target!=null) {
-                    if(!strike(owner,target,true) || !owner.isAlive()) return false;
+                // Damage immunity or a blocked hit cannot spend a rebound.
+                if(target!=null && strike(owner,target,true)) {
+                    if(!owner.isAlive()) return false;
                     if(hits.add(target.getUUID()) && hits.size()>1)
                         sound(owner,pos,SoundEvents.WARDEN_HEARTBEAT,.85f,1.4f);
                     state.linkTargets(owner,hits,now);
@@ -342,25 +372,28 @@ public final class Aratix extends SavedData {
                     sound(owner,pos,impacts==2 ? SoundEvents.MACE_SMASH_GROUND_HEAVY
                             : SoundEvents.MACE_SMASH_GROUND,1f,1.18f-.1f*impacts);
                     sound(owner,pos,SoundEvents.WARDEN_ATTACK_IMPACT,.84f,1.1f-.1f*impacts);
-                    if(++impacts==3) {
-                        velocity(owner,Vec3.ZERO);
-                        return false;
-                    }
-                    Vec3 back=to.subtract(from).multiply(1,0,1).normalize().scale(-.86);
-                    velocity(owner,back.add(0,1.2,0));
+                    if(!rebound(to.subtract(from))) return false;
                     windup=10;
                     return true;
                 }
-                // The client can flag a landing one movement packet ahead of its feet.
-                // Wait for physical contact so the final swept segment can still hit.
-                if(owner.horizontalCollision || ((owner.onGround() || owner.verticalCollision)
-                        && !world.noCollision(owner,owner.getBoundingBox().move(0,-.08,0)))) {
+                if(!owner.isAlive() || owner.horizontalCollision) {
                     sound(owner,pos,SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),.6f,.8f);
                     return false;
                 }
             }
-            velocity(owner,owner.getLookAngle().scale(1.65));
+            var aim=owner.getLookAngle();
+            // Skim the floor in the aimed direction. Only an enemy hit launches the caster.
+            if(aim.y<0 && (owner.onGround() || !world.noCollision(owner,owner.getBoundingBox().move(0,-.08,0))))
+                aim=Vec3.directionFromRotation(0,owner.getYRot());
+            velocity(owner,aim.scale(1.65));
             return true;
+        }
+
+        boolean rebound(Vec3 incoming) {
+            Vec3 back=incoming.multiply(1,0,1).normalize().scale(-.86);
+            velocity(owner,back.add(0,1.2,0));
+            // End steering only after applying the same upward impulse on the last strike.
+            return ++impacts<3;
         }
     }
 
@@ -416,7 +449,14 @@ public final class Aratix extends SavedData {
                         buff.isAmbient(),buff.isVisible(),buff.showIcon()));
         }
         strength.clear();
-        if(now%10==0) for(var p:server.getPlayerList().getPlayers()) if(held(p)) {
+        if(now%10==0) for(var p:server.getPlayerList().getPlayers()) {
+            // Upgrade an Oath 60 vault once, without refilling it or issuing a second seal.
+            if(!keyIssued && vault!=null && carrying(p) && p.getInventory().getFreeSlot()>=0) {
+                if(!p.getInventory().contains(this::key)) p.getInventory().add(CrimsonKey.make(seal));
+                keyIssued=true;
+                setDirty();
+            }
+            if(!held(p)) continue;
             status(p,now);
             if(now%100==0) for(var armor:p.getArmorSlots())
                 if(armor.isDamaged()) armor.setDamageValue(armor.getDamageValue()-1);

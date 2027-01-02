@@ -3,6 +3,16 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.61 - Forging Aratix
+
+Requires Hypercrown 0.10.1-honored.7. Update both clients and server for the new HUD protocol.
+
+- Type `mock aratix` in Survival chat. The first invocation shows the Crown to everyone online. Subsequent entrants join privately. Check your ingredients and altar coordinates with `/aratix quest`.
+- Sneak and use the Forging Altar with an amethyst shard and 8 redstone dust (offhand). Defeat three distinct opposing Survival players directly, then offer 2 netherite scrap and a ghast tear (offhand). Finish with a nether star and two free slots. Earlier contributions are spent, and only the first finisher gets the pair.
+- Right-click the Crimson Reliquary while carrying Aratix. Oath 60 holders receive a physical key when space permits. The key and /aratix kit access the same stock.
+- The gem now shows two Bloodsaw charge timers and a Bloodlinking icon. Ground contact continues the dive. The third connection rebounds without starting a fourth attack. Walls and the duration limit still end the rush.
+- An existing seal, including one from /aratix give, prevents a new race. Operator reset retires the gem, all quest progress and remaining stock.
+
 ## 0.2.0-honored.60 - Aratix combat audio
 
 Requires Hypercrown 0.10.1-honored.7.

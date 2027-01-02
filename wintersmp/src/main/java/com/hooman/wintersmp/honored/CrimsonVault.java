@@ -15,7 +15,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.armortrim.*;
 import net.minecraft.world.item.component.ItemContainerContents;
 
-/** A single stock of supplies per seal. The gem itself is the key. */
+/** A single stock of supplies per seal. The item and legacy command share this menu. */
 final class CrimsonVault extends SimpleContainer {
     private final Aratix relic;
     CrimsonVault(Aratix relic) {
@@ -56,7 +56,7 @@ final class CrimsonVault extends SimpleContainer {
     }
 
     @Override public boolean stillValid(Player p) {
-        return p instanceof ServerPlayer sp && relic.vault==this && relic.held(sp);
+        return p instanceof ServerPlayer sp && relic.vault==this && relic.carrying(sp);
     }
     @Override public boolean canPlaceItem(int index,ItemStack item) {return false;}
 
