@@ -66,6 +66,13 @@ public final class WinterCommands {
                         .then(Commands.literal("color").then(teamArg().then(Commands.argument("color", ColorArgument.color())
                                 .executes(WinterCommands::recolor)))))
                 .then(Commands.literal("auction")
+                        .then(Commands.literal("distribute").executes(ctx -> {
+                            if(Auction.isOpen() || !com.hooman.wintersmp.auction.CrownHandoff.begin(ctx.getSource().getServer())) {
+                                ctx.getSource().sendFailure(Component.literal("Close the auction first, or check whether the handout has already started."));
+                                return 0;
+                            }
+                            return 1;
+                        }))
                         .then(Commands.literal("value").then(Commands.argument("players", GameProfileArgument.gameProfile())
                                 .then(Commands.argument("value", IntegerArgumentType.integer(0)).executes(WinterCommands::value))))
                         .then(Commands.literal("unlist").then(Commands.argument("players", GameProfileArgument.gameProfile())

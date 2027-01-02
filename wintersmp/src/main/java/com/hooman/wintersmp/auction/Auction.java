@@ -80,6 +80,7 @@ public final class Auction {
     }
 
     public static void close(MinecraftServer server) {
+        if(open) CrownHandoff.begin(server);
         open = false;
         lot = null;
         server.getPlayerList().broadcastSystemMessage(Component.translatable("message.wintersmp.auction_closed").withStyle(ChatFormatting.GOLD), false);
@@ -232,6 +233,7 @@ public final class Auction {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        CrownHandoff.tick(event.getServer());
         if (lot == null) return;
         MinecraftServer server = event.getServer();
         if (--lot.ticksLeft <= 0) hammer(server);

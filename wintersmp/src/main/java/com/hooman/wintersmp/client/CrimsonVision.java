@@ -137,9 +137,13 @@ final class CrimsonVision {
     }
 
     private static void spirit(VertexConsumer out,Vec3 c,Vec3 left,Vec3 up,double t,double s) {
-        double grow=smooth(t/24.), pull=smooth((t-141)/31.);
+        spirit(out,c,left,up,t,s,false);
+    }
+
+    static void spirit(VertexConsumer out,Vec3 c,Vec3 left,Vec3 up,double t,double s,boolean auction) {
+        double grow=auction?1:smooth(t/24.), pull=auction?0:smooth((t-141)/31.);
         double radius=s*grow*(1-pull);
-        int hue=mix(GOLD,RED,smooth((t-54)/65.));
+        int hue=mix(GOLD,RED,auction?.5+.4*Math.sin(t*.05):smooth((t-54)/65.));
         // The crown is a band in world space with five raised points and a suspended central stone.
         double tilt=.12*Math.sin(t*.084);
         for(int i=0;i<60;i++) {

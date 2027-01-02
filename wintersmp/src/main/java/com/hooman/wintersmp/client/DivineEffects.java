@@ -49,6 +49,10 @@ public final class DivineEffects {
     private static int returnDelay;
 
     public static void receive(DivineFx fx) {
+        if(fx.kind()==AUCTION_WISP || fx.kind()==STARTER_FLIGHT) {
+            AuctionWisp.receive(fx);
+            return;
+        }
         if(fx.kind()==MOCK) {
             CrimsonVision.begin();
             return;
@@ -266,7 +270,7 @@ public final class DivineEffects {
     }
 
     private static void clear() { active.clear(); scene=null; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); announcements.clear(); speaking=0; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); AuctionWisp.clear(); announcements.clear(); speaking=0; }
 
     private static double localOath() {
         var mc=Minecraft.getInstance();
@@ -400,6 +404,7 @@ public final class DivineEffects {
     @SubscribeEvent public static void draw(RenderLevelStageEvent e) {
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         CrimsonVision.render(e);
+        AuctionWisp.render(e);
         if(active.isEmpty()) return;
         var mc=Minecraft.getInstance();
         if(scene!=mc.level) return;

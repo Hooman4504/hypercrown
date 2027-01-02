@@ -174,7 +174,11 @@ public final class WinterTests {
         helper.assertTrue(data.picks.get(ids[3]).team == TeamId.RED, "the last one goes to the team with room");
         Teams.assign(server, ids[0], "pick0", TeamId.RED);
         helper.assertTrue(!data.notices.containsKey(ids[0]), "reassignment clears outdated draft notice");
+        helper.assertTrue(data.crownHandoff==-1,"no gems while bids are open");
         Auction.close(server);
+        helper.assertTrue(data.crownHandoff>0 && !com.hooman.wintersmp.auction.CrownHandoff.begin(server),"one reveal on close");
+        var viewer=player(helper,"wisp_viewer");
+        helper.assertTrue(com.hooman.hypercrown.gem.StarterGems.choose(viewer,0)==null,"screen choice cannot bypass the wisp");
         data.reset();
         Teams.sync(server);
         helper.succeed();

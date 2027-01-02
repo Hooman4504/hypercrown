@@ -44,6 +44,8 @@ public final class WinterData extends SavedData {
     public final Map<UUID, Pick> notices = new LinkedHashMap<>();
     /** When the season started (epoch ms), 0 if it hasn't. */
     public long seasonStart;
+    // -1 waits for the auction, positive counts down the reveal, zero admits late arrivals.
+    public int crownHandoff = -1;
     public int netherDay = WinterConfig.NETHER_DAY.getDefault(), endDay = WinterConfig.END_DAY.getDefault();
     public final Map<UUID, List<CombatLog.Entry>> combatLog = new LinkedHashMap<>();
     public final Map<UUID, List<FairPlay.Entry>> cheatLog = new LinkedHashMap<>();
@@ -79,6 +81,7 @@ public final class WinterData extends SavedData {
         picks.clear();
         notices.clear();
         seasonStart = 0;
+        crownHandoff = -1;
         netherDay = WinterConfig.NETHER_DAY.get();
         endDay = WinterConfig.END_DAY.get();
         combatLog.clear();
@@ -103,6 +106,7 @@ public final class WinterData extends SavedData {
             if (pick != null) data.notices.put(one.getUUID("id"), pick);
         }
         data.seasonStart = tag.getLong("seasonStart");
+        data.crownHandoff = tag.contains("crownHandoff") ? tag.getInt("crownHandoff") : (data.seasonStart>0 ? 0 : -1);
         if (tag.contains("netherDay")) data.netherDay = tag.getInt("netherDay");
         if (tag.contains("endDay")) data.endDay = tag.getInt("endDay");
         CompoundTag log = tag.getCompound("combatLog");
@@ -144,6 +148,7 @@ public final class WinterData extends SavedData {
         });
         tag.put("notices", notices);
         tag.putLong("seasonStart", seasonStart);
+        tag.putInt("crownHandoff",crownHandoff);
         tag.putInt("netherDay", netherDay);
         tag.putInt("endDay", endDay);
         CompoundTag log = new CompoundTag();

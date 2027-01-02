@@ -3,6 +3,12 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.64 - Auction gem handout
+
+- The Hypercrown wisp appears at world spawn during the auction. Closing an open auction starts a four-second handout. Operators running an external draft can use `/winter auction distribute` once.
+- Winter replaces the starter screen with one random gem from Hypercrown's enabled starter pool. OFF still disables grants. Late arrivals can return within 96 blocks of spawn with a free slot. Existing grants remain recorded.
+- The gem flight is visual only. The server hands over the bound item when the flight starts.
+
 ## 0.2.0-honored.63 - Quest books
 
 - Aratix gives The Crimson Oath after the Crown speaks. Its pages track forging, rival kills and the altar. Use `/aratix quest` to recover it.
