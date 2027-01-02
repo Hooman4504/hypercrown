@@ -3,6 +3,12 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.65 - The Crown speaks
+
+- Closing the auction starts a 38-second address to players within 96 blocks of spawn. The wisp uses the existing dialogue sound and vanilla effects.
+- Starter gems circle the Crown before the release. The server waits for the 24-tick flight before handing over each item. Late arrivals receive the flight without replaying the speech.
+- Players who disconnect or have a full inventory remain eligible when they return with room.
+
 ## 0.2.0-honored.64 - Auction gem handout
 
 - The Hypercrown wisp appears at world spawn during the auction. Closing an open auction starts a four-second handout. Operators running an external draft can use `/winter auction distribute` once.

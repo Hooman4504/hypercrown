@@ -46,6 +46,8 @@ public final class WinterData extends SavedData {
     public long seasonStart;
     // -1 waits for the auction, positive counts down the reveal, zero admits late arrivals.
     public int crownHandoff = -1;
+    // Cosmetic flights are retried after a restart. Only Hypercrown records actual grants.
+    public final Map<UUID,com.hooman.wintersmp.auction.CrownHandoff.Flight> starterFlights=new LinkedHashMap<>();
     public int netherDay = WinterConfig.NETHER_DAY.getDefault(), endDay = WinterConfig.END_DAY.getDefault();
     public final Map<UUID, List<CombatLog.Entry>> combatLog = new LinkedHashMap<>();
     public final Map<UUID, List<FairPlay.Entry>> cheatLog = new LinkedHashMap<>();
@@ -82,6 +84,7 @@ public final class WinterData extends SavedData {
         notices.clear();
         seasonStart = 0;
         crownHandoff = -1;
+        starterFlights.clear();
         netherDay = WinterConfig.NETHER_DAY.get();
         endDay = WinterConfig.END_DAY.get();
         combatLog.clear();

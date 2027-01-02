@@ -218,6 +218,7 @@ public final class DivineEffects {
             }
         }
         CrimsonVision.advance(client);
+        AuctionWisp.advance(client);
         clock++;
         if(speaking>0) speaking--;
         for(int n=announcements.size();n>0;n--) {

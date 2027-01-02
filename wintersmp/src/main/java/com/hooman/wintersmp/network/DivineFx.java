@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** One server-confirmed cast. Clients animate its shape and particles locally. */
 public record DivineFx(int caster, int kind, Vec3 start, Vec3 end, int item) implements CustomPacketPayload {
     public static final int SAW=13, SPORE=14, RUSH=15, SPLASH=16, VEIN=17, MOCK=18, AUCTION_WISP=19, STARTER_FLIGHT=20;
+    public static final int DRAFT_TICKS=760, GEM_FLIGHT=24;
     public static final int VISION_TICKS=230;
     public static final int OATH_REVEAL=231;
     // Durations shared between the simulation and the client animations, in game ticks.

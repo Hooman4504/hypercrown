@@ -61,6 +61,7 @@ public final class DivineHud {
     private static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         CrimsonVision.draw(g,mc);
+        AuctionWisp.draw(g,mc);
         int tick = DivineScene.tick();
         if (!received || DivineScene.inRitual() || mc.player == null || mc.options.hideGui
                 || !mc.player.isAlive() || mc.player.isSpectator() || mc.getCameraEntity() != mc.player
