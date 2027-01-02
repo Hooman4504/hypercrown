@@ -48,7 +48,7 @@ public final class Journal {
                     "+Begins in "+Math.max(0,(Manifestation.GATHER-d.tick+19)/20)+"s",route(p,d.altar,"Altar"),0);
         if (d.phase==Phase.HUNT)
             return new JournalPage(5,"The Hunt",q==null?"The Honored One has awakened.":DivineMoves.instructions(d),
-                    "+Clock (min)  "+Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000)+"+Play left (min)  "+((DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000)
+                    "+Clock (min)  "+Math.max(0,(d.until-System.currentTimeMillis()+59999)/60000)+"\n+Play left (min)  "+((DivineData.MIN_PLAY_MS-d.playedMs+59999)/60000)
                             +(q==null?"":DivineMoves.timers(d)),q==null?"The balance hangs by a thread.":"Offhand + sneak for Haste II and melee pull.",0);
         if (d.phase!=Phase.OPEN) return new JournalPage(5,"The Honored One","The trials have closed.","","",0);
         if(q==null) {

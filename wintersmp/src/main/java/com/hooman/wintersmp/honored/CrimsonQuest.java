@@ -31,6 +31,7 @@ final class CrimsonQuest {
     enum Stage { SHARD, BLOOD, BIND, STAR }
     static final class Work {
         Stage stage=Stage.SHARD;
+        boolean bookDue=true;
         final Set<UUID> kills=new HashSet<>();
         boolean credit(UUID victim) {
             if(stage!=Stage.BLOOD || !kills.add(victim)) return false;
@@ -46,10 +47,18 @@ final class CrimsonQuest {
     private final Set<UUID> pending=new HashSet<>();
 
     void afterVision(net.minecraft.server.MinecraftServer server) {
-        if(pending.isEmpty() || server.getTickCount()<visionEnd) return;
+        if(server.getTickCount()<visionEnd || work.isEmpty()) return;
+        if(server.getTickCount()%40==0) for(var p:server.getPlayerList().getPlayers()) {
+            Work w=progress(p.getUUID());
+            if(w!=null && p.isAlive() && !pending.contains(p.getUUID()) && QuestBooks.crimson(p,w,w.bookDue) && w.bookDue) {
+                w.bookDue=false;
+                Aratix.get(server).setDirty();
+            }
+        }
+        if(pending.isEmpty()) return;
         for(var id:pending) {
             var p=server.getPlayerList().getPlayer(id);
-            if(p!=null) introduction(p);
+            if(p!=null) show(p);
         }
         pending.clear();
     }
@@ -64,6 +73,7 @@ final class CrimsonQuest {
             var entry=new CompoundTag();
             entry.putUUID("id",id);
             entry.putString("stage",w.stage.name());
+            entry.putBoolean("bookDue",w.bookDue);
             var kills=new ListTag();
             for(var victim:w.kills) kills.add(NbtUtils.createUUID(victim));
             entry.put("kills",kills);
@@ -77,6 +87,7 @@ final class CrimsonQuest {
         for(var raw:tag.getList("crimsonWork",Tag.TAG_COMPOUND)) {
             var entry=(CompoundTag)raw;
             var w=new Work();
+            w.bookDue=!entry.contains("bookDue") || entry.getBoolean("bookDue");
             w.stage=Stage.valueOf(entry.getString("stage"));
             for(var id:entry.getList("kills",Tag.TAG_INT_ARRAY)) w.kills.add(NbtUtils.loadUUID(id));
             work.put(entry.getUUID("id"),w);
@@ -110,28 +121,20 @@ final class CrimsonQuest {
         boolean joined=a.quest.join(p.getUUID());
         if(joined) a.setDirty();
         if(p.server.getTickCount()<a.quest.visionEnd) a.quest.pending.add(p.getUUID());
-        else if(joined) a.quest.introduction(p);
         else a.quest.show(p);
-    }
-
-    private void introduction(ServerPlayer p) {
-        tell(p,"Only the first completed stone will awaken. Offerings are consumed. Use /aratix quest for progress.");
-        show(p);
     }
 
     void show(ServerPlayer p) {
         if(Aratix.get(p.server).seal!=null) { tell(p,"The only stone has already been forged."); return; }
         var w=work.get(p.getUUID());
         if(w==null) { tell(p,"Type mock aratix in chat to answer the Crown."); return; }
-        var altar=WeaponQuestData.get(p.server).altar();
-        String location=altar==null?"":" ("+altar.toShortString()+")";
-        String forge="Sneak and right-click the Forging Altar"+location+" with ";
-        tell(p,switch(w.stage) {
-            case SHARD -> "I · Cut the stone. "+forge+"an Amethyst Shard in your main hand and 8 Redstone Dust in your offhand.";
-            case BLOOD -> "II · Blood price. Defeat distinct enemy players in Survival. "+w.kills.size()+" / "+REQUIRED;
-            case BIND -> "III · Bind the core. "+forge+"2 Netherite Scrap in your main hand and a Ghast Tear in your offhand.";
-            case STAR -> "IV · Ignite the stone. "+forge+"a Nether Star in your main hand. Keep two inventory slots empty.";
-        });
+        if(p.server.getTickCount()<visionEnd || !p.isAlive()) return;
+        boolean ready=QuestBooks.crimson(p,w,true);
+        if(w.bookDue==ready) {
+            w.bookDue=!ready;
+            Aratix.get(p.server).setDirty();
+        }
+        p.displayClientMessage(Component.literal(ready?"Read The Crimson Oath in your inventory.":"Free a slot for The Crimson Oath."),true);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -171,6 +174,7 @@ final class CrimsonQuest {
         if(done) {
             var at=Vec3.atCenterOf(pos).add(0,.75,0);
             DivineFx.send(p,DivineFx.SPLASH,at,at);
+            QuestBooks.complete(p);
             tell(p,"Aratix answers. Carry the gem and right-click your Crimson Reliquary.");
         } else a.quest.show(p);
         return true;

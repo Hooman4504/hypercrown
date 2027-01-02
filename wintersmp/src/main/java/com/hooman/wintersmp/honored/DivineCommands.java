@@ -47,6 +47,24 @@ public final class DivineCommands {
                     if ("price".equals(error)) status(p);
                     return reply(c.getSource(),error,null);
                 }))
+                .then(literal("book").executes(c -> {
+                    var p=c.getSource().getPlayerOrException();
+                    var d=DivineData.get(p.server);
+                    var q=d.quests.get(p.getUUID());
+                    if (!p.isAlive() || p.isSpectator() || Vow.by(p,d) || p.containerMenu!=p.inventoryMenu) return 0;
+                    boolean ok;
+                    if(q==null) {
+                        if(!Trials.open(d) || !Trials.hasMace(p) || hasCrown(p) || d.returns.containsKey(p.getUUID())) return 0;
+                        ok=QuestBooks.invite(p);
+                    } else {
+                        if(q.revealAt!=0) return 0;
+                        if(!TrialBook.carries(p,q)) q.book=true;
+                        TrialBook.deliver(p,d,q);
+                        ok=TrialBook.carries(p,q);
+                    }
+                    p.displayClientMessage(net.minecraft.network.chat.Component.literal(ok?"Check your inventory.":"Free a slot for your book."),true);
+                    return ok?1:0;
+                }))
                 .then(literal("leave").executes(c -> {
                     var p=c.getSource().getPlayerOrException();
                     var d=DivineData.get(p.server);

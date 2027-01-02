@@ -456,9 +456,8 @@ public final class Honored {
                 if(server.getTickCount()%20==0) TrialBook.sync(p,d,q);
             }
             if (q==null && server.getTickCount()%10==0 && Trials.discover(p,d))
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal("The Honored One  •  Press ")
-                        .append(net.minecraft.network.chat.Component.keybind("key.wintersmp.journal"))
-                        .append(" to follow the five divine trials.").withStyle(net.minecraft.ChatFormatting.GOLD),true);
+                p.displayClientMessage(Component.literal("A Star Calls  •  Read the book in your inventory.")
+                        .withStyle(net.minecraft.ChatFormatting.GOLD),true);
             if (server.getTickCount()%20==0 && q!=null && server.getTickCount()>=q.oathUntil && d.phase==Phase.OPEN) {
                 String hint=null;
                 if(p.getUUID().equals(d.fighter)) hint="Trial of Strength   "+d.kills+"/7   "+Journal.time(d.arenaDeadline);

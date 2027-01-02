@@ -45,6 +45,7 @@ final class Trials {
         var saved=data.getCompound(key);
         int season=CrownWorldData.get(p.server).season();
         if(saved.contains("wintersmp:call") && saved.getInt("wintersmp:call")==season) return false;
+        if(!QuestBooks.invite(p)) return false;
         saved.putInt("wintersmp:call",season);
         data.put(key,saved);
         return true;
@@ -77,6 +78,7 @@ final class Trials {
     }
 
     static void start(ServerPlayer p,DivineData d,ItemStack gem) {
+        QuestBooks.retireInvitation(p);
         GemActivationHandler.cancel(p);
         Entry entry = new Entry(UUID.randomUUID(),gem.copy());
         d.season = CrownWorldData.get(p.server).season();

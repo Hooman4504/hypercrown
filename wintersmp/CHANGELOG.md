@@ -3,6 +3,12 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.63 - Quest books
+
+- Aratix gives The Crimson Oath after the Crown speaks. Its pages track forging, rival kills and the altar. Use `/aratix quest` to recover it.
+- Divinitas gives A Star Calls privately after mace discovery and The Five Trials after the oath. Use `/honored book` for a replacement.
+- J opens a vanilla book with live progress, directions and clickable actions on the last page.
+
 ## 0.2.0-honored.62 - The Crown's wisp
 
 Requires Hypercrown 0.10.1-honored.7. Install this build on the server and clients.

@@ -42,6 +42,9 @@ public final class DivineTests {
         var a=new Aratix();
         h.assertTrue(a.quest.join(id) && !a.quest.join(id),"join once");
         var w=a.quest.progress(id);
+        h.assertTrue(QuestBooks.crimson(p,w,true) && QuestBooks.crimson(p,w,true)
+                && inv.countItem(Items.WRITTEN_BOOK)==1,"one crimson book on repeated request");
+        inv.clearContent();
         inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
         inv.setItem(40,new ItemStack(Items.REDSTONE,7));
         h.assertTrue(!CrimsonQuest.forge(p,a,w) && !inv.getItem(0).isEmpty(),"no partial offerings");
@@ -488,6 +491,7 @@ public final class DivineTests {
         h.assertTrue(!Trials.discover(p,d) && Journal.page(p,d).action()==0,"no oath or invitation before a mace");
         inv.setItem(40,new ItemStack(Items.MACE));
         h.assertTrue(Trials.discover(p,d) && !Trials.discover(p,d) && Journal.page(p,d).action()==1,"one private invitation for an offhand mace");
+        h.assertTrue(inv.countItem(Items.WRITTEN_BOOK)==1,"one written invitation");
         inv.setItem(40,ItemStack.EMPTY);
         h.assertTrue("mace".equals(Trials.begin(p,d)) && inv.getItem(0)==gem && d.quests.isEmpty(),"failed oath mutated inventory");
         inv.setItem(1,new ItemStack(Items.MACE));
