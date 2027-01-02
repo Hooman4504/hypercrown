@@ -3,6 +3,12 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.66 - Practice auction
+
+- Open `/auction` while the live auction is closed and select Practice. Draft eight simulated players against Glacier. Both sides start with $1,000 and have four places. Each practice round runs for eight seconds, with a short extension for late bids.
+- Practice is private to the screen. It uses shared bid and allocation rules without writing to the server. Starting a live auction replaces practice.
+- Bid buttons respect team capacity, current leader and spending limits. A new nomination clears the previous typed offer.
+
 ## 0.2.0-honored.65 - The Crown speaks
 
 - Closing the auction starts a 38-second address to players within 96 blocks of spawn. The wisp uses the existing dialogue sound and vanilla effects.

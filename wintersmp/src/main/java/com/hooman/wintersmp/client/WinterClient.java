@@ -49,7 +49,7 @@ public final class WinterClient {
     public static void auction(AuctionStatePayload p) {
         auction = p;
         auctionAt = Combat.ClientClock.now();
-        if (Minecraft.getInstance().screen instanceof AuctionScreen screen) screen.refresh();
+        if (Minecraft.getInstance().screen instanceof AuctionScreen screen) screen.liveUpdate();
     }
 
     public static void openAuction() {

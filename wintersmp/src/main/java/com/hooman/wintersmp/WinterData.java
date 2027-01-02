@@ -52,6 +52,9 @@ public final class WinterData extends SavedData {
     public final Map<UUID, List<CombatLog.Entry>> combatLog = new LinkedHashMap<>();
     public final Map<UUID, List<FairPlay.Entry>> cheatLog = new LinkedHashMap<>();
 
+    /** Detached practice roster, never registered with world storage. */
+    public static WinterData practiceRoster() { return new WinterData(); }
+
     private WinterData() {
         for (TeamId id : TeamId.values()) teams.put(id, Team.create(id, this::setDirty));
     }

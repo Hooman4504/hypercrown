@@ -109,6 +109,32 @@ public final class WinterTests {
     }
 
     @GameTest(template = "test_floor", batch = "winter")
+    public static void practiceDraftIsPrivate(GameTestHelper helper) {
+        var live=WinterData.get(helper.getLevel().getServer());
+        int before=live.picks.size(), timer=live.crownHandoff;
+        var practice=new com.hooman.wintersmp.auction.PracticeDraft();
+        var pool=practice.view().pool();
+        helper.assertTrue(pool.size()==8,"practice roster");
+        var first=pool.get(0);
+        practice.select(first.player());
+        practice.bid(pool.get(1).player(),300);
+        practice.bid(first.player(),1001);
+        helper.assertTrue(practice.view().lot().orElseThrow().bidder()==-1,"stale and over-budget bids refused");
+        for(int i=0;i<30;i++) practice.tick();
+        helper.assertTrue(practice.view().lot().orElseThrow().bidder()==1,"rival opens");
+        practice.bid(first.player(),300);
+        for(int i=0;i<160;i++) practice.tick();
+        helper.assertTrue(practice.view().teams().get(0).budget()==700 && practice.view().pool().size()==7,"charged once");
+        for(var pick:practice.view().pool()) {
+            practice.select(pick.player());
+            practice.finish();
+        }
+        helper.assertTrue(practice.view().teams().stream().allMatch(t->t.members().size()==4),"balanced no-bid placements");
+        helper.assertTrue(live.picks.size()==before && live.crownHandoff==timer,"practice leaves world alone");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
     public static void theAuctionDraftsByBids(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         WinterData data = fresh(helper);

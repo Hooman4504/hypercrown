@@ -152,6 +152,18 @@ public final class Auction {
     /** A leader's bid. Null if it stood, otherwise why not. */
     public static @Nullable Component bid(MinecraftServer server, UUID leader, int amount) {
         WinterData data = WinterData.get(server);
+        Component rejection = accept(data, lot, leader, amount, WinterConfig.LATE_BID_SECONDS.get() * 20);
+        if (rejection != null) return rejection;
+        Team team = data.ledBy(leader);
+        for (ServerPlayer watcher : watchers(server)) {
+            watcher.sendSystemMessage(Component.translatable("message.wintersmp.auction_bid", team.label(), amount, lot.name).withStyle(ChatFormatting.GRAY));
+            watcher.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 0.6f, 1.4f);
+        }
+        changed(server);
+        return null;
+    }
+
+    static @Nullable Component accept(WinterData data, @Nullable Lot lot, UUID leader, int amount, int lateTicks) {
         Team team = data.ledBy(leader);
         if (team == null) return Component.translatable("message.wintersmp.auction_not_leader");
         if (lot == null) return Component.translatable("message.wintersmp.auction_nothing_up");
@@ -163,12 +175,7 @@ public final class Auction {
         if (amount > most) return Component.translatable("message.wintersmp.auction_too_high", most);
         lot.bid = amount;
         lot.bidder = team.id;
-        lot.ticksLeft = Math.max(lot.ticksLeft, WinterConfig.LATE_BID_SECONDS.get() * 20);
-        for (ServerPlayer watcher : watchers(server)) {
-            watcher.sendSystemMessage(Component.translatable("message.wintersmp.auction_bid", team.label(), amount, lot.name).withStyle(ChatFormatting.GRAY));
-            watcher.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 0.6f, 1.4f);
-        }
-        changed(server);
+        lot.ticksLeft = Math.max(lot.ticksLeft, lateTicks);
         return null;
     }
 
@@ -194,6 +201,22 @@ public final class Auction {
             changed(server);
             return;
         }
+        settle(data, sold, pick);
+        TeamId to = pick.team;
+        Team team = data.team(to);
+        int price = pick.price;
+        Teams.assign(server, sold.player, pick.name, to);
+        ServerPlayer drafted = server.getPlayerList().getPlayer(sold.player);
+        if (drafted == null) data.notices.put(sold.player, pick);
+        data.setDirty();
+        server.getPlayerList().broadcastSystemMessage((price > 0
+                ? Component.translatable("message.wintersmp.auction_won", pick.name, team.label(), price)
+                : Component.translatable("message.wintersmp.auction_placed", pick.name, team.label())).withStyle(ChatFormatting.GOLD), false);
+        if (drafted != null) drafted.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.MASTER, 0.8f, 1.2f);
+        changed(server);
+    }
+
+    static void settle(WinterData data, Lot sold, WinterData.Pick pick) {
         TeamId to = sold.bidder;
         int price = sold.bid;
         if (to == null) {
@@ -204,15 +227,6 @@ public final class Auction {
         team.budget -= price;
         pick.team = to;
         pick.price = price;
-        Teams.assign(server, sold.player, pick.name, to);
-        ServerPlayer drafted = server.getPlayerList().getPlayer(sold.player);
-        if (drafted == null) data.notices.put(sold.player, pick);
-        data.setDirty();
-        server.getPlayerList().broadcastSystemMessage((price > 0
-                ? Component.translatable("message.wintersmp.auction_won", pick.name, team.label(), price)
-                : Component.translatable("message.wintersmp.auction_placed", pick.name, team.label())).withStyle(ChatFormatting.GOLD), false);
-        if (drafted != null) drafted.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.MASTER, 0.8f, 1.2f);
-        changed(server);
     }
 
     /** The team with fewer drafted players and room left (on a tie, the one with more money left; then Red). */
@@ -266,6 +280,10 @@ public final class Auction {
     public static AuctionStatePayload state(ServerPlayer viewer) {
         MinecraftServer server = viewer.getServer();
         WinterData data = WinterData.get(server);
+        return view(data, viewer.getUUID(), viewer.hasPermissions(2), open, lot, WinterConfig.BID_SECONDS.get() * 20);
+    }
+
+    static AuctionStatePayload view(WinterData data, UUID viewerId, boolean operator, boolean open, @Nullable Lot lot, int duration) {
         List<AuctionStatePayload.TeamView> teams = new ArrayList<>();
         for (TeamId id : TeamId.values()) {
             Team team = data.team(id);
@@ -280,10 +298,10 @@ public final class Auction {
         data.picks.forEach((uuid, pick) -> {
             if (!pick.sold()) pool.add(new AuctionStatePayload.PickView(uuid, pick.name, pick.value));
         });
-        Team led = data.ledBy(viewer.getUUID());
-        boolean canPut = led != null || viewer.hasPermissions(2);
+        Team led = data.ledBy(viewerId);
+        boolean canPut = led != null || operator;
         AuctionStatePayload.LotView lotView = lot == null ? null : new AuctionStatePayload.LotView(lot.player, lot.name, lot.value, lot.bid,
-                lot.bidder == null ? -1 : lot.bidder.ordinal(), lot.ticksLeft, WinterConfig.BID_SECONDS.get() * 20, minimumBid(lot));
+                lot.bidder == null ? -1 : lot.bidder.ordinal(), lot.ticksLeft, duration, minimumBid(lot));
         return new AuctionStatePayload(open, java.util.Optional.ofNullable(lotView), teams, pool,
                 led == null ? -1 : led.id.ordinal(), canPut, WinterConfig.MIN_RAISE.get());
     }

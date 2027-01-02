@@ -1,6 +1,7 @@
 package com.hooman.wintersmp.client;
 
 import com.hooman.wintersmp.combat.Combat;
+import com.hooman.wintersmp.auction.PracticeDraft;
 import com.hooman.wintersmp.network.AuctionActionPayload;
 import com.hooman.wintersmp.network.AuctionStatePayload;
 import net.minecraft.ChatFormatting;
@@ -30,6 +31,27 @@ public final class AuctionScreen extends Screen {
     private int side = 150, centre = 220;
     private EditBox amount;
     private int scroll;
+    private PracticeDraft practice;
+    private AuctionStatePayload preview;
+    private UUID editing;
+    private long updated;
+
+    private AuctionStatePayload current() { return practice==null?WinterClient.auction:preview; }
+
+    private void switchMode(boolean simulate) {
+        practice=simulate?new PracticeDraft():null;
+        scroll=0;
+        amount=null;
+        refresh();
+    }
+
+    @Override public void tick() {
+        if(practice!=null && practice.tick()) {
+            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(),1.35f));
+            refresh();
+        }
+    }
 
     public AuctionScreen() {
         super(Component.translatable("screen.wintersmp.auction"));
@@ -39,32 +61,54 @@ public final class AuctionScreen extends Screen {
     protected void init() {
         boolean typing = amount != null && amount.isFocused();
         String typed = amount == null ? "" : amount.getValue();
-        AuctionStatePayload state = WinterClient.auction;
+        AuctionStatePayload state = current();
         int cx = width / 2;
         side = Math.max(90, Math.min(150, (width - 24 - 200) / 2));
         centre = Math.max(160, Math.min(220, width - 2 * side - 24));
         amount = null;
         if (state == null) return;
+        UUID target=state.lot().map(AuctionStatePayload.LotView::player).orElse(null);
+        if(!java.util.Objects.equals(target,editing)) { typed=""; typing=false; }
+        editing=target;
+        if(practice!=null) {
+            addRenderableWidget(Button.builder(Component.literal("Exit practice"),b->switchMode(false)).bounds(width-94,7,86,20).build());
+            addRenderableWidget(Button.builder(Component.literal("Restart"),b->switchMode(true)).bounds(8,7,64,20).build());
+            if(target!=null) addRenderableWidget(Button.builder(Component.literal("End round"),b->{
+                practice.finish();
+                refresh();
+            }).bounds(cx-44,169,88,20).build());
+        } else if(!state.open()) {
+            addRenderableWidget(Button.builder(Component.literal("Practice"),b->switchMode(true)).bounds(width-88,7,80,20).build());
+        }
         int y = 118;
         if (state.lot().isPresent() && state.leads() >= 0) {
             AuctionStatePayload.LotView lot = state.lot().get();
             int min = lot.minimum();
-            int[] bids = {min, min + 5 * state.minRaise(), min + 10 * state.minRaise()};
+            int limit=state.teams().get(state.leads()).maxBid();
+            boolean allowed=lot.bidder()!=state.leads() && state.teams().get(state.leads()).placesLeft()>0 && min<=limit;
+            int[] bids = {min, raised(min,5,state.minRaise()), raised(min,10,state.minRaise())};
             int x = cx - centre / 2, w = (centre - 8) / 3;
             for (int i = 0; i < bids.length; i++) {
                 int bid = bids[i];
                 addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid", bid), b -> send(true, bid, lot.player()))
-                        .bounds(x + i * (w + 4), y, w, 20).build());
+                        .bounds(x + i * (w + 4), y, w, 20).build()).active=allowed && bid<=limit;
             }
             amount = new EditBox(font, x, y + 24, centre - 80, 20, Component.translatable("screen.wintersmp.amount"));
             amount.setFilter(s -> s.matches("\\d{0,7}"));
             amount.setValue(typed);
             amount.setHint(Component.translatable("screen.wintersmp.amount").withStyle(ChatFormatting.DARK_GRAY));
             addRenderableWidget(amount);
-            if (typing) setFocused(amount);
-            addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid_typed"), b -> {
+            amount.setEditable(allowed);
+            if (typing && allowed) setFocused(amount);
+            Button submit=addRenderableWidget(Button.builder(Component.translatable("screen.wintersmp.bid_typed"), b -> {
                 if (!amount.getValue().isEmpty()) send(true, Integer.parseInt(amount.getValue()), lot.player());
             }).bounds(x + centre - 72, y + 24, 72, 20).build());
+            java.util.function.Consumer<String> validate=value->{
+                int offer=value.isEmpty()?-1:Integer.parseInt(value);
+                submit.active=allowed && offer>=min && offer<=limit;
+            };
+            amount.setResponder(validate);
+            validate.accept(typed);
         }
         if (state.open() && state.lot().isEmpty() && state.canPutUp()) {
             List<AuctionStatePayload.PickView> pool = state.pool();
@@ -78,12 +122,31 @@ public final class AuctionScreen extends Screen {
     }
 
     /** New state from the server: rebuild the buttons. */
+    private static int raised(int min,int steps,int raise) {
+        return (int)Math.min(Integer.MAX_VALUE,(long)min+(long)steps*raise);
+    }
+
+    void liveUpdate() {
+        if(practice!=null && WinterClient.auction.open()) switchMode(false);
+        else if(practice==null) refresh();
+    }
+
     void refresh() {
+        if(practice!=null) {
+            preview=practice.view();
+            updated=Combat.ClientClock.now();
+        }
         clearWidgets();
         init();
     }
 
     private void send(boolean bid, int amount, UUID who) {
+        if(practice!=null) {
+            if(bid) practice.bid(who,amount);
+            else practice.select(who);
+            refresh();
+            return;
+        }
         PacketDistributor.sendToServer(new AuctionActionPayload(bid, amount, who == null ? new UUID(0, 0) : who));
     }
 
@@ -97,14 +160,15 @@ public final class AuctionScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.render(g, mouseX, mouseY, partial);
-        AuctionStatePayload state = WinterClient.auction;
+        AuctionStatePayload state = current();
         int cx = width / 2;
-        g.drawCenteredString(font, title.copy().withStyle(ChatFormatting.BOLD), cx, 8, 0xFFFFD86B);
+        g.drawCenteredString(font, (practice==null?title:Component.literal("Practice draft")).copy().withStyle(ChatFormatting.BOLD), cx, 8, 0xFFFFD86B);
         if (state == null) {
             g.drawCenteredString(font, Component.translatable("screen.wintersmp.waiting"), cx, height / 2, 0xFFAAAAAA);
             return;
         }
-        g.drawCenteredString(font, Component.translatable(state.open() ? "screen.wintersmp.open" : "screen.wintersmp.closed"), cx, 20,
+        if(practice!=null) g.drawCenteredString(font,practice.notice(),cx,21,0xffa7e4ff);
+        else g.drawCenteredString(font, Component.translatable(state.open() ? "screen.wintersmp.open" : "screen.wintersmp.closed"), cx, 20,
                 state.open() ? 0xFF7CFC9A : 0xFFAAAAAA);
         for (int i = 0; i < state.teams().size(); i++) team(g, state, i, i == 0 ? 8 : width - 8 - side, 36);
 
@@ -122,12 +186,14 @@ public final class AuctionScreen extends Screen {
             }
             if (state.pool().isEmpty()) g.drawCenteredString(font, Component.translatable("screen.wintersmp.all_drafted"), cx, 70, 0xFFAAAAAA);
         } else {
-            g.drawCenteredString(font, Component.translatable(state.open() ? "screen.wintersmp.nobody_up" : "screen.wintersmp.not_open"), cx, 70, 0xFFAAAAAA);
+            if(practice!=null) g.drawCenteredString(font,practice.notice(),cx,21,0xffa7e4ff);
+        else g.drawCenteredString(font, Component.translatable(state.open() ? "screen.wintersmp.nobody_up" : "screen.wintersmp.not_open"), cx, 70, 0xFFAAAAAA);
             g.drawCenteredString(font, Component.translatable("screen.wintersmp.unsold", state.pool().size()), cx, 84, 0xFF888888);
         }
         if (state.leads() >= 0) {
             AuctionStatePayload.TeamView mine = state.teams().get(state.leads());
-            g.drawCenteredString(font, Component.translatable("screen.wintersmp.you_lead", Component.literal(mine.name()).withColor(mine.color())),
+            if(practice!=null) g.drawCenteredString(font,"Practice only   /   You lead Red",cx,height-14,0xffcccccc);
+            else g.drawCenteredString(font, Component.translatable("screen.wintersmp.you_lead", Component.literal(mine.name()).withColor(mine.color())),
                     cx, height - 14, 0xFFCCCCCC);
         }
     }
@@ -141,9 +207,9 @@ public final class AuctionScreen extends Screen {
                 : Component.translatable("screen.wintersmp.high_bid", lot.bid(),
                         Component.literal(state.teams().get(lot.bidder()).name()).withColor(state.teams().get(lot.bidder()).color()));
         g.drawString(font, bid, x + 6, y + 46, 0xFFFFD86B, true);
-        int left = (int) Math.max(0, lot.ticksLeft() - (Combat.ClientClock.now() - WinterClient.auctionAt));
+        int left = (int) Math.max(0, lot.ticksLeft() - (Combat.ClientClock.now() - (practice==null?WinterClient.auctionAt:updated)));
         float part = Math.min(1f, left / (float) Math.max(1, lot.ticksTotal()));
-        int barColor = left < 200 ? 0xFFFF5555 : 0xFFFFD86B;
+        int barColor = left < Math.min(200,lot.ticksTotal()/3) ? 0xFFFF5555 : 0xFFFFD86B;
         g.fill(x + 6, y + 62, x + centre - 6, y + 68, 0xFF333333);
         g.fill(x + 6, y + 62, x + 6 + Math.round((centre - 12) * part), y + 68, barColor);
         g.drawString(font, (left + 19) / 20 + "s", x + centre - 28, y + 8, barColor, true);
