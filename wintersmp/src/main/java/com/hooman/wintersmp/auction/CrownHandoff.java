@@ -24,7 +24,7 @@ public final class CrownHandoff {
 
     static void tick(MinecraftServer server) {
         var data=WinterData.get(server);
-        int left=data.crownHandoff;
+        int left=CourtSession.rehearsing()?-1:data.crownHandoff;
         boolean auction=Auction.isOpen() && left<0;
         if(left<0 && !auction) return;
         int now=server.getTickCount();
@@ -35,11 +35,12 @@ public final class CrownHandoff {
         });
         var level=server.overworld();
         var origin=Vec3.atCenterOf(level.getSharedSpawnPos()).add(0,3.5,0);
+        var wisp=CourtSession.wisp(origin);
         boolean pulse=auction || left>0 && left%20==0;
         int count=pulse?StarterGems.pool().size():0;
         for(var p:server.getPlayerList().getPlayers()) {
             if(p.level()!=level || p.distanceToSqr(origin)>96*96) continue;
-            if(pulse) PacketDistributor.sendToPlayer(p,new DivineFx(count,DivineFx.AUCTION_WISP,origin,origin,left));
+            if(pulse && CourtSession.attending(p)) PacketDistributor.sendToPlayer(p,new DivineFx(count,DivineFx.AUCTION_WISP,wisp,wisp,left));
             var pending=data.starterFlights.get(p.getUUID());
             if(pending!=null) {
                 if(now<pending.arrival()) continue;

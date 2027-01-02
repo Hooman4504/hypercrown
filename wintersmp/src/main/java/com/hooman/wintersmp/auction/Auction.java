@@ -62,7 +62,7 @@ public final class Auction {
     private static final Set<UUID> WATCHERS = new HashSet<>();
 
     public static boolean isOpen() {
-        return open;
+        return open || CourtSession.active();
     }
 
     public static @Nullable Lot lot() {
@@ -248,6 +248,7 @@ public final class Auction {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         CrownHandoff.tick(event.getServer());
+        CourtSession.tickCourt();
         if (lot == null) return;
         MinecraftServer server = event.getServer();
         if (--lot.ticksLeft <= 0) hammer(server);

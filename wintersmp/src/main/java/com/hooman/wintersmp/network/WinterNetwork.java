@@ -61,6 +61,7 @@ public final class WinterNetwork {
         }));
         r.playToServer(AuctionActionPayload.TYPE, AuctionActionPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer player)) return;
+            if(com.hooman.wintersmp.auction.CourtSession.active()) return;
             Component why;
             if (p.bid()) why = Auction.screenBid(player.getServer(), player.getUUID(), p.who(), p.amount());
             else if (com.hooman.wintersmp.WinterData.get(player.getServer()).ledBy(player.getUUID()) != null || player.hasPermissions(2))

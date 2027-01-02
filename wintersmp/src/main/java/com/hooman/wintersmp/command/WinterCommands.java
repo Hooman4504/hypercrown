@@ -5,7 +5,7 @@ import com.hooman.wintersmp.WinterSmp;
 import com.hooman.wintersmp.auction.Auction;
 import com.hooman.wintersmp.combat.CombatLog;
 import com.hooman.wintersmp.fairplay.FairPlay;
-import com.hooman.wintersmp.network.OpenAuctionPayload;
+import com.hooman.wintersmp.auction.CourtSession;
 import com.hooman.wintersmp.season.Season;
 import com.hooman.wintersmp.team.Team;
 import com.hooman.wintersmp.team.TeamId;
@@ -30,7 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -40,7 +40,7 @@ import java.util.UUID;
 
 /**
  * Commands. For operators: {@code /winter team|auction|season ...} and {@code /combatlog}. For everyone: {@code /auction}
- * (its screen), {@code /bid <amount>} (leaders) and {@code /tc} (team chat, in {@code TeamChat}).
+ * (status and captain votes), {@code /bid <amount>} (leaders) and {@code /tc} (team chat, in {@code TeamChat}).
  */
 @EventBusSubscriber(modid = WinterSmp.MODID)
 public final class WinterCommands {
@@ -53,7 +53,7 @@ public final class WinterCommands {
     public static void onCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         d.register(Commands.literal("winter").requires(s -> s.hasPermission(2))
-                .then(Commands.literal("team")
+                .then(Commands.literal("team").requires(source -> !CourtSession.active())
                         .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                         .then(Commands.literal("join").then(Commands.argument("players", GameProfileArgument.gameProfile())
                                 .then(teamArg().executes(ctx -> join(ctx, team(ctx))))))
@@ -66,25 +66,19 @@ public final class WinterCommands {
                         .then(Commands.literal("color").then(teamArg().then(Commands.argument("color", ColorArgument.color())
                                 .executes(WinterCommands::recolor)))))
                 .then(Commands.literal("auction")
+                        .then(Commands.literal("open").executes(ctx -> report(ctx.getSource(),CourtSession.start(ctx.getSource().getServer(),null))))
+                        .then(Commands.literal("practice").executes(ctx -> report(ctx.getSource(),CourtSession.start(ctx.getSource().getServer(),ctx.getSource().getPlayerOrException()))))
+                        .then(Commands.literal("hammer").executes(ctx -> report(ctx.getSource(),CourtSession.advance())))
+                        .then(Commands.literal("cancel").executes(ctx -> report(ctx.getSource(),CourtSession.cancel())))
+                        .then(Commands.literal("unlist").requires(source -> !CourtSession.active())
+                                .then(Commands.argument("players",GameProfileArgument.gameProfile()).executes(WinterCommands::unlist)))
                         .then(Commands.literal("distribute").executes(ctx -> {
                             if(Auction.isOpen() || !com.hooman.wintersmp.auction.CrownHandoff.begin(ctx.getSource().getServer())) {
-                                ctx.getSource().sendFailure(Component.literal("Close the auction first, or check whether the handout has already started."));
+                                ctx.getSource().sendFailure(Component.literal("Finish the auction first, or check whether the handout has already started."));
                                 return 0;
                             }
                             return 1;
-                        }))
-                        .then(Commands.literal("value").then(Commands.argument("players", GameProfileArgument.gameProfile())
-                                .then(Commands.argument("value", IntegerArgumentType.integer(0)).executes(WinterCommands::value))))
-                        .then(Commands.literal("unlist").then(Commands.argument("players", GameProfileArgument.gameProfile())
-                                .executes(WinterCommands::unlist)))
-                        .then(Commands.literal("budget").then(teamArg().then(Commands.argument("budget", IntegerArgumentType.integer(0))
-                                .executes(WinterCommands::budget))))
-                        .then(Commands.literal("open").executes(ctx -> report(ctx.getSource(), Auction.open(ctx.getSource().getServer()))))
-                        .then(Commands.literal("close").executes(ctx -> { Auction.close(ctx.getSource().getServer()); return 1; }))
-                        .then(Commands.literal("put").then(Commands.argument("player", GameProfileArgument.gameProfile())
-                                .executes(ctx -> report(ctx.getSource(), Auction.putUp(ctx.getSource().getServer(), one(ctx, "player").getId())))))
-                        .then(Commands.literal("hammer").executes(ctx -> { Auction.hammer(ctx.getSource().getServer()); return 1; }))
-                        .then(Commands.literal("cancel").executes(ctx -> { Auction.cancel(ctx.getSource().getServer()); return 1; })))
+                        })))
                 .then(Commands.literal("season")
                         .then(Commands.literal("start").executes(ctx -> seasonStart(ctx.getSource())))
                         .then(Commands.literal("stop").executes(ctx -> { Season.stop(ctx.getSource().getServer()); return say(ctx.getSource(), "message.wintersmp.season_stopped"); }))
@@ -94,14 +88,12 @@ public final class WinterCommands {
                         .then(Commands.literal("end").then(Commands.argument("day", IntegerArgumentType.integer(1, 365))
                                 .executes(ctx -> seasonDay(ctx, false))))));
         d.register(Commands.literal("auction").executes(ctx -> {
-            ServerPlayer player = ctx.getSource().getPlayerOrException();
-            Auction.watch(player);
-            PacketDistributor.sendToPlayer(player, new OpenAuctionPayload());
+            CourtSession.status(ctx.getSource().getPlayerOrException());
             return 1;
-        }));
+        }).then(Commands.literal("vote").then(Commands.argument("player",StringArgumentType.word()).suggests((ctx,builder)->SharedSuggestionProvider.suggest(ctx.getSource().getOnlinePlayerNames(),builder))
+                .executes(ctx -> report(ctx.getSource(),CourtSession.vote(ctx.getSource().getPlayerOrException(),StringArgumentType.getString(ctx,"player")))))));
         d.register(Commands.literal("bid").then(Commands.argument("amount", IntegerArgumentType.integer(1)).executes(ctx ->
-                report(ctx.getSource(), Auction.bid(ctx.getSource().getServer(), ctx.getSource().getPlayerOrException().getUUID(),
-                        IntegerArgumentType.getInteger(ctx, "amount"))))));
+                report(ctx.getSource(),CourtSession.bid(ctx.getSource().getPlayerOrException(),IntegerArgumentType.getInteger(ctx,"amount"))))));
         d.register(Commands.literal("combatlog").requires(s -> s.hasPermission(2))
                 .executes(ctx -> combatLog(ctx.getSource(), null))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(ctx -> combatLog(ctx.getSource(), one(ctx, "player")))));
@@ -203,25 +195,6 @@ public final class WinterCommands {
         return say(ctx.getSource(), "message.wintersmp.team_renamed", team.label());
     }
 
-    private static int value(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        MinecraftServer server = ctx.getSource().getServer();
-        WinterData data = WinterData.get(server);
-        int value = IntegerArgumentType.getInteger(ctx, "value");
-        for (GameProfile profile : GameProfileArgument.getGameProfiles(ctx, "players")) {
-            if (data.ledBy(profile.getId()) != null) {
-                ctx.getSource().sendFailure(Component.translatable("message.wintersmp.value_leader", profile.getName()));
-                continue;
-            }
-            WinterData.Pick pick = data.picks.get(profile.getId());
-            if (pick == null) data.picks.put(profile.getId(), new WinterData.Pick(profile.getName(), value));
-            else { pick.value = value; pick.name = profile.getName(); }
-            say(ctx.getSource(), "message.wintersmp.value_set", profile.getName(), value);
-        }
-        data.setDirty();
-        Auction.changed(server);
-        return 1;
-    }
-
     private static int unlist(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         MinecraftServer server = ctx.getSource().getServer();
         WinterData data = WinterData.get(server);
@@ -232,15 +205,6 @@ public final class WinterCommands {
         data.setDirty();
         Auction.changed(server);
         return 1;
-    }
-
-    private static int budget(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        MinecraftServer server = ctx.getSource().getServer();
-        Team team = WinterData.get(server).team(team(ctx));
-        team.budget = IntegerArgumentType.getInteger(ctx, "budget");
-        WinterData.get(server).setDirty();
-        Auction.changed(server);
-        return say(ctx.getSource(), "message.wintersmp.budget_set", team.label(), team.budget);
     }
 
     private static int seasonStart(CommandSourceStack source) {

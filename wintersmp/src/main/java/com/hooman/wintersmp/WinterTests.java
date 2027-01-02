@@ -109,6 +109,72 @@ public final class WinterTests {
     }
 
     @GameTest(template = "test_floor", batch = "winter")
+    public static void courtLateJoinAndReconnect(GameTestHelper helper) {
+        var data=fresh(helper);
+        var server=helper.getLevel().getServer();
+        var red=player(helper,"redCourt");
+        var blue=player(helper,"blueCourt");
+        Teams.lead(server,red.getUUID(),"redCourt",TeamId.RED);
+        Teams.lead(server,blue.getUUID(),"blueCourt",TeamId.BLUE);
+        Teams.assign(server,UUID.randomUUID(),"extraRed",TeamId.RED);
+        var late=player(helper,"lateCourt");
+        var join=new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(late);
+        com.hooman.wintersmp.auction.CourtSession.login(join);
+        helper.assertTrue(Teams.of(late)==null,"no assignment before completion");
+        data.courtCompleted=true;
+        com.hooman.wintersmp.auction.CourtSession.login(join);
+        helper.assertTrue(Teams.of(late)==data.team(TeamId.BLUE),"late player joins smaller roster");
+        Teams.assign(server,UUID.randomUUID(),"extraBlue",TeamId.BLUE);
+        com.hooman.wintersmp.auction.CourtSession.login(join);
+        helper.assertTrue(Teams.of(late)==data.team(TeamId.BLUE),"reconnect does not shuffle");
+        var loaded=WinterData.load(data.save(new CompoundTag(),server.registryAccess()),server.registryAccess());
+        helper.assertTrue(loaded.courtCompleted && loaded.team(TeamId.BLUE).has(late.getUUID()),"assignment survives save");
+        data.reset();
+        Teams.sync(server);
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
+    public static void skyCourtElectionAndBids(GameTestHelper helper) {
+        var ids=java.util.stream.Stream.generate(UUID::randomUUID).limit(7).toList();
+        var names=new java.util.LinkedHashMap<UUID,String>();
+        for(int i=0;i<ids.size();i++) names.put(ids.get(i),"Player"+i);
+        var draft=new com.hooman.wintersmp.auction.CourtDraft(names);
+        UUID red=ids.get(0),blue=ids.get(1);
+        helper.assertTrue(!draft.vote(red,red) && !draft.vote(UUID.randomUUID(),red),"no self votes or outsiders");
+        draft.vote(red,blue);
+        draft.vote(blue,red);
+        draft.vote(ids.get(2),ids.get(3));
+        draft.vote(ids.get(2),red);
+        draft.vote(ids.get(3),red);
+        draft.vote(ids.get(4),blue);
+        helper.assertTrue(draft.leaders(names.keySet()).equals(List.of(red,blue)),"votes rank captains");
+        var absent=new java.util.HashSet<>(names.keySet());
+        absent.remove(red);
+        helper.assertTrue(draft.leaders(absent).equals(List.of(blue)),"no offline winners or duplicated ballots");
+        draft.elect(red,blue);
+        helper.assertTrue(draft.budget(TeamId.RED)==1000 && draft.budget(TeamId.BLUE)==1000,"equal starting funds");
+        var picks=new java.util.HashSet<UUID>();
+        while(draft.next()!=null) {
+            helper.assertTrue(picks.add(draft.next()) && !draft.next().equals(red) && !draft.next().equals(blue),"unique walk up");
+            draft.call(false);
+            helper.assertTrue(draft.ticksLeft()==2400,"two-minute final bid window");
+            if(picks.size()==1) {
+                helper.assertTrue(draft.bid(ids.get(3),50,false)!=null && draft.bid(red,49,false)!=null,"captains only, $50 minimum");
+                helper.assertTrue(draft.bid(red,1000,false)!=null && draft.bid(red,50,false)==null,"hold money for remaining picks");
+                helper.assertTrue(draft.bid(red,100,false)!=null && draft.bid(blue,100,false)==null,"rival outbids");
+            }
+            draft.settle();
+        }
+        helper.assertTrue(picks.size()==5 && draft.budget(TeamId.BLUE)==900,"one charge, five sales");
+        helper.assertTrue(com.hooman.wintersmp.auction.CourtDraft.lateTeam(2,3,false)==TeamId.RED
+            && com.hooman.wintersmp.auction.CourtDraft.lateTeam(3,2,true)==TeamId.BLUE
+            && com.hooman.wintersmp.auction.CourtDraft.lateTeam(3,3,true)==TeamId.RED
+            && com.hooman.wintersmp.auction.CourtDraft.lateTeam(3,3,false)==TeamId.BLUE,"late join balance and both tie outcomes");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
     public static void practiceDraftIsPrivate(GameTestHelper helper) {
         var live=WinterData.get(helper.getLevel().getServer());
         int before=live.picks.size(), timer=live.crownHandoff;

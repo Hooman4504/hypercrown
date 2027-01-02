@@ -3,6 +3,14 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.67 - The sky court
+
+- Operators run `/winter auction open` with at least three players in a fresh world. A temporary court appears 56 blocks above spawn, inside a 42-block border shown to attendees. The server returns anyone leaving the island. The ordinary world border stays unchanged.
+- Click a name in chat or use `/auction vote <player>`. One editable vote each, no self-votes. The top two online candidates lead, with ties drawn randomly. If fewer than two candidates receive votes, voting continues. Use `/auction` to review the ballot or standings.
+- Players come up in random order. Walk to the gold star within 15 seconds or the court brings you up. Each captain starts with $1,000. Opening bids are $50. Each live round has a two-minute limit. Late bids do not extend it. Use `/bid <total>`, right-click gold for the minimum, or emerald for $50 above it. Unbid players join the smaller draft for free.
+- After the last sale, everyone returns to spawn for the Crown handout. New arrivals join the smaller roster or a random team on a tie. Reconnecting players keep their team.
+- Practice with `/winter auction practice` as an operator. The stand-ins elect you and you vote for the rival. No team or starter changes. Use `/winter auction hammer` to advance a walk or close a round and `/winter auction cancel` to discard the pending draft. A captain disconnect pauses bidding. A server stop cancels the session.
+
 ## 0.2.0-honored.66 - Practice auction
 
 - Open `/auction` while the live auction is closed and select Practice. Draft eight simulated players against Glacier. Both sides start with $1,000 and have four places. Each practice round runs for eight seconds, with a short extension for late bids.

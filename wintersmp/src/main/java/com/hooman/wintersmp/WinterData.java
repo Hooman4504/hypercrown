@@ -44,6 +44,8 @@ public final class WinterData extends SavedData {
     public final Map<UUID, Pick> notices = new LinkedHashMap<>();
     /** When the season started (epoch ms), 0 if it hasn't. */
     public long seasonStart;
+    public boolean courtCompleted;
+    public net.minecraft.core.BlockPos courtFloor;
     // -1 waits for the auction, positive counts down the reveal, zero admits late arrivals.
     public int crownHandoff = -1;
     // Cosmetic flights are retried after a restart. Only Hypercrown records actual grants.
@@ -86,6 +88,8 @@ public final class WinterData extends SavedData {
         picks.clear();
         notices.clear();
         seasonStart = 0;
+        courtCompleted=false;
+        courtFloor=null;
         crownHandoff = -1;
         starterFlights.clear();
         netherDay = WinterConfig.NETHER_DAY.get();
@@ -112,6 +116,8 @@ public final class WinterData extends SavedData {
             if (pick != null) data.notices.put(one.getUUID("id"), pick);
         }
         data.seasonStart = tag.getLong("seasonStart");
+        data.courtCompleted=tag.getBoolean("courtCompleted");
+        if(tag.contains("courtFloor")) data.courtFloor=net.minecraft.core.BlockPos.of(tag.getLong("courtFloor"));
         data.crownHandoff = tag.contains("crownHandoff") ? tag.getInt("crownHandoff") : (data.seasonStart>0 ? 0 : -1);
         if (tag.contains("netherDay")) data.netherDay = tag.getInt("netherDay");
         if (tag.contains("endDay")) data.endDay = tag.getInt("endDay");
@@ -154,6 +160,9 @@ public final class WinterData extends SavedData {
         });
         tag.put("notices", notices);
         tag.putLong("seasonStart", seasonStart);
+        tag.putBoolean("courtCompleted",courtCompleted);
+        if(courtFloor!=null) tag.putLong("courtFloor",courtFloor.asLong());
+        else tag.remove("courtFloor");
         tag.putInt("crownHandoff",crownHandoff);
         tag.putInt("netherDay", netherDay);
         tag.putInt("endDay", endDay);
