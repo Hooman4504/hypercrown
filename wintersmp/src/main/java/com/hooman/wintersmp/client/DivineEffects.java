@@ -213,6 +213,7 @@ public final class DivineEffects {
                 client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,1f));
             }
         }
+        CrimsonVision.advance(client);
         clock++;
         if(speaking>0) speaking--;
         for(int n=announcements.size();n>0;n--) {
@@ -397,7 +398,9 @@ public final class DivineEffects {
     }
 
     @SubscribeEvent public static void draw(RenderLevelStageEvent e) {
-        if(active.isEmpty() || e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        CrimsonVision.render(e);
+        if(active.isEmpty()) return;
         var mc=Minecraft.getInstance();
         if(scene!=mc.level) return;
         float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);

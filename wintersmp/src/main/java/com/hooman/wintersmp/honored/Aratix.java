@@ -103,6 +103,11 @@ public final class Aratix extends SavedData {
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
         e.getDispatcher().register(literal("aratix")
+            .then(literal("vision").executes(c->{
+                var p=c.getSource().getPlayerOrException();
+                PacketDistributor.sendToPlayer(p,new DivineFx(0,MOCK,Vec3.ZERO,Vec3.ZERO,0));
+                return 1;
+            }))
             .then(literal("quest").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 get(p.server).quest.show(p);
@@ -399,6 +404,7 @@ public final class Aratix extends SavedData {
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post e) {
         var a=get(e.getServer());
+        a.quest.afterVision(e.getServer());
         if(a.seal!=null) a.advance(e.getServer());
     }
 

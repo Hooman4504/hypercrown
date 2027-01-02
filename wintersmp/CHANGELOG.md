@@ -3,6 +3,13 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.62 - The Crown's wisp
+
+Requires Hypercrown 0.10.1-honored.7. Install this build on the server and clients.
+
+- The global Aratix opening now stages a drifting crowned wisp, orbiting lights and the gem reveal in each viewer's world.
+- Quest instructions wait for the opening dialogue. Run `/aratix vision` to replay it privately without joining or resetting the race.
+
 ## 0.2.0-honored.61 - Forging Aratix
 
 Requires Hypercrown 0.10.1-honored.7. Update both clients and server for the new HUD protocol.

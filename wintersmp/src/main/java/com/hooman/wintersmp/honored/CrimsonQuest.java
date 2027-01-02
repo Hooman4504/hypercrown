@@ -42,7 +42,19 @@ final class CrimsonQuest {
     Work progress(UUID id) { return work.get(id); }
     boolean join(UUID id) { return work.putIfAbsent(id,new Work())==null; }
     private boolean announced;
-    void finish() { work.clear(); }
+    private int visionEnd;
+    private final Set<UUID> pending=new HashSet<>();
+
+    void afterVision(net.minecraft.server.MinecraftServer server) {
+        if(pending.isEmpty() || server.getTickCount()<visionEnd) return;
+        for(var id:pending) {
+            var p=server.getPlayerList().getPlayer(id);
+            if(p!=null) introduction(p);
+        }
+        pending.clear();
+    }
+
+    void finish() { work.clear(); pending.clear(); visionEnd=0; }
     void reset() { finish(); announced=false; }
 
     void save(CompoundTag tag) {
@@ -92,13 +104,19 @@ final class CrimsonQuest {
         }
         if(!a.quest.announced) {
             a.quest.announced=true;
+            a.quest.visionEnd=p.server.getTickCount()+DivineFx.VISION_TICKS;
             PacketDistributor.sendToAllPlayers(new DivineFx(0,DivineFx.MOCK,Vec3.ZERO,Vec3.ZERO,0));
         }
-        if(a.quest.join(p.getUUID())) {
-            a.setDirty();
-            tell(p,"Only the first completed stone will awaken. Offerings are consumed. Use /aratix quest for progress.");
-        }
-        a.quest.show(p);
+        boolean joined=a.quest.join(p.getUUID());
+        if(joined) a.setDirty();
+        if(p.server.getTickCount()<a.quest.visionEnd) a.quest.pending.add(p.getUUID());
+        else if(joined) a.quest.introduction(p);
+        else a.quest.show(p);
+    }
+
+    private void introduction(ServerPlayer p) {
+        tell(p,"Only the first completed stone will awaken. Offerings are consumed. Use /aratix quest for progress.");
+        show(p);
     }
 
     void show(ServerPlayer p) {
