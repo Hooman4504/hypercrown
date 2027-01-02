@@ -46,6 +46,8 @@ public final class WinterClient {
         Combat.clientReceive(p.combat(), now);
     }
 
+    public static void crownRemark(String text) { AuctionWisp.remark(text); }
+
     public static void auction(AuctionStatePayload p) {
         auction = p;
         auctionAt = Combat.ClientClock.now();

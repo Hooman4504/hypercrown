@@ -271,7 +271,7 @@ public final class DivineEffects {
     }
 
     private static void clear() { active.clear(); scene=null; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); AuctionWisp.clear(); announcements.clear(); speaking=0; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { clear(); AuctionWisp.logout(); announcements.clear(); speaking=0; }
 
     private static double localOath() {
         var mc=Minecraft.getInstance();

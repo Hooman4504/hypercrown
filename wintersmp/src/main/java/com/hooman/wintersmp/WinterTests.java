@@ -109,6 +109,21 @@ public final class WinterTests {
     }
 
     @GameTest(template = "test_floor", batch = "winter")
+    public static void crownRemarksFitCourtBreak(GameTestHelper helper) {
+        String player="SixteenCharName1";
+        for(int price:new int[]{0,50,90,240,1000}) {
+            var variants=new java.util.HashSet<String>();
+            for(int turn=0;turn<8;turn++) {
+                var line=com.hooman.wintersmp.network.CrownRemark.sale(player,price,turn).text();
+                helper.assertTrue(line.contains(player) && line.length()<=50,"complete caption before fade: "+line);
+                variants.add(line);
+            }
+            helper.assertTrue(variants.size()>=3,"varied comments");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_floor", batch = "winter")
     public static void courtLateJoinAndReconnect(GameTestHelper helper) {
         var data=fresh(helper);
         var server=helper.getLevel().getServer();

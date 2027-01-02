@@ -3,6 +3,11 @@
 Winter SMP's versions, newest first. The version is `winter_version` in the root `gradle.properties`; it is released
 with the Hypercrown version it was built with, which it requires.
 
+## 0.2.0-honored.68 - A word from the Crown
+
+- The Crown comments on the captains and each draft pick. Everyone in court sees the same short gold caption and hears the familiar typewriter sound.
+- Later arrivals and team switches get a private line. Rejoining the same team or saving the final roster does not repeat the comments.
+
 ## 0.2.0-honored.67 - The sky court
 
 - Operators run `/winter auction open` with at least three players in a fresh world. A temporary court appears 56 blocks above spawn, inside a 42-block border shown to attendees. The server returns anyone leaving the island. The ordinary world border stays unchanged.

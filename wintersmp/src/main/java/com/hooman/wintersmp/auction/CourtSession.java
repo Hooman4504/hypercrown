@@ -3,6 +3,7 @@ package com.hooman.wintersmp.auction;
 import com.hooman.wintersmp.*;
 import com.hooman.wintersmp.honored.DivineRules;
 import com.hooman.wintersmp.team.*;
+import com.hooman.wintersmp.network.CrownRemark;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -44,7 +45,7 @@ public final class CourtSession {
     private final WorldBorder fence=new WorldBorder();
     private enum Stage { VOTE, BREAK, WALK, BIDS }
     private Stage stage;
-    private int timer,duration,delay;
+    private int timer,duration,delay,turn;
     private UUID rival;
     private String result="";
     private static final String[] TEST={"Frostbyte","Kestrel","Tallow","Spruce","Quartz","Corvid","Moonwick","Ashgrove"};
@@ -203,6 +204,8 @@ public final class CourtSession {
         say("Walk to the gold star when called. Captains can use /bid <amount> or right-click gold for the minimum, emerald for $50 more.");
         phase(Stage.BREAK,demo?65:140);
         chime(1.2f);
+        var line=new CrownRemark("Two captains. Let’s see who picks better.");
+        for(var p:bar.getPlayers()) line.send(p);
     }
 
     public static Component bid(ServerPlayer p,int amount) {
@@ -284,6 +287,11 @@ public final class CourtSession {
         result=sold.name+" joins "+draft.roster.team(sold.team).name+(sold.price==0?"   No bids":"   $"+sold.price);
         say(result);
         chime(1.9f);
+        var line=CrownRemark.sale(sold.name,sold.price,turn++);
+        for(var viewer:bar.getPlayers()) {
+            viewer.displayClientMessage(Component.empty(),true);
+            line.send(viewer);
+        }
         var p=server.getPlayerList().getPlayer(id);
         int side=sold.team==TeamId.RED?-1:1;
         if(p!=null) move(p,side*5,4);
@@ -396,8 +404,8 @@ public final class CourtSession {
     }
 
     private void finish(boolean complete) {
-        current=null;
         if(complete && !demo) commit();
+        current=null;
         say(!complete?"Auction cancelled.":demo?"Practice complete. No changes saved.":"Draft complete. Returning to spawn.");
         for(var p:bar.getPlayers()) leave(p);
         bar.removeAllPlayers();

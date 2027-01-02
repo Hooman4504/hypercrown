@@ -26,6 +26,29 @@ final class AuctionWisp {
     private static Vec3 origin;
     private static long until;
 
+    private static final java.util.ArrayDeque<String> remarks=new java.util.ArrayDeque<>();
+    private static int remarkAge;
+
+    static void remark(String text) {
+        if(!text.isBlank() && remarks.size()<8) remarks.addLast(text);
+    }
+
+    private static boolean mainSpeech() {
+        return scene!=null && start!=Long.MIN_VALUE && scene.getGameTime()-start<DRAFT_TICKS;
+    }
+
+    private static void speakRemark() {
+        String full=remarks.peekFirst();
+        if(full==null || mainSpeech()) return;
+        if(++remarkAge>60) {
+            remarks.removeFirst();
+            remarkAge=0;
+            return;
+        }
+        int i=remarkAge-5;
+        if(i>=0 && i<full.length() && !Character.isWhitespace(full.charAt(i))) DivineDialogue.oathVoice();
+    }
+
     private static long start=Long.MIN_VALUE;
     private static int heard=-1, count;
     private static final int[] cues={16,88,166,234,320,388,459,538,615,703};
@@ -44,7 +67,9 @@ final class AuctionWisp {
     private static final ItemStack[] stones=java.util.Arrays.stream(CatastropheGem.values())
             .map(CatastropheGem::stack).toArray(ItemStack[]::new);
 
-    static void clear() { start=Long.MIN_VALUE; heard=-1; scene=null; flights.clear(); until=0; }
+    static void logout() { clear(); remarks.clear(); remarkAge=0; }
+
+    private static void clear() { start=Long.MIN_VALUE; heard=-1; scene=null; flights.clear(); until=0; }
 
     static void receive(DivineFx fx) {
         var mc=Minecraft.getInstance();
@@ -72,6 +97,7 @@ final class AuctionWisp {
     }
 
     static void advance(Minecraft mc) {
+        if(mc.level!=null) speakRemark();
         if(scene==null || scene!=mc.level || start==Long.MIN_VALUE) return;
         int age=(int)(scene.getGameTime()-start);
         if(age<=heard || age>DRAFT_TICKS) return;
@@ -97,7 +123,21 @@ final class AuctionWisp {
     }
 
     static void draw(GuiGraphics g,Minecraft mc) {
-        if(scene==null || scene!=mc.level || start==Long.MIN_VALUE || mc.options.hideGui) return;
+        if(mc.options.hideGui || mc.player==null) return;
+        if(!mainSpeech() && !remarks.isEmpty() && remarkAge>=5) {
+            String line=remarks.peekFirst();
+            int opacity=(int)(255*smooth((60-remarkAge)/8.));
+            if(opacity>5) {
+                int y=g.guiHeight()-Math.max(91,mc.gui.leftHeight+35);
+                int half=Math.min(g.guiWidth()/2-2,mc.font.width(line)/2+5);
+                g.fill(g.guiWidth()/2-half,y-3,g.guiWidth()/2+half,y+11,(opacity/2)<<24);
+                g.pose().pushPose();
+                g.pose().translate(0,-15,0);
+                caption(g,mc,line,remarkAge-4,(opacity<<24)|0xffd474);
+                g.pose().popPose();
+            }
+        }
+        if(scene==null || scene!=mc.level || start==Long.MIN_VALUE) return;
         int age=(int)(scene.getGameTime()-start);
         int n=line(age);
         if(n<0 || age>=DRAFT_TICKS) return;
@@ -106,12 +146,16 @@ final class AuctionWisp {
         int end=n+1<cues.length?cues[n+1]-4:733;
         int alpha=(int)(255*smooth((end-age)/7.));
         if(alpha<6) return;
-        var text=full.substring(0,Math.min(full.length(),age-cues[n]+1));
+        caption(g,mc,full,age-cues[n]+1,(alpha<<24)|(n==9?0xff6153:0xffd474));
+    }
+
+    private static void caption(GuiGraphics g,Minecraft mc,String full,int visible,int color) {
+        var text=full.substring(0,Math.min(full.length(),visible));
         float scale=Math.min(1f,(g.guiWidth()-18f)/mc.font.width(full));
         g.pose().pushPose();
         g.pose().translate(g.guiWidth()/2f,g.guiHeight()-Math.max(76,mc.gui.leftHeight+20),0);
         g.pose().scale(scale,scale,1);
-        g.drawString(mc.font,text,-mc.font.width(full)/2,0,(alpha<<24)|(n==9?0xff6153:0xffd474),true);
+        g.drawString(mc.font,text,-mc.font.width(full)/2,0,color,true);
         g.pose().popPose();
     }
 

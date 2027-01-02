@@ -34,6 +34,7 @@ public final class Teams {
     public static void assign(MinecraftServer server, UUID player, String name, @Nullable TeamId to) {
         if (to != null && com.hooman.wintersmp.honored.DivineRules.independent(server,player)) return;
         WinterData data = WinterData.get(server);
+        Team before=data.teamOf(player);
         for (Team team : data.teams.values()) {
             if (team.id != to && team.members.remove(player) != null && player.equals(team.leader)) {
                 team.leader = null;
@@ -44,6 +45,13 @@ public final class Teams {
         data.notices.remove(player);
         data.setDirty();
         sync(server);
+        if(to!=null && before!=data.team(to) && !com.hooman.wintersmp.auction.CourtSession.active()) {
+            var target=server.getPlayerList().getPlayer(player);
+            if(target!=null) {
+                String line=before==null?"You’re with "+data.team(to).name+". Keep up.":"Changed sides? I’ll remember that.";
+                new com.hooman.wintersmp.network.CrownRemark(line).send(target);
+            }
+        }
     }
 
     /** Makes a player a team's leader (and a member of it). The budget is set the first time the team has a leader. */
